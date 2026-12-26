@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Depot shifts • Sunward Divide</title>
+<style>body{max-width:1650px;margin:auto;background:#091a26;color:#faf2da;padding:3vw;font:18px/1.5 system-ui}h1{font-size:clamp(32px,4vw,64px);margin:0}small,a,output{color:var(--c)}select,button{padding:10px 14px;border:1px solid #597283;background:#183247;color:inherit;border-radius:5px;font:inherit;cursor:pointer}button[aria-pressed=true]{background:var(--c);color:#091a26}nav,aside{display:flex;gap:12px;flex-wrap:wrap;align-items:center}aside{background:#112b38;padding:18px}input{accent-color:var(--c)}section{display:grid;grid-template-columns:1fr 1fr;gap:12px}img{width:100%}#rack{display:grid;grid-template-columns:repeat(20,1fr);gap:5px;margin-top:16px}i{background:#233e50;height:16px}b{display:block;background:var(--c);height:100%}#note{min-height:3em}@media(max-width:850px){section{grid-template-columns:1fr}}</style>
+<small>SUNWARD DIVIDE    /    SUPPLY DEPOTS</small><h1 id="route"></h1>
+<nav><select id="site" aria-label="Depot"><option>C5 · Davit</option><option>C6 · Beacon</option><option>L5 · Auger</option><option>L6 · Anvil</option><option>A5 · Calyx</option><option>A6 · Spore</option></select>
+<button id="b0">1 · Receive</button><button id="b1">2 · Store</button><button id="b2">3 · Dispatch</button></nav>
+<p id="action"></p><section id="views"></section>
+<h2>Can this depot send a truck?</h2>
+<aside><label>Depot <input type="range" id="stock" min="0" max="400" value="240"> <output id="count"></output></label>
+<label>Outpost <input type="range" id="dest" min="0" max="80" value="12"> <output id="target"></output></label>
+<label><input type="checkbox" id="cut"> Route cut</label></aside>
+<div id="rack"></div><p id="note" aria-live="polite"></p>
+<small>Illustration only · each bar represents 20 cases · assumes own sites and no shipments en route. The server chooses among all routes. Select any image for full size.</small>
+<script>
+const data=[{"id":"C5","name":"Davit","outpost":"Breakers","stops":[["davits","Rescue lift"],["freightyard","Freight stacks"],["gearrack","West issue"]],"labels":["Rescue kits","Dry cases","Tow gear"],"actions":["A rigger catches the sling under the twin davits.","Dry the cases at the east freight stack.","Send kits west. Return via the south fuel loop."],"faction":"Compact","capital":"Haven Lock","carrier":"Sounding","ferry":"Breakbulk","x":96,"color":"#85d6ff","cargo":"Tracked recovery vehicle","cue":"Double yellow bands and an elevated wheelhouse"},{"id":"C6","name":"Beacon","outpost":"Buoy","stops":[["transfer","West receipt"],["coldstore","Cold store"],["transfer","East issue",1]],"labels":["Chilled","Insulated","Cool packs"],"actions":["Receive at the west bay beneath the amber lights.","Check a cold seal before racking the batch.","Call a truck to the east bay. Keep Kelp clear."],"faction":"Compact","capital":"Haven Lock","carrier":"Sounding","ferry":"Breakbulk","x":96,"color":"#85d6ff","cargo":"Tracked recovery vehicle","cue":"Double yellow bands and an elevated wheelhouse"},{"id":"L5","name":"Auger","outpost":"Hearth","stops":[["scaleplate","North scale"],["haulgarage","Garage cages"],["slanthoist","Hoist dispatch"]],"labels":["Spare parts","Tool cases","Sealed kits"],"actions":["Weigh arrivals on the north scale.","Reconcile the ticket at the garage cage.","Use the west exit. Keep returns on the south lane."],"faction":"League","capital":"Red Trestle","carrier":"Iron Span","ferry":"Anvil","x":-96,"color":"#ffa476","cargo":"Sealed equipment pallets","cue":"Red girders, ochre bins and exposed lift blocks"},{"id":"L6","name":"Anvil","outpost":"Sinter","stops":[["enginestand","Intake stand"],["engineshed","Engine shed"],["scaleplate","East scale"]],"labels":["Motor kits","Service bins","Seals"],"actions":["Offload a motor at the western stand.","Split service kits inside the engine shed.","Use the east scale. Send repairs southwest."],"faction":"League","capital":"Red Trestle","carrier":"Iron Span","ferry":"Anvil","x":-96,"color":"#ffa476","cargo":"Sealed equipment pallets","cue":"Red girders, ochre bins and exposed lift blocks"},{"id":"A5","name":"Calyx","outpost":"Pollen","stops":[["calyx","Petal canopy"],["nursery","Seed hall"],["dispatch","West dispatch"]],"labels":["Seed trays","Field kits","Dry stock"],"actions":["Dismount under the canopy on the north circuit.","Check sealed nursery trays in the seed hall.","Call trucks west. Keep tank service south."],"faction":"Assembly","capital":"Rainwell","carrier":"Seedvault","ferry":"Skimmer","x":96,"color":"#9fe4b0","cargo":"Folded survey craft","cue":"Ivory pod shells and swept green shoulders"},{"id":"A6","name":"Spore","outpost":"Seed","stops":[["archcrane","Arch crane"],["spore_rack","Pallet bank"],["awning","Issue awning"]],"labels":["Pallet A","Pallet B","Pallet C"],"actions":["Bring trucks behind the arch crane.","Remove pallet loads as stock falls. Keep racks.","Stage picks at the awning for the eastern road."],"faction":"Assembly","capital":"Rainwell","carrier":"Seedvault","ferry":"Skimmer","x":96,"color":"#9fe4b0","cargo":"Folded survey craft","cue":"Ivory pod shells and swept green shoulders"}],limits={"cap":400,"dest":80,"ratio":0.25,"load":20,"wait":45},el=id=>document.getElementById(id)
+let stage=0
+function update(){
+ const t=data[el('site').selectedIndex],a=+el('stock').value,b=+el('dest').value,l=limits
+ el('count').textContent=a+' / '+l.cap
+ el('target').textContent=b+' / '+l.dest
+ const state=a===0?'Out':a<l.ratio*l.cap?'Short':'Supplied'
+ let reason=el('cut').checked?'Route cut. Hold dispatch.':a<=l.cap/2||a<l.load+l.cap*l.ratio?'Hold. Depot needs more than half stock and a protected reserve.':b>=l.dest/2?'Hold. Outpost is at least half full.':'Eligible for up to '+Math.min(l.load,l.dest-b)+' cases to '+t.outpost+'. If selected, allow '+l.wait+' seconds for loading.'
+ el('note').textContent=state+' · '+reason
+ el('rack').innerHTML=Array.from({length:20},(_,i)=>'<i><b style="width:'+Math.min(100,Math.max(0,(a*20/l.cap-i)*100))+'%"></b></i>').join('')
+}
+function render(){
+ const t=data[el('site').selectedIndex]
+ document.body.style.setProperty('--c',t.color)
+ el('route').textContent=t.capital+' → '+t.name+' → '+t.outpost
+ el('action').textContent=t.stops[stage][1]+' · '+t.actions[stage]
+ for(let i=0;i<3;i++){el('b'+i).setAttribute('aria-pressed',stage===i);el('b'+i).onclick=()=>{stage=i;render()}}
+ const src=t.id==='C6'||t.id==='L5'?'approaches':'posts'
+ const pair=[['shift','yard'],['store','shift'],['yard','../'+src+'/'+t.id[0]+(+t.id[1]+4)+'-plan.webp']][stage]
+ el('views').innerHTML=pair.map(k=>{let f=k.startsWith('.')?k:t.id+'-'+k+'.webp';return '<a href="'+f+'"><img src="'+f+'" alt="'+(k.startsWith('.')?t.outpost+' destination plan':t.name+' '+k)+'"></a>'}).join('')
+ update()
+}
+el('site').onchange=render
+for(let k of ['stock','dest','cut'])el(k).oninput=update
+render()
+</script></html>

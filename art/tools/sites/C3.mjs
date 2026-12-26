@@ -67,7 +67,7 @@ t.add("powerblock", 74, -20, 0, 0);
 t.add("wellhouse", -70, 74, 90, 0);
 for (const e of [69, 92, 115]) t.add("row", e, 64, 180, 1.6);
 for (const e of [80, 104]) t.add("row", e, 88.4, 180, 1.6);
-for (const [e, n, y] of [[-10, 82, 180], [14, 86, 180], [-88, 74, 160], [-86, 98, 170], [40, 60, 180]]) t.add("cottage", e, n, y, null);
+for (const [e, n, y, h] of [[-10, 82, 180, 0], [14, 86, 180, 0.1], [-88, 74, 160, 0.3], [-86, 98, 170, 0.75], [40, 60, 180, 0.1]]) t.add("cottage", e, n, y, h);
 t.add("villa", -24, 104, 180, null);
 t.keepDoors();
 t.keep.push({ e: -54, n: -52, r: 8 }, { e: 52, n: -56, r: 6 });
@@ -101,7 +101,7 @@ for (const [id, e, n, y, h] of [
   ["planter_tree", -20, 26.4, 0, 0], ["planter_tree", 2, 26.4, 0, 0], ["planter", -16, 9, 0, 0], ["planter", -2, 9, 0, 0], ["planter_tree", 64, 34, 0, 0], ["planter", 47, 9, 0, 0], ["planter_tree", 60, 58, 0, 0], ["planter_tree", 80, 56, 0, 0], ["planter_tree", 104, 56, 0, 0], ["planter_tree", -82, 60, 0, 0], ["planter_tree", -30, 74, 0, 0],
   ["stop", -8, 7.6, 0, 0], ["bollards", 26, -30, 40, 0], ["bollards", -63, -10.6, 0, 0], ["windsock", -102, 72, 0, 0], ["dewars", 88, -10, 0, 0], ["cart", -12, 9.6, 30, 0], ["cart", -92, -14, 80, 0], ["cart", 70, 57, 0, 0],
   ["flagpole", -44, 9, 0, 0], ["flagpole", -23, 9, 0, 0], ["flagpole", 25, 6, 0, 0], ["flagpole", 46, -34, 0, 0], ["flagpole", 58, -34, 0, 0], ["flagpole", 14, 52, 0, 0], ["flagpole", 116, 6, 0, 0], ["flagpole", 118, -8, 0, 0], ["flagpole", -128, 4, 0, 0], ["flagpole", -114, -7, 0, 0], ["flagpole", -36, 84, 0, 0], ["flagpole", 28, 60, 0, 0], ["flag_great", 14, -12, 200, 0], ["flag_great", -66, 58, 180, 0],
-  ["sign_wharf", -45, -8, 0, 0], ["sign_wharf", 13, 6, 0, 0], ["sign_wharf", 118, 4.6, 0, 0], ["sign_wharf", -112, 6, 0, 0],
+  ["sign_wharf", -45, -8, 0, 0], ["sign_wharf", 9, 9, 0, 0], ["sign_wharf", 118, 4.6, 0, 0], ["sign_wharf", -112, 6, 0, 0],
 ]) t.set(id, e, n, y, h ? { h } : {});
 for (const [e, n, y] of [[-72, 10, 0], [-110, 52, 0], [-134, 30, 90], [-26, -20, 90], [36, -36, 0], [70, -34, 0], [82, -10, 0], [80, 40, 0], [-80, -20, 90], [-104, 88, 0]]) t.set("floodlight", e, n, y);
 for (const l of t.lines) if (l.width > 5.5) for (const [i, [e, n, h, yaw]] of along(l.points, 23).entries()) if (Math.hypot(e, n) < 132 && !(e > -46 && e < -27)) { const s = i % 2 ? 1 : -1, [x, z] = turn(yaw, s * (l.width / 2 + 1), 0); t.set("lamp", e + x, n + z, yaw - s * 90, { road: 0.3, must: false }); }

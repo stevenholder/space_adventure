@@ -287,6 +287,17 @@ namespace SpaceAdventure.Game.UI
 
         protected abstract void Fill(VBoxContainer body);
 
+        /// <summary>After a rebuild: no taller than what is in it now, once its lines have been laid out.</summary>
+        protected async void Shrink()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                await Box.ToSignal(Box.GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (!GodotObject.IsInstanceValid(Box) || !Box.IsInsideTree()) return;
+            }
+            Box.Size = new Vector2(Box.Size.X, 0);
+        }
+
         protected Label Line(VBoxContainer body, string text, Color color, int size = 13)
         {
             var l = this is ShopView or JournalView or BenchView

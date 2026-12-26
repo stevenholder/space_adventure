@@ -47,6 +47,8 @@ The whole surface protects players from PvP and contested drops. Wildlife encoun
 
 Open the map (M by default) and use the tabs or mouse wheel to switch between the region and the port. Select a label or destination row to pin it. The cyan arrow shows the player. The lines indicate roads, with exits branching beyond the walls. Select the same activity or the pinned destination card to clear the pin. Pinning never accepts a job. Press F at Vex for starter missions or at Oru for the full list. J opens your personal journal anywhere. Return to either contact with F to deliver scrap.
 
+The [three base studies](visual/haven/bases/README.md) link the existing shuttle landings and building positions to proposed room layouts and first visits.
+
 ### Port layout
 
 [Haven Port city study](visual/haven/port/README.md) pairs the field and square plans with ten district views. The outer neighborhoods are design proposals.

@@ -3071,7 +3071,7 @@ everything but the capitals can be lost). Rules in `docs/GDD.md` "The supply war
 | Somebody in the way | a truck goes round people and vehicles; who keeps jumping in front holds it up for 20 s; vehicles across both lanes stop it | anybody stops any convoy by standing there |
 | Vehicles take no damage yet | a truck is lost when its crew is dead | destroying it (waits for vehicle damage) |
 | Garrison after a capture | comes over 60 s, and not while an enemy is within 60 m | at once |
-| Coming back | a member may choose for 10 s more; without a choice, the nearest safe place | always the nearest place of the faction |
+| Coming back | a member may choose for 10 s more; without a choice, the capital of their faction, and so when they join again | always the nearest place of the faction |
 | A loan | gone 10 minutes after it was left empty and out of sight, an hour with cases in it | one's own for good |
 | Ammunition in the store | 2 CR a cell, though it has no value to sell for | free |
 

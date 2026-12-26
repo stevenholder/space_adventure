@@ -47,6 +47,7 @@ cool = fk.paint('Grow light', 'dccbff', .4, light=1.8)
 screen = fk.paint('Status light', '7fe8d2', .3, light=1.5)
 glass = fk.paint('Clear glazing', 'a6d6cb', .08, alpha=.2)
 water = fk.paint('Channel water', '2d6a68', .06, alpha=.86)
+stream = fk.paint('Running water', '2d6a68', .06, alpha=.86)   # along a piece's front: it moves (KitMoves.cs)
 glow = fk.paint('Lit rooms', 'b98f5e', .2, light=.75)
 fk.FRAME.update(color=frame, glow=warm)
 
@@ -341,6 +342,11 @@ def dish(x, y, z, r, turn=0., up=40):
     """A survey dish on a mast."""
     d = Vector((*way(turn), math.tan(math.radians(up)))).normalized()
     bar((x, y, z), (x, y, z+r*1.1), .12*r, metal, 6)
+    with fk.moving('turn', 'z', x, y, 0, 5):
+        _bowl(x, y, z, r, d)
+
+
+def _bowl(x, y, z, r, d):
     o = Vector((x, y, z+r*1.1))
     a = d.orthogonal().normalized()
     b = d.cross(a)

@@ -265,6 +265,11 @@ func (s *Server) warRespawn(c *client) (sim.State, bool) {
 	if !s.war.Take(p, 1) {
 		return sim.State{}, false
 	}
+	return s.warSpawn(p), true
+}
+
+// warSpawn is where people come back at place p.
+func (s *Server) warSpawn(p int) sim.State {
 	m, ok := s.war.mark(p, "spawn")
 	if !ok {
 		m.Pos = [3]float64(s.war.middle(p))
@@ -273,7 +278,7 @@ func (s *Server) warRespawn(c *client) (sim.State, bool) {
 	if s.deckAt(sim.Vec(m.Pos)) > 0 {
 		st.Pos = sim.Vec(m.Pos)
 	}
-	return st, true
+	return st
 }
 
 const (

@@ -76,9 +76,14 @@ func (s *Solids) Len() int { return len(s.list) }
 
 // Near appends what is within reach of a mover at pos.
 func (s *Solids) Near(out []protocol.Collider, pos Vec) []protocol.Collider {
+	return s.Within(out, pos, SolidReach)
+}
+
+// Within is Near with another reach, SolidReach at most.
+func (s *Solids) Within(out []protocol.Collider, pos Vec, reach float64) []protocol.Collider {
 	for _, i := range s.cells[solidKey(pos)] {
 		b := &s.balls[i]
-		x, y, z, r := b.at[0]-pos[0], b.at[1]-pos[1], b.at[2]-pos[2], b.r+SolidReach
+		x, y, z, r := b.at[0]-pos[0], b.at[1]-pos[1], b.at[2]-pos[2], b.r+reach
 		if x*x+y*y+z*z < r*r {
 			out = append(out, s.list[i])
 		}

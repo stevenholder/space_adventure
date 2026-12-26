@@ -1,6 +1,22 @@
 # Sunward Divide / Contested Frontier
 ## World design • 5 km radius
 
+Use the [Stillwater corridor implementation and playtest plan](STILLWATER-CORRIDOR-OPUS.md) to follow supplies from Moraine through Sailbank, Beacon and Buoy to the bridge.
+
+Follow each camp load through the [twelve town processing facilities](processing/README.md). The [town works gallery](processing/index.html) shows the buildings, conversion and onward depot routes.
+
+Start the raw freight loop at the [six gathering camps](camps/README.md). The [offline gallery](camps/index.html) pairs the camps with all twelve town destinations.
+
+At the six frontline outposts, use the [last delivery handoff](outposts/README.md) and [supply preview](outposts/index.html) for receiving, troop issue and vehicle service.
+
+Follow trucks from the capitals through the [six depot operations plans](depots/README.md). The [interactive depot gallery](depots/index.html) pairs each loading yard with its frontline outpost and previews stock thresholds.
+
+Continue surface deliveries with the [capital freight yards](aprons/README.md) and [five-stage unloading gallery](aprons/index.html). These proposals connect heavy shuttles to depot roads.
+
+For home-world shipments, see the [freighters and heavy shuttles](fleet/README.md) and [step-through cargo transfer](fleet/index.html). Build and test the Compact route first.
+
+For orbital hubs, open the [station interiors handoff](interiors/README.md) and [shift gallery](interiors/index.html). Three existing hangars lead to proposed shops, exchanges, canteens and crew quarters. Keep the rear wall closed until the annex has collision and walk support.
+
 [Orbital passenger maps and timetable](stations/index.html) · [Station operations handoff](stations/README.md)
 
 [Faction clothing, armor and equipment](kits/index.html) · [Field kit handoff](kits/README.md)

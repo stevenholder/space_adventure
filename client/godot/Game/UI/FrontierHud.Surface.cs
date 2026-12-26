@@ -61,12 +61,16 @@ public partial class FrontierHud
         Text(start+15, 99, text, 16, Cyan, w-30);
     }
 
+    /// <summary>From the bottom of the screen to the top of the health plate, and of the one on it when the load is too heavy.</summary>
+    internal const float VitalsTop = 38 + 108, LoadTop = VitalsTop + 54;
+
     private void DrawSurface()
     {
         font=GetThemeDefaultFont();
         var center=Size/2;
         DrawServices();
         SurfaceCompass(center.X);
+        DrawWar(center.X);
         if (!Instruments) Reticle(center);
         float bottom=Size.Y-38;
         float y=bottom-108;

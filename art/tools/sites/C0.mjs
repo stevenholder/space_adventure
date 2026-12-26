@@ -39,7 +39,7 @@ const shore = (pts) => pts.flatMap((a, i) => { const b = pts[i + 1]; if (!b) ret
 // (The generator raises a lip round each cut in turn: the basin, lower, comes last. A bank rises 2.5 to 1 from the line.)
 t.cut.push({ polygon: [[231.6, -27.6], [232, -16], ...shore([[236, -4], [262, 34], [298, 60], [350, 72], [392, 60], [398, 34], [362, 8], [322, -8], [315, -20]]), [314.4, -27.6]], depth: -12, water: -5.5 });
 t.cut.push({ polygon: [...shore([[-330, -330], [-292, -262], [-250, -240]]), [-226, -238], [-150, -235.3], [72, -235.3], [132, -238], ...shore([[191, -222], [252, -164], [250, -96], [233, -66]]), [231.6, -48.3], [314.4, -48.3], ...shore([[314.4, -66], [320, -104], [352, -146], [342, -206], [296, -270], [226, -326], [140, -374], [40, -404], [-70, -432], [-170, -470], [-260, -490]]), [-360, -440]], depth: -13, water: -9 });
-t.cut.push({ points: [[212, -39], [334, -39]], width: 15, depth: -1.1 });
+t.cut.push({ points: [[225, -39], [322, -39]], width: 15, depth: -1.1 });   // its round ends stay under the deck of the lock (214 to 332)
 
 // Homes along the lanes, each on a pad of its own: found once by --grow, kept beside this file.
 const grown = new URL("./C0.homes.json", import.meta.url), more = !arg("grow") && fs.existsSync(grown) ? JSON.parse(fs.readFileSync(grown)) : [];
@@ -224,7 +224,7 @@ const ringed = [];
 for (const r of [151, 152]) for (let a = 0; a < 360; a += 2.5) {
   const id = ["home", "villa", "row", "home", "villa"][ringed.length % 5], [e, n] = at(a, r);
   if (!t.onPad(...at(a, r + 6), 1) && r + 6 > 156) continue;
-  if (t.tryAdd(id, e, n, a + 180, 0, 2.2, 1.2)) ringed.push(a);
+  if (t.tryAdd(id, e, n, a + 180, 0.1, 2.2, 1.2)) ringed.push(a);
 }
 t.keepDoors();
 if (arg("grow")) {
@@ -258,6 +258,7 @@ for (let i = 0; i < 48; i++) {
 }
 
 // ---- streets dressed: lamps, trees, benches, signs, heather --------------------------------------------------------------------------
+for (const p of t.put.filter((p) => /terrace_steps/.test(p.id))) t.keep.push({ r: 7.4, e: p.east, n: p.north });   // no lamp in a stair
 for (const s of [-1, 1]) for (let e = -90; e <= 88; e += 16) t.tryAdd((e + 90) % 32 ? "lamp" : "lantern", e + 4, s * 8.6, s > 0 ? 180 : 0, 0, 0.2, 0.5);
 for (const l of t.lines.slice(3)) {
   if (l.width === 13 && l.points.length === 2) continue;
@@ -303,7 +304,7 @@ for (const [e, n, , yaw] of along([[-226, -236], [-164, -234]], 9).concat(along(
 }
 
 // ---- people -----------------------------------------------------------------------------------------------------------------------------
-for (const [def, e, yaw] of [["npc.quartermaster", -13], ["npc.bank", -6.5], ["npc.workbench", 0], ["npc.forge", 6.5], ["npc.dispatcher", 13]].map((q) => [...q, 0])) t.person(def, [[e, -12.5, 0]], null, yaw);
+for (const [def, e, yaw] of [["npc.quartermaster", -13], ["npc.bank", -6.5], ["npc.workbench", 0], ["npc.forge", 6.5], ["npc.dispatcher", 13]].map((q) => [...q, 0])) t.person(def, [[e, -12.5, 0.08]], null, yaw);
 const H = "npc.haven.";
 t.person(H + "courier", [[-20, 6, 0], [-20, -20, 0], [20, -20, 0], [20, 6, 0]], [{ stop: 0, action: "deliver", face: [-20, -21.5, 0] }, { stop: 2, action: "load", face: [20, 8, 0] }]);
 t.person(H + "breaker", [[29.4, -20, 0], [29.4, -56, 0], [18, -58, 0]], [{ stop: 1, action: "service", face: [18, -60, 0] }]);
@@ -349,13 +350,14 @@ for (const [who, way] of walks) {
   t.person(H + who, ok.map(top), [...(act === "deliver" && last ? [{ stop: 0, action: "load", face: top(ok[0]) }] : []), { stop: last, action: act, face: top([ok.at(-1)[0] + 0.7, ok.at(-1)[1] + 1.2]) }]);
 }
 if (lost) console.log(`${lost} walks have no room`);
-// The garrison: two at each gate of the ring, one of them on it; the storm gate, the garage, the harbour, the Citadel.
+// The garrison: two at each gate of the ring, one of them on it; the storm gate, the garage, the harbour, the Citadel, the landing.
 t.garrison([
   ["gunner", -98, 0, 270, 11], ["guard", -101.4, -8.2, 270, 0], ["gunner", 98, 0, 90, 11], ["guard", 101.4, 8.2, 90, 0], ["gunner", 0, -98, 180, 11], ["guard", 8.2, -101.4, 180, 0],
   ["guard", 142.4, 201.8, 180, 8], ["gunner", 146, 210.4, 180, 17.3], ["guard", 160, 214, 270, 8.08],
   ["gunner", 212, -41, 270, 11], ["guard", 208.6, -49.2, 270, 0], ["guard", 313, -33, 0, 0.14],
   ["guard", -244.6, 64.6, 0, 3], ["gunner", -248, 106.8, 180, 7.2],
   ["gunner", -84.8, -227.8, 180, 5], ["guard", 8.6, -203.6, 180, 0],
+  ["guard", -30, -10.4, 0, 0], ["guard", 27.6, -10.4, 0, 0],      // on the landing, within sight of all the services
 ]);
 t.join.push(["arc", "arc"], ["arc", "arc_steps"], ["lock", "portal"]);
 t.mark("capture", t.the("citadel", "capture"));

@@ -13,6 +13,8 @@ namespace SpaceAdventure.Game;
 internal partial class HavenAtlas : Control
 {
     internal Action Exit;
+    /// <summary>Back to the planet's own map, where it has one instead of our two sheets.</summary>
+    internal Action Planet;
     /// <summary>Our vehicles and where each is, in words (Boot.Vehicles.cs).</summary>
     internal List<(string name, string where)> Garage = new();
     internal HavenStop? Pin { get; private set; }
@@ -95,7 +97,10 @@ internal partial class HavenAtlas : Control
     {
         if (e is not InputEventMouseButton { Pressed:true } mouse || scale<=0) return;
         if (mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+        {
+            if (Planet!=null) { if (mouse.ButtonIndex==MouseButton.WheelUp) Planet(); AcceptEvent(); return; }
             level = Mathf.Clamp(level + (mouse.ButtonIndex == MouseButton.WheelDown ? 1 : -1), 0, HasSystem ? 2 : 1);
+        }
         else if (mouse.ButtonIndex == MouseButton.Left)
         {
             Vector2 point = (mouse.Position-origin)/scale;
@@ -169,14 +174,14 @@ internal partial class HavenAtlas : Control
         DrawRect(new Rect2(38,29,5,58),Gold);
         Type(59,44,$"S U N W A R D    /    {(level==2?"S Y S T E M   C H A R T":"S U R F A C E   A T L A S")}",14,Gold);
         Type(57,87,level==2?"SUNWARD    /    THE SYSTEM":!home?worldName.ToUpperInvariant()+(region?"    /    REGION":"    /    THE CITY"):region?"HAVEN    /    SETTLEMENT REGION":"HAVEN PORT    /    LOCAL SERVICES",40,Paper,true);
-        string[] sheet=HasSystem?["SYSTEM","REGION","PORT"]:["REGION","PORT"];
+        string[] sheet=Planet!=null?["SYSTEM","PLANET"]:HasSystem?["SYSTEM","REGION","PORT"]:["REGION","PORT"];
         for(int i=0;i<sheet.Length;i++)
         {
-            int to=sheet.Length-1-i;
+            int to=Planet!=null?2-i:sheet.Length-1-i;
             var box=new Rect2(904-sheet.Length*110+i*110,43,104,42);
             DrawRect(box,level==to ? Gold : box.HasPoint(cursor)?Rule:new Color("172d3a"));
             Type(box.Position.X+16,71,sheet[i],21,level==to?Ink:Paper,true);
-            hits.Add((box,()=>level=to));
+            hits.Add((box,Planet!=null&&to!=2?Planet:()=>level=to));
         }
         Type(934,44,"NAVIGATION",16,Cyan,true);
         Type(932,84,"DESTINATIONS",36,Paper,true);

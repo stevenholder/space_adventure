@@ -1,0 +1,161 @@
+[
+  {
+    "id": "C9",
+    "name": "Breakers",
+    "from": "C5",
+    "front": "Z1",
+    "stops": [
+      [
+        "truck",
+        "East truck stand",
+        2
+      ],
+      [
+        "bunker",
+        "Dry lockers"
+      ],
+      [
+        "boatshed",
+        "Rescue service"
+      ]
+    ],
+    "actions": [
+      "Check the Davit load off the east approach.",
+      "Pass dry kits through the bunker counter.",
+      "Keep the sea wall steps clear for foot traffic."
+    ],
+    "kit": "Rescue pack"
+  },
+  {
+    "id": "C10",
+    "name": "Buoy",
+    "from": "C6",
+    "front": "X1",
+    "stops": [
+      [
+        "truck",
+        "Covered dismount"
+      ],
+      [
+        "bunker",
+        "Insulated store"
+      ],
+      [
+        "shelter",
+        "Service shelter",
+        2
+      ]
+    ],
+    "actions": [
+      "Unload under cover off the offset highway.",
+      "Take cold cases to the southeast bunker.",
+      "Keep carts clear of the single draw bay."
+    ],
+    "kit": "Cold case"
+  },
+  {
+    "id": "L9",
+    "name": "Hearth",
+    "from": "L5",
+    "front": "X1",
+    "stops": [
+      [
+        "crates",
+        "East receiving",
+        2
+      ],
+      [
+        "store",
+        "Parts store"
+      ],
+      [
+        "loft",
+        "Crawler service"
+      ]
+    ],
+    "actions": [
+      "Take receipt east of the keep.",
+      "Pass packs from the west store.",
+      "Stage parts by the loft. Preserve the high walk."
+    ],
+    "kit": "Service kit"
+  },
+  {
+    "id": "L10",
+    "name": "Sinter",
+    "from": "L6",
+    "front": "Y1",
+    "stops": [
+      [
+        "cabin",
+        "West check-in"
+      ],
+      [
+        "store",
+        "Filter store"
+      ],
+      [
+        "sinterhall",
+        "Service hall"
+      ]
+    ],
+    "actions": [
+      "Keep the truck outside the west truss gate.",
+      "Issue sealed filters at the outer store.",
+      "Keep both trench exits open during service."
+    ],
+    "kit": "Filter pack"
+  },
+  {
+    "id": "A9",
+    "name": "Pollen",
+    "from": "A5",
+    "front": "Y1",
+    "stops": [
+      [
+        "crates",
+        "South transfer"
+      ],
+      [
+        "store",
+        "Field store"
+      ],
+      [
+        "fuelstand",
+        "Rover service"
+      ]
+    ],
+    "actions": [
+      "Use the south lane below the arch.",
+      "Pass kits across the desk under the petals.",
+      "Return carts south of the infantry walk."
+    ],
+    "kit": "Field kit"
+  },
+  {
+    "id": "A10",
+    "name": "Seed",
+    "from": "A6",
+    "front": "Z1",
+    "stops": [
+      [
+        "petals",
+        "West canopy"
+      ],
+      [
+        "store",
+        "Dry store"
+      ],
+      [
+        "cart",
+        "Service cart"
+      ]
+    ],
+    "actions": [
+      "Receive under the petals before the gate.",
+      "Take dry cases to the store beside the vault.",
+      "Keep heavy traffic off the reed walk."
+    ],
+    "kit": "Dry pack"
+  }
+]

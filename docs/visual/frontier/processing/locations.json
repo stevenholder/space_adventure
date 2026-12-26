@@ -1,0 +1,2106 @@
+[
+  {
+    "id": "C1",
+    "name": "Rime Bay",
+    "product": "sealed water and coolant packs",
+    "stops": [
+      [
+        "icevault",
+        "Ice vault"
+      ],
+      [
+        "coldhall",
+        "Cold hall"
+      ],
+      [
+        "truckshed",
+        "Truck shed"
+      ]
+    ],
+    "stations": [
+      "Glacial ice",
+      "Condenser",
+      "Fill line",
+      "Seal test",
+      "Cold packs"
+    ],
+    "notes": [
+      "Check the sled seals at the upper vault.",
+      "Fill and inspect water and coolant packs.",
+      "Stage at the truck shed. Keep the stair open."
+    ],
+    "hall": {
+      "asset": "struct.compact.coldhall",
+      "east": -51,
+      "north": 32,
+      "yaw": 180,
+      "markers": [
+        {
+          "key": "stock.1",
+          "x": -9.6,
+          "z": -8.2,
+          "east": -60.6,
+          "north": 23.8,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.2",
+          "x": -7.8,
+          "z": -8.2,
+          "east": -58.8,
+          "north": 23.8,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.3",
+          "x": 7.8,
+          "z": -8.2,
+          "east": -43.2,
+          "north": 23.8,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.4",
+          "x": 9.6,
+          "z": -8.2,
+          "east": -41.4,
+          "north": 23.8,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.5",
+          "x": 22,
+          "z": -9,
+          "east": -29,
+          "north": 23,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.6",
+          "x": -22,
+          "z": -9,
+          "east": -73,
+          "north": 23,
+          "localHeight": 0.08
+        },
+        {
+          "key": "bay",
+          "x": 0,
+          "z": -12,
+          "east": -51,
+          "north": 20,
+          "localHeight": 0.08
+        },
+        {
+          "key": "bay.2",
+          "x": -15,
+          "z": -12,
+          "east": -66,
+          "north": 20,
+          "localHeight": 0.08
+        },
+        {
+          "key": "bay.3",
+          "x": 15,
+          "z": -12,
+          "east": -36,
+          "north": 20,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door",
+          "x": -23.6,
+          "z": -18.4,
+          "east": -74.6,
+          "north": 13.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.2",
+          "x": 23.6,
+          "z": -18.4,
+          "east": -27.4,
+          "north": 13.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.3",
+          "x": -17,
+          "z": 18.4,
+          "east": -68,
+          "north": 50.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.4",
+          "x": 17,
+          "z": 18.4,
+          "east": -34,
+          "north": 50.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.5",
+          "x": 28.4,
+          "z": -15.4,
+          "east": -22.6,
+          "north": 16.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.6",
+          "x": -28.4,
+          "z": -15.4,
+          "east": -79.4,
+          "north": 16.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.1",
+          "x": -25.6,
+          "z": -7.6,
+          "east": -76.6,
+          "north": 24.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.2",
+          "x": 25.6,
+          "z": -7.6,
+          "east": -25.4,
+          "north": 24.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.3",
+          "x": -8.7,
+          "z": -9.6,
+          "east": -59.7,
+          "north": 22.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.4",
+          "x": 8.7,
+          "z": -9.6,
+          "east": -42.3,
+          "north": 22.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.5",
+          "x": -14.8,
+          "z": 4.6,
+          "east": -65.8,
+          "north": 36.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.6",
+          "x": 14.8,
+          "z": 4.6,
+          "east": -36.2,
+          "north": 36.6,
+          "localHeight": 0.08
+        }
+      ]
+    },
+    "points": [
+      [
+        "Ice vault",
+        -54,
+        88
+      ],
+      [
+        "Cold hall",
+        -51,
+        32
+      ],
+      [
+        "Truck shed",
+        62,
+        -38
+      ]
+    ],
+    "marks": [
+      {
+        "id": "capture",
+        "east": -51,
+        "north": 39.6,
+        "height": 0.08
+      },
+      {
+        "id": "counter",
+        "east": -76.6,
+        "north": 24.4,
+        "height": 0.08
+      }
+    ],
+    "camp": "Moraine",
+    "depot": "Davit",
+    "campId": "C8",
+    "depotId": "C5"
+  },
+  {
+    "id": "C2",
+    "name": "Sailbank",
+    "product": "folded field tarps and shelter bags",
+    "stops": [
+      [
+        "dryer",
+        "Drying loft"
+      ],
+      [
+        "loom",
+        "Loom hall"
+      ],
+      [
+        "dispatch",
+        "Dispatch"
+      ]
+    ],
+    "stations": [
+      "Fibre bales",
+      "Rinse vats",
+      "Loom",
+      "Seam test",
+      "Tarps"
+    ],
+    "notes": [
+      "Pair rinse water with locally grown fibre.",
+      "Weave the cloth and inspect stitched edges.",
+      "Bind rolls clear of the Stillwater approach."
+    ],
+    "hall": {
+      "asset": "struct.compact.loom",
+      "east": -62,
+      "north": 22,
+      "yaw": 180,
+      "markers": [
+        {
+          "key": "stock.1",
+          "x": -9.6,
+          "z": -1.4,
+          "east": -71.6,
+          "north": 20.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.2",
+          "x": -9.6,
+          "z": -3.5,
+          "east": -71.6,
+          "north": 18.5,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.3",
+          "x": -9.6,
+          "z": -5.6,
+          "east": -71.6,
+          "north": 16.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.4",
+          "x": -9.6,
+          "z": -7.7,
+          "east": -71.6,
+          "north": 14.3,
+          "localHeight": 0.08
+        },
+        {
+          "key": "bay",
+          "x": -16.6,
+          "z": -14.4,
+          "east": -78.6,
+          "north": 7.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door",
+          "x": -3.15,
+          "z": -19.8,
+          "east": -65.15,
+          "north": 2.2,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.2",
+          "x": 14,
+          "z": 19.8,
+          "east": -48,
+          "north": 41.8,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.3",
+          "x": 24.8,
+          "z": 9,
+          "east": -37.2,
+          "north": 31,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.4",
+          "x": -21,
+          "z": 19.8,
+          "east": -83,
+          "north": 41.8,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.5",
+          "x": -24.8,
+          "z": 14,
+          "east": -86.8,
+          "north": 36,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.1",
+          "x": 4.6,
+          "z": -13,
+          "east": -57.4,
+          "north": 9,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.2",
+          "x": 18.6,
+          "z": -13,
+          "east": -43.4,
+          "north": 9,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.3",
+          "x": 11.5,
+          "z": -19.6,
+          "east": -50.5,
+          "north": 2.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.4",
+          "x": -18.4,
+          "z": -2.2,
+          "east": -80.4,
+          "north": 19.8,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.5",
+          "x": -18.4,
+          "z": -7.8,
+          "east": -80.4,
+          "north": 14.2,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.6",
+          "x": 1.4,
+          "z": 6.6,
+          "east": -60.6,
+          "north": 28.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.7",
+          "x": 6.8,
+          "z": 6.6,
+          "east": -55.2,
+          "north": 28.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.9",
+          "x": -16,
+          "z": 11.9,
+          "east": -78,
+          "north": 33.9,
+          "localHeight": 0.08
+        }
+      ]
+    },
+    "points": [
+      [
+        "Drying loft",
+        -21.5,
+        31
+      ],
+      [
+        "Loom hall",
+        -62,
+        22
+      ],
+      [
+        "Dispatch",
+        48,
+        -41
+      ]
+    ],
+    "marks": [
+      {
+        "id": "capture",
+        "east": -54.4,
+        "north": 27.4,
+        "height": 0.08
+      },
+      {
+        "id": "counter",
+        "east": 36,
+        "north": -37.6,
+        "height": 0.08
+      }
+    ],
+    "camp": "Moraine",
+    "depot": "Beacon",
+    "campId": "C8",
+    "depotId": "C6"
+  },
+  {
+    "id": "C3",
+    "name": "Low Wharf",
+    "product": "boxed field water filters",
+    "stops": [
+      [
+        "freightyard",
+        "Freight yard"
+      ],
+      [
+        "bargeshed",
+        "Barge shed"
+      ],
+      [
+        "dispatch",
+        "Dispatch"
+      ]
+    ],
+    "stations": [
+      "Silica bins",
+      "Sieve",
+      "Fill bench",
+      "Flow test",
+      "Filters"
+    ],
+    "notes": [
+      "Move sealed grit bins off the west apron.",
+      "Fill filter sleeves and check water flow.",
+      "Keep the lower quay open under the ramp."
+    ],
+    "hall": {
+      "asset": "struct.compact.bargeshed",
+      "east": -54,
+      "north": -30,
+      "yaw": 0,
+      "markers": [
+        {
+          "key": "stock.1",
+          "x": 14.2,
+          "z": -2.4,
+          "east": -39.8,
+          "north": -32.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.2",
+          "x": 16.4,
+          "z": -2.4,
+          "east": -37.6,
+          "north": -32.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.3",
+          "x": 14.2,
+          "z": 2,
+          "east": -39.8,
+          "north": -28,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.4",
+          "x": -4,
+          "z": 4.6,
+          "east": -58,
+          "north": -25.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "bay",
+          "x": 18,
+          "z": 9.2,
+          "east": -36,
+          "north": -20.8,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door",
+          "x": 0,
+          "z": 14,
+          "east": -54,
+          "north": -16,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.2",
+          "x": 6.6,
+          "z": 14.4,
+          "east": -47.4,
+          "north": -15.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.3",
+          "x": -21,
+          "z": 14.4,
+          "east": -75,
+          "north": -15.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.4",
+          "x": 23.4,
+          "z": 8,
+          "east": -30.6,
+          "north": -22,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.5",
+          "x": -23.4,
+          "z": -5,
+          "east": -77.4,
+          "north": -35,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.6",
+          "x": -4,
+          "z": -14.4,
+          "east": -58,
+          "north": -44.4,
+          "localHeight": -3.92
+        },
+        {
+          "key": "door.7",
+          "x": 20.5,
+          "z": -14.4,
+          "east": -33.5,
+          "north": -44.4,
+          "localHeight": -3.92
+        },
+        {
+          "key": "work.1",
+          "x": -9.8,
+          "z": -12.6,
+          "east": -63.8,
+          "north": -42.6,
+          "localHeight": -3.92
+        },
+        {
+          "key": "work.2",
+          "x": -21.8,
+          "z": 6.4,
+          "east": -75.8,
+          "north": -23.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.3",
+          "x": -6,
+          "z": 9.4,
+          "east": -60,
+          "north": -20.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.4",
+          "x": 14.4,
+          "z": 5.6,
+          "east": -39.6,
+          "north": -24.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.5",
+          "x": -2.8,
+          "z": -6.3,
+          "east": -56.8,
+          "north": -36.3,
+          "localHeight": -3.92
+        }
+      ]
+    },
+    "points": [
+      [
+        "Freight yard",
+        -96,
+        32
+      ],
+      [
+        "Barge shed",
+        -54,
+        -30
+      ],
+      [
+        "Dispatch",
+        47,
+        23
+      ]
+    ],
+    "marks": [
+      {
+        "id": "capture",
+        "east": -60.6,
+        "north": -37.9,
+        "height": -3.92
+      },
+      {
+        "id": "counter",
+        "east": -60,
+        "north": -20.6,
+        "height": 0.08
+      }
+    ],
+    "camp": "Kelp",
+    "depot": "Beacon",
+    "campId": "C7",
+    "depotId": "C6"
+  },
+  {
+    "id": "C4",
+    "name": "Bell Sound",
+    "product": "coiled emergency power cable kits",
+    "stops": [
+      [
+        "garage",
+        "Garage"
+      ],
+      [
+        "boathouse",
+        "Boathouse"
+      ],
+      [
+        "truck",
+        "Truck stand"
+      ]
+    ],
+    "stations": [
+      "Copper stock",
+      "Reel feed",
+      "Winder",
+      "Seal test",
+      "Cable kits"
+    ],
+    "notes": [
+      "Receive prepared stock at the upper garage.",
+      "Wind rescue leads and inspect end seals.",
+      "Protect both exits from the cable trench."
+    ],
+    "hall": {
+      "asset": "struct.compact.boathouse",
+      "east": 59,
+      "north": -43,
+      "yaw": 0,
+      "markers": [
+        {
+          "key": "stock.1",
+          "x": -2.4,
+          "z": 6.6,
+          "east": 56.6,
+          "north": -36.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.2",
+          "x": -9.4,
+          "z": 8,
+          "east": 49.6,
+          "north": -35,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.3",
+          "x": 2,
+          "z": 14.4,
+          "east": 61,
+          "north": -28.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "bay",
+          "x": -6,
+          "z": 14.4,
+          "east": 53,
+          "north": -28.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door",
+          "x": 0.6,
+          "z": 19.4,
+          "east": 59.6,
+          "north": -23.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.2",
+          "x": -18.6,
+          "z": 19.6,
+          "east": 40.4,
+          "north": -23.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.3",
+          "x": 18.6,
+          "z": 19.6,
+          "east": 77.6,
+          "north": -23.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.4",
+          "x": -22.6,
+          "z": 8,
+          "east": 36.4,
+          "north": -35,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.5",
+          "x": 22.6,
+          "z": 8,
+          "east": 81.6,
+          "north": -35,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.6",
+          "x": -22.4,
+          "z": -8,
+          "east": 36.6,
+          "north": -51,
+          "localHeight": -3.4
+        },
+        {
+          "key": "door.7",
+          "x": -5.6,
+          "z": -19.6,
+          "east": 53.4,
+          "north": -62.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door.8",
+          "x": 5.6,
+          "z": -19.6,
+          "east": 64.6,
+          "north": -62.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.1",
+          "x": 5,
+          "z": 6.4,
+          "east": 64,
+          "north": -36.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.2",
+          "x": 13.4,
+          "z": 6.4,
+          "east": 72.4,
+          "north": -36.6,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.3",
+          "x": -18.4,
+          "z": -4.2,
+          "east": 40.6,
+          "north": -47.2,
+          "localHeight": -3.4
+        },
+        {
+          "key": "work.4",
+          "x": -1.4,
+          "z": 2.9,
+          "east": 57.6,
+          "north": -40.1,
+          "localHeight": 0.08
+        }
+      ]
+    },
+    "points": [
+      [
+        "Garage",
+        97,
+        31
+      ],
+      [
+        "Boathouse",
+        59,
+        -43
+      ],
+      [
+        "Truck stand",
+        38,
+        13
+      ]
+    ],
+    "marks": [
+      {
+        "id": "capture",
+        "east": 51.2,
+        "north": -52.4,
+        "height": 0.08
+      },
+      {
+        "id": "counter",
+        "east": 64,
+        "north": -36.6,
+        "height": 0.08
+      }
+    ],
+    "camp": "Kelp",
+    "depot": "Davit",
+    "campId": "C7",
+    "depotId": "C5"
+  },
+  {
+    "id": "L1",
+    "name": "Flint Row",
+    "product": "strapped repair tile bundles",
+    "stops": [
+      [
+        "slabstack",
+        "Stone stacks"
+      ],
+      [
+        "sawshed",
+        "Saw shed"
+      ],
+      [
+        "store",
+        "Store"
+      ]
+    ],
+    "stations": [
+      "Slab blanks",
+      "Feed bed",
+      "Wet saw",
+      "Gauge",
+      "Tile packs"
+    ],
+    "notes": [
+      "Check the skids beside the crane.",
+      "Size the slabs and gauge each repair tile.",
+      "Keep the Stillwater road visible below the crane."
+    ],
+    "hall": {
+      "asset": "struct.league.sawshed",
+      "east": -64,
+      "north": 48,
+      "yaw": 180,
+      "markers": [
+        {
+          "key": "bay",
+          "x": 0,
+          "z": -4,
+          "east": -64,
+          "north": 44,
+          "localHeight": 0
+        },
+        {
+          "key": "door",
+          "x": -15.6,
+          "z": 9.8,
+          "east": -79.6,
+          "north": 57.8,
+          "localHeight": 0
+        },
+        {
+          "key": "door.2",
+          "x": -2.6,
+          "z": 9.8,
+          "east": -66.6,
+          "north": 57.8,
+          "localHeight": 0
+        },
+        {
+          "key": "door.3",
+          "x": 16,
+          "z": 9.8,
+          "east": -48,
+          "north": 57.8,
+          "localHeight": 0
+        },
+        {
+          "key": "door.4",
+          "x": 20,
+          "z": 4.6,
+          "east": -44,
+          "north": 52.6,
+          "localHeight": 0
+        },
+        {
+          "key": "door.5",
+          "x": -20,
+          "z": 4.6,
+          "east": -84,
+          "north": 52.6,
+          "localHeight": 0
+        },
+        {
+          "key": "stock.0",
+          "x": -3.6,
+          "z": 4.2,
+          "east": -67.6,
+          "north": 52.2,
+          "localHeight": 0
+        },
+        {
+          "key": "stock.1",
+          "x": 3.8,
+          "z": 4.2,
+          "east": -60.2,
+          "north": 52.2,
+          "localHeight": 0
+        },
+        {
+          "key": "stock.2",
+          "x": -8.4,
+          "z": -7.4,
+          "east": -72.4,
+          "north": 40.6,
+          "localHeight": 0
+        },
+        {
+          "key": "work.0",
+          "x": -10.2,
+          "z": -1.2,
+          "east": -74.2,
+          "north": 46.8,
+          "localHeight": 0
+        },
+        {
+          "key": "work.1",
+          "x": 10.2,
+          "z": -1.2,
+          "east": -53.8,
+          "north": 46.8,
+          "localHeight": 0
+        },
+        {
+          "key": "work.2",
+          "x": 10.6,
+          "z": 4.2,
+          "east": -53.4,
+          "north": 52.2,
+          "localHeight": 0
+        }
+      ]
+    },
+    "points": [
+      [
+        "Stone stacks",
+        27,
+        22
+      ],
+      [
+        "Saw shed",
+        -64,
+        48
+      ],
+      [
+        "Store",
+        28,
+        -3
+      ]
+    ],
+    "marks": [
+      {
+        "id": "capture",
+        "east": -24.6,
+        "north": 14.4,
+        "height": 0
+      },
+      {
+        "id": "counter",
+        "east": 28.8,
+        "north": -4,
+        "height": 0
+      }
+    ],
+    "camp": "Cuttings",
+    "depot": "Auger",
+    "campId": "L8",
+    "depotId": "L5"
+  },
+  {
+    "id": "L2",
+    "name": "Cinder Cut",
+    "product": "pallets of bagged road aggregate",
+    "stops": [
+      [
+        "crusher",
+        "Crusher"
+      ],
+      [
+        "sorthall",
+        "Sort hall"
+      ],
+      [
+        "freight",
+        "Freight stand"
+      ]
+    ],
+    "stations": [
+      "Stone bins",
+      "Hopper",
+      "Screens",
+      "Bag scale",
+      "Aggregate"
+    ],
+    "notes": [
+      "Tip rough stone at the crusher intake.",
+      "Screen aggregate and weigh closed bags.",
+      "Leave both paths under the belt clear."
+    ],
+    "hall": {
+      "asset": "struct.league.sorthall",
+      "east": 14,
+      "north": 84,
+      "yaw": 180,
+      "markers": [
+        {
+          "key": "bay",
+          "x": -16,
+          "z": -9,
+          "east": -2,
+          "north": 75,
+          "localHeight": 0
+        },
+        {
+          "key": "bay.2",
+          "x": 0,
+          "z": -9,
+          "east": 14,
+          "north": 75,
+          "localHeight": 0
+        },
+        {
+          "key": "bay.3",
+          "x": 16,
+          "z": -9,
+          "east": 30,
+          "north": 75,
+          "localHeight": 0
+        },
+        {
+          "key": "door",
+          "x": -23.6,
+          "z": -13.8,
+          "east": -9.6,
+          "north": 70.2,
+          "localHeight": 0
+        },
+        {
+          "key": "door.2",
+          "x": 23.6,
+          "z": -13.8,
+          "east": 37.6,
+          "north": 70.2,
+          "localHeight": 0
+        },
+        {
+          "key": "door.3",
+          "x": -20,
+          "z": 13.8,
+          "east": -6,
+          "north": 97.8,
+          "localHeight": 0
+        },
+        {
+          "key": "door.4",
+          "x": -2,
+          "z": 13.8,
+          "east": 12,
+          "north": 97.8,
+          "localHeight": 0
+        },
+        {
+          "key": "door.5",
+          "x": 26.8,
+          "z": 5,
+          "east": 40.8,
+          "north": 89,
+          "localHeight": 0
+        },
+        {
+          "key": "door.6",
+          "x": -26.8,
+          "z": 5,
+          "east": -12.8,
+          "north": 89,
+          "localHeight": 0
+        },
+        {
+          "key": "stock.0",
+          "x": -23,
+          "z": 10,
+          "east": -9,
+          "north": 94,
+          "localHeight": 0
+        },
+        {
+          "key": "stock.1",
+          "x": 18,
+          "z": 10,
+          "east": 32,
+          "north": 94,
+          "localHeight": 0
+        },
+        {
+          "key": "stock.2",
+          "x": 23,
+          "z": 10,
+          "east": 37,
+          "north": 94,
+          "localHeight": 0
+        },
+        {
+          "key": "work.0",
+          "x": -14,
+          "z": 4.3,
+          "east": 0,
+          "north": 88.3,
+          "localHeight": 0
+        },
+        {
+          "key": "work.1",
+          "x": -5,
+          "z": 4.3,
+          "east": 9,
+          "north": 88.3,
+          "localHeight": 0
+        },
+        {
+          "key": "work.2",
+          "x": 4,
+          "z": 4.3,
+          "east": 18,
+          "north": 88.3,
+          "localHeight": 0
+        },
+        {
+          "key": "work.3",
+          "x": -10,
+          "z": 2.7,
+          "east": 4,
+          "north": 86.7,
+          "localHeight": 0
+        },
+        {
+          "key": "work.4",
+          "x": 8,
+          "z": 2.7,
+          "east": 22,
+          "north": 86.7,
+          "localHeight": 0
+        }
+      ]
+    },
+    "points": [
+      [
+        "Crusher",
+        -71,
+        46
+      ],
+      [
+        "Sort hall",
+        14,
+        84
+      ],
+      [
+        "Freight stand",
+        -90,
+        -44
+      ]
+    ],
+    "marks": [
+      {
+        "id": "capture",
+        "east": 18,
+        "north": 30.6,
+        "height": 0
+      },
+      {
+        "id": "counter",
+        "east": 97.2,
+        "north": -61,
+        "height": 0
+      }
+    ],
+    "camp": "Cuttings",
+    "depot": "Anvil",
+    "campId": "L8",
+    "depotId": "L6"
+  },
+  {
+    "id": "L3",
+    "name": "Tongs",
+    "product": "cases of replacement bushings and fittings",
+    "stops": [
+      [
+        "freight",
+        "Freight stacks"
+      ],
+      [
+        "repairbay",
+        "West bay"
+      ],
+      [
+        "store",
+        "Parts store"
+      ]
+    ],
+    "stations": [
+      "Iron stock",
+      "Blank rack",
+      "Lathe",
+      "Fit gauge",
+      "Bushings"
+    ],
+    "notes": [
+      "Separate rough ore and prepared blanks.",
+      "Machine the blanks and check the fit.",
+      "Keep both bay ends and pit bridges open."
+    ],
+    "hall": {
+      "asset": "struct.league.repairbay",
+      "east": -31,
+      "north": 30,
+      "yaw": 0,
+      "markers": [
+        {
+          "key": "bay",
+          "x": 5.2,
+          "z": 8,
+          "east": -25.8,
+          "north": 38,
+          "localHeight": 0
+        },
+        {
+          "key": "bay.2",
+          "x": 5.2,
+          "z": -8,
+          "east": -25.8,
+          "north": 22,
+          "localHeight": 0
+        },
+        {
+          "key": "door",
+          "x": -11.8,
+          "z": -10,
+          "east": -42.8,
+          "north": 20,
+          "localHeight": 0
+        },
+        {
+          "key": "door.2",
+          "x": -11.8,
+          "z": 4,
+          "east": -42.8,
+          "north": 34,
+          "localHeight": 0
+        },
+        {
+          "key": "door.3",
+          "x": 11.8,
+          "z": 10,
+          "east": -19.2,
+          "north": 40,
+          "localHeight": 0
+        },
+        {
+          "key": "door.4",
+          "x": 11.8,
+          "z": -10,
+          "east": -19.2,
+          "north": 20,
+          "localHeight": 0
+        },
+        {
+          "key": "stock.0",
+          "x": 8.6,
+          "z": 9,
+          "east": -22.4,
+          "north": 39,
+          "localHeight": 0
+        },
+        {
+          "key": "stock.1",
+          "x": 8.6,
+          "z": -9,
+          "east": -22.4,
+          "north": 21,
+          "localHeight": 0
+        },
+        {
+          "key": "work.0",
+          "x": 7.8,
+          "z": 1,
+          "east": -23.2,
+          "north": 31,
+          "localHeight": 0
+        },
+        {
+          "key": "work.1",
+          "x": -7.8,
+          "z": 9.4,
+          "east": -38.8,
+          "north": 39.4,
+          "localHeight": 0
+        },
+        {
+          "key": "work.2",
+          "x": -5.2,
+          "z": 0,
+          "east": -36.2,
+          "north": 30,
+          "localHeight": 0
+        }
+      ]
+    },
+    "points": [
+      [
+        "Freight stacks",
+        -112,
+        34
+      ],
+      [
+        "West bay",
+        -31,
+        30
+      ],
+      [
+        "Parts store",
+        -93,
+        34
+      ]
+    ],
+    "marks": [
+      {
+        "id": "capture",
+        "east": -25.8,
+        "north": 30,
+        "height": 0
+      },
+      {
+        "id": "counter",
+        "east": -84.6,
+        "north": 32.4,
+        "height": 0
+      }
+    ],
+    "camp": "Scoria",
+    "depot": "Anvil",
+    "campId": "L7",
+    "depotId": "L6"
+  },
+  {
+    "id": "L4",
+    "name": "Rust Basin",
+    "product": "pump maintenance packs",
+    "stops": [
+      [
+        "store",
+        "East store"
+      ],
+      [
+        "saltshed",
+        "Salt shed"
+      ],
+      [
+        "freight",
+        "Freight stand"
+      ]
+    ],
+    "stations": [
+      "Mineral bins",
+      "Strainers",
+      "Fit bench",
+      "Leak test",
+      "Pump kits"
+    ],
+    "notes": [
+      "Receive sealed batches below the header tank.",
+      "Seat the filter media in service housings.",
+      "Leave the west berm gap open for walkers."
+    ],
+    "hall": {
+      "asset": "struct.league.saltshed",
+      "east": -80,
+      "north": 26,
+      "yaw": 180,
+      "markers": [
+        {
+          "key": "bay",
+          "x": 1,
+          "z": -2,
+          "east": -79,
+          "north": 24,
+          "localHeight": 0
+        },
+        {
+          "key": "door",
+          "x": -8,
+          "z": -10,
+          "east": -88,
+          "north": 16,
+          "localHeight": 0
+        },
+        {
+          "key": "door.2",
+          "x": 0,
+          "z": 10,
+          "east": -80,
+          "north": 36,
+          "localHeight": 0
+        },
+        {
+          "key": "door.3",
+          "x": 9,
+          "z": -10,
+          "east": -71,
+          "north": 16,
+          "localHeight": 0
+        },
+        {
+          "key": "stock.0",
+          "x": -12.6,
+          "z": -5.2,
+          "east": -92.6,
+          "north": 20.8,
+          "localHeight": 0
+        },
+        {
+          "key": "work.0",
+          "x": -4,
+          "z": -2.6,
+          "east": -84,
+          "north": 23.4,
+          "localHeight": 0
+        }
+      ]
+    },
+    "points": [
+      [
+        "East store",
+        72,
+        -18
+      ],
+      [
+        "Salt shed",
+        -80,
+        26
+      ],
+      [
+        "Freight stand",
+        45.51,
+        35.51
+      ]
+    ],
+    "marks": [
+      {
+        "id": "capture",
+        "east": 8.5,
+        "north": 27.4,
+        "height": 0
+      },
+      {
+        "id": "counter",
+        "east": 63.6,
+        "north": -16.4,
+        "height": 0
+      }
+    ],
+    "camp": "Scoria",
+    "depot": "Auger",
+    "campId": "L7",
+    "depotId": "L5"
+  },
+  {
+    "id": "A1",
+    "name": "Fern Step",
+    "product": "boxed field nursery kits",
+    "stops": [
+      [
+        "shed",
+        "East shed"
+      ],
+      [
+        "glasshouse",
+        "Glasshouse"
+      ],
+      [
+        "dispatch",
+        "Dispatch"
+      ]
+    ],
+    "stations": [
+      "Inserts",
+      "Tray prep",
+      "Sensor fit",
+      "Read test",
+      "Field trays"
+    ],
+    "notes": [
+      "Receive padded crystals and cold cases.",
+      "Fit monitors to nursery trays and test them.",
+      "Keep the upper walk clear behind the houses."
+    ],
+    "hall": {
+      "asset": "struct.assembly.glasshouse",
+      "east": 50,
+      "north": -54,
+      "yaw": 90,
+      "markers": [
+        {
+          "key": "door",
+          "x": -6,
+          "z": 0,
+          "east": 44,
+          "north": -54,
+          "localHeight": 0
+        },
+        {
+          "key": "door.2",
+          "x": 6,
+          "z": 0,
+          "east": 56,
+          "north": -54,
+          "localHeight": 0
+        },
+        {
+          "key": "work.0",
+          "x": -2.6,
+          "z": 2.1,
+          "east": 47.4,
+          "north": -51.9,
+          "localHeight": 0.08
+        }
+      ]
+    },
+    "points": [
+      [
+        "East shed",
+        84,
+        -26
+      ],
+      [
+        "Glasshouse",
+        50,
+        -54
+      ],
+      [
+        "Dispatch",
+        8,
+        -50
+      ]
+    ],
+    "marks": [
+      {
+        "id": "capture",
+        "east": 12.6,
+        "north": 45.6,
+        "height": 4.08
+      },
+      {
+        "id": "counter",
+        "east": -23.4,
+        "north": 33.5,
+        "height": 4
+      }
+    ],
+    "camp": "Lichen",
+    "depot": "Calyx",
+    "campId": "A8",
+    "depotId": "A5"
+  },
+  {
+    "id": "A2",
+    "name": "High Weir",
+    "product": "portable water gauge kits",
+    "stops": [
+      [
+        "store",
+        "Intake store"
+      ],
+      [
+        "workshop",
+        "Workshop"
+      ],
+      [
+        "dispatch",
+        "Dispatch"
+      ]
+    ],
+    "stations": [
+      "Crystals",
+      "Mounts",
+      "Test rig",
+      "Dial check",
+      "Gauges"
+    ],
+    "notes": [
+      "Stage instrument blanks above the court.",
+      "Calibrate gauges against the test manifold.",
+      "Preserve spillway and bridge access."
+    ],
+    "hall": {
+      "asset": "struct.assembly.workshop",
+      "east": -94,
+      "north": -40,
+      "yaw": 0,
+      "markers": [
+        {
+          "key": "bay",
+          "x": -10,
+          "z": 5,
+          "east": -104,
+          "north": -35,
+          "localHeight": 0.08
+        },
+        {
+          "key": "bay.2",
+          "x": 3,
+          "z": 5,
+          "east": -91,
+          "north": -35,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.0",
+          "x": -14,
+          "z": 3,
+          "east": -108,
+          "north": -37,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.1",
+          "x": -2,
+          "z": 7,
+          "east": -96,
+          "north": -33,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.2",
+          "x": 7,
+          "z": 6,
+          "east": -87,
+          "north": -34,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.3",
+          "x": -6.4,
+          "z": 7.6,
+          "east": -100.4,
+          "north": -32.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.0",
+          "x": 11.6,
+          "z": -5.8,
+          "east": -82.4,
+          "north": -45.8,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.1",
+          "x": -4.2,
+          "z": -8.3,
+          "east": -98.2,
+          "north": -48.3,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.2",
+          "x": 1.6,
+          "z": -3.7,
+          "east": -92.4,
+          "north": -43.7,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.3",
+          "x": 15.2,
+          "z": 6.2,
+          "east": -78.8,
+          "north": -33.8,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door",
+          "x": 13,
+          "z": 12.4,
+          "east": -81,
+          "north": -27.6,
+          "localHeight": 0
+        },
+        {
+          "key": "door.2",
+          "x": -8,
+          "z": -12.4,
+          "east": -102,
+          "north": -52.4,
+          "localHeight": 0
+        },
+        {
+          "key": "door.3",
+          "x": -19.4,
+          "z": -4,
+          "east": -113.4,
+          "north": -44,
+          "localHeight": 0
+        }
+      ]
+    },
+    "points": [
+      [
+        "Intake store",
+        -45,
+        51.4
+      ],
+      [
+        "Workshop",
+        -94,
+        -40
+      ],
+      [
+        "Dispatch",
+        -4,
+        -48
+      ]
+    ],
+    "marks": [
+      {
+        "id": "capture",
+        "east": -17.2,
+        "north": 13.6,
+        "height": 0.08
+      },
+      {
+        "id": "counter",
+        "east": -56,
+        "north": 40.5,
+        "height": 0
+      }
+    ],
+    "camp": "Lichen",
+    "depot": "Spore",
+    "campId": "A8",
+    "depotId": "A6"
+  },
+  {
+    "id": "A3",
+    "name": "Silt Yard",
+    "product": "bundled weatherproof walkway panels",
+    "stops": [
+      [
+        "bargehall",
+        "Barge hall"
+      ],
+      [
+        "workshop",
+        "Timber shop"
+      ],
+      [
+        "dispatch",
+        "Dispatch"
+      ]
+    ],
+    "stations": [
+      "Resin jars",
+      "Cut boards",
+      "Press",
+      "Cure rack",
+      "Panels"
+    ],
+    "notes": [
+      "Match resin lots to boards from the slip.",
+      "Coat and clamp the walkway panels.",
+      "Leave the quay clear for a moored barge."
+    ],
+    "hall": {
+      "asset": "struct.assembly.workshop",
+      "east": -88,
+      "north": 31,
+      "yaw": 180,
+      "markers": [
+        {
+          "key": "bay",
+          "x": 10,
+          "z": -5,
+          "east": -78,
+          "north": 26,
+          "localHeight": 0.08
+        },
+        {
+          "key": "bay.2",
+          "x": -3,
+          "z": -5,
+          "east": -91,
+          "north": 26,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.0",
+          "x": 14,
+          "z": -3,
+          "east": -74,
+          "north": 28,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.1",
+          "x": 2,
+          "z": -7,
+          "east": -86,
+          "north": 24,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.2",
+          "x": -7,
+          "z": -6,
+          "east": -95,
+          "north": 25,
+          "localHeight": 0.08
+        },
+        {
+          "key": "stock.3",
+          "x": 6.4,
+          "z": -7.6,
+          "east": -81.6,
+          "north": 23.4,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.0",
+          "x": -11.6,
+          "z": 5.8,
+          "east": -99.6,
+          "north": 36.8,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.1",
+          "x": 4.2,
+          "z": 8.3,
+          "east": -83.8,
+          "north": 39.3,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.2",
+          "x": -1.6,
+          "z": 3.7,
+          "east": -89.6,
+          "north": 34.7,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.3",
+          "x": -15.2,
+          "z": -6.2,
+          "east": -103.2,
+          "north": 24.8,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door",
+          "x": -13,
+          "z": -12.4,
+          "east": -101,
+          "north": 18.6,
+          "localHeight": 0
+        },
+        {
+          "key": "door.2",
+          "x": 8,
+          "z": 12.4,
+          "east": -80,
+          "north": 43.4,
+          "localHeight": 0
+        },
+        {
+          "key": "door.3",
+          "x": 19.4,
+          "z": 4,
+          "east": -68.6,
+          "north": 35,
+          "localHeight": 0
+        }
+      ]
+    },
+    "points": [
+      [
+        "Barge hall",
+        -66,
+        -30
+      ],
+      [
+        "Timber shop",
+        -88,
+        31
+      ],
+      [
+        "Dispatch",
+        -2,
+        -28
+      ]
+    ],
+    "marks": [
+      {
+        "id": "capture",
+        "east": -72.4,
+        "north": -31.4,
+        "height": 3.62
+      },
+      {
+        "id": "counter",
+        "east": -37.1,
+        "north": -15,
+        "height": 0
+      }
+    ],
+    "camp": "Moss",
+    "depot": "Spore",
+    "campId": "A7",
+    "depotId": "A6"
+  },
+  {
+    "id": "A4",
+    "name": "Root Bend",
+    "product": "sealed field ration cases",
+    "stops": [
+      [
+        "crates",
+        "Mill intake"
+      ],
+      [
+        "juicemill",
+        "Juice mill"
+      ],
+      [
+        "dispatch",
+        "Dispatch"
+      ]
+    ],
+    "stations": [
+      "Local fruit",
+      "Press",
+      "Bottler",
+      "Seal test",
+      "Rations"
+    ],
+    "notes": [
+      "Keep resin for outer cases away from food.",
+      "Press fruit and close bottles on a clean line.",
+      "Keep both orchard aisles and ramps open."
+    ],
+    "hall": {
+      "asset": "struct.assembly.juicemill",
+      "east": 57,
+      "north": -35,
+      "yaw": 0,
+      "markers": [
+        {
+          "key": "work.0",
+          "x": 7.6,
+          "z": 3.8,
+          "east": 64.6,
+          "north": -31.2,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.1",
+          "x": -6.4,
+          "z": 4.2,
+          "east": 50.6,
+          "north": -30.8,
+          "localHeight": 0.08
+        },
+        {
+          "key": "work.2",
+          "x": -3.2,
+          "z": -1.2,
+          "east": 53.8,
+          "north": -36.2,
+          "localHeight": 0.08
+        },
+        {
+          "key": "door",
+          "x": -13.4,
+          "z": 4.4,
+          "east": 43.6,
+          "north": -30.6,
+          "localHeight": 0
+        },
+        {
+          "key": "door.2",
+          "x": 13.4,
+          "z": 4.4,
+          "east": 70.4,
+          "north": -30.6,
+          "localHeight": 0
+        }
+      ]
+    },
+    "points": [
+      [
+        "Mill intake",
+        41,
+        -46
+      ],
+      [
+        "Juice mill",
+        57,
+        -35
+      ],
+      [
+        "Dispatch",
+        -10,
+        -36
+      ]
+    ],
+    "marks": [
+      {
+        "id": "capture",
+        "east": -3.5,
+        "north": 19.6,
+        "height": 5.22
+      },
+      {
+        "id": "counter",
+        "east": 2,
+        "north": 10.5,
+        "height": 0
+      }
+    ],
+    "camp": "Moss",
+    "depot": "Calyx",
+    "campId": "A7",
+    "depotId": "A5"
+  }
+]

@@ -273,7 +273,7 @@ namespace SpaceAdventure.Game
             (_journalView?.Open ?? false) || (_partyView?.Open ?? false) ||
             (_skillsView?.Open ?? false) || (_gameMenu?.Open ?? false) ||
             (_benchView?.Open ?? false) || (_settingsView?.Open ?? false) ||
-            (_chestView?.Open ?? false) || (_deliverView?.Open ?? false) || (_controlsView?.Open ?? false) || (_emoteView?.Open ?? false) || (_leaveView?.Open ?? false) || Phase33Open || Phase32Open;
+            (_chestView?.Open ?? false) || (_deliverView?.Open ?? false) || (_controlsView?.Open ?? false) || (_emoteView?.Open ?? false) || (_leaveView?.Open ?? false) || Phase33Open || Phase32Open || WarPanelOpen;
 
         private TerrainField _terrain;
         private Sim.Collider[] _colliders = Array.Empty<Sim.Collider>();
@@ -1040,7 +1040,7 @@ namespace SpaceAdventure.Game
             VehiclesReady(); // Boot.Vehicles.cs
 
             _ui = new UiRoot(this);
-            _hudView = new HudView(_ui.Root);
+            _hudView = new HudView(_ui.Root) { Side = SideOf };
             _combatFeed = new CombatFeed(_ui.Root);
             _map = new MapView(_ui.Root);
             _icons = new Icons(_assets.Root);
@@ -1162,6 +1162,7 @@ namespace SpaceAdventure.Game
             _record?.GetRecording()?.SaveToWav(Arg("-recordAudio"));
             Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Visible;
             if (!AssetRegistry.FinishReading(5000)) GD.Print("quit: still reading a model");
+            _warMap?.Finish();
             if (!WorldFiles.Finish(5000) || !Land.Finish(5000)) GD.Print("quit: still at work on the land");
             // The self-test leaves at the worst moment: much garbage just found, none of it cleaned up.
             if (Flag("-selftest")) GC.Collect(2, GCCollectionMode.Forced, true);
@@ -1326,6 +1327,7 @@ namespace SpaceAdventure.Game
                 _character.WieldMelee = !_character.WieldMelee;
                 _net.Send(Character.WieldCmd(NextCmdSeq(), _character.WieldMelee));
             }
+            ReturnKeys(); // Boot.War.cs
             ShipKeys(); // ShipControls.cs
             if (!Piloting && _input.Pressed(Binds.Of("reload")) && !_selfDowned && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null)
             {
@@ -1365,7 +1367,7 @@ namespace SpaceAdventure.Game
 
             // The map and the panels want the pointer. Movement keeps working
             // under either.
-            bool wantsCursor = _map.Open || ModalOpen;
+            bool wantsCursor = _map.Open || ModalOpen || Returning;
             if (wantsCursor && Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Captured)
                 Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Visible;
             else if (!wantsCursor && Godot.Input.MouseMode != Godot.Input.MouseModeEnum.Captured)
@@ -1577,6 +1579,7 @@ namespace SpaceAdventure.Game
             }
             if (_breaching) { _net.Send(Encode.Cmd(NextCmdSeq(), Op.GatherCancel, "{}")); return; }
             if (Phase31Swallows()) return; // downed, or F on a downed body (Phase31Frame holds it)
+            if (WarInteract()) return; // Boot.War.cs
             if (_interact.ShopOpen) { _interact.CloseShop(); _shopView.Show(false); _marketView.Show(false); return; }
             if (_benchView.Open) { _benchView.Show(false); return; }
             if (_chestView.Open) { _chestView.Show(false); return; }
@@ -2168,6 +2171,9 @@ namespace SpaceAdventure.Game
                         case EventId.Vehicles:
                             OnVehicles(WireReader.Utf8.GetString(ev.Data));
                             break;
+                        case EventId.Standing:
+                            OnStanding(ev.Data);
+                            break;
                         case EventId.Ferry:
                             OnFerry(WireReader.Utf8.GetString(ev.Data));
                             break;
@@ -2198,6 +2204,9 @@ namespace SpaceAdventure.Game
                     _hud.OnEvent(ev, _net.EntityId);
                     break;
                 }
+                case Msg.War:
+                    OnWar(WarMsg.Read(frame.Reader));
+                    break;
                 case Msg.SeatResult:
                 {
                     SeatResult sr = Decode.SeatResult(frame.Reader);
@@ -2228,6 +2237,7 @@ namespace SpaceAdventure.Game
                     CmdResult r = Decode.CmdResult(frame.Reader);
                     _hud.OnCmdResult(r);
                     if (r.Opcode == Op.Market) _marketView.Result(r);
+                    WarResult(r);
                     if (r.Ok && (r.Opcode == Op.Inventory || r.Opcode == Op.ShopBuy || r.Opcode == Op.ShopSell || r.Opcode == Op.ShopBuyback || r.Opcode == Op.Craft
                         || r.Opcode == Op.Place || r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake || r.Opcode == Op.Deliver || r.Opcode == Op.Drop || r.Opcode == Op.Repair || r.Opcode == Op.MissionTurnin)) _character.OnWallet(r.Body);
                     if (r.Ok && r.Opcode == Op.MissionTurnin) _net.Send(Interaction.InventoryCmd(NextCmdSeq())); // the hand-in took items; the reply carries only credits
@@ -2326,6 +2336,7 @@ namespace SpaceAdventure.Game
             _planet = new MeshInstance3D { Name = "Planet", Mesh = surface };
             _scenery.AddChild(_planet);
             StandLand();
+            StandWar(); // Boot.War.cs
             yield return 35;
             UseGround();
             // Scatter is pure in (terrain, world_seed), so it can only run
@@ -2384,6 +2395,7 @@ namespace SpaceAdventure.Game
         private void ChatFrame()
         {
             _chat.Expire(Clock.Now);
+            _chatView.Above(_character.Gear.Load > 0 ? FrontierHud.LoadTop : FrontierHud.VitalsTop);
             _chatView.Set(_chat, Clock.Now);
         }
 
@@ -2429,7 +2441,8 @@ namespace SpaceAdventure.Game
         private void UpdateHudView()
         {
             _hudView.SetVitals(_hud.Health, 100);
-            _hudView.SetDeath(_hud.Dead ? _hud.RespawnIn : -1);
+            _hudView.SetDeath(_hud.Dead && !Returning ? _hud.RespawnIn : -1);
+            WarFrame();
             _hudView.SetAmmo(_character.Magazine, _character.Reserve,
                 _character.Magazine >= 0 && !string.IsNullOrEmpty(_character.Primary) && _character.Held == _character.Primary,
                 string.IsNullOrEmpty(_character.Held) ? "Unarmed" : _character.Defs.ItemName(_character.Held),
@@ -2610,6 +2623,7 @@ namespace SpaceAdventure.Game
                 && _missionLog.Tracked == "mission.cull.wild" && !Flag("-uiNoMarkers");
             bool services = !ModalOpen && !_selfDowned && !_hud.Dead && _seat == 0 && _viewModel?.Aiming != true && !Flag("-uiNoMarkers");
             _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting, services && !_breaching && !(_channelEnd > now && _channelLabel != ""), _interact.Target, note, _net.EntityId, services ? KioskMarks : null);
+            if (services && !_map.Open) WarIcons(_hudView.Services);
 
             if (_map.Open && _character.Defs?.Planet != null)
             {
@@ -2617,7 +2631,7 @@ namespace SpaceAdventure.Game
                     Frame.ToGodot(Viewer.Pos + (_here == null ? Vec3.Zero : SolarSystem.At(_here.Origin))), _drawn, _structures);
                 _map.Garage(OwnRows(myPos));
             }
-            _map.Draw(_drawnField ?? _terrain, Frame.ToGodot(me.Facing), MapMarkers());
+            _map.Draw(_drawnField ?? _terrain, Frame.ToGodot(me.Facing), MapMarkers(), WarSpot());
         }
 
         /// <summary>What stands still in the place: terrain, buildings, rocks, the station. Inside it, the place's own coordinates.</summary>
@@ -3447,6 +3461,7 @@ namespace SpaceAdventure.Game
                 if (m != null && m.Open) m.Show(false);
             Phase33Close();
             Phase32Close();
+            WarClose();
             if (_map.Open) _map.Toggle();
             if (_interact.ShopOpen) _interact.CloseShop();
         }
@@ -4175,6 +4190,7 @@ namespace SpaceAdventure.Game
             Phase33Checks(Check); // Phase 33, Boot.Phase33.cs
             ArmsChecks(Check); // arms pass 4, Boot.Arms.cs
             Phase32Checks(Check); // Phase 32, Boot.Phase32.cs
+            WarChecks(Check); // the supply war, Boot.War.cs
             HavenAtlas.SelfCheck(Check);
             HavenGrove.SelfCheck(Check);
             HangarLift.SelfCheck(Check);
@@ -4434,6 +4450,13 @@ namespace SpaceAdventure.Game
                     Check($"KitTown: {id} is drawn round its solids ({drawn.Length} meshes, {off:F1} m off, {2 * lean:F1} m if turned about)", drawn.Length == want && lean > 2 && off < lean / 2);
                     stage.Free();
                 }
+                // What a kit script marks to turn (KitMoves.cs) is a name; one that does not read would only stand still.
+                string where = System.IO.Path.GetDirectoryName(reg.FileOf("struct.assembly.basin") ?? "");
+                var going = System.IO.Directory.Exists(where) ? System.IO.Directory.GetFiles(where, "*.glb")
+                    .SelectMany(f => KitTown.Header(System.IO.File.ReadAllBytes(f), out _)["nodes"].Select(n => (string)n["name"] ?? "")).Where(n => n.StartsWith("go_")).ToArray() : System.Array.Empty<string>();
+                Check($"KitMoves: every part that is to move reads ({going.Length})", going.Length > 0 && going.All(n => KitMoves.Going(n) != null));
+                Check("KitMoves: axes and metres are turned as the model is", KitMoves.Going("go_turn_z_1_2_3_40") == new Vector4(-1, 3, 2, 3540)
+                    && KitMoves.Going("go_step_x_2.1_0_0_25") == new Vector4(2.1f, 0, 0, 7525) && KitMoves.Going("mark.flag") == null);
             }
             GD.Print(failed == 0 ? "OVERALL: PASS" : $"OVERALL: FAIL ({failed})");
             return failed == 0 ? 0 : 1;

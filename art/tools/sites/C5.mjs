@@ -55,7 +55,7 @@ for (const [id, e, n, y] of [
   ["flagpole", -19, 8.4, 0], ["flagpole", 7, 8.4, 0], ["flagpole", -44, -8.4, 0], ["flagpole", -45, 48, 0], ["flagpole", -26, -48, 0], ["flagpole", 26, -42, 0], ["flagpole", 56, 9, 0], ["flagpole", 30, 48, 0], ["flag_great", -27.6, 23, 200], ["flag_great", 34, 8.8, 200],
 ]) t.set(id, e, n, y);
 for (const [e, n, y] of [[-27.6, 45.6, 0], [20, 24, 90], [30, 15, 0], [60.4, 22, 0], [-46.6, 18, 90], [-72, 27, 90], [-28, -14.6, 0], [18.6, -16, 0], [12, -39.6, 0], [-46, -31, 90]]) t.set("floodlight", e, n, y);
-for (const e of [-66, -20, 40, 62, 84]) t.set("lamp", e, 7, 0, { road: 0.3, must: false });
+for (const e of [-66, 40, 62, 84]) t.set("lamp", e, 7, 0, { road: 0.3, must: false });
 for (const e of [-54, -8, 44, 70]) t.set("lamp", e, -7, 0, { road: 0.3, must: false });
 // Rails where the road runs over open ground.
 for (let e = 44; e <= 100; e += 8) t.set("guardrail", e, -7.2 + Math.max(0, e - 88) * 0.12, 0, { gap: 0.02, road: 0.2, must: false });

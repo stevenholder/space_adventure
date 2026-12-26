@@ -12,6 +12,14 @@ Open the galleries with the neighboring folders intact. For HUD image export and
 
 ## Using these studies with docs/visual
 
+Explore the [faction-neutral collection](Faction-Neutral-v1/README.md) for shared equipment, armor, weapons, ships, vehicles, civilian buildings and the story of a spare crate handle.
+
+Explore the [Traders’ League](Traders-League-v1/README.md) for merchant equipment, escort armor, weapons, ships, vehicles, markets and a dispute over the last space on a delivery cart.
+
+Explore the [Miners’ Union](Miners-Union-v1/README.md) for field equipment, rescue armor, weapons, mining ships, vehicles, work sites and a dispute over the weight of an empty truck.
+
+Explore [pirates, raiders and the black market](Pirates-Raiders-v1/README.md) for salvaged gear, armor, weapons, ships, vehicles, hideouts and a dispute over twelve passengers recorded as freight.
+
 Explore [Vesper Grid](Vesper-Grid-v1/README.md) for portable power equipment, service armor, heritage weapons, ships, vehicles and exchanges, plus the story of the first emergency loan.
 
 Explore [Rimehouse Transit](Rimehouse-Transit-v1/README.md) for refrigerated freight equipment, crew armor, weapons, ships, vehicles and facilities, plus a proposed company history.
@@ -21,6 +29,14 @@ Explore [Spanline Industries](Spanline-Industries-v1/README.md) for rigging equi
 Explore [Rivet Works](Rivet-Works-v1/README.md) for fabrication tools, crew armor, yard defenses, mobile workshops, foundries and the fate of a discontinued hinge.
 
 Explore [Lumen Instruments](Lumen-Instruments-v1/README.md) for survey equipment, crew armor, optical weapons, ships, vehicles, chart libraries and the mystery of a missing ferry route.
+
+Explore [Switchback Cooperative](Switchback-Cooperative-v1/README.md) for trail equipment, traveling crews, convoy defenses, modular ships, vehicles, mobile settlements and an empty chair at the route meeting.
+
+Explore the [Breakwater Compact](Breakwater-Compact-v1/README.md) for rescue equipment from six suppliers, service armor, patrol weapons, ships, vehicles, public shelters and a disputed checkpoint.
+
+Explore the [Kiln League](Kiln-League-v1/README.md) for freight equipment, convoy armor, weapons, orbital construction ships, vehicles, public works and a dispute over bridge tolls.
+
+Explore the [Canopy Assembly](Canopy-Assembly-v1/README.md) for survey equipment, watershed guards, weapons, ships, vehicles, civic spaces and the cost of keeping a settlement off the map.
 
 Follow the production guides in `docs/visual` on main. These studies extend the art bible’s Stylized Frontier Realism. Use the silhouettes, materials and physical cues for visual review. Keep generated references and HTML prototypes outside game imports and the CC0 manifest.
 

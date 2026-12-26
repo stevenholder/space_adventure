@@ -2,9 +2,39 @@
 
 [Explore the offline atlas](Explore.html) · [Planet](Planet.webp) · [Haven as built](../../HAVEN.md)
 
-Design proposal for [#193](https://github.com/stevenholder/space_adventure/issues/193). The atlas brings together 36 paintings and 15 maps and plans. Use the paintings for materials, sightlines and silhouettes. Use the plans for proposed dimensions. Keep the generated references outside runtime imports and the CC0 manifest.
+Design proposal for [#193](https://github.com/stevenholder/space_adventure/issues/193). The atlas brings together 122 paintings and 60 maps and plans. Use the paintings for materials, sightlines and silhouettes. Use the plans for proposed dimensions. Keep the generated references outside runtime imports and the CC0 manifest.
 
 All three approaches protect the starter roads and leave recruitment optional. The host keeps the crossing owner, work order, stock, queued vehicles and the next dispatch between sessions. A supplied neighbor can send an NPC recovery crew even on an empty server. Players can move more freight or complete a job early. Loss of a post affects services on its route. Keep starter housing, trade and the three recruiters available.
+
+## Orbital training station
+
+[Private training walk](Explore.html#training) · [Deck map](training/route-plan.webp) · [Workshop](training/work-plan.webp) · [Range](training/range-plan.webp) · [Boarding](training/dock-plan.webp) · [Proposed hangars](training/hangars-plan.webp) · [Field notes](training/README.md)
+
+![Training habitat and Colony 01 shuttle](training/hull.webp)
+
+## Haven Station
+
+[Board the station](Explore.html#station) · [Deck guide](station/guide-plan.webp) · [Flight deck](station/flight-plan.webp) · [Interiors and field notes](station/README.md)
+
+![Haven Station in orbit](station/approach.webp)
+
+## Starter areas
+
+[First excursions](Explore.html#starter) · [Gate map](starter/gates-plan.webp) · [East Salvage Yard](Explore.html#st-yard) · [West mine](Explore.html#st-mine) · [Old Scrapyard](Explore.html#st-scrap) · [Silent Relay](Explore.html#st-camp) · [Field notes](starter/README.md)
+
+![The abandoned camp at Silent Relay](starter/camp.webp)
+
+## Neutral settlements and camps
+
+[Settlement directory](Explore.html#neutral) · [Basin roads](neutral/basin.webp) · [Net End](Explore.html#nc-net) · [Clay Camp](Explore.html#nc-clay) · [Reedmarket](Explore.html#nc-reed) · [Herd Rest](Explore.html#nc-herd) · [Wilderness](neutral/trails.webp) · [Field notes](neutral/README.md)
+
+![Herd Rest on the southern grasslands](neutral/herd-camp.webp)
+
+## Freehold territory
+
+[Explore the far side](Explore.html#freehold) · [Regional map](freehold/territory.webp) · [The Keel](freehold/keel-plan.webp) · [Switchyard](freehold/yard-plan.webp) · [Settlements, outposts and trails](freehold/README.md)
+
+![The Keel from the creek bridge](freehold/keel.webp)
 
 ## Haven Port
 
@@ -13,6 +43,16 @@ All three approaches protect the starter roads and leave recruitment optional. T
 ![Entering Beacon Square](port/arrival.webp)
 
 Ten studies follow the landing, passenger and freight routes, East Market and Foundry Row, then explore the proposed waterfront, homes, meeting hall and open common.
+
+## Faction bases
+
+[Base directory](Explore.html#bases) · [Map sheets, paintings and placement guide](bases/README.md)
+
+| Crew | Compound | Workspaces | Surroundings |
+|---|---|---|---|
+| [Breakwater Compact](Explore.html#compact) | [Quay](bases/compact-site.webp) | [Operations and rescue](bases/compact-rooms.webp) | [North Sound](bases/compact-area.webp) |
+| [Kiln League](Explore.html#league) | [Works](bases/league-site.webp) | [Production halls](bases/league-rooms.webp) | [Cinder Rim](bases/league-area.webp) |
+| [Canopy Assembly](Explore.html#assembly) | [Lagoon](bases/assembly-site.webp) | [Research and growing](bases/assembly-rooms.webp) | [Mistwood](bases/assembly-area.webp) |
 
 ## Original Haven studies
 
@@ -96,7 +136,7 @@ The 168 × 12 m causeway runs north from the Compact shore. Fixed 60 m approache
 
 ## Placement and source
 
-The proposed planet keeps the 1,500 m radius. The 24 points in anchors.json use the original Haven equal-area disc, centred on (600,600) with radius 560. Haven Port defines longitude and latitude zero. Geographic pairs are longitude then latitude in degrees. The flat sheet stretches the poles. Use the globe to see which routes meet. Terrain is illustrative. The 24%, 12% and 64% shares refer to the protected basin, shifting front and Freehold reach respectively, including water.
+The proposed planet keeps the 1,500 m radius. Nine new far-side sites in freehold/geography.cjs bring the globe to 33 locations. The 24 points in anchors.json use the original Haven equal-area disc, centred on (600,600) with radius 560. Haven Port defines longitude and latitude zero. Geographic pairs are longitude then latitude in degrees. The flat sheet stretches the poles. Use the globe to see which routes meet. Terrain is illustrative. The 24%, 12% and 64% shares refer to the protected basin, shifting front and Freehold reach respectively, including water.
 
 The Iron Pass and Narrows JSON files give east and north in metres about the bridge midpoint. Nodes 1–5 match the plates. H is the allied base. Road rows contain a type, label and ordered centreline points. Route lengths sum the projected segments. The district grid is 200 m. Fit the roads to terrain before timing trips. Treat the planetary drawing as a route index and the district plans as the more detailed alignment.
 

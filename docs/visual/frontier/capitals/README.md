@@ -1,5 +1,9 @@
 # Contested Frontier • Capitals and orbital stations
 
+See the [capital freight yards](../aprons/README.md) for proposed heavy shuttle stands, warehouses and convoy spurs. The [transfer gallery](../aprons/index.html) compares all three capitals.
+
+Pair the exterior sheets with the [interior plans and NPC handoff](../interiors/README.md) and [interactive gallery](../interiors/index.html). The new rear annex needs an exterior hull pass before opening.
+
 For the 5 km Frontier, see the [passenger deck supplement](../stations/README.md) and [interactive timetable](../stations/index.html). The original survey below uses the earlier world files. The supplement reads the Frontier station and ferry definitions directly.
 
 [Open the offline gallery](index.html) after downloading the folder, or select a sheet below. [Back to the world atlas](../START-HERE.md)

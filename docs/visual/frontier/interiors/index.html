@@ -1,0 +1,160 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbital neighbourhoods • Frontier</title>
+<style>
+*{box-sizing:border-box}body{background:#091c28;color:#fff4dc;font:18px/1.5 system-ui;max-width:1580px;margin:auto;padding:3vw}
+h1,h2,h3{line-height:1.1;letter-spacing:-.035em;margin:.28em 0}h1{font-size:clamp(44px,6vw,86px)}h2{font-size:46px}h3{font-size:32px}
+b,small,.sound{color:#94e4e5}a,summary,output{color:#ffd177}summary,select,input{cursor:pointer}
+article{border-top:8px solid var(--tone);padding:32px 0}section{border-top:1px solid #406077;padding-top:28px}
+nav{position:sticky;top:0;background:#091c28;padding:10px 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+select{max-width:100%;font:inherit;color:inherit;background:#17374a;border:1px solid #507d87;padding:8px}
+input{width:min(260px,55vw);accent-color:#ffd177;vertical-align:middle}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}img{width:100%;height:auto;display:block}details img{max-width:1000px;margin:15px 0}
+details{margin-top:20px}.staff,.line{padding:18px;background:#133342}.staff{padding:4vw}.sound{font-size:16px}
+@media(max-width:850px){nav{position:static}.pair{grid-template-columns:1fr}}
+</style>
+<small>SUNWARD DIVIDE &nbsp; / &nbsp; ORBITAL LIFE</small><h1>Between departures</h1>
+<p>Compare three orbital hubs. Filter by room, then move the shared clock to change crew activity. Night shift is an art direction preview. Select an image for full size.</p>
+<p>The existing landing decks stay in place. The rear links and rooms are proposed additions. This offline study does not report live service.</p>
+<nav>
+<select aria-label="Station" id="station"><option value="">All stations</option><option value="CS">Breakwater Watch</option><option value="LS">Kiln Crossing</option><option value="AS">Canopy Vigil</option></select>
+<select aria-label="Room" id="room"><option value="">All rooms</option><option value="freight">Freight pier</option><option value="hangar">Hangar</option><option value="market">Shop</option><option value="exchange">Trading hall</option><option value="commons">Canteen</option><option value="home">Living quarters</option><option value="service">Service room</option></select>
+<select aria-label="Shift" id="mode"><option value="day">Follow arrivals</option><option value="night">Night shift</option><option value="none">No service</option></select>
+<label>Cycle <input type="range" id="tick" min="0" max="239" value="70"> <output id="time"></output></label>
+</nav>
+<article id="CS" style="--tone:#447cc6"><h2>Breakwater Watch</h2>
+ <p>Paired white lamps lead from the rescue bay to blue lintels. Warm cabin lights mark the quiet wing.</p><output id="statusCS"></output>
+ <details open><summary>Whole station · hangar and proposed extension</summary>
+ <a href="CS-overview.webp"><img loading="lazy" alt="Station overview" src="CS-overview.webp"></a></details>
+ <section data-kind="freight"><h3>Home freighter to Haven Lock</h3>
+ <div class="pair"><a href="CS-freight.webp"><img loading="lazy" alt="Proposed freight pier" src="CS-freight.webp"></a><a href="freight-triptych.webp"><img loading="lazy" alt="Three factions demonstrating docking, transfer and loading" src="freight-triptych.webp"></a></div>
+ <p>Independent freight flights. Select the plan for the cargo route and the painting for shared handling references.</p></section>
+ <p><a href="../stations/CS-access.webp">Boarding plan</a> · <a href="../stations/passenger-C.webp">Passenger views</a> · <a href="../capitals/CS-deck.webp">Existing hull</a> · <a href="../kits/kit-C-uniform.webp">Crew uniform</a></p>
+ <section data-kind="hangar">
+ <small>HANGAR · EXISTING DECK</small>
+ <h3>Slip One</h3>
+ <div class="pair"><a href="CS-hangar.webp"><img loading="lazy" alt="Slip One overhead" src="CS-hangar.webp"></a><a href="hub-C-hangar.webp"><img loading="lazy" alt="Slip One interior views" src="hub-C-hangar.webp"></a></div>
+ <div class="line"><b>Tow chief</b> &nbsp; <span id="CShangar"></span></div>
+ <p class="sound">Local sound · Wheel rattle, then two latches</p></section><section data-kind="market">
+ <small>SHOP · PROPOSED ANNEX</small>
+ <h3>The Chandlery</h3>
+ <div class="pair"><a href="CS-market.webp"><img loading="lazy" alt="The Chandlery overhead" src="CS-market.webp"></a><a href="hub-C-market.webp"><img loading="lazy" alt="The Chandlery interior views" src="hub-C-market.webp"></a></div>
+ <div class="line"><b>Outfitter</b> &nbsp; <span id="CSmarket"></span></div>
+ <p class="sound">Local sound · Raincoat rustle and a snap clasp</p></section><section data-kind="exchange">
+ <small>TRADING HALL · PROPOSED ANNEX</small>
+ <h3>Cold-chain desk</h3>
+ <div class="pair"><a href="CS-exchange.webp"><img loading="lazy" alt="Cold-chain desk overhead" src="CS-exchange.webp"></a><a href="hub-C-exchange.webp"><img loading="lazy" alt="Cold-chain desk interior views" src="hub-C-exchange.webp"></a></div>
+ <div class="line"><b>Manifest clerk</b> &nbsp; <span id="CSexchange"></span></div>
+ <p class="sound">Local sound · Soft compressor hum</p></section><section data-kind="commons">
+ <small>CANTEEN · PROPOSED ANNEX</small>
+ <h3>Watch galley</h3>
+ <div class="pair"><a href="CS-commons.webp"><img loading="lazy" alt="Watch galley overhead" src="CS-commons.webp"></a><a href="hub-C-commons.webp"><img loading="lazy" alt="Watch galley interior views" src="hub-C-commons.webp"></a></div>
+ <div class="line"><b>Galley cook</b> &nbsp; <span id="CScommons"></span></div>
+ <p class="sound">Local sound · Steam valve and ceramic bowls</p></section><section data-kind="home">
+ <small>LIVING QUARTERS · PROPOSED ANNEX</small>
+ <h3>Tide bunks</h3>
+ <div class="pair"><a href="CS-home.webp"><img loading="lazy" alt="Tide bunks overhead" src="CS-home.webp"></a><a href="hub-C-home.webp"><img loading="lazy" alt="Tide bunks interior views" src="hub-C-home.webp"></a></div>
+ <div class="line"><b>Rescue technician</b> &nbsp; <span id="CShome"></span></div>
+ <p class="sound">Local sound · Muted air vents and a zipper</p></section><section data-kind="service">
+ <small>SERVICE ROOM · PROPOSED ANNEX</small>
+ <h3>Dry room</h3>
+ <div class="pair"><a href="CS-service.webp"><img loading="lazy" alt="Dry room overhead" src="CS-service.webp"></a><div class="staff"><b>Kit keeper</b><p>Inspect a damaged flotation collar before returning it to the shop.</p><p>Sort wet and dry returns at separate benches.</p><p>Hang a repaired sling on the morning rail.</p></div></div>
+ <div class="line"><b>Kit keeper</b> &nbsp; <span id="CSservice"></span></div>
+ <p class="sound">Local sound · Boot dryer hum</p></section></article>
+<article id="LS" style="--tone:#d06a49"><h2>Kiln Crossing</h2>
+ <p>Follow twin slash plates past open trusses. Amber bench lamps fade to a single shaded strip outside the bunks.</p><output id="statusLS"></output>
+ <details open><summary>Whole station · hangar and proposed extension</summary>
+ <a href="LS-overview.webp"><img loading="lazy" alt="Station overview" src="LS-overview.webp"></a></details>
+ <section data-kind="freight"><h3>Home freighter to Red Trestle</h3>
+ <div class="pair"><a href="LS-freight.webp"><img loading="lazy" alt="Proposed freight pier" src="LS-freight.webp"></a><a href="freight-triptych.webp"><img loading="lazy" alt="Three factions demonstrating docking, transfer and loading" src="freight-triptych.webp"></a></div>
+ <p>Independent freight flights. Select the plan for the cargo route and the painting for shared handling references.</p></section>
+ <p><a href="../stations/LS-access.webp">Boarding plan</a> · <a href="../stations/passenger-L.webp">Passenger views</a> · <a href="../capitals/LS-deck.webp">Existing hull</a> · <a href="../kits/kit-L-uniform.webp">Crew uniform</a></p>
+ <section data-kind="hangar">
+ <small>HANGAR · EXISTING DECK</small>
+ <h3>Shoe inspection</h3>
+ <div class="pair"><a href="LS-hangar.webp"><img loading="lazy" alt="Shoe inspection overhead" src="LS-hangar.webp"></a><a href="hub-L-hangar.webp"><img loading="lazy" alt="Shoe inspection interior views" src="hub-L-hangar.webp"></a></div>
+ <div class="line"><b>Landing mechanic</b> &nbsp; <span id="LShangar"></span></div>
+ <p class="sound">Local sound · Ratchet ticks and trolley brakes</p></section><section data-kind="market">
+ <small>SHOP · PROPOSED ANNEX</small>
+ <h3>The Apron Rail</h3>
+ <div class="pair"><a href="LS-market.webp"><img loading="lazy" alt="The Apron Rail overhead" src="LS-market.webp"></a><a href="hub-L-market.webp"><img loading="lazy" alt="The Apron Rail interior views" src="hub-L-market.webp"></a></div>
+ <div class="line"><b>Shift outfitter</b> &nbsp; <span id="LSmarket"></span></div>
+ <p class="sound">Local sound · Canvas brushing against steel</p></section><section data-kind="exchange">
+ <small>TRADING HALL · PROPOSED ANNEX</small>
+ <h3>Assay hall</h3>
+ <div class="pair"><a href="LS-exchange.webp"><img loading="lazy" alt="Assay hall overhead" src="LS-exchange.webp"></a><a href="hub-L-exchange.webp"><img loading="lazy" alt="Assay hall interior views" src="hub-L-exchange.webp"></a></div>
+ <div class="line"><b>Lot broker</b> &nbsp; <span id="LSexchange"></span></div>
+ <p class="sound">Local sound · A scale chime and paper shuffle</p></section><section data-kind="commons">
+ <small>CANTEEN · PROPOSED ANNEX</small>
+ <h3>Trestle mess</h3>
+ <div class="pair"><a href="LS-commons.webp"><img loading="lazy" alt="Trestle mess overhead" src="LS-commons.webp"></a><a href="hub-L-commons.webp"><img loading="lazy" alt="Trestle mess interior views" src="hub-L-commons.webp"></a></div>
+ <div class="line"><b>Canteen steward</b> &nbsp; <span id="LScommons"></span></div>
+ <p class="sound">Local sound · Domino tiles on steel</p></section><section data-kind="home">
+ <small>LIVING QUARTERS · PROPOSED ANNEX</small>
+ <h3>Quiet frame</h3>
+ <div class="pair"><a href="LS-home.webp"><img loading="lazy" alt="Quiet frame overhead" src="LS-home.webp"></a><a href="hub-L-home.webp"><img loading="lazy" alt="Quiet frame interior views" src="hub-L-home.webp"></a></div>
+ <div class="line"><b>Millwright</b> &nbsp; <span id="LShome"></span></div>
+ <p class="sound">Local sound · Muffled ventilation and a pencil</p></section><section data-kind="service">
+ <small>SERVICE ROOM · PROPOSED ANNEX</small>
+ <h3>Repair cage</h3>
+ <div class="pair"><a href="LS-service.webp"><img loading="lazy" alt="Repair cage overhead" src="LS-service.webp"></a><div class="staff"><b>Tool custodian</b><p>Accept a broken latch from the market and check the return tag.</p><p>Pass a replacement through the side rack.</p><p>Count the remaining tools with the relief custodian.</p></div></div>
+ <div class="line"><b>Tool custodian</b> &nbsp; <span id="LSservice"></span></div>
+ <p class="sound">Local sound · Metal drawers settling</p></section></article>
+<article id="AS" style="--tone:#3c9c80"><h2>Canopy Vigil</h2>
+ <p>A line of closed jade rings connects the sample desk and shop. Soft woven screens separate sleeping rooms from the planted commons.</p><output id="statusAS"></output>
+ <details open><summary>Whole station · hangar and proposed extension</summary>
+ <a href="AS-overview.webp"><img loading="lazy" alt="Station overview" src="AS-overview.webp"></a></details>
+ <section data-kind="freight"><h3>Home freighter to Rainwell</h3>
+ <div class="pair"><a href="AS-freight.webp"><img loading="lazy" alt="Proposed freight pier" src="AS-freight.webp"></a><a href="freight-triptych.webp"><img loading="lazy" alt="Three factions demonstrating docking, transfer and loading" src="freight-triptych.webp"></a></div>
+ <p>Independent freight flights. Select the plan for the cargo route and the painting for shared handling references.</p></section>
+ <p><a href="../stations/AS-access.webp">Boarding plan</a> · <a href="../stations/passenger-A.webp">Passenger views</a> · <a href="../capitals/AS-deck.webp">Existing hull</a> · <a href="../kits/kit-A-uniform.webp">Crew uniform</a></p>
+ <section data-kind="hangar">
+ <small>HANGAR · EXISTING DECK</small>
+ <h3>Survey berth</h3>
+ <div class="pair"><a href="AS-hangar.webp"><img loading="lazy" alt="Survey berth overhead" src="AS-hangar.webp"></a><a href="hub-A-hangar.webp"><img loading="lazy" alt="Survey berth interior views" src="hub-A-hangar.webp"></a></div>
+ <div class="line"><b>Field mechanic</b> &nbsp; <span id="AShangar"></span></div>
+ <p class="sound">Local sound · A seal click and soft wheels</p></section><section data-kind="market">
+ <small>SHOP · PROPOSED ANNEX</small>
+ <h3>Field provisions</h3>
+ <div class="pair"><a href="AS-market.webp"><img loading="lazy" alt="Field provisions overhead" src="AS-market.webp"></a><a href="hub-A-market.webp"><img loading="lazy" alt="Field provisions interior views" src="hub-A-market.webp"></a></div>
+ <div class="line"><b>Sample outfitter</b> &nbsp; <span id="ASmarket"></span></div>
+ <p class="sound">Local sound · A ceramic tap and cloth slide</p></section><section data-kind="exchange">
+ <small>TRADING HALL · PROPOSED ANNEX</small>
+ <h3>Culture exchange</h3>
+ <div class="pair"><a href="AS-exchange.webp"><img loading="lazy" alt="Culture exchange overhead" src="AS-exchange.webp"></a><a href="hub-A-exchange.webp"><img loading="lazy" alt="Culture exchange interior views" src="hub-A-exchange.webp"></a></div>
+ <div class="line"><b>Sample registrar</b> &nbsp; <span id="ASexchange"></span></div>
+ <p class="sound">Local sound · Low chiller fan and glass clicks</p></section><section data-kind="commons">
+ <small>CANTEEN · PROPOSED ANNEX</small>
+ <h3>Tea conservatory</h3>
+ <div class="pair"><a href="AS-commons.webp"><img loading="lazy" alt="Tea conservatory overhead" src="AS-commons.webp"></a><a href="hub-A-commons.webp"><img loading="lazy" alt="Tea conservatory interior views" src="hub-A-commons.webp"></a></div>
+ <div class="line"><b>Tea steward</b> &nbsp; <span id="AScommons"></span></div>
+ <p class="sound">Local sound · Kettle hiss and quiet chatter</p></section><section data-kind="home">
+ <small>LIVING QUARTERS · PROPOSED ANNEX</small>
+ <h3>Seed alcoves</h3>
+ <div class="pair"><a href="AS-home.webp"><img loading="lazy" alt="Seed alcoves overhead" src="AS-home.webp"></a><a href="hub-A-home.webp"><img loading="lazy" alt="Seed alcoves interior views" src="hub-A-home.webp"></a></div>
+ <div class="line"><b>Water technician</b> &nbsp; <span id="AShome"></span></div>
+ <p class="sound">Local sound · A soft water pulse</p></section><section data-kind="service">
+ <small>SERVICE ROOM · PROPOSED ANNEX</small>
+ <h3>Clean return</h3>
+ <div class="pair"><a href="AS-service.webp"><img loading="lazy" alt="Clean return overhead" src="AS-service.webp"></a><div class="staff"><b>Tray attendant</b><p>Receive empty carriers on the marked return side.</p><p>Transfer cleaned trays to a separate rack for pickup.</p><p>Close both racks and log the next inspection.</p></div></div>
+ <div class="line"><b>Tray attendant</b> &nbsp; <span id="ASservice"></span></div>
+ <p class="sound">Local sound · Water through a filter</p></section></article>
+<script>
+const lines=[{"id":"CS","name":"Breakwater Watch","owner":"compact","station":"conflict.compact","origin":[0,6000,0],"altitude":1000,"port":"Haven Lock","zone":"watch","ground":[-34,60],"vehicle":"ship.shuttle.rivet","passengers":6,"flight":60,"stand":[60,60],"offset":0,"pad":1,"pads":[[-20,6],[0,6],[20,6],[-10,-6],[10,-6]],"arrival":[0,-17],"kiosk":[3.6,-12.6],"overflow":[0,-7.5],"crew":["Rescue desk","Account for cold cases at the wall. Leave the ramp foot clear for returning medics."]},{"id":"LS","name":"Kiln Crossing","owner":"league","station":"conflict.league","origin":[5196.1524,-3000,0],"altitude":1000,"port":"Red Trestle","zone":"crossing","ground":[-34,60],"vehicle":"ship.shuttle.switchback","passengers":6,"flight":60,"stand":[60,60],"offset":80,"pad":1,"pads":[[-20,6],[0,6],[20,6],[-10,-6],[10,-6]],"arrival":[0,-17],"kiosk":[3.6,-12.6],"overflow":[0,-7.5],"crew":["Returns clerk","Match the incoming shift to the cage count. Keep the ore racks outside pad access."]},{"id":"AS","name":"Canopy Vigil","owner":"assembly","station":"conflict.assembly","origin":[-5196.1524,-3000,0],"altitude":1000,"port":"Rainwell","zone":"vigil","ground":[-34,60],"vehicle":"ship.shuttle.lumen","passengers":6,"flight":60,"stand":[60,60],"offset":160,"pad":1,"pads":[[-20,6],[0,6],[20,6],[-10,-6],[10,-6]],"arrival":[0,-17],"kiosk":[3.6,-12.6],"overflow":[0,-7.5],"crew":["Sample desk","Separate returned trays from sealed samples. Keep waiting staff beside the rear wall."]}],life=[{"id":"CS","name":"Breakwater Watch","color":"#447cc6","cue":"Paired white lamps lead from the rescue bay to blue lintels. Warm cabin lights mark the quiet wing.","side":-1,"rooms":{"hangar":{"title":"Slip One","staff":"Tow chief","quiet":"A returning search pilot passes a signed inspection card to the tow chief.","busy":"Stage a strap cart against the side wall only after the scout is parked.","late":"The crew packs the straps and checks the lamp pair before relief.","audio":"Wheel rattle, then two latches"},"market":{"title":"The Chandlery","staff":"Outfitter","quiet":"A mill courier tests a glove seal while a ferry pilot tries a dry jacket.","busy":"Move the next fitting to the side bench and keep the doorway clear.","late":"A mender stitches a familiar blue cuff for morning pickup.","audio":"Raincoat rustle and a snap clasp"},"exchange":{"title":"Cold-chain desk","staff":"Manifest clerk","quiet":"A clerk checks a chilled sample seal against an incoming lot.","busy":"Call the next ticket and turn the display toward the buyer.","late":"A delayed lot leaves an empty sample stand and a pending notice.","audio":"Soft compressor hum"},"commons":{"title":"Watch galley","staff":"Galley cook","quiet":"A pilot trades the last bowl of soup for an empty tray.","busy":"Open a second serving position as the incoming crew takes a break.","late":"A late medic eats with the night cook beside the window.","audio":"Steam valve and ceramic bowls"},"home":{"title":"Tide bunks","staff":"Rescue technician","quiet":"The returning shift hangs damp jackets in the entry lockers.","busy":"A resident repairs a strap by the reading light.","late":"Draw quilted curtains and leave the low floor lamps on.","audio":"Muted air vents and a zipper"},"service":{"title":"Dry room","staff":"Kit keeper","quiet":"Inspect a damaged flotation collar before returning it to the shop.","busy":"Sort wet and dry returns at separate benches.","late":"Hang a repaired sling on the morning rail.","audio":"Boot dryer hum"}}},{"id":"LS","name":"Kiln Crossing","color":"#d06a49","cue":"Follow twin slash plates past open trusses. Amber bench lamps fade to a single shaded strip outside the bunks.","side":1,"rooms":{"hangar":{"title":"Shoe inspection","staff":"Landing mechanic","quiet":"A ground mechanic kneels beside a parked scout while the pilot logs a vibration.","busy":"Keep the inspection trolley in its recess while the next flight unloads.","late":"Return the lamp and mark the bay ready.","audio":"Ratchet ticks and trolley brakes"},"market":{"title":"The Apron Rail","staff":"Shift outfitter","quiet":"A machinist tries a new buckle while a tailor matches worn canvas.","busy":"Roll returned workwear to the back bench.","late":"A patched apron hangs from its numbered hook.","audio":"Canvas brushing against steel"},"exchange":{"title":"Assay hall","staff":"Lot broker","quiet":"A rigger brings an ore sample to the scale. A broker acknowledges its lot.","busy":"Display the assay beside a sample while buyers compare offers.","late":"Cover the scale and leave unresolved claims on the board.","audio":"A scale chime and paper shuffle"},"commons":{"title":"Trestle mess","staff":"Canteen steward","quiet":"A card game ends as the new shift arrives with enamel cups.","busy":"Fill the long tables from the aisle ends to protect the through route.","late":"One table stays lit for late riggers.","audio":"Domino tiles on steel"},"home":{"title":"Quiet frame","staff":"Millwright","quiet":"An off-duty worker leaves boots in the entry rack.","busy":"A resident sketches a tug behind a half-drawn curtain.","late":"Close the acoustic screen as the next shift heads out.","audio":"Muffled ventilation and a pencil"},"service":{"title":"Repair cage","staff":"Tool custodian","quiet":"Accept a broken latch from the market and check the return tag.","busy":"Pass a replacement through the side rack.","late":"Count the remaining tools with the relief custodian.","audio":"Metal drawers settling"}}},{"id":"AS","name":"Canopy Vigil","color":"#3c9c80","cue":"A line of closed jade rings connects the sample desk and shop. Soft woven screens separate sleeping rooms from the planted commons.","side":-1,"rooms":{"hangar":{"title":"Survey berth","staff":"Field mechanic","quiet":"A survey crew compares a sensor cover with the pilot’s report.","busy":"Seal the case before the next passenger wave reaches the deck.","late":"Roll the empty cradle back to the wall.","audio":"A seal click and soft wheels"},"market":{"title":"Field provisions","staff":"Sample outfitter","quiet":"A gardener checks the catch on an insulated satchel.","busy":"Fit the carrier at the side bench while a courier returns an empty pod.","late":"Clean the clasps and return display cases to the wall.","audio":"A ceramic tap and cloth slide"},"exchange":{"title":"Culture exchange","staff":"Sample registrar","quiet":"A grower presents a sealed tube under the viewing light.","busy":"Show origin and inspection status to the next buyer.","late":"Keep an unverified sample behind the counter for the next registrar.","audio":"Low chiller fan and glass clicks"},"commons":{"title":"Tea conservatory","staff":"Tea steward","quiet":"A returning pilot and nursery worker share the window table.","busy":"Serve the new shift from two urns. Keep the planter edges clear.","late":"Dim the leaf lamps as the last tea is poured.","audio":"Kettle hiss and quiet chatter"},"home":{"title":"Seed alcoves","staff":"Water technician","quiet":"A resident rinses a sealed herb pot at the entry.","busy":"Two roommates trade a plant cutting across the desk.","late":"Lower woven screens before dimming the reading lamps.","audio":"A soft water pulse"},"service":{"title":"Clean return","staff":"Tray attendant","quiet":"Receive empty carriers on the marked return side.","busy":"Transfer cleaned trays to a separate rack for pickup.","late":"Close both racks and log the next inspection.","audio":"Water through a filter"}}}],el=id=>document.getElementById(id)
+function update(){
+ const t=+el('tick').value,choice=el('station').value,room=el('room').value,m=el('mode').value
+ el('time').value=t+' s'
+ for(const a of document.querySelectorAll('section'))a.hidden=!!room&&a.dataset.kind!==room
+ for(let s of life){
+ const l=lines.find(x=>x.id===s.id),p=(t+240-l.offset)%240
+ const wave=p>=60&&p<116
+ el(s.id).hidden=!!choice&&s.id!==choice
+ el('status'+s.id).value=m==='none'?'No service':(p<60?'Ascending':wave?'Boarding open':p<120?'Ramp closed':p<180?'Descending':p<236?'Surface boarding':'Surface ramp closed')+' · '+(m==='night'?'Night shift':wave?'Arrival wave':'Between flights')
+ for(let [k,r] of Object.entries(s.rooms)){
+ el(s.id+k).textContent=m==='none'&&k==='hangar'?'Keep the pad clear and direct passengers to the service board.':m==='night'?r.late:m==='day'&&wave?r.busy:r.quiet
+ }
+ }
+}
+for(const id of ['station','room','mode','tick'])el(id).oninput=update
+el('room').onchange=()=>{for(let d of document.querySelectorAll('details'))d.open=!el('room').value}
+update()
+</script></html>

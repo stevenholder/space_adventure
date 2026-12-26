@@ -479,6 +479,7 @@ internal static partial class Program
         StanceChecks();
         MotorChecks(); // Program.Wheels.cs
         DashChecks(); // Program.Dash.cs
+        WarChecks(); // Program.War.cs
         FlightChecks(); // Program.Flight.cs
 
         // FaceOf/DirOf must invert each other, or seam crossings drift.
@@ -2005,6 +2006,22 @@ internal static partial class Program
         PackName pack = PackName.Read(rn);
         Console.WriteLine($"pack place={pack?.Place} sha={pack?.Sha[..6]} bytes={pack?.Bytes}");
 
+        Expect("war", Msg.War, out var rw);
+        WarMsg war = WarMsg.Read(rw);
+        WarPlaceRow x1 = war.Places["X1"];
+        WarTruckRow truck = war.Trucks[0];
+        WarNews news = war.News[0];
+        string N(double v) => v.ToString("R", CultureInfo.InvariantCulture);
+        Console.WriteLine($"war full={war.Full} pays={N(war.Rules.Kinds["front"].Pays)} base={N(war.Rules.Price.Supply)},{N(war.Rules.Price.Raw)} draw={string.Join(",", war.Rules.Draw)}" +
+                          $" X1={x1.Owner}/{N(x1.Bar)}/{x1.By}/{N(x1.Supply)}/{x1.Cut} here={string.Join(",", x1.Here.Select(h => $"{h.Key}:{h.Value}"))} capture={string.Join(",", x1.Marks["capture"].Select(N))}" +
+                          $" truck={truck.Id}/{truck.Faction}/{string.Join(">", truck.Way)}/{N(truck.At)}/{truck.Cases}/{truck.Good}/{truck.Entity}/{truck.State} gone={string.Join(",", war.Gone)}" +
+                          $" news={news.Kind}/{news.Place}/{news.By}/{news.From}");
+        Expect("standing", Msg.Event, out var rst);
+        EventMsg se = Decode.Event(rst);
+        if (se.EventId != EventId.Standing) throw new InvalidDataException("standing: another event");
+        WarStanding stand = WarStanding.Parse(se.Data);
+        Console.WriteLine($"standing faction={stand.Faction} rank={stand.Rank} compact={stand.With("compact")} league={stand.With("league")} left={stand.Left}");
+
         var table = new SnapshotTable();
         foreach (string name in new[] { "snapshot_full", "snapshot_delta", "snapshot_gap" })
         {
@@ -2304,6 +2321,9 @@ internal static partial class Program
             Grounded = true,
         };
 
+        SpaceAdventure.Sim.Collider[] boxes = null;
+        Collide.HullSphere Ball(double x, double z) => new Collide.HullSphere(new Vec3(x, 1.3, z), 1.25);
+        var hull = new[] { Ball(0, 3), Ball(0, 0), Ball(0, -3), Ball(2.4, -2.4), Ball(-2.4, -2.4) }; // ship.v1, vehicles.json
         int tick = 0;
         var outBuf = new StringBuilder();
         foreach (string line in File.ReadLines(scriptPath))
@@ -2320,6 +2340,18 @@ internal static partial class Program
                 s.Space = true;
                 s.Grounded = false;
             }
+            if (doc.RootElement.TryGetProperty("boxes", out var bs))
+            {
+                var list = new System.Collections.Generic.List<SpaceAdventure.Sim.Collider>();
+                Vec3 F3(JsonElement a) => new Vec3((float)a[0].GetDouble(), (float)a[1].GetDouble(), (float)a[2].GetDouble());
+                foreach (var b in bs.EnumerateArray())
+                {
+                    var bq = b.GetProperty("quat");
+                    list.Add(new SpaceAdventure.Sim.Collider { Kind = SpaceAdventure.Sim.ColliderKind.Box, Center = F3(b.GetProperty("center")), Half = F3(b.GetProperty("half")),
+                        Rot = new Quat((float)bq[0].GetDouble(), (float)bq[1].GetDouble(), (float)bq[2].GetDouble(), (float)bq[3].GetDouble()) });
+                }
+                boxes = list.ToArray();
+            }
             if (!doc.RootElement.TryGetProperty("input", out var ie)) continue;
 
             var inp = new FlightInput
@@ -2334,7 +2366,7 @@ internal static partial class Program
                 Off = ie.TryGetProperty("off", out var fof) && fof.GetBoolean(),
                 EffMult = ie.TryGetProperty("eff_mult", out var fem) ? fem.GetDouble() : 0,
             };
-            Flight.Apply(ref s, inp, field, Rules.DT, null, null, zones);
+            Flight.Apply(ref s, inp, field, Rules.DT, boxes, hull, zones);
 
             outBuf.Append("{\"tick\":").Append(tick)
                   .Append(",\"pos\":[").Append(F(s.Pos.X)).Append(',').Append(F(s.Pos.Y)).Append(',').Append(F(s.Pos.Z))
@@ -2362,6 +2394,11 @@ internal static partial class Program
         sb.Append("board ").Append(Hex(Encode.Board(0x0A0B0C0D, 2))).Append('\n');
         sb.Append("disembark ").Append(Hex(Encode.Disembark())).Append('\n');
         sb.Append("transfer_ready ").Append(Hex(Encode.TransferReady("t-1"))).Append('\n');
+        foreach (var (name, frame) in new[]
+        {
+            ("pledge", Freight.Pledge(9, 7, true)), ("freight", Freight.Trade(10, "X1", Freight.Raw, -3)), ("freight_hold", Freight.Trade(11, "C10", Freight.Supply, 20, 0x0A0B0C0D)),
+            ("draw", Freight.Draw(12, "C6", "vehicle.rover")), ("respawn_at", Freight.RespawnAt(13, "C10")), ("faction_store", Freight.Buy(14, 7, "ammo.cell", 100)),
+        }) sb.Append(name).Append(' ').Append(Hex(frame)).Append('\n');
         File.WriteAllText(path, sb.ToString());
         return 0;
     }

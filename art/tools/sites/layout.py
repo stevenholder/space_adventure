@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SITES = ROOT/'server/data/frontier/sites'
 ROWS = {r['id']: r for r in json.loads((ROOT/'art/manifest.json').read_text(encoding='utf8'))['assets']}
+FLOOR = .08                         # how far a building's floor lies over its place
 FLAT = .36                          # a wheel rolls over what is lower
 TRUCK = (8., 2.8, 3.6)
 TURN = 10.
@@ -72,6 +73,11 @@ class Box:
                 return False
         return True
 
+    def off(self, *at):
+        """How far a point is from it; 0 inside."""
+        d = [a-c for a, c in zip(at, self.c)]
+        return math.hypot(*(max(0, abs(sum(d[k]*x[k] for k in range(3)))-h) for x, h in zip(self.a, self.h)))
+
 
 def upright(e, n, z0, z1, w, d, yaw=0.):
     s, c = math.sin(math.radians(yaw)), math.cos(math.radians(yaw))
@@ -118,6 +124,7 @@ class Site:
         self.doc, self.name = doc, name
         self.level = doc.get('level', [])
         self.roads = [(r.get('kind', 'road'), r['width'], r['points']) for r in doc.get('roads', [])]+network(name)
+        self.people = [dict(p, height=p.get('height', self.ground(p['east'], p['north']))) for p in doc.get('people', [])]
         self.put = [dict(p, height=p.get('height', self.ground(p['east'], p['north']))) for p in doc.get('put', [])]
         self.grid = Grid()
         self.boxes = []
@@ -191,13 +198,30 @@ def check(site, zone=None, join=(), gates=()):
         for _, k in site.grid.hits(box, .02, {i}|flat):
             out.append(f'{name} of {where(i)} is shut off by {where(k)}')
             break
+    for p in site.people:                     # nobody in a wall or a crate, where they stand and where they go
+        for e, n, h in ((p['east'], p['north'], p['height']), *((*q, p['height'])[:3] for q in p.get('route', ()))):
+            hit = next((k for b, k in site.grid.hits(upright(e, n, h+.45, h+1.6, .44, .44), 0) if b.off(e, h+1, n) < .22), None)
+            if hit is not None:
+                out.append(f"{p['def']} at {e:.1f}, {n:.1f} stands in {where(hit)}")
+    # Where pads of two heights overlap, the generator makes the ground between them: a slope, as beside a ramp or a
+    # house on a hill. Wrong it is only where a floor then lies under the ground, or hangs over it.
     pads = [upright(l['east'], l['north'], -1, 1, l['width'], l['depth'], l.get('yaw', 0)) for l in site.level]
     yard = Grid(30)
-    for i, b in enumerate(pads):              # the generator averages two pads where they overlap
-        for _, k in yard.hits(b, .15):
-            if site.level[k]['height'] != site.level[i]['height']:
-                out.append(f"two pads overlap at {b.c[0]:.0f}, {b.c[2]:.0f} and {pads[k].c[0]:.0f}, {pads[k].c[2]:.0f}")
+    for i, b in enumerate(pads):
         yard.add(b, i)
+    for i, p in enumerate(site.put):
+        floor = p['height']+FLOOR
+        for b in site.boxes[i]:
+            if i in told or i in flat or abs(b.hi[1]-floor) > .06 or b.hi[0]-b.lo[0] < 3 or b.hi[2]-b.lo[2] < 3:
+                continue
+            for u, v in ((u/4, v/4) for u in range(-4, 5) for v in range(-4, 5)):
+                e, n = (b.c[k]+.98*u*b.h[0]*b.a[0][k]+.98*v*b.h[2]*b.a[2][k] for k in (0, 2))
+                there = {site.level[k]['height'] for _, k in yard.hits(upright(e, n, -1, 1, .02, .02), 0)}
+                mid = sum(there)/len(there) if there else floor
+                if len(there) > 1 and not floor-1.5 < mid < floor+.05:
+                    told.add(i)
+                    out.append(f'pads of {" and ".join(map(str, sorted(there)))} m overlap under {where(i)}: the ground there is {mid-floor:+.1f} m from its floor')
+                    break
     bridges = {i for i, s in enumerate(short) if 'bridge' in s or 'checkpoint' in s}
     for kind, w, pts in site.roads:
         tall = 2.2 if w < 5 else 4.6

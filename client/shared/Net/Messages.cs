@@ -52,6 +52,8 @@ namespace SpaceAdventure.Net
         public const ushort SnapshotDelta = 0x0019;
         /// <summary>Only on a connection opened with ?pack=1, before `terrain`: which world file (docs/FRONTIER.md).</summary>
         public const ushort Pack = 0x001A;
+        /// <summary>The supply war of this place (docs/FRONTIER-WAR.md): JSON through the end of the frame, with ?war=1.</summary>
+        public const ushort War = 0x001B;
     }
 
     /// <summary>WebSocket close codes the server sends (PROTOCOL.md "Close codes").</summary>
@@ -183,7 +185,12 @@ namespace SpaceAdventure.Net
         public const ushort Emote = 0x0029;     // {id} -> {}, and an `act` of kind Emote for everybody
         public const ushort VehicleFetch = 0x002A; // {vehicle: its id} -> {pad} | {position,of}; "" leaves the line (docs/HANGARS.md)
         public const ushort VehicleStore = 0x002B; // {vehicle: its id} -> {pad} | {}
-        public const ushort Pledge = 0x0030;    // {npc,join} -> {faction,standing}, at a faction's recruiter (docs/FRONTIER-WAR.md)
+        // The supply war (docs/FRONTIER-WAR.md "On the wire"); bodies and answers in War.cs.
+        public const ushort Pledge = 0x0030;
+        public const ushort Freight = 0x0031;
+        public const ushort Draw = 0x0032;
+        public const ushort RespawnAt = 0x0033;
+        public const ushort FactionStore = 0x0034;
         public const ushort Ammo = 0x0023;      // Phase 32: {weapon,type} -> {inventory,equipped,weapon,stats}
     }
 

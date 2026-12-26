@@ -71,7 +71,7 @@ func (s *Server) entFrames(frames [][]byte, e *sim.Ent) [][]byte {
 		EntityType: uint16(e.Kind),
 		Data:       spawnData(e),
 	}))
-	// An NPC archetype can wear armor (npcs.json `worn`): same event as
+	// An NPC archetype can wear armor and hair (npcs.json `worn`): same event as
 	// a player's, right after the spawn it belongs to.
 	if a, ok := s.reg.NPCs[e.Def]; ok {
 		if h := s.npcHeld(e.ID, a); h != "" {
@@ -81,6 +81,9 @@ func (s *Server) entFrames(frames [][]byte, e *sim.Ent) [][]byte {
 			if item := a.Worn[slot]; item != "" {
 				frames = append(frames, wornFrame(e.ID, slot, item))
 			}
+		}
+		if hair := a.Worn[slotHair]; hair != "" { // a look, not an equipment slot
+			frames = append(frames, wornFrame(e.ID, slotHair, hair))
 		}
 	}
 	return frames
@@ -92,7 +95,7 @@ func (s *Server) lookAround(tick uint32) {
 	if s.pack == nil {
 		return
 	}
-	if tick%sightEvery == 0 {
+	if tick%sightEvery == 0 || tick == 1 {
 		for _, e := range s.worldEnts {
 			if e.Kind != sim.EntityKind(protocol.EntityTypeNPC) {
 				continue

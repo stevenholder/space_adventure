@@ -15726,7 +15726,7 @@
     {
       "id": "struct.assembly.station.lod1",
       "file": "structs/assembly_station.lod1.glb",
-      "tris": 3227,
+      "tris": 3224,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Field station: curved survey labs round a truck yard, with a jade core, from afar",
@@ -21027,6 +21027,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_cloth.jpg",
         "tex/frontier_cloth_n.jpg",
         "tex/frontier_cloth_r.jpg",
@@ -21073,6 +21076,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_cloth.jpg",
         "tex/frontier_cloth_n.jpg",
         "tex/frontier_cloth_r.jpg",
@@ -21676,6 +21682,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_concrete.jpg",
         "tex/frontier_concrete_n.jpg",
         "tex/frontier_concrete_r.jpg",
@@ -21713,6 +21722,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_concrete.jpg",
         "tex/frontier_concrete_n.jpg",
         "tex/frontier_concrete_r.jpg",
@@ -22197,6 +22209,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_concrete.jpg",
         "tex/frontier_concrete_n.jpg",
         "tex/frontier_concrete_r.jpg",
@@ -22206,10 +22221,7 @@
         "tex/frontier_plate_r.jpg",
         "tex/frontier_slabs.jpg",
         "tex/frontier_slabs_n.jpg",
-        "tex/frontier_slabs_r.jpg",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_slabs_r.jpg"
       ]
     },
     {
@@ -22397,13 +22409,13 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_concrete.jpg",
         "tex/frontier_concrete_n.jpg",
         "tex/frontier_concrete_r.jpg",
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -22593,7 +22605,7 @@
     {
       "id": "struct.compact.services",
       "file": "structs/compact_services.glb",
-      "tris": 4754,
+      "tris": 4174,
       "license": "CC0",
       "source": "tools/bpy/frontier_compact.py",
       "description": "Service hall of the landing: five open counters under one roof, 34 m",
@@ -22620,7 +22632,7 @@
     {
       "id": "struct.compact.services.lod1",
       "file": "structs/compact_services.lod1.glb",
-      "tris": 1140,
+      "tris": 1000,
       "license": "CC0",
       "source": "tools/bpy/frontier_compact.py",
       "description": "Service hall of the landing: five open counters under one roof, 34 m, from afar",
@@ -22796,10 +22808,10 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -22812,10 +22824,10 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -22828,10 +22840,10 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -22844,10 +22856,10 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -26872,7 +26884,7 @@
     {
       "id": "struct.assembly.relay.lod1",
       "file": "structs/assembly_relay.lod1.glb",
-      "tris": 1195,
+      "tris": 1196,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Relay tower: a round deck on four splayed legs, dishes and masts, with stairs up the middle, from afar",
@@ -27557,7 +27569,7 @@
     {
       "id": "struct.assembly.turbines",
       "file": "structs/assembly_turbines.glb",
-      "tris": 10378,
+      "tris": 11014,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Turbine hall: seven white petals over three machines, with a gallery, a crane and glass ends",
@@ -27590,7 +27602,7 @@
     {
       "id": "struct.assembly.turbines.lod1",
       "file": "structs/assembly_turbines.lod1.glb",
-      "tris": 2480,
+      "tris": 2641,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Turbine hall: seven white petals over three machines, with a gallery, a crane and glass ends, from afar",
@@ -27648,7 +27660,7 @@
     {
       "id": "struct.assembly.gauge.lod1",
       "file": "structs/assembly_gauge.lod1.glb",
-      "tris": 1018,
+      "tris": 1016,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Gauge tower: a white shaft with the level of the lake on it, stairs inside, a watch room on top, from afar",
@@ -28425,7 +28437,7 @@
     {
       "id": "struct.compact.keep",
       "file": "structs/compact_keep.glb",
-      "tris": 11923,
+      "tris": 11947,
       "license": "CC0",
       "source": "tools/bpy/compact_places.py",
       "description": "Operations of Buoy: a stone hall, over it the watch room in raking glass, three ways up to it, the radio mast on its roof, 26 m",
@@ -28464,7 +28476,7 @@
     {
       "id": "struct.compact.keep.lod1",
       "file": "structs/compact_keep.lod1.glb",
-      "tris": 2860,
+      "tris": 2866,
       "license": "CC0",
       "source": "tools/bpy/compact_places.py",
       "description": "Operations of Buoy: a stone hall, over it the watch room in raking glass, three ways up to it, the radio mast on its roof, 26 m, from afar",
@@ -34271,6 +34283,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_cloth.jpg",
         "tex/frontier_cloth_n.jpg",
         "tex/frontier_cloth_r.jpg",
@@ -34314,6 +34329,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_cloth.jpg",
         "tex/frontier_cloth_n.jpg",
         "tex/frontier_cloth_r.jpg",
@@ -40945,7 +40963,7 @@
     {
       "id": "struct.assembly.juicemill",
       "file": "structs/assembly_juicemill.glb",
-      "tris": 6154,
+      "tris": 6032,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Juice mill: three tall vats, a screw press, a sorting belt under a white scallop, a chimney of steel",
@@ -40976,7 +40994,7 @@
     {
       "id": "struct.assembly.juicemill.lod1",
       "file": "structs/assembly_juicemill.lod1.glb",
-      "tris": 1472,
+      "tris": 1443,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Juice mill: three tall vats, a screw press, a sorting belt under a white scallop, a chimney of steel, from afar",
@@ -42203,6 +42221,28 @@
         "tex/frontier_rock_n.jpg",
         "tex/frontier_rock_r.jpg"
       ]
+    },
+    {
+      "id": "freight.supply",
+      "file": "items/freight_supply.glb",
+      "tris": 5488,
+      "source": "tools/bpy/freight.py",
+      "description": "Supply case: a shut white hard case with an orange lid, graphite corner posts, ribbed sides, two steel latches over a black seal, bar handles and a card with three bars. Stacks on its corners. Base at the origin, up +Y, 0.60 m long, 0.40 m wide and 0.37 m tall.",
+      "license": "CC0",
+      "source_url": "tools/bpy/freight.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "freight.raw",
+      "file": "items/freight_raw.glb",
+      "tris": 8550,
+      "source": "tools/bpy/freight.py",
+      "description": "Raw freight: an open bin of dark steel, slatted with rough timber between its corner posts, heaped with rust-red and green ore, a sawn beam and a bent pipe; a white tag on the frame. Stacks on its corners. Base at the origin, up +Y, 0.60 m long, 0.40 m wide and 0.37 m tall.",
+      "license": "CC0",
+      "source_url": "tools/bpy/freight.py",
+      "author": "Space Adventure",
+      "pbr": true
     }
   ],
   "palettes": {
