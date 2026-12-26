@@ -111,6 +111,36 @@ cut short, a scene that is unloaded or a client that joins in the middle changes
 [ships](visual/frontier/fleet/README.md), the [piers](visual/frontier/interiors/README.md) and the
 [yards](visual/frontier/aprons/README.md); a cradle is at most 12 × 24 × 8 m, and its way 16 × 10 m clear.
 
+### The two cargo ships of the home leg
+
+Vehicles of the server like the scheduled shuttles, flown by `runs` alone: everybody in sight sees them, and
+nobody learns more from them than that they fly. Each has an NPC crew and no seat for anybody else, no owner, no lock and
+no hold one can open. They are there from the first second, with or without lots; without `SA_FREIGHT` there are none.
+The passengers' round of 240 s knows nothing of them, and they nothing of it.
+
+| | `ship.lift.<maker>` | `ship.carrier.<maker>` |
+|---|---|---|
+| What | the home lift, yard ↔ home station | the line freighter: Sounding, Iron Span, Seedvault |
+| Makers | `rivet` Compact, `switchback` League, `lumen` Assembly | the same |
+| Origin | middle of the ship, on the floor of its hold | the same |
+| Axes | +Y up, +Z the nose, metres | the same |
+| Envelope, nothing sticks out | 36 (X) × 44 (Z), landing gear down to Y −2, top at most Y +16 | 28 (X) × 176 (Z), Y −8 to +20 |
+| Hold | 16 × 34, Z −22 to +12, 10 high, open at the stern | 24 × 144, Z ±72, 10 high; bridge and drive at the ends |
+| Way in | the stern, Z −22, 16 × 10 clear | a hatch on each side, X ±14 at Z 0, 16 × 10 clear; the middle, Z ±8, stays empty |
+| Positions | `A1` `A2` `A3` at Z +5, −5, −15; a heavy piece `A` at Z −5 | `A` to `H` at Z +64 −64 +48 −48 +32 −32 +16 −16; in each `1` `2` `3` at X −8, 0, +8 |
+
+- Moving parts are nodes of the model named `part.<name>`, modelled in their pose at rest (shut, folded, gear down), each
+  with an empty beside it, `part.<name>.end`, where the node is when it has moved all the way. Lift: `part.door.<n>` (the
+  stern), `part.gear.<n>`. Freighter: `part.hatch.l.<n>` (−X), `part.hatch.r.<n>` (+X). Engines are `engine.<n>`, lamps `lamp.<name>`.
+- **Where the lift stands:** at the yard with its origin on the transfer plane, over the pad's centre (U 0, V 64), the nose
+  outward, so that the landing deck is 2 m under that plane. At the station at (X, 0, −22), the nose to +Z.
+- **Where the freighter lies:** at a home station at (X, 0, −152), at the Frontier's (X, 0, −126), its keel along the station's X and
+  the nose away from the station. So the hatch is on its left where X is positive and on its right where it is negative.
+  It comes along its keel behind the station, slides to the pier, and leaves along its keel: it never turns.
+- **When:** it stands at the stop before it until `runs` says `out`; the last lots are aboard then. It is at the next stop at
+  `due`, and `back` begins there: it stands for the first fifth of that time and is back at its end. The freighter is seen for the first and the
+  last 40 s of a trip; between them it is nowhere.
+
 ## Checks
 
 | | |
