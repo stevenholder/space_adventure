@@ -50,6 +50,17 @@ func TestHavenStation(t *testing.T) {
 		e, _ := r.haven.vehicleByID(c.seatVehicle)
 		return e != nil && e.Flags&protocol.FlagGrounded != 0 && sim.Vec(e.Vel).Len() < 0.01
 	}))
+	look(func(c *client) bool {
+		e, _ := r.haven.vehicleByID(c.seatVehicle)
+		lies := e.Pos
+		for at, want := range map[sim.Vec]bool{{20, 1, 6}: true, {20, 3.6, 28.8}: false, {20, 3.6, 60}: true} { // over it, resting past its edge, off it
+			if e.Pos = deck.Add(at); r.haven.canStepOut(c) != want {
+				t.Errorf("a way out at %v: %v", at, !want)
+			}
+		}
+		e.Pos = lies
+		return true
+	})()
 	f.send(protocol.EncodeDisembark())
 	eventually(t, "the pilot stands on the deck", onFoot)
 	if !r.haven.safeAt([3]float64(deck)) {

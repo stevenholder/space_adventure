@@ -136,6 +136,7 @@ namespace SpaceAdventure.Game
 
         /// <summary>A vehicle's wheels, of the model that is up; null until one is.</summary>
         internal VehicleWheels Wheels;
+        internal VehicleLoad Load;
         /// <summary>Its driver's controls, of the model that is up; null until one is.</summary>
         internal Cockpit Cockpit;
         /// <summary>Its motor and tyres.</summary>
@@ -619,8 +620,13 @@ namespace SpaceAdventure.Game
             _pendingEquipped.Remove(id);
             _pendingWorn.Remove(id);
             _drags.Remove(id);
+            _loads.Remove(id);
             _parking.Remove(id);
         }
+
+        /// <summary>The cases of freight in each vehicle's hold, for those that have any; may come before the vehicle is drawn.</summary>
+        private readonly Dictionary<uint, (int Supply, int Raw)> _loads = new();
+        public void OnLoad(uint id, LoadEvent load) => _loads[id] = (load.Supply, load.Raw);
 
         /// <summary>Records a `worn` event ("slot=item") so a body can show its armor.</summary>
         public void OnWorn(uint id, string slot, string item)
@@ -1574,6 +1580,8 @@ namespace SpaceAdventure.Game
                 if (view.Type != EntityType.Vehicle || view.Model == null || view.Root == null) continue;
                 if (view.Wheels?.Model != view.Model) view.Wheels = new VehicleWheels(view.Model);
                 view.Wheels.Step(view.Root.GlobalTransform, Clock.Dt);
+                if (view.Load?.Model != view.Model) view.Load = new VehicleLoad(view.Model, _assets);
+                view.Load.Show(_loads.GetValueOrDefault(view.Id));
                 if (view.Cockpit?.Model != view.Model) view.Cockpit = new Cockpit(view.Model, view.Label, _assets);
                 Node3D driver = null;
                 bool ours = false, driven = false;

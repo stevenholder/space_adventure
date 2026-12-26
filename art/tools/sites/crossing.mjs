@@ -10,7 +10,7 @@ import { Town, along, turn } from "./town.mjs";
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")).map(([k, v]) => [k, v ?? true]));
 const r2 = (v) => Math.round(v * 100) / 100;
-const FLOOR = /[.](apron|loadmarks|landing|bridge_still|bridge_still_west|bridge_still_east|deck_\w+|gallery_\w+|bridge\d+|truss\d+|end\d+|walk|walk_end|ice_cave|ropewalk|ropewalk_end|chalk_(face|step|end)|bluff)$/;
+const FLOOR = /[.](apron|loadmarks|landing|bridge_still|bridge_still_west|bridge_still_east|deck_\w+|gallery_\w+|bridge\d+|truss\d+|end\d+|walk|walk_end|boardwalk_\w+|log_bridge|viaduct_low|viaduct_open|ice_cave|ropewalk|ropewalk_end|chalk_(face|step|end)|bluff)$/;
 
 export class Crossing extends Town {
   constructor(id, opts = {}) {
@@ -74,6 +74,19 @@ export class Crossing extends Town {
   shelf(a, b, h, side, { deep = 32, back = 8.4, slope = 4 } = {}) {
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]), yaw = Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI, [x, z] = turn(yaw, -side * (back + deep / 2), 0);
     this.level.push({ east: r2((a[0] + b[0]) / 2 + x), north: r2((a[1] + b[1]) / 2 + z), width: deep, depth: r2(d), height: h, yaw: r2(yaw), slope });
+  }
+  /** A reach of a brook with one level of water. One polygon: the lengths of a cut by points would raise each other's bed as the lip of their own water. Give the higher reaches first. */
+  brook(points, width, depth, water, wall) {
+    const side = (s) => points.map((p, i) => { const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [r2(p[0] + s * (b[1] - a[1]) / d * width / 2), r2(p[1] - s * (b[0] - a[0]) / d * width / 2)]; });
+    this.cut.push({ polygon: [...side(1), ...side(-1).reverse()], depth, wall, water });
+  }
+  /** A way on foot that nothing may stand in, without a trace on the ground. */
+  foot(points, width = 1.6) { this.known(width, points); }
+  /** Level ground under a piece, from (x0, y0) to (x1, y1) as the piece has them, so that no slope comes up through its floor. */
+  flat(p, x0, y0, x1, y1, slope = 1.2) {
+    if (!p) return;
+    const [x, z] = turn(p.yaw, (x0 + x1) / 2, (y0 + y1) / 2);
+    this.level.push({ east: r2(p.east + x), north: r2(p.north + z), width: r2(x1 - x0), depth: r2(y1 - y0), height: r2(p.height), yaw: r2(p.yaw), slope });
   }
   /** Trodden, bare ground: laid like a road, in nobody's way. */
   bare(width, points) { this.roads.push({ width, points: points.map(([e, n]) => [e, n, r2(this.height(e, n))]) }); }

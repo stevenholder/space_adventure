@@ -240,7 +240,8 @@ namespace SpaceAdventure.Net
         public const ushort Lift = 0x001E; // a port's lift moves entity_id: LiftNote (docs/HANGARS.md)
         public const ushort Port = 0x001F; // the line of a port's lifts: PortNote
         public const ushort Standing = 0x0020; // our own {faction,rank,standing:{faction:n},left}, on joining and on change (docs/FRONTIER-WAR.md)
-        public const ushort Clock = 0x0021; // the servers' time: {at}, Unix seconds (docs/SOLAR-SYSTEM.md)
+        public const ushort Clock = 0x0022; // the servers' time: {at}, Unix seconds (docs/SOLAR-SYSTEM.md)
+        public const ushort Load = 0x0021; // the cases of freight in a vehicle's hold: LoadEvent
         public const ushort Drag = 0x001D; // u32 target, 0: let go. entity_id drags it (docs/MOVES.md)
     }
 
@@ -260,6 +261,22 @@ namespace SpaceAdventure.Net
             act = default;
             if (data == null || data.Length < 3) return false;
             act = new ActEvent(data[0], (ushort)(data[1] | data[2] << 8), WireReader.Utf8.GetString(data, 3, data.Length - 3));
+            return true;
+        }
+    }
+
+    /// <summary>`load`: u16 supply, u16 raw, the cases of freight in a vehicle's hold (docs/PROTOCOL.md).</summary>
+    public readonly struct LoadEvent
+    {
+        public readonly ushort Supply, Raw;
+
+        private LoadEvent(ushort supply, ushort raw) { Supply = supply; Raw = raw; }
+
+        public static bool TryParse(byte[] data, out LoadEvent load)
+        {
+            load = default;
+            if (data == null || data.Length < 4) return false;
+            load = new LoadEvent((ushort)(data[0] | data[1] << 8), (ushort)(data[2] | data[3] << 8));
             return true;
         }
     }

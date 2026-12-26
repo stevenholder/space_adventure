@@ -1,6 +1,6 @@
 # Freight from the home worlds to the Contested Frontier — contract (#547)
 
-Not built yet. This is what the parallel tasks of the
+The ledger and the rules of the route are built (`server/internal/freight`, `store/freight.go`); no server runs them yet. This is what the parallel tasks of the
 [interplanetary plan](visual/frontier/INTERPLANETARY-SUPPLY-OPUS.md) build to. Everything here is a default
 chosen by the agent, open to review. It starts after the ground baseline
 ([master plan](visual/frontier/SUPPLY-WAR-MASTER-OPUS.md) M0, M1), with the Compact's route, and one slice at a time.
@@ -36,7 +36,7 @@ depot. The server knows at every moment who has it. What one sees is drawn from 
 
 One lot is in exactly one of these at a time, in this order:
 
-| `at` | Place whose host writes it | Holds (lots) | Next, after |
+| `state` | Place whose host writes it | Holds (lots) | Next, after |
 |---|---|---|---|
 | `home` | home | as many as there are | the lift is free |
 | `lift` | home | 3 | 60 s |
@@ -57,10 +57,9 @@ stays with whoever has it. Nothing is ever dropped, sold off or sent to another 
 ## How it moves
 
 - **All hosts share one database, so a move is one transaction.** Table `freight_lot`, one row a lot:
-  `id`, `faction`, `class`, `qty`, `serial`, `parent`, `depot` (where it shall go), `place`, `at`, `slot` (the job, the
-  position or the truck), `since_ms`, `due_ms`, `next` and `next_until_ms` (a reservation), `held`, `rev`.
-  Table `freight_move`, only added to: `id`, `lot`, `rev`, `from_at`, `to_at`, `place`, `body` (a hash of what was
-  asked), `at_ms`.
+  `id`, `faction`, `class`, `qty`, `serial`, `parent`, `depot` (where it shall go), `place`, `state`, `slot` (its
+  position aboard), `since_ms`, `due_ms`, `held`, `rev`. Table `freight_move`, only added to: `id`, `lot`, `faction`, `rev`,
+  `from_state`, `to_state`, `place`, `body` (a hash of what was asked, without the times), `at_ms`.
 - **A move** is `(id, lot, rev, to)`. In one transaction, fenced by the epoch of the place that has the lot
   ([SERVER-MESH](SERVER-MESH.md) "The fence"): the row must be at `rev`; the row changes and `rev` rises by one; the
   receipt is added. The same `id` with the same body gives the first receipt again. The same `id` with another body
@@ -68,12 +67,14 @@ stays with whoever has it. Nothing is ever dropped, sold off or sent to another 
 - **Between two places** there is one move, `carrier`: when the freighter leaves, the home host writes the Frontier into
   `place` and `due_ms` into the row. From then on it is the Frontier's to read, when it is up and `due_ms` has passed.
   Nobody has to be running while it flies, and nothing waits in a queue that could be lost.
-- **Room is reserved before a lot leaves**: `next` counts as if the lot were there already. A reservation that has run
-  out is gone; the lot was with its owner all the time. Since every place where two could ask for the same room belongs to one
-  host, the host decides under its own lock, and the fence decides about the host.
-- **Split:** the parent ends (`at` `split`), its children carry on with `parent` and the same sum, in one transaction.
+- **Being aboard is the reservation.** Each faction has one lift, one freighter, one shuttle and one truck, and only that
+  one fills the stop after it. It leaves when there is room for all it carries, so nothing on its way can find it full, and
+  no reservation can run out. The capital also keeps the room of the lots on its truck, which may have to come back.
+- **When one leaves:** it is back from the last trip, and it is full or its oldest lot has waited long enough (lift and
+  shuttle 30 s, truck 60 s, freighter 5 min). A freighter that still has lots aboard has not come back: no second one leaves.
+- **Split:** the parent ends (`state` `split`), its children carry on with `parent` and the same sum, in one transaction.
 - **After a doubt** (a commit without an answer) the host reads the row and the receipt by `id` before it does anything.
-- **A restart** reads the rows of its place. A step is due when its time has passed; no step is done twice, as its move has
+- **A host remembers nothing between two looks.** What is to do follows from the rows and the time, so a restart is the same as going on. It reads the rows of its place. A step is due when its time has passed; no step is done twice, as its move has
   its receipt. There is no catching up beyond that: each lot goes on from where it is.
 - One host without the mesh (SQLite) does all places itself, with the same code and without the fence.
 
@@ -109,6 +110,36 @@ From the last message only: a cradle in a slot, a crate on a rack, a shuttle on 
 cut short, a scene that is unloaded or a client that joins in the middle changes nothing. Sizes are those of the
 [ships](visual/frontier/fleet/README.md), the [piers](visual/frontier/interiors/README.md) and the
 [yards](visual/frontier/aprons/README.md); a cradle is at most 12 × 24 × 8 m, and its way 16 × 10 m clear.
+
+### The two cargo ships of the home leg
+
+Vehicles of the server like the scheduled shuttles, flown by `runs` alone: everybody in sight sees them, and
+nobody learns more from them than that they fly. Each has an NPC crew and no seat for anybody else, no owner, no lock and
+no hold one can open. They are there from the first second, with or without lots; without `SA_FREIGHT` there are none.
+The passengers' round of 240 s knows nothing of them, and they nothing of it.
+
+| | `ship.lift.<maker>` | `ship.carrier.<maker>` |
+|---|---|---|
+| What | the home lift, yard ↔ home station | the line freighter: Sounding, Iron Span, Seedvault |
+| Makers | `rivet` Compact, `switchback` League, `lumen` Assembly | the same |
+| Origin | middle of the ship, on the floor of its hold | the same |
+| Axes | +Y up, +Z the nose, metres | the same |
+| Envelope, nothing sticks out | 36 (X) × 44 (Z), landing gear down to Y −2, top at most Y +16 | 28 (X) × 176 (Z), Y −8 to +20 |
+| Hold | 16 × 34, Z −22 to +12, 10 high, open at the stern | 24 × 144, Z ±72, 10 high; bridge and drive at the ends |
+| Way in | the stern, Z −22, 16 × 10 clear | a hatch on each side, X ±14 at Z 0, 16 × 10 clear; the middle, Z ±8, stays empty |
+| Positions | `A1` `A2` `A3` at Z +5, −5, −15; a heavy piece `A` at Z −5 | `A` to `H` at Z +64 −64 +48 −48 +32 −32 +16 −16; in each `1` `2` `3` at X −8, 0, +8 |
+
+- Moving parts are nodes of the model named `part.<name>`, modelled in their pose at rest (shut, folded, gear down), each
+  with an empty beside it, `part.<name>.end`, where the node is when it has moved all the way. Lift: `part.door.<n>` (the
+  stern), `part.gear.<n>`. Freighter: `part.hatch.l.<n>` (−X), `part.hatch.r.<n>` (+X). Engines are `engine.<n>`, lamps `lamp.<name>`.
+- **Where the lift stands:** at the yard with its origin on the transfer plane, over the pad's centre (U 0, V 64), the nose
+  outward, so that the landing deck is 2 m under that plane. At the station at (X, 0, −22), the nose to +Z.
+- **Where the freighter lies:** at a home station at (X, 0, −152), at the Frontier's (X, 0, −126), its keel along the station's X and
+  the nose away from the station. So the hatch is on its left where X is positive and on its right where it is negative.
+  It comes along its keel behind the station, slides to the pier, and leaves along its keel: it never turns.
+- **When:** it stands at the stop before it until `runs` says `out`; the last lots are aboard then. It is at the next stop at
+  `due`, and `back` begins there: it stands for the first fifth of that time and is back at its end. The freighter is seen for the first and the
+  last 40 s of a trip; between them it is nowhere.
 
 ## Checks
 

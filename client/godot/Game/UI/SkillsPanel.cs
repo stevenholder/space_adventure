@@ -180,7 +180,7 @@ namespace SpaceAdventure.Game.UI
                     if (skill == null) continue;
                     var b = GameUI.Entry(skill.Name,_sheet.Level(id).ToString("00"),selected == id,()=>SelectSkill(id));
                     b.CustomMinimumSize=new(0,42);
-                    b.AddThemeFontSizeOverride("font_size",17);
+                    GameUI.FontSize(b,17);
                     list.AddChild(b);
                 }
             }
@@ -233,7 +233,7 @@ namespace SpaceAdventure.Game.UI
                 string text = node.Level == 1 && !node.Unlock ? "Base proficiency" : node.Unlock || node.Level == 99 ? node.Summary : Proficiency.Gain(defs,selected,node.Level);
                 string state = earned ? "OPEN" : upcoming ? "NEXT" : node.Unlock ? "LOCKED" : "GOAL";
                 var button = GameUI.Entry(text,state,active,() => { focus=node.Level; RefreshSelection(); });
-                button.AddThemeFontSizeOverride("font_size",17);
+                GameUI.FontSize(button,17);
                 button.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
                 button.CustomMinimumSize = new(384,43);
                 button.ClipText = true;

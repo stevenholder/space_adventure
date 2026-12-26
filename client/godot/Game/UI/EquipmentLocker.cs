@@ -59,6 +59,7 @@ public sealed partial class EquipmentLocker
         icons = art;
         assets = registry;
         parent.AddChild(Root);
+        GameUI.FitPanel(Root,()=>Paired,true);
         Root.AddThemeStyleboxOverride("panel",new StyleBoxEmpty());
     }
 
@@ -80,7 +81,7 @@ public sealed partial class EquipmentLocker
     {
         var label = Add(parent,new Label { Text = value, VerticalAlignment = VerticalAlignment.Center });
         label.AddThemeColorOverride("font_color",new Color(color));
-        label.AddThemeFontSizeOverride("font_size",size);
+        GameUI.FontSize(label,size);
         if (size >= 24) label.AddThemeConstantOverride("outline_size",1);
         if (grow) { Styles.Grow(label); label.ClipText = true; }
         return label;

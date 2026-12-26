@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Migration 023 takes who and what is on Haven Station's deck down with it, and
+// Migration 024 takes who and what is on Haven Station's deck down with it, and
 // leaves everybody else in open space alone (docs/SOLAR-SYSTEM.md).
 func TestMigrateStationOverHaven(t *testing.T) {
 	run := func(t *testing.T, s *Store) {
@@ -20,7 +20,7 @@ func TestMigrateStationOverHaven(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, m := range all {
-			if m.version < 23 {
+			if m.version < 24 {
 				if err := s.applyMigration(ctx, m); err != nil {
 					t.Fatal(m.name, err)
 				}

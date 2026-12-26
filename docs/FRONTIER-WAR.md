@@ -97,7 +97,7 @@ job, the truck's hold, a wreck, somebody's bag.
   in each, on the right side of the same road, at the same point. It stops for people and vehicles on the
   road and drives round them; where people shut the road it creeps on after 20 s, on a side with no vehicle in it; vehicles across both lanes stop it. Shot at, or with an
   enemy of its faction within 80 m, it stops; everybody gets off and fights; 20 s after the
-  last enemy they get on again.
+  last enemy they get on again. How many cases it carries, and of what, is seen on its bed.
 - **Lost** when its crew is dead (vehicles take no damage yet): then the truck stands there, unlocked,
   with the cases in its hold, for whoever takes it. After 30 minutes with nobody near it is gone, and
   the cases with it. The rover can be driven too, until it has stood empty for a minute.

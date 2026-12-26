@@ -1,0 +1,8 @@
+{
+ "id": "struct.common.log_stack_low",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.5758, 0.0], "half": [4.2, 0.4238, 1.68], "quat": [0.0, 0.0, 0.0, 1.0]},
+  {"kind": "box", "center": [0.0, 1.3234, 0.0], "half": [4.2, 0.4238, 1.26], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

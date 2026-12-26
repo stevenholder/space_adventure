@@ -31,11 +31,23 @@ func Tangent(p Vec) (east, up, north Vec) {
 const deckUnder = 1.5
 
 // Over is whether p is over the floor and below the top.
-func (d *Deck) Over(p Vec) bool {
+func (d *Deck) Over(p Vec) bool { return d.near(p, 0) }
+
+func (d *Deck) near(p Vec, beyond float64) bool {
 	rel := p.Sub(d.Pos)
 	h := rel.Dot(d.up)
 	return h >= -deckUnder && h <= d.Height &&
-		math.Abs(rel.Dot(d.east)) <= d.HalfX && math.Abs(rel.Dot(d.north)) <= d.HalfZ
+		math.Abs(rel.Dot(d.east)) <= d.HalfX+beyond && math.Abs(rel.Dot(d.north)) <= d.HalfZ+beyond
+}
+
+// NearDeck is whether p is over a deck, or past its edge by no more than that.
+func (f *Field) NearDeck(p Vec, beyond float64) bool {
+	for _, d := range f.decks {
+		if d.Deck.near(p, beyond) {
+			return true
+		}
+	}
+	return false
 }
 
 // At is the point x to the east, y up and z to the north of the middle.
