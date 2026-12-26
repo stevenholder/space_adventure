@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1610 -1490 3960 3320" style="background:#102832;font:48px sans-serif;fill:white"><text x="-1480" y="-1330" font-size="80">HAVEN    /    FIELD SURVEY     +N ↑</text>
+<polyline fill="none" stroke="#853e38" stroke-linejoin="round" stroke-width="240" points="1726,-1379 1895,-859 1843,-684 1920,-186 1785,36 1828,361 1704,542 1624,714 1587,831 1538,962 1557,1186 1301,1449 1190,1697 791,2020"/>
+<polyline fill="none" stroke="#499bb7" stroke-linejoin="round" stroke-width="36" points="1726,-1379 1895,-859 1843,-684 1920,-186 1785,36 1828,361 1704,542 1624,714 1587,831 1538,962 1557,1186 1301,1449 1190,1697 791,2020"/>
+<polyline fill="none" stroke="#afb6ae" stroke-linejoin="round" stroke-width="6" points="0,0 0,0"/>
+<circle cx="0" cy="0" r="24" stroke="#afb6ae" stroke-width="6" fill="#afb6ae" fill-opacity=".18"/><text x="34" y="0"></text>
+<circle cx="0" cy="0" r="42" stroke="#83e7ba" stroke-width="6" fill="#83e7ba" fill-opacity=".18"/><text x="52" y="0">Haven Port</text>
+<polyline fill="none" stroke="#afb6ae" stroke-linejoin="round" stroke-width="6" points="296,-296 364,-210"/>
+<circle cx="296" cy="-296" r="24" stroke="#afb6ae" stroke-width="6" fill="#afb6ae" fill-opacity=".18"/><text x="330" y="-296"></text>
+<polyline fill="none" stroke="#326861" stroke-linejoin="round" stroke-width="40" points="0,0 364,-210"/>
+<circle cx="364" cy="-210" r="42" stroke="#83e7ba" stroke-width="6" fill="#83e7ba" fill-opacity=".18"/><text x="416" y="-210">Scrapyard</text>
+<polyline fill="none" stroke="#afb6ae" stroke-linejoin="round" stroke-width="6" points="-366,-366 -441,-276"/>
+<circle cx="-366" cy="-366" r="24" stroke="#afb6ae" stroke-width="6" fill="#afb6ae" fill-opacity=".18"/><text x="-332" y="-366"></text>
+<polyline fill="none" stroke="#326861" stroke-linejoin="round" stroke-width="40" points="0,0 -441,-276"/>
+<circle cx="-441" cy="-276" r="42" stroke="#83e7ba" stroke-width="6" fill="#83e7ba" fill-opacity=".18"/><text x="-389" y="-276">Silent Relay</text>
+<polyline fill="none" stroke="#afb6ae" stroke-linejoin="round" stroke-width="6" points="0,-1200 0,-1200"/>
+<circle cx="0" cy="-1200" r="24" stroke="#afb6ae" stroke-width="6" fill="#afb6ae" fill-opacity=".18"/><text x="34" y="-1200"></text>
+<polyline fill="none" stroke="#326861" stroke-linejoin="round" stroke-width="40" points="0,0 0,-1200"/>
+<circle cx="0" cy="-1200" r="42" stroke="#83e7ba" stroke-width="6" fill="#83e7ba" fill-opacity=".18"/><text x="52" y="-1200">Breakwater</text>
+<polyline fill="none" stroke="#afb6ae" stroke-linejoin="round" stroke-width="6" points="989,989 1212,700"/>
+<circle cx="989" cy="989" r="24" stroke="#afb6ae" stroke-width="6" fill="#afb6ae" fill-opacity=".18"/><text x="1023" y="989"></text>
+<polyline fill="none" stroke="#326861" stroke-linejoin="round" stroke-width="40" points="0,0 1212,700"/>
+<circle cx="1212" cy="700" r="42" stroke="#83e7ba" stroke-width="6" fill="#83e7ba" fill-opacity=".18"/><text x="1264" y="700">Canopy</text>
+<polyline fill="none" stroke="#afb6ae" stroke-linejoin="round" stroke-width="6" points="-1062,1062 -1299,750"/>
+<circle cx="-1062" cy="1062" r="24" stroke="#afb6ae" stroke-width="6" fill="#afb6ae" fill-opacity=".18"/><text x="-1028" y="1062"></text>
+<polyline fill="none" stroke="#326861" stroke-linejoin="round" stroke-width="40" points="0,0 -1299,750"/>
+<circle cx="-1299" cy="750" r="42" stroke="#83e7ba" stroke-width="6" fill="#83e7ba" fill-opacity=".18"/><text x="-1247" y="750">Kiln</text>
+<polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="15" points="34,0 52,30 1090,629 1118,686"/>
+<polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="15" points="1118,686 1010,500 1020,184 1168,-323 1053,-543 889,-611"/>
+<polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="15" points="1168,-323 1431,-233 1523,41 1589,116 1554,264 1530,521 1447,584 1450,717 1480,803 1534,817"/>
+<polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="15" points="1118,686 1070,945 920,1208 885,1411 1040,1330 1139,1173 1333,1020 1480,803"/>
+<polyline fill="none" stroke="#fff" stroke-linejoin="round" stroke-width="7.5" points="1589,116 1616,326 1614,464 1563,517 1586,575 1535,617 1561,688 1523,715 1539,738 1510,749 1525,777 1530,816"/>
+<polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="17" points="1534,817 1640,843"/>
+<polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="17" points="1640,843 1753,869 1899,722"/>
+<polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="13" points="889,-611 889,-667 917,-670"/>
+<polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="12" points="1589,116 1659,118"/>
+<polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="13" points="885,1411 940,1429 905,1494 849,1476"/>
+<circle cx="877" cy="-680" r="65" stroke="#ffc458" stroke-width="6" fill="#ffc458" fill-opacity=".18"/><text x="952" y="-680">Reedmarket</text>
+<circle cx="1659" cy="118" r="65" stroke="#ffc458" stroke-width="6" fill="#ffc458" fill-opacity=".18"/><text x="1734" y="118">High Leaf</text>
+<circle cx="849" cy="1476" r="65" stroke="#ffc458" stroke-width="6" fill="#ffc458" fill-opacity=".18"/><text x="924" y="1476">Spore</text>
+<circle cx="1587" cy="831" r="65" stroke="#ffc458" stroke-width="6" fill="#ffc458" fill-opacity=".18"/><text x="1662" y="831">Sluice Nine</text>
+<path d="M-1450 1210h500" stroke="white" stroke-width="9"/><text x="-1450" y="1170">500 m at Port</text><text x="-1450" y="1390">Grey atlas → green live • teal starter corridors • gold planned sites and roads</text><text x="-1450" y="1490">White Crown Trail • red proposed front ±120 m along river • PvE everywhere</text></svg>
