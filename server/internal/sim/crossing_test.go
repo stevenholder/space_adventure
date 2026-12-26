@@ -36,6 +36,9 @@ func TestCrossing(t *testing.T) {
 			t.Fatalf("hour %.1f: the ground moves %v, a ship on it %v", h, later, out.Vel(Vec{}, there))
 		}
 	}
+	if c := NewCrossing(world, world, t0); c.Pos(at) != at || c.Vel(at, at) != at || c.Quat(q) != q {
+		t.Error("staying in a place that turns moves it")
+	}
 	// A place that does not turn is a shift, to the last bit.
 	world.Day = nil
 	if c := NewCrossing(world, space, t0); c.Pos(at) != at.Add(Vec(world.Origin)).Sub(Vec(space.Origin)) || c.Vel(at, at) != at || c.Quat(q) != q {
