@@ -26,7 +26,19 @@ type benchProgress struct {
 	Limit int             `json:",omitempty"`
 }
 
-func progressOf(order *store.BenchOrder, now time.Time) *benchProgress {
+// Extra orders are personal. The tray and training station keep their existing limits.
+func workshopLimit(p *store.Player) int {
+	level := skillLevel(p, "construction")
+	limit := benchQueue
+	for _, threshold := range [...]int{15, 30, 50, 75, 99} {
+		if level >= threshold {
+			limit++
+		}
+	}
+	return limit
+}
+
+func progressOf(order *store.BenchOrder, now time.Time, limit int) *benchProgress {
 	if order == nil {
 		return nil
 	}
@@ -36,7 +48,7 @@ func progressOf(order *store.BenchOrder, now time.Time) *benchProgress {
 			Remaining: float64(max(0, o.ReadyMS-now.UnixMilli())) / 1000})
 	}
 	head := rows[0]
-	head.Queue, head.Limit = rows[1:], benchQueue
+	head.Queue, head.Limit = rows[1:], limit
 	return &head
 }
 
@@ -57,7 +69,7 @@ func startBench(reg *defs.Registry, p *store.Player, r defs.Recipe, qty int, pic
 			start = time.UnixMilli(o.ReadyMS)
 		}
 	}
-	if working >= benchQueue {
+	if working >= workshopLimit(p) {
 		return sim.RefusalError{Reason: "queue_full"}
 	}
 	bag := p.Clone()
@@ -117,4 +129,19 @@ func takeTray(reg *defs.Registry, p *store.Player, slot **store.BenchOrder, now 
 	}
 	p.Inventory, *slot = bag.Inventory, store.Requeue(left)
 	return taken, nil
+}
+
+// Starter stations share the player's normal trays. Only new orders are limited.
+func starterAllows(id string, r defs.Recipe) bool {
+	if id != "structure.fieldbench" && id != "structure.kiln" {
+		return true
+	}
+	if r.Level > 1 {
+		return false
+	}
+	switch r.Output.Item {
+	case "mat.ingot.copper", "mat.wiring", "mat.focus":
+		return id != "structure.kiln"
+	}
+	return true
 }

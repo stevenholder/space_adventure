@@ -48,11 +48,10 @@ namespace SpaceAdventure.Game.UI
 
             var head = Styles.Row(10);
             head.AddChild(Styles.Display_($"{Recipe.Name}  ×{Tree.Need}".ToUpperInvariant(), 18, Styles.Rarity(defs.ItemRarity(Tree.Item))));
-            string skill = CraftRules.SkillOf(Recipe);
-            bool locked = _skills != null && _skills.Level(skill) < Recipe.Level;
+            bool locked = _skills != null && !CraftRules.Qualified(Recipe,_skills.Level);
             head.AddChild(Styles.Display_($"{CraftRules.TierOf(Recipe)}  ·  {CraftRules.MadeAt(defs, Recipe)}", 13, Styles.Shield));
             head.AddChild(Styles.Grow(new Control()));
-            head.AddChild(Styles.Display_(CraftRules.SkillLabel(CraftRules.SkillName(defs, skill), Recipe.Level), 13, locked ? Styles.Danger : Styles.Amber));
+            head.AddChild(Styles.Display_(CraftRules.Requirements(defs,Recipe), 13, locked ? Styles.Danger : Styles.Amber));
             body.AddChild(head);
 
             string missing = RecipeTree.MissingPath(defs, Tree);

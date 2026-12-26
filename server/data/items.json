@@ -1344,6 +1344,90 @@
       "weight": 0.8
     },
     {
+      "id": "weapon.smg.field",
+      "name": "Field SMG",
+      "kind": "weapon",
+      "unique": true,
+      "rarity": "rare",
+      "slot": "primary",
+      "asset": "weapon.smg",
+      "stack_max": 1,
+      "weapon_base": "weapon.smg",
+      "repair": {
+        "item": "mat.scrap",
+        "qty": 2
+      },
+      "desc": "Service kit uses scrap at any quality. Same combat stats as the Scrap SMG.",
+      "value": 100,
+      "weight": 2.8
+    },
+    {
+      "id": "weapon.pulse.field",
+      "name": "Field Pulse Rifle",
+      "kind": "weapon",
+      "unique": true,
+      "rarity": "rare",
+      "slot": "primary",
+      "asset": "weapon.pulse",
+      "stack_max": 1,
+      "weapon_base": "weapon.pulse",
+      "repair": {
+        "item": "mat.scrap",
+        "qty": 2
+      },
+      "desc": "Service kit uses scrap at any quality. Same combat stats as the Pulse Rifle.",
+      "value": 100,
+      "weight": 3.5
+    },
+    {
+      "id": "comp.rack",
+      "name": "Cargo Rack",
+      "asset": "prop.component.panel",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "uncommon",
+      "stack_max": 50,
+      "value": 180,
+      "desc": "Dock module for both freight rovers. Carries an extra 150 kg.",
+      "weight": 2.5
+    },
+    {
+      "id": "comp.suspension",
+      "name": "Load Suspension",
+      "asset": "prop.component.wheels",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "uncommon",
+      "stack_max": 50,
+      "value": 180,
+      "desc": "Combine with a Cargo Rack for a 700 kg Heavy Rover.",
+      "weight": 2.5
+    },
+    {
+      "id": "comp.bay",
+      "name": "Freight Bay",
+      "asset": "prop.component.hull",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "uncommon",
+      "stack_max": 50,
+      "value": 180,
+      "desc": "Dock module for both freight ships. Carries an extra 200 kg.",
+      "weight": 2.5
+    },
+    {
+      "id": "comp.controller",
+      "name": "Cargo Controller",
+      "asset": "prop.component.avionics",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "uncommon",
+      "stack_max": 50,
+      "value": 180,
+      "desc": "Combine with a Freight Bay for an 800 kg Heavy Freighter.",
+      "weight": 2.5
+    },
+    {
       "id": "comp.chassis",
       "asset": "prop.component.chassis",
       "name": "Chassis",
@@ -1998,6 +2082,32 @@
       "desc": "Cells that spend themselves on the surface: a quarter more damage, two classes less penetration.",
       "value": 1,
       "weight": 0.02
+    },
+    {
+      "id": "structure.fieldbench",
+      "name": "Field Workbench",
+      "kind": "structure",
+      "rarity": "common",
+      "asset": "prop.bench",
+      "stack_max": 5,
+      "value": 16,
+      "station": "bench",
+      "verb": "Use",
+      "desc": "Build a Kiln here. Use level 1 recipes to make a Frame and Panel for a full Workbench.",
+      "weight": 8
+    },
+    {
+      "id": "structure.kiln",
+      "name": "Kiln",
+      "kind": "structure",
+      "rarity": "common",
+      "asset": "prop.forge",
+      "stack_max": 5,
+      "value": 20,
+      "station": "forge",
+      "verb": "Use",
+      "desc": "Make Cell Powder from Sulfur and Carbon. Upgrade to a Forge for copper, wiring and focus crystals.",
+      "weight": 12
     },
     {
       "id": "structure.bench",

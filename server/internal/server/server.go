@@ -1862,6 +1862,8 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		protocol.OpMissionAbandon, protocol.OpMissionTurnin,
 		protocol.OpMissionShare:
 		return s.missionCmd(c, req)
+	case protocol.OpMarket:
+		return s.marketCmd(c, req)
 	case protocol.OpSkills:
 		return s.skillsCmd(c, req)
 	case protocol.OpWield:
@@ -2075,7 +2077,7 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				s.mu.Lock()
 				for _, o := range collected {
 					recipe := s.reg.Recipes[o.Recipe]
-					c.awardLocked(recipe.Skill, recipe.XP*int64(o.Units))
+					awardRecipe(s.reg, recipe, int64(o.Units), c.awardLocked)
 				}
 				s.mu.Unlock()
 			}
@@ -2395,7 +2397,6 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 		Tick:          tick,
 		RewindTicks:   rewindTicks,
 		ConeHalfAngle: coneDeg * math.Pi / 180,
-		DamageMult:    c.damageMult,
 		EyeHeight:     eyeHeight,
 		Headshots:     true,
 		Protect:       s.protectEnt,
@@ -2457,7 +2458,11 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 			oc.send(msg{data: hitFrame})
 		}
 		c.awardLocked("marksmanship", int64(hit.Damage)*s.reg.Awards.DamageXPPerPoint)
-		s.provoked(c, s.npcOf(hit.Victim))
+		npc := s.npcOf(hit.Victim)
+		if npc != nil {
+			c.trainWeapon(s.reg, snap.Equipped[slotPrimary].Item, hit)
+		}
+		s.provoked(c, npc)
 		if hit.HealthAfter == 0 {
 			// Phase 31: a humanoid goes down first; the kill (and its XP,
 			// loot and credit) lands at death, here or later.

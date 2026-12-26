@@ -100,7 +100,12 @@ func (st Stack) MarshalJSON() ([]byte, error) {
 			Qty   int    `json:"qty"`
 			Skin  string `json:"skin,omitempty"`
 			Grade int    `json:"grade,omitempty"`
-		}{st.Item, st.Qty, st.Skin, gradeOut(st.Grade)})
+			// Market orders have no instance yet. Preserve their minimum
+			// condition and quality, and the hull of a vehicle preview.
+			Quality int `json:"quality,omitempty"`
+			Dur     int `json:"dur,omitempty"`
+			DurMax  int `json:"dur_max,omitempty"`
+		}{st.Item, st.Qty, st.Skin, gradeOut(st.Grade), st.Quality, st.Dur, st.DurMax})
 	}
 	mods := st.Fitted()
 	if mods == nil {

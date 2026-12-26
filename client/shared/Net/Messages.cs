@@ -138,6 +138,7 @@ namespace SpaceAdventure.Net
     /// <summary>cmd opcodes.</summary>
     public static class Op
     {
+        public const ushort Market = 0x0035;
         public const ushort ShopList = 0x0001;
         public const ushort ShopBuy = 0x0002;
         public const ushort Equip = 0x0003;
@@ -281,7 +282,7 @@ namespace SpaceAdventure.Net
         /// <summary>Max WebSocket message size; a larger frame closes with 1009.</summary>
         public const int MaxMessageSize = 64 * 1024;
         /// <summary>Phase 33: what the server may send in one message (the defs payload outgrew 64 KiB).</summary>
-        public const int MaxServerMessageSize = 128 * 1024;
+        public const int MaxServerMessageSize = 256 * 1024;
 
         /// <summary>Bytes in one snapshot entity row. Fixed, and asserted on decode.</summary>
         public const int EntitySize = 54;

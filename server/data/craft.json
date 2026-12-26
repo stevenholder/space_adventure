@@ -26,6 +26,8 @@
   "epic_core": 1,
   "xp_divisor": 2,
   "basic": [
+    "structure.fieldbench",
+    "structure.kiln",
     "tool.drill.crude"
   ],
   "materials": [
@@ -559,6 +561,28 @@
       }
     },
     {
+      "output": "structure.fieldbench",
+      "qty": 1,
+      "station": "hand",
+      "skill": "construction",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.scrap": 6
+      }
+    },
+    {
+      "output": "structure.kiln",
+      "qty": 1,
+      "station": "bench",
+      "skill": "construction",
+      "level": 1,
+      "seconds": 8,
+      "inputs": {
+        "mat.scrap": 8
+      }
+    },
+    {
       "output": "structure.bench",
       "qty": 1,
       "station": "hand",
@@ -655,6 +679,116 @@
       "inputs": {
         "comp.frame": 4,
         "comp.panel": 4
+      }
+    },
+    {
+      "output": "comp.rack",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 3,
+      "seconds": 10,
+      "inputs": {
+        "mat.rod": 3,
+        "mat.plate.steel": 2
+      }
+    },
+    {
+      "output": "comp.suspension",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 3,
+      "seconds": 10,
+      "inputs": {
+        "mat.spring": 4,
+        "mat.gear": 2,
+        "mat.rod": 2
+      }
+    },
+    {
+      "output": "comp.bay",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 3,
+      "seconds": 10,
+      "inputs": {
+        "mat.plate.steel": 4,
+        "mat.casing": 3
+      }
+    },
+    {
+      "output": "comp.controller",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 3,
+      "seconds": 10,
+      "inputs": {
+        "mat.circuit": 4,
+        "mat.powercell": 2,
+        "mat.lens": 1
+      }
+    },
+    {
+      "output": "vehicle.hauler",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 1,
+      "seconds": 40,
+      "inputs": {
+        "comp.chassis": 1,
+        "comp.wheels": 1,
+        "comp.engine": 1,
+        "comp.rack": 1
+      }
+    },
+    {
+      "output": "vehicle.heavy",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 1,
+      "seconds": 40,
+      "inputs": {
+        "comp.chassis": 1,
+        "comp.wheels": 1,
+        "comp.engine": 1,
+        "comp.rack": 1,
+        "comp.suspension": 1
+      }
+    },
+    {
+      "output": "ship.hauler",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 1,
+      "seconds": 75,
+      "inputs": {
+        "comp.hull": 4,
+        "comp.engine": 2,
+        "mat.core": 1,
+        "comp.avionics": 1,
+        "comp.bay": 1
+      }
+    },
+    {
+      "output": "ship.heavy",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 1,
+      "seconds": 75,
+      "inputs": {
+        "comp.hull": 4,
+        "comp.engine": 2,
+        "mat.core": 1,
+        "comp.avionics": 1,
+        "comp.bay": 1,
+        "comp.controller": 1
       }
     },
     {
@@ -1120,6 +1254,50 @@
     }
   },
   "items": {
+    "weapon.smg.field": {
+      "specialist": "gunsmith",
+      "rank": 3,
+      "level": 3,
+      "extra": {
+        "comp.receiver": 1
+      }
+    },
+    "weapon.pulse.field": {
+      "specialist": "gunsmith",
+      "rank": 10,
+      "level": 3,
+      "extra": {
+        "comp.receiver": 1
+      }
+    },
+    "comp.rack": {
+      "specialist": "vehicles",
+      "rank": 3
+    },
+    "comp.suspension": {
+      "specialist": "vehicles",
+      "rank": 10
+    },
+    "comp.bay": {
+      "specialist": "shipbuilding",
+      "rank": 3
+    },
+    "comp.controller": {
+      "specialist": "shipbuilding",
+      "rank": 10
+    },
+    "vehicle.hauler": {
+      "xp": 550
+    },
+    "vehicle.heavy": {
+      "xp": 700
+    },
+    "ship.hauler": {
+      "xp": 600
+    },
+    "ship.heavy": {
+      "xp": 800
+    },
     "vehicle.rover": {
       "$comment": "Phase 24: a vehicle has no sell value; XP is fixed.",
       "xp": 490

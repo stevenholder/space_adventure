@@ -1,5 +1,43 @@
 # Roadmap
 
+**Demand and trade history.** Funded whole-lot requests, seller delivery,
+refunds and buyer pickup join the local market. The Demand view shows
+seven days of real sales and compares production costs against bids.
+Playtest time to first fulfillment, grade availability and the usefulness
+of the margin estimate. See [Player marketplace](GDD.md#player-marketplace).
+
+**Player market.** Local shopkeepers support persistent whole-lot offers,
+offline sales, cancellations and proceeds collection. Compare asking
+prices by quality and unit cost. Playtest listing volume, price dispersion
+and shipping between markets before considering fees or order matching.
+See [Player marketplace](GDD.md#player-marketplace).
+
+**Specialist manufacturing.** Gunsmiths, vehicle builders and shipbuilders
+unlock recipes at levels 3 and 10. Anyone can use transferred gear or
+assemble the four freight models from purchased modules. Playtest the
+scrap repair costs and freight capacities against shipping demand.
+See [Specialist manufacturing](GDD.md#specialist-manufacturing).
+
+**Specializations — playtest defaults.** Four weapon branches improve
+repairs and five trades reduce production time. Test repair savings over
+a weapon's lifetime and compare apprentice and master production costs
+per hour. Review rank pacing before adding more benefits. See
+[Skills and unlocks](GDD.md#skills-and-unlocks).
+
+**Skills and unlocks — defaults chosen, open to review.** Keep the 13
+classless skills and existing XP. Marksmanship now cuts reload duration
+by 0.1% per level after level one, with no shot damage multiplier.
+Construction raises bench and forge capacity at 15, 30, 50, 75 and 99.
+Compare equal-loadout PvP and workshop throughput in playtests. Existing
+recipe requirements remain in place. See [Skills and unlocks](GDD.md#skills-and-unlocks).
+
+**Starter workshop and crafting handbook — defaults chosen, open to review.**
+The Field Workbench costs six Scrap and the Kiln eight. Both use existing
+station art and personal trays. The first project leads to 30 Energy Cells.
+One session pin tracks a bag target and the local map highlights a source.
+See the production chain in [GDD](GDD.md). Balance the first session with
+First Scrap active as well as without the mission.
+
 **#128 • Contested Frontier expansion.** Steven selected a 5,000 m radius
 for the next layout of `conflict`. The current implementation still uses
 2,500 m. Keep Haven, faction homes and system distances unchanged.

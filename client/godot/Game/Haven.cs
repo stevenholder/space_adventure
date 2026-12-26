@@ -246,6 +246,15 @@ public partial class Boot
 
     private string HavenWorkshopHint(bool yard)
     {
+        if (_handbook?.Tracking == true && !yard) return "";
+        if ((!_skills.XP.TryGetValue("construction", out long xp) || xp == 0 || _character.Count("structure.fieldbench") > 0) &&
+            !(_missionLog.State.TryGetValue("mission.first_scrap", out var delivery) && delivery.active))
+        {
+            int scrap = _character.Count("mat.scrap");
+            string action = _character.Count("structure.fieldbench") > 0 ? "Place your Field Workbench" :
+                scrap >= 6 ? "Make a Field Workbench by hand" : $"Gather {6 - scrap} more Scrap for a Field Workbench";
+            return $"[{Binds.Name(Binds.Of("bags"))}] Handbook   /   {action}";
+        }
         var plan = DrillGuide.Plan(_character.Defs.Recipes, _character.Count,
             _character.Equipped.TryGetValue("tool", out var tool) && DrillGuide.Worn(tool));
         return Haven.WorkshopHint(plan, _character.Count("mat.scrap"),

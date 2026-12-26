@@ -60,6 +60,34 @@
       "clear": 10
     },
     {
+      "id": "vehicle.hauler",
+      "name": "Freight Rover",
+      "like": "vehicle.rover",
+      "cargo": 550,
+      "desc": "550 kg cargo hold. Same handling and protection as the Rover."
+    },
+    {
+      "id": "vehicle.heavy",
+      "name": "Heavy Rover",
+      "like": "vehicle.rover",
+      "cargo": 700,
+      "desc": "700 kg cargo hold. Same handling and protection as the Rover."
+    },
+    {
+      "id": "ship.hauler",
+      "name": "Freight Scout",
+      "like": "ship.v1",
+      "cargo": 600,
+      "desc": "600 kg cargo hold. Same handling and protection as the Scout Ship."
+    },
+    {
+      "id": "ship.heavy",
+      "name": "Heavy Freighter",
+      "like": "ship.v1",
+      "cargo": 800,
+      "desc": "800 kg cargo hold. Same handling and protection as the Scout Ship."
+    },
+    {
       "id": "ship.shuttle",
       "name": "Haven Shuttle",
       "desc": "The scheduled flight between Haven Port and Haven Station, with a crew of its own.",

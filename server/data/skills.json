@@ -2,7 +2,7 @@
  "$comment": "The skill roster (docs/GDD.md 'Skills'). Trained BY DOING: the award table maps verbs to XP, the curve is RuneScape's exactly (internal/skills pins the landmarks), efficacy rows scale numbers per level, synergies are the declared cross-skill bonuses the panel draws, and unlock_requirements gate purchases by level (empty at launch: gates exist for FUTURE tiers, nothing shipped is gated). Phase 12 gave the three artisan skills their verbs (gather_speed shortens the channel, craft_extra rolls a bonus output); nothing is reserved any more.",
  "version": 1,
  "skills": [
-  {"id": "marksmanship", "name": "Marksmanship", "efficacy": {"kind": "damage_mult", "per_level": 0.004}},
+  {"id": "marksmanship", "name": "Marksmanship", "efficacy": {"kind": "reload_speed", "per_level": 0.001}},
   {"id": "athletics", "name": "Athletics", "efficacy": {"kind": "sprint_mult", "per_level": 0.0015}},
   {"id": "driving", "name": "Driving", "efficacy": {"kind": "drive_mult", "per_level": 0.003}},
   {"id": "piloting", "name": "Piloting", "efficacy": {"kind": "flight_mult", "per_level": 0.003}},
@@ -14,7 +14,16 @@
   {"id": "engineering", "name": "Engineering", "efficacy": {"kind": "craft_extra", "per_level": 0.003}},
   {"id": "smithing", "name": "Smithing", "efficacy": {"kind": "craft_speed", "per_level": 0.005}},
   {"id": "chemistry", "name": "Chemistry", "efficacy": {"kind": "craft_speed", "per_level": 0.005}},
-  {"id": "construction", "name": "Construction", "efficacy": {"kind": "craft_speed", "per_level": 0.005}}
+  {"id": "construction", "name": "Construction", "efficacy": {"kind": "craft_speed", "per_level": 0.005}},
+  {"id":"rifles","name":"Rifles","specialization":{"activity":"weapon","items":["weapon.pulse","weapon.pulse.field"]}},
+  {"id":"smgs","name":"Submachine guns","specialization":{"activity":"weapon","items":["weapon.smg","weapon.smg.field"]}},
+  {"id":"precision","name":"Precision rifles","specialization":{"activity":"weapon","items":["weapon.dmr"]}},
+  {"id":"sidearms","name":"Sidearms","specialization":{"activity":"weapon","items":["weapon.sidearm"]}},
+  {"id":"gunsmith","name":"Gunsmithing","specialization":{"activity":"industry","items":["weapon.*","comp.receiver","comp.barrel","comp.stock","comp.grip","comp.magazine","comp.emitter","att.*","mod.*"]}},
+  {"id":"armorer","name":"Armor crafting","specialization":{"activity":"industry","items":["armor.*","comp.plating","comp.padding","comp.visor","comp.harness"]}},
+  {"id":"munitions","name":"Munitions","specialization":{"activity":"industry","items":["ammo.*","throw.*","mat.powder"]}},
+  {"id":"vehicles","name":"Vehicle building","specialization":{"activity":"industry","items":["vehicle.*","comp.chassis","comp.wheels","comp.motor","comp.rack","comp.suspension"]}},
+  {"id":"shipbuilding","name":"Shipbuilding","specialization":{"activity":"industry","items":["ship.*","comp.hull","comp.avionics","comp.engine","mat.core","site.dock","comp.bay","comp.controller"]}}
  ],
  "synergies": [
   {"$note": "knowing the ground pays", "source": "recon", "target": "scavenging", "what": "loot_extra_roll", "per_level": 0.002, "where": "poi"},

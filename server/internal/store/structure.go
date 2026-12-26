@@ -116,6 +116,9 @@ func (s *Store) Save(ctx context.Context, m Move) error {
 	if err := putBag(ctx, tx, m.Bag); err != nil {
 		return err
 	}
+	if err := m.Market.Apply(ctx, tx); err != nil {
+		return err
+	}
 	// Vehicles last and by id, as everywhere (docs/SERVER-MESH.md "The fence").
 	type write struct {
 		v  *Vehicle
