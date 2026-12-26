@@ -1,5 +1,7 @@
 # Frontier orbital stations • Passenger operations
 
+Continue from the passenger deck into the [proposed station interiors](../interiors/README.md). The [shift gallery](../interiors/index.html) follows these line offsets. Passenger access takes priority over every ambient activity.
+
 [Offline timetable and deck guide](index.html) · [Line records](lines.json) · [Existing exterior and interior studies](../capitals/README.md) · [Shuttle rules](../../../SHUTTLE.md)
 
 The existing studies cover all three hulls, approaches and hangars. This supplement covers the walk from general arrival to the shuttle, boarding, overflow and shift changes. It uses the 5 km [Frontier system](../../../../server/data/frontier/system.json). Its three hull definitions match the versions used in the earlier deck sheets. The new maps and line records read Frontier directly. Keep the separate Haven training station and the live 2.5 km conflict world unchanged.
@@ -42,3 +44,5 @@ The pilot and copilot occupy the front seats. Six passenger positions remain. On
 - The paintings show intended lighting and occupancy. Pad positions, hull geometry, signs and vehicle proportions remain governed by data and existing models. No service, route or collision changes are introduced here.
 
 Regenerate with Node and Sharp in this directory using `node draw.cjs`, `node gallery.cjs` and `node check.cjs`. The three passenger paintings are separately authored. Recheck the four-second closure and ramp return distance against server code after schedule changes.
+
+The [heavy freight plans](../interiors/README.md) reserve independent berths and cargo ferries for home-world goods. Keep all freight off the public passenger route.
