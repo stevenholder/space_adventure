@@ -63,8 +63,8 @@ for (const [e, n, y] of [[-106, -36.4, 60], [-96, -47, 60], [-46, 3, 90], [112, 
 t.want("flag_pennant", 11.4, 33, 0, 7); t.want("flag_pennant", -12.4, 60, 0, 7); t.want("flag_pennant", 121.6, -40, 0, 5); t.want("flag_pennant", 24, -91, 0); t.want("flag_pennant", -62, 40, 0); t.want("flag_pennant", -4, -56, 0);
 
 // ---- along the track, and what the wind left ----------------------------------------------------------------------------------
+t.verge("guardrail", 7, along(east, 4).slice(-22).map((p) => p.slice(0, 2)), { step: 4, gap: -0.2, off: 0.7, sides: [-1] });
 t.verge("snowpole", 7, west, { step: 9, off: 0.7 }); t.verge("snowpole", 7, east, { step: 9, off: 0.7 }); t.verge("snowpole", 7, [[-73, -20], [-54, -42], [-21, -48], [9, -39], [30, -9]], { step: 12, off: 0.7, sides: [1] });
-t.verge("guardrail", 7, along(east, 4).slice(-22).map((p) => p.slice(0, 2)), { step: 4, off: 0.7, sides: [-1] });
 t.scatter(["drift", "drift", "drift", "snowbank"], 34, { room: 13, reach: 150 });
 t.scatter(["outcrop", "ledge", "tooth", "ledge"], 30, { room: 17, reach: 200, road: 2.5 });
 
