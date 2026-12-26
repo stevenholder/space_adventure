@@ -115,9 +115,9 @@ internal partial class LampSet : Node3D
         for (int i = _used; i < _all.Count; i++) _all[i].Light.Visible = false;
     }
 
-    internal void Hand(Transform3D at, bool ours) => Put(at, Warm, ours ? 45 : 36, 24, ours ? 6.5f : 6, ours, !ours);
+    internal void Hand(Transform3D at, bool ours) => Put(at, Warm, ours ? 45 : 36, 24, ours ? 1.8f : 1.6f, ours, !ours);
 
-    internal void Head(Transform3D at, bool ship, bool ours) => Put(at, White, ship ? 110 : 65, ship ? 24 : 33, ship ? 22 : 16, ours, false);
+    internal void Head(Transform3D at, bool ship, bool ours) => Put(at, White, ship ? 110 : 65, ship ? 24 : 33, ship ? 5 : 4, ours, false);
 
     private void Put(Transform3D at, Color ink, float far, float wide, float power, bool shadow, bool seen)
     {
@@ -137,7 +137,8 @@ internal partial class LampSet : Node3D
     private Lamp Make()
     {
         _shine ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(3, 2.9f, 2.6f), DisableReceiveShadows = true };
-        var light = new SpotLight3D { SpotAngleAttenuation = .7f, SpotAttenuation = .8f, ShadowBias = .06f, LightCullMask = ~(1u << 1) }; // not the first-person hands: they have a light of their own
+        var light = new SpotLight3D { SpotAngleAttenuation = .7f, SpotAttenuation = .28f, ShadowBias = .06f, // a slow falloff: a wall at arm's length stays short of white
+            LightCullMask = ~(1u << 1) }; // not the first-person hands: they have a light of their own
         AddChild(light);
         var lamp = new Lamp { Light = light, Glass = new MeshInstance3D { Mesh = new SphereMesh { Radius = .035f, Height = .07f, RadialSegments = 10, Rings = 5 }, MaterialOverride = _shine, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off } };
         light.AddChild(lamp.Glass);

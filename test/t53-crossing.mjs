@@ -10,7 +10,7 @@
  * Needs guests, and SA_START with ship.v1.
  */
 import { writeFileSync } from 'node:fs'
-import { MSG, SEAT, OP, ACTION, TYPE_SHIP, encodeBoard, frame, norm3, len3, dot3 } from './lib/wire.mjs'
+import { MSG, SEAT, OP, ACTION, TYPE_SHIP, encodeBoard, frame, norm3, len3, dot3, decodeWorn, EVENT } from './lib/wire.mjs'
 import { play, until, flyAlong, sleep, sub, skyward, turnOf } from './lib/pilot.mjs'
 
 const evidence = { checks: [], crossings: [] }
@@ -42,6 +42,15 @@ check('and sits in it', a.seats[0]?.result === SEAT.GRANTED, `result ${a.seats[0
 if (a.seats[0]?.result !== SEAT.GRANTED) process.exit(1)
 const watcher = play('watcher', `t53-w-${run}`) // after: its ship would stand in the way
 await until(() => watcher.spawns.has(ship))
+// docs/SOLAR-SYSTEM.md "Lights to carry": the pilot's lamp, as the watcher is told of it.
+const lamps = new Map(), switched = []
+watcher.onEvent = (e) => {
+  if (e.eventId !== EVENT.WORN) return
+  const w = decodeWorn(e.data)
+  if (w.slot === 'lamp') { lamps.set(e.entityId, w.item); switched.push(w.item) }
+}
+const lit = () => [...watcher.spawns.values()].some((s) => s.data.split('\0')[0] === 'pilot' && lamps.get(s.entityId) === 'on')
+const withLamp = (steer) => () => { const [v, mask] = steer(); return [v, mask | ACTION.LAMP] }
 const before = await invOf(a)
 await sleep(300)
 
@@ -58,7 +67,9 @@ const crossed = (n) => {
 
 // ---- out -----------------------------------------------------------------
 a.mode = 1
-a.steer = skyward(a)
+a.steer = withLamp(skyward(a))
+await until(lit, 3000)
+check('its lights are on for the watcher', lit(), switched.join())
 await until(() => phase('arrive', 0), 60000)
 await sleep(600)
 check('approach, hold, arrive', a.phases.map((p) => p.phase).join() === 'approach,hold,arrive', a.phases.map((p) => p.phase + (p.reason ? ':' + p.reason : '')).join())
@@ -83,6 +94,7 @@ check('nobody else is there', a.spawns.size === 2, `${a.spawns.size} entities to
 check('the same bag', (await invOf(a)) === before && before)
 const beyond = () => len3(watcher.ents.get(ship)?.pos ?? [0, 0, 0])
 check('Haven still sees it, on the other side', watcher.spawns.has(ship) && await until(() => beyond() > 2860, 3000), `${beyond().toFixed(0)} m`)
+check('with its lights on', lit() && !switched.includes(''), switched.join())
 
 // ---- the line breaks in space --------------------------------------------
 const last = a.ship().pos, first = { phases: a.phases, acks: a.acks }
@@ -110,6 +122,7 @@ check('one flight back', r && r.largest_step_m < 20 && r.held_ms < 500, JSON.str
 check('the same bag again', (await invOf(a)) === before)
 const seen = [...watcher.spawns.values()].filter((s) => s.data.endsWith('pilot') && s.entityType === TYPE_SHIP).map((s) => s.entityId)
 check('to the watcher it was one ship all along', seen.join() === `${ship}` && beyond() < 2850, `${seen.join()} at ${beyond().toFixed(0)} m, was ${ship}`)
+check('nobody put them on again after the new login', !lit(), switched.join())
 check('one connection each time', a.hellos === 1 && a.closed === null && watcher.closed === null)
 
 writeFileSync(new URL('./out/t53-crossing.json', import.meta.url), JSON.stringify({ ...evidence, overall: fails ? 'FAIL' : 'PASS' }, null, 1) + '\n')
