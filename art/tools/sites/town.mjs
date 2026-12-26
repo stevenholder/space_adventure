@@ -242,7 +242,10 @@ export class Town {
       this.lines.push({ width, points: pts.map((p) => [...p, 0]), main: width > 5, to });
       const edge = [pts[0], pts.at(-1)].sort((a, b) => Math.hypot(...b) - Math.hypot(...a))[0];
       all.push({ to, type, east: edge[0], north: edge[1] });
-      if (width > 5) this.gates.push([...edge.map((v) => r2(v * 0.97)), r2(Math.atan2(edge[0], edge[1]) / RAD)]);   // for layout.py: where trucks come in
+      if (width > 5) {                                                        // for layout.py: where trucks come in, or, where the pads end before, where the way leaves them
+        const out = [edge.map((v) => v * 0.97), ...along(edge === pts[0] ? pts : [...pts].reverse(), 2)].map((q) => q.slice(0, 2)), q = out.find(([e, n]) => this.onAnyPad(e, n, 4.5)) ?? out[0];
+        this.gates.push([...q.map(r2), r2(Math.atan2(q[0], q[1]) / RAD)]);
+      }
     }
     return all;
   }
