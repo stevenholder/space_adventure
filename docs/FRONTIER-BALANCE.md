@@ -87,6 +87,8 @@ and for hours 2 to 24. The test prints the same as tables: the mean of the seeds
 A seed is one observation; minutes and trucks are not. `none` is a share of nothing.
 
 - *Held* is time as owner, of all the time. *Short or out*, *out* and *cut* are of the time a place was held.
+- *Behind them* are the capital, towns, depots and camps. **A day is too short for these**: crossings and outposts are served
+  first, so a faction that holds too much runs dry in its rear after a day and a half. `SA_BALANCE_HOURS=168` shows it.
 - *Accepted* is of loads that have ended. What is still on the road stands apart.
 - *Attacks won* counts squads when they arrive.
 
@@ -110,10 +112,10 @@ always happens, and nothing about players.
 
 ## A sample
 
-The start of `go test -run '^TestFrontierBalance$' -v` at 3608efdb:
+The start of `go test -run '^TestFrontierBalance$' -v`, with the war of 3608efdb:
 
 ```
-seed 0: trace 4d560f6c8c6db35f, 63590 rows
+seed 0: trace 8e569985f8a7038b, 66268 rows
 …
 hours 2-24, 6 seeds: mean (lowest to highest)
 | | compact | league | assembly |

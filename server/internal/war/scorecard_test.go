@@ -130,7 +130,8 @@ func card(runs []*score) string {
 			{"cases accepted an hour (demand not matched)", func(s *score, f string) (float64, bool) {
 				return s.sum(win, f, "accepted").value / (w.to - float64(win)*windows[0].to) * 3600, true
 			}, 15, true},
-			{"places short or out %", share(win, "not ready"), 10, false},
+			{"outposts and crossings short or out %", share(win, "not ready"), 10, false},
+			{"places behind them short or out %", share(win, "rear not ready"), 10, false},
 			{"places cut off %", share(win, "cut"), 10, false},
 			{"attacks won %", share(win, "attacks won"), 10, false},
 		} {
@@ -205,22 +206,26 @@ func card(runs []*score) string {
 	return b.String()
 }
 
-// queues names, for each run, the depot with the most freight and the outpost or crossing that was
+// queues names, for each run, the depot with the most freight, and the place that was
 // short for the longest at a stretch: whose rows of the trace are worth reading.
 func queues(runs []*score) string {
 	b := new(strings.Builder)
-	fmt.Fprintf(b, "\n| Seed | busiest depot | cases in and out | short the longest | min |\n|---|---|---|---|---|\n")
+	fmt.Fprintf(b, "\n| Seed | busiest depot | cases in and out | short the longest | min | rear places that were ever out |\n|---|---|---|---|---|---|\n")
 	for _, s := range runs {
 		depot, dry := -1, 0
+		var out []string
 		for i, p := range s.r.w.Places {
 			if p.Kind == "depot" && (depot < 0 || s.flow[i] > s.flow[depot]) {
 				depot = i
+			}
+			if !p.kind.Falls && s.sum(0, p.Owner, "rear out", p.ID).value+s.sum(1, p.Owner, "rear out", p.ID).value > 0 {
+				out = append(out, p.ID)
 			}
 			if s.dry[i].most > s.dry[dry].most {
 				dry = i
 			}
 		}
-		fmt.Fprintf(b, "| %d | %s | %.0f | %s | %.0f |\n", s.r.seed, s.r.w.Places[depot].ID, s.flow[depot], s.r.w.Places[dry].ID, s.dry[dry].most/60)
+		fmt.Fprintf(b, "| %d | %s | %.0f | %s | %.0f | %s |\n", s.r.seed, s.r.w.Places[depot].ID, s.flow[depot], s.r.w.Places[dry].ID, s.dry[dry].most/60, strings.Join(out, " "))
 	}
 	return b.String()
 }

@@ -69,7 +69,7 @@ func b2f(b bool) float64 {
 
 // tally is what is counted at every step, for each place.
 type tally struct {
-	held, unready, out, cut, lost []float64
+	held, unready, out, cut, lost []float64 // unready, out and cut also behind the front
 	trucks                        float64
 }
 
@@ -85,9 +85,6 @@ func (s *score) pass(dt float64) {
 	}
 	for i := range w.Places {
 		p := &w.Places[i]
-		if !p.kind.Falls {
-			continue
-		}
 		s.dry[i].pass(p.Owner != "" && w.State(i) != "supplied", dt)
 		v := s.time[win][p.Owner]
 		v.held[i] += dt
@@ -129,6 +126,10 @@ func (s *score) settle(win int, long float64) {
 	for f, v := range s.time[win] {
 		for i := range w.Places {
 			if !w.Places[i].kind.Falls {
+				if f != "" {
+					put(f, "rear not ready", i, v.unready[i], v.held[i])
+					put(f, "rear out", i, v.out[i], v.held[i])
+				}
 				continue
 			}
 			put(f, "held", i, v.held[i], long)
@@ -312,6 +313,8 @@ func report(runs []*score) string {
 			{"of these out %", "out", true},
 			{"of these cut %", "cut", true},
 			{"own outposts lost, of time %", "lost ground", true},
+			{"places behind them short or out %", "rear not ready", true},
+			{"places behind them out %", "rear out", true},
 			{"trucks in use %", "trucks", true},
 			{"supply sent, cases", "sent supply", false},
 			{"raw sent, cases", "sent raw", false},
