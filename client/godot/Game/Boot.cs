@@ -1123,7 +1123,6 @@ namespace SpaceAdventure.Game
             // review artifact for C60 (test/out/ui/) and the only eyes a
             // headless agent has.
             if (Arg("-rigFerry") is string ferryShots) _ = RigFerry(ferryShots).ContinueWith(t => GD.PrintErr($"ferry: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Shuttle.cs
-            if (Arg("-rigLift") is string liftShots) _ = RigLift(liftShots).ContinueWith(t => GD.PrintErr($"lift: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted);
             if (Arg("-rigScout") is string scoutShots) _ = RigScout(scoutShots).ContinueWith(t => GD.PrintErr($"scout: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Scout.cs
             if (Arg("-rigTravel") is string outside) _ = RigTravel(double.Parse(outside, CultureInfo.InvariantCulture)); // Travel.cs
             string shot = Arg("-uiShot");
@@ -1405,6 +1404,7 @@ namespace SpaceAdventure.Game
             }
             UpdateStructureHold(li.InteractHeld || _rigHoldF);
             LockKeyFrame();
+            StoreKeyFrame();
             SeatPressFrame(li.InteractHeld || _rigHoldF);
 
             Phase31Frame(li); // downed poses, the low eye, revive / execute / give-up holds
@@ -1419,6 +1419,7 @@ namespace SpaceAdventure.Game
             _structures.Crane?.Pose(_timeline.RenderSeconds);
             (_floors[0], _floors[1]) = (_colliders, _propColliders);
             if (!InSpace) _views.StandVehicles(_camera.GlobalPosition, _seat == 1 ? _seatVehicle : 0, _terrain, _floors);
+            LiftFrame(); // Boot.Hangar.cs
             if (_seat != 0) PlaceSeatCamera();
             else _fps.PlaceCamera(_predictor.Smooth.Pos);
             EmoteFrame();
@@ -1530,6 +1531,7 @@ namespace SpaceAdventure.Game
             if (_chestView.Open) { _chestView.Show(false); return; }
             if (_deliverView.Open) { _deliverView.Show(false); return; }
             if (Phase33InteractCloses()) return; // the machine panel / recipe tree
+            if (_interact.Kiosk != null) { OpenKiosk(); return; }
             if (_interact.Target == 0) return;
             switch (_interact.TargetType)
             {
@@ -2119,6 +2121,12 @@ namespace SpaceAdventure.Game
                         case EventId.VehicleAlarm:
                             OnVehicleAlarm(WireReader.Utf8.GetString(ev.Data));
                             break;
+                        case EventId.Lift:
+                            OnLift(ev.EntityId, WireReader.Utf8.GetString(ev.Data));
+                            break;
+                        case EventId.Port:
+                            OnPort(WireReader.Utf8.GetString(ev.Data));
+                            break;
                         case EventId.VehicleTaken:
                             OnVehicleTaken(WireReader.Utf8.GetString(ev.Data));
                             break;
@@ -2180,6 +2188,7 @@ namespace SpaceAdventure.Game
                     else if (r.Opcode == Op.Place || r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake || r.Opcode == Op.PickUp) OnStructureResult(r);
                     if (r.Opcode == Op.VehicleLock) OnLockResult(r);
                     if (r.Opcode == Op.VehicleBreach) OnBreachResult(r);
+                    if (r.Opcode is Op.VehicleFetch or Op.VehicleStore) OnPortResult(r);
                     if (r.Opcode == Op.Deliver) OnDeliverResult(r);
                     if (r.Opcode == Op.Gather) OnGatherResult(r);
                     if (r.Opcode == Op.Loot) OnLootResult(r);
@@ -2536,7 +2545,7 @@ namespace SpaceAdventure.Game
             bool hunting = !ModalOpen && !_selfDowned && !_hud.Dead
                 && _missionLog.Tracked == "mission.cull.wild" && !Flag("-uiNoMarkers");
             bool services = !ModalOpen && !_selfDowned && !_hud.Dead && _seat == 0 && _viewModel?.Aiming != true && !Flag("-uiNoMarkers");
-            _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting, services && !_breaching && !(_channelEnd > now && _channelLabel != ""), _interact.Target, note, _net.EntityId);
+            _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting, services && !_breaching && !(_channelEnd > now && _channelLabel != ""), _interact.Target, note, _net.EntityId, services ? KioskMarks : null);
 
             if (_map.Open && _character.Defs?.Planet != null)
             {
@@ -2586,8 +2595,10 @@ namespace SpaceAdventure.Game
                 if (_rocks != null) _moving.AddRange(_rocks.Colliders);
                 _moving.AddRange(_propColliders);
             }
+            AddLifts(except);
             foreach (EntityView v in _views.All)
             {
+                if (_lifted.Contains(v.Id)) continue; // its lift is what is solid
                 if (v.Root == null || !v.Root.Visible || v.Id == _net.EntityId || v.Id == except || v.Id == ThirdId || _views.DraggerOf(v.Id) != 0) continue; // a body that is dragged stops nobody
                 Vec3 pos = Frame.Where(v.Root.GlobalPosition);
                 if (v.Type == EntityType.Ship && v.Cruising) continue; // it passes through

@@ -49,6 +49,7 @@ namespace SpaceAdventure.Game
         private readonly AssetRegistry _assets;
         private Node3D _root;
         private Node3D _propRoot;
+        internal Node Props => _propRoot;
         private CityKit _city;
         /// <summary>What the map of a city shows.</summary>
         internal Vector3[] Streets = System.Array.Empty<Vector3>(), Buildings = System.Array.Empty<Vector3>();

@@ -1,6 +1,6 @@
 // All of the player's vehicles beside the backpack, to look at anywhere
 // (docs/HANGARS.md "The VEHICLES tab"). Laid out like the missions. Taking out
-// and storing come with the kiosks.
+// and storing work at a port's kiosk, whose F opens it.
 
 using System;
 using System.Collections.Generic;
@@ -10,7 +10,15 @@ using SpaceAdventure.Net;
 namespace SpaceAdventure.Game.UI
 {
     /// <summary>One of ours for the screen. Pin is null where it cannot be pinned.</summary>
-    public sealed record GarageRow(string Id, string Name, string Where, string Lock, bool Here, bool Alarm, VehicleDef Def, Vector3? Pin);
+    public sealed record GarageRow(string Id, string Name, string Where, string Lock, bool Here, bool Alarm, VehicleDef Def, Vector3? Pin)
+    {
+        /// <summary>We stand at a kiosk, and it is stored at that port or stands on its ground.</summary>
+        public bool AtPort { get; init; }
+        /// <summary>What is in its hold; known of those in our place.</summary>
+        public double Kg { get; init; }
+        /// <summary>The button.</summary>
+        public PortOffer Offer { get; init; }
+    }
 
     public sealed class VehiclesTab
     {
@@ -21,6 +29,12 @@ namespace SpaceAdventure.Game.UI
         public Func<string> PinName;
         public System.Action<GarageRow> TogglePin;
         public System.Action Refresh;
+        /// <summary>The name of the port whose kiosk we stand at, null away from any.</summary>
+        public Func<string> Kiosk = () => null;
+        /// <summary>The button of a row was pressed.</summary>
+        public System.Action<GarageRow> Ask;
+        /// <summary>What came of it, or "".</summary>
+        public string Status = "";
 
         public VehiclesTab(Icons icons) => _icons = icons;
 
@@ -33,9 +47,11 @@ namespace SpaceAdventure.Game.UI
                 panel.AddChild(Wrapped("A dock makes ships, rovers and buggies. Until you have one of your own, take the public rover or the shuttle.", 18, Styles.Dust));
                 return;
             }
-            GarageRow shown = rows.Find(r => r.Id == _selected) ?? rows.Find(r => r.Here) ?? rows[0];
+            GarageRow shown = rows.Find(r => r.Id == _selected) ?? rows.Find(r => r.AtPort) ?? rows.Find(r => r.Here) ?? rows[0];
             _selected = shown.Id;
 
+            string port = Kiosk();
+            if (port != null) panel.AddChild(FrontierPanel.Label(port.ToUpperInvariant() + "   •   KIOSK", 20, Styles.Amber));
             var split = Styles.Row(16);
             panel.AddChild(split);
             var list = Styles.Column(8);
@@ -47,7 +63,7 @@ namespace SpaceAdventure.Game.UI
                 list.AddChild(FrontierPanel.Heading($"{heading}   /   {of.Count}"));
                 foreach (GarageRow r in of)
                 {
-                    var b = FrontierPanel.Button(r.Name, r == shown, () => { _selected = r.Id; Refresh(); });
+                    var b = FrontierPanel.Button(r.Name, r == shown, () => { _selected = r.Id; Status = ""; Refresh(); });
                     b.Alignment = HorizontalAlignment.Left;
                     b.CustomMinimumSize = new(0, 46);
                     b.ClipText = true;
@@ -56,8 +72,9 @@ namespace SpaceAdventure.Game.UI
                     list.AddChild(FrontierPanel.Label("  " + r.Where, 15, r.Alarm ? Styles.Danger : Styles.Dust));
                 }
             }
-            Group("Here", rows.FindAll(r => r.Here));
-            Group("Elsewhere", rows.FindAll(r => !r.Here));
+            bool Near(GarageRow r) => port != null ? r.AtPort : r.Here;
+            Group(port != null ? "At this port" : "Here", rows.FindAll(Near));
+            Group("Elsewhere", rows.FindAll(r => !Near(r)));
 
             var pane = new PanelContainer();
             pane.AddThemeStyleboxOverride("panel", FrontierPanel.Surface("102938", "35566a", 20));
@@ -84,14 +101,20 @@ namespace SpaceAdventure.Game.UI
             }
             Fact("Where", shown.Where, Styles.Cream);
             Fact("Lock", shown.Lock, shown.Alarm ? Styles.Danger : Styles.Cream);
-            Fact("Hold", shown.Def?.Cargo > 0 ? $"takes {shown.Def.Cargo:0} kg" : "none", Styles.Cream);
+            Fact("Hold", !(shown.Def?.Cargo > 0) ? "none" : shown.Here ? $"{shown.Kg:0} / {shown.Def.Cargo:0} kg" : $"takes {shown.Def.Cargo:0} kg", Styles.Cream);
             Fact("Seats", shown.Def?.Seats.Count.ToString(), Styles.Cream);
+            var actions = Styles.Row(8);
+            body.AddChild(actions);
+            PortOffer offer = shown.Offer;
+            var ask = FrontierPanel.Button(offer.Text, offer.Ask is PortAsk.Fetch or PortAsk.Store, () => Ask(shown));
+            ask.Disabled = offer.Ask == PortAsk.Nothing;
+            ask.CustomMinimumSize = new(190, 50);
+            actions.AddChild(ask);
+            actions.AddChild(Styles.Grow(Wrapped(offer.Note, 17, Styles.Dust)));
+            if (Status != "") body.AddChild(Wrapped(Status, 18, Styles.Amber));
             if (shown.Pin == null) return;
             bool pinned = PinName() == PinOf(shown);
-            var actions = Styles.Row(8);
-            actions.Alignment = BoxContainer.AlignmentMode.End;
             actions.AddChild(FrontierPanel.Button(pinned ? "Unpin" : "Pin on map", !pinned, () => { TogglePin(shown); Refresh(); }));
-            body.AddChild(actions);
         }
 
         public static string PinOf(GarageRow r) => "Your " + r.Name;

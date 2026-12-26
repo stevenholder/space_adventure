@@ -26,6 +26,7 @@ namespace SpaceAdventure.Game.UI
             ("roll", "roll", Key.C),
             ("interact", "interact / hold", Key.F),
             ("lock", "lock your vehicle / hold: by itself", Key.L), // #338
+            ("store", "store your vehicle, on a pad (hold)", Key.O), // #518
             ("reload", "reload", Key.R),
             ("swap", "swap gun / melee", Key.Tab),
             ("emote", "gestures", Key.H), // #496
@@ -67,7 +68,7 @@ namespace SpaceAdventure.Game.UI
         /// <summary>Whether both may be wanted at once, so that they need a key each: a pilot's keys and those on foot never are.</summary>
         private static bool Clash(string a, string b)
         {
-            static int Place(string id) => id.StartsWith("ship_") ? 1 : id is "interact" or "lock" or "map" or "bags" or "journal" or "party" or "skills" ? 2 : 0;
+            static int Place(string id) => id.StartsWith("ship_") ? 1 : id is "interact" or "lock" or "store" or "map" or "bags" or "journal" or "party" or "skills" ? 2 : 0;
             return a != b && (Place(a) == Place(b) || Place(a) == 2 || Place(b) == 2);
         }
 
@@ -147,7 +148,7 @@ namespace SpaceAdventure.Game.UI
                 }
                 // Keys saved before the ship had its own: whatever is in use stays, the new action waits for a key.
                 foreach (var (id, _, _) in Table)
-                    if (id.StartsWith("ship_") && Array.Exists(Table, row => Clash(id, row.Id) && Keys[row.Id] == Keys[id])) Keys[id] = Key.None;
+                    if ((id.StartsWith("ship_") || id == "store") && Array.Exists(Table, row => Clash(id, row.Id) && Keys[row.Id] == Keys[id])) Keys[id] = Key.None;
                 Hotbar = HotbarKeys();
             }
             catch (Exception) { Reset(); }
@@ -271,7 +272,7 @@ namespace SpaceAdventure.Game.UI
                 if (Tab(id) != tab) continue;
                 bool first = quick ? int.Parse(id.Substring(6)) <= 5 :
  ship ? id is not ("ship_boost" or "ship_cruise" or "ship_power") :
-                    id is "forward" or "back" or "left" or "right" or "jump" or "sprint" or "crouch" or "roll" or "interact" or "execute" or "lock";
+                    id is "forward" or "back" or "left" or "right" or "jump" or "sprint" or "crouch" or "roll" or "interact" or "execute" or "lock" or "store";
                 var row = Styles.Row(10);
                 (first ? left : right).AddChild(row);
                 bool waiting = Listening == id;

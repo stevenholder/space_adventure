@@ -45,6 +45,8 @@
 //   giveup                      downed: hold G until the server answers
 //   revive / execute            hold F / G on the downed body in the cone
 //   lock [auto]                 turn the lock of our vehicle, or (auto) switch whether it locks itself
+//   store                       at the wheel on a pad: put the vehicle away
+//   to <x> <z> [m] / look <x> <y> <z>   walk to / look at a point in the frame of the station's deck or the port
 //   awaitalarm                  until somebody breaks into a vehicle of ours or our party's
 //   board / drive <who> <m> / leave   take the drive seat, drive at <who>, get out
 //   hold                        open the nearest vehicle's cargo hold (hold F)
@@ -67,6 +69,7 @@ using System.Threading.Tasks;
 using Godot;
 using SpaceAdventure.Net;
 using SpaceAdventure.Game.UI;
+using SpaceAdventure.Sim;
 
 namespace SpaceAdventure.Game
 {
@@ -102,6 +105,13 @@ namespace SpaceAdventure.Game
 
         /// <summary>Where two drivers' signal/await files meet (-playtestSync, default /tmp/sa-play/sync).</summary>
         private string PtSync => Arg("-playtestSync") ?? "/tmp/sa-play/sync";
+
+        private Vector3 PtSpot(double x, double y, double z)
+        {
+            if (_terrain.At(_predictor.State.Pos).Deck is { } deck) return Frame.Draw(deck.At(x, y, z));
+            double r = _terrain.Datum;
+            return Frame.Draw(new Vec3(x, Math.Sqrt(r * r - x * x - z * z), z).Normalized() * (r + y));
+        }
 
         private static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
 
@@ -967,6 +977,20 @@ namespace SpaceAdventure.Game
                     TurnLock(a.Length > 1);
                     await Wait(0.6);
                     GD.Print($"pt: lock: '{_interact.Notice}' {string.Join(", ", _owned.All.Select(v => $"{v.Def} locked {v.Locked} auto {v.Auto}"))}");
+                    break;
+                case "store": // store: the key O held at the wheel, on a pad
+                    StoreSeated();
+                    await Wait(0.6);
+                    GD.Print($"pt: store: '{_interact.Notice}'");
+                    break;
+                case "to": // to <x> <z> [m]: walk to there, in the frame of the station we are on, else of the planet's middle zone
+                    await ApproachTo(PtSpot(F(a[1]), 0, F(a[2])), a.Length > 3 ? F(a[3]) : 1f);
+                    GD.Print($"pt: to {a[1]} {a[2]}: {PtState()}");
+                    break;
+                case "look": // look <x> <y> <z>: at that point of the same frame
+                    _fps.FaceToward(Eye, PtSpot(F(a[1]), F(a[2]), F(a[3])));
+                    await Wait(0.3);
+                    GD.Print($"pt: look: '{_interact.Prompt}'");
                     break;
                 case "vehicles":
                     foreach (var (name, where) in OwnRows(Frame.ToGodot(Viewer.Pos))) GD.Print($"pt: ours: {name}: {where}");

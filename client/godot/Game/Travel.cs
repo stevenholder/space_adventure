@@ -125,7 +125,7 @@ public partial class Boot
             foreach (var (def, node) in fresh)
             {
                 if (!IsInstanceValid(node)) continue;
-                foreach (int step in HavenStation.Build(def, node, _assets))
+                foreach (int step in HavenStation.Build(def, node, _assets, _character.Defs.Ports.Find(p => p.Id == def.Id)))
                 {
                     yield return step;
                     if (!IsInstanceValid(node)) break;
@@ -148,6 +148,7 @@ public partial class Boot
                 _views.Arrive(new Dictionary<uint, uint>());
                 _owned.Clear();
                 ForgetLocks();
+                ForgetPorts();
                 _views.Gently = false;
                 LeaveBerth();
                 _timeline.Clear();
@@ -296,6 +297,7 @@ public partial class Boot
         _owned.Arrive(t.Ids, t.Place);
         _alarms.Arrive();
         _barred.Clear();
+        ForgetPorts();
         _views.Gently = true;
         // Our seat goes along, so the next row does not look like a new seat
         // and the prediction keeps its inputs.

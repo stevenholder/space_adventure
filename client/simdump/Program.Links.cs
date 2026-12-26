@@ -2,7 +2,9 @@
 // and #156 LINK MY VEHICLE's pick (client/shared/Core/VehicleLink.cs),
 // driven reply by reply / case by case with no engine.
 
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using SpaceAdventure.Game;
 using SpaceAdventure.Net;
 using SpaceAdventure.Sim;
@@ -103,7 +105,7 @@ internal static partial class Program
         var ship = new VehicleDef { Id = "ship.crewed", Name = "Crewed Ship", Moves = "air", Cargo = 1500, Seats = { new VehicleDef.SeatDef(), new VehicleDef.SeatDef(), new VehicleDef.SeatDef() } };
         var rover = new VehicleDef { Id = "vehicle.rover", Name = "Rover", Moves = "ground", Cargo = 400, Seats = { new VehicleDef.SeatDef(), new VehicleDef.SeatDef() } };
         VehicleSight At(VehicleDef d, Whose w, bool safe, params (int seat, string who)[] seated) => new VehicleSight
-            { Def = d, Whose = w, Owner = w == Whose.Mine ? "Nova" : w is Whose.Party or Whose.Theirs ? "Ada" : "", Safe = safe, Seated = System.Linq.Enumerable.ToDictionary(seated, p => p.seat, p => p.who) };
+            { Def = d, Whose = w, Owner = w == Whose.Mine ? "Nova" : w is Whose.Party or Whose.Theirs ? "Ada" : "", Safe = safe, Seated = Enumerable.ToDictionary(seated, p => p.seat, p => p.who) };
         void Says(string what, VehicleSight s, ushort seat, string line)
         {
             string got = VehicleRules.Prompt("F", s);
@@ -179,7 +181,7 @@ internal static partial class Program
 
         var alarms = new VehicleAlarms();
         Check("vehicle alarm: a stranger's is heard, not read", alarms.Told("{\"state\":\"on\",\"def\":\"ship.v1\",\"entity\":9}", 0) == null
-            && System.Linq.Enumerable.SequenceEqual(alarms.Howling, new uint[] { 9 }) && !System.Linq.Enumerable.Any(alarms.Marks(1)));
+            && Enumerable.SequenceEqual(alarms.Howling, new uint[] { 9 }) && !Enumerable.Any(alarms.Marks(1)));
         var on = alarms.Told("{\"state\":\"on\",\"def\":\"ship.v1\",\"entity\":9,\"id\":\"a\",\"place\":\"space\",\"pos\":[1,2,3],\"owner\":\"Nova\"}", 0);
         Check("vehicle alarm: ours is marked while it lasts", on?.Pos.Length == 3 && alarms.Of("a", 100) != null && VehicleRules.AlarmLine(on, "Rover", true, "") == "SOMEBODY IS BREAKING INTO YOUR ROVER");
         var open = alarms.Told("{\"state\":\"opened\",\"def\":\"ship.v1\",\"id\":\"a\",\"owner\":\"Nova\"}", 90);
@@ -198,7 +200,7 @@ internal static partial class Program
         Check("own vehicles: a crossing gives it the entity it has there", own.Of(40)?.Id == "a" && own.Of(40).Place == "space" && !own.Mine(7));
         var fresh = own.Told("[{\"id\":\"a\",\"def\":\"ship.v1\",\"entity\":40,\"place\":\"space\",\"state\":\"world\",\"pos\":[1,2,3]},{\"id\":\"c\",\"def\":\"ship.v1\",\"entity\":41,\"place\":\"space\",\"state\":\"world\",\"pos\":[1,2,3]}]", "space");
         Check("own vehicles: the next list tells what is new, and keeps what is elsewhere", fresh.Count == 1 && fresh[0].Id == "c" && own.All.Count == 3);
-        string Where(string id) => VehicleRules.Where(System.Linq.Enumerable.First(own.All, v => v.Id == id), "space", 84, m => $"{m:0} m", p => p == "haven" ? "Haven" : p);
+        string Where(string id) => VehicleRules.Where(Enumerable.First(own.All, v => v.Id == id), "space", 84, m => $"{m:0} m", p => p == "haven" ? "Haven" : p);
         Check("own vehicles: where they are, in words", Where("a") == "84 m" && Where("b").StartsWith("towed"), $"{Where("a")} / {Where("b")}");
         Check("own vehicles: two of a kind have names of their own", string.Join(",", VehicleRules.Numbered(new[] { "Buggy", "Rover", "Buggy", "Buggy" })) == "Buggy,Rover,Buggy 2,Buggy 3");
         var bolt = new VehicleDef { Lock = 45 };
@@ -208,5 +210,75 @@ internal static partial class Program
         Check("own vehicles: a taken one is ours no more", taken.By == "Bo" && !own.Mine(40) && own.All.Count == 2);
         own.Told("[]", "space");
         Check("own vehicles: an empty list empties this place only", own.All.Count == 1 && own.All[0].Id == "b" && own.Told("nonsense", "space").Count == 0 && own.Taken("nonsense") == null);
+        Ports();
+    }
+
+    /// <summary>docs/HANGARS.md: where pads are, what we are told of lifts and lines, and what can be asked at a kiosk.</summary>
+    private static void Ports()
+    {
+        const double r = 1500;
+        var flat = new TerrainField(Enumerable.Repeat(r, Face.Count * TerrainField.FaceGrid * TerrainField.FaceGrid).ToArray(), r);
+        var up = new Vec3(.3, .8, -.5).Normalized();
+        var defs = new Defs
+        {
+            Places = new List<PlaceDef>
+            {
+                new PlaceDef { Id = "haven", Radius = r },
+                new PlaceDef { Id = "space", Stations = new[] { new StationDef { Id = "st", Pos = new double[] { 0, 2400, 0 }, Half = new double[] { 30, 24 }, Height = 14 } } },
+            },
+            Security = new List<SecurityDef> { new SecurityDef { Zone = "far", Dir = new[] { up.X, up.Y, up.Z } } },
+        };
+        var port = new PortDef { Id = "haven.port", Name = "Haven Port", Place = "haven" };
+        PortSpot Spot(double x, double z, double yaw = 0, double height = 0) => new PortSpot { No = 3, At = new[] { x, z }, Yaw = yaw, Height = height };
+        bool Near(Vec3 a, Vec3 b, double by = 1e-9) => (a - b).Length < by;
+        PortPose mid = PortPose.Of(port, Spot(0, 55), defs, flat);
+        Check("port: a pad of the middle zone stands on the planet, nose north", Near(mid.Pos, new Vec3(0, r, 55).Normalized() * r) && mid.Ahead.X == 0 && mid.Ahead.Z > .999 && Math.Abs(Vec3.Dot(mid.Up, mid.Ahead)) < 1e-12);
+        PortPose east = PortPose.Of(port, Spot(0, 0, 90, 2), defs, flat);
+        Check("port: 90 degrees is east, and a deck is over the datum", Near(east.Ahead, new Vec3(1, 0, 0)) && Near(east.Pos, new Vec3(0, r + 2, 0)));
+        port.Zone = "far";
+        PortPose far = PortPose.Of(port, Spot(10, 20), defs, flat);
+        Check("port: one of another zone is in its frame", Near(far.Pos.Normalized() * r, far.Pos) && Math.Abs((far.Pos - up * r).Length - Math.Sqrt(500)) < .01);
+        port.Zone = "";
+        PortPose deck = PortPose.Of(new PortDef { Id = "st", Station = true, Place = "space" }, Spot(-20, 6), defs, null);
+        Check("port: a station's is on its deck", Near(deck.Pos, new Vec3(-20, 2400, 6)) && deck.Ahead.Z == 1);
+        Check("port: the opening and its box", deck.Over(deck.Pos + new Vec3(4.1, 1, -4.6)) && !deck.Over(deck.Pos + new Vec3(4.3, 1, 0)) && deck.Over(deck.Pos + new Vec3(4.3, 1, 0), .4)
+            && !deck.Over(deck.Pos + new Vec3(0, 7, 0)) && Near(deck.Box.Center, deck.Pos + new Vec3(0, 1.25, 0)) && Near(deck.Box.Half, new Vec3(4.2, 1.25, 4.7)));
+
+        var board = new PortBoard();
+        board.Lifted(7, "{\"port\":\"haven.port\",\"pad\":3,\"dir\":\"out\",\"tick\":200}");
+        Check("port: a lift moves from its tick for 8 s", board.With(7).Since(12) == 2 && board.On("haven.port", 3).Note.Out && board.On("haven.port", 2) == null && board.With(0) == null);
+        board.Pass(17.9);
+        bool still = board.Moves.Count == 1;
+        board.Pass(18);
+        Check("port: and then no more", still && board.Moves.Count == 0 && board.Lifted(7, "nonsense") == null && board.Lifted(7, "{}") == null);
+        board.Told("{\"port\":\"haven.port\",\"line\":3,\"position\":2,\"vehicle\":\"9\"}");
+        Check("port: our place in the line", board.Line("haven.port") == 3 && board.Order.Position == 2 && PortRules.Place(board.Order) == "Place 2 of 3 in the line");
+        board.Told("{\"port\":\"st\",\"line\":1}");
+        bool kept = board.Order.Position == 2;
+        PortNote idle = board.Told("{\"port\":\"haven.port\",\"line\":3,\"vehicle\":\"8\",\"reason\":\"idle\"}");
+        Check("port: another port's line, or word of another vehicle, does not touch it", kept && idle != null && board.Order.Position == 2 && board.Line("haven.port") == 3);
+        board.Told("{\"port\":\"haven.port\",\"line\":2}");
+        Check("port: a line without a place in it is not ours any more", board.Order.Position == 0 && board.Line("haven.port") == 2 && board.Told("null") == null);
+
+        var stored = new OwnVehicle { Id = "9", State = OwnVehicle.Towed, Port = "haven.port", Place = "haven" };
+        var stands = new OwnVehicle { Id = "8", State = OwnVehicle.World, Place = "haven" };
+        var none = new PortNote();
+        var waits = new PortNote { Port = "haven.port", Vehicle = "9", Position = 1, Line = 1 };
+        string Offer(OwnVehicle v, PortDef at, bool inPort = false, bool moves = false, PortNote order = null)
+        {
+            PortOffer o = PortRules.Offer(v, at, inPort, moves, order ?? none, id => id == "st" ? "the station" : id);
+            return $"{o.Ask} {o.Text} {o.Note}".TrimEnd();
+        }
+        Check("port: what can be asked", Offer(stored, null) == "Nothing TAKE OUT At a kiosk" && Offer(stored, port) == "Fetch TAKE OUT" && Offer(stands, port, true) == "Store STORE"
+            && Offer(stands, port) == "Nothing STORE It does not stand at this port" && Offer(stands, port, true, true) == "Nothing STORE It is on the lift", Offer(stored, port));
+        Check("port: while one waits", Offer(stored, null, order: waits) == "Leave LEAVE THE LINE Place 1 of 1 in the line" && Offer(new OwnVehicle { Id = "7", State = OwnVehicle.Towed, Port = "haven.port" }, port, order: waits).StartsWith("Nothing")
+            && Offer(new OwnVehicle { Id = "7", State = OwnVehicle.Towed, Port = "st" }, port) == "Nothing TAKE OUT It is stored at the station");
+        Check("port: the kiosk's screen", PortRules.Pad(2, "", null) == "02  •  free" && PortRules.Pad(2, PortRules.Whose("Kade", "Lumen Scout"), new PortBoard.Move { Note = new LiftNote { Dir = "out" } }) == "02  •  Kade's Lumen Scout coming up"
+            && PortRules.Pad(4, PortRules.Whose("", "Buggy"), null) == "04  •  Buggy" && PortRules.Waiting(0) == "Nobody waits");
+        Check("port: where one is stored, in words", VehicleRules.Where(stored, "haven", -1, null, null, id => "Haven Port") == "stored, Haven Port");
+        bool words = true;
+        foreach (string code in new[] { "out_of_range", "not_here", "in_world", "busy", "occupied", "moving", "alarm" }) words &= PortRules.Refusal(code, true, false) != null;
+        foreach (string reason in new[] { PortNote.Idle, PortNote.Unused, PortNote.Left }) words &= PortRules.Told(reason, "Buggy", "Haven Port") != null;
+        Check("port: every refusal and reason has words", words && PortRules.Refusal("not_yours", true, false) == null);
     }
 }
