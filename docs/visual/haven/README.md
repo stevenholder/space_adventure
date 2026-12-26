@@ -2,7 +2,7 @@
 
 [Master world design](Master.html) · [Implementation roadmap](MASTER.md#implementation-roadmap) · [Markdown edition](MASTER.md)
 
-[Explore the offline atlas](Explore.html) · [Planet](Planet.webp) · [Haven as built](../../HAVEN.md)
+[H0 and H1 implementation map and pictures](IMPLEMENTATION.md) · [Explore the offline atlas](Explore.html) · [Planet](Planet.webp) · [Haven as built](../../HAVEN.md)
 
 Design proposal for [#193](https://github.com/stevenholder/space_adventure/issues/193). The atlas brings together 185 paintings, 79 maps and plans and three colour sheets. Use the paintings for materials, sightlines and silhouettes. Use the plans for proposed dimensions. Keep the generated references outside runtime imports and the CC0 manifest.
 

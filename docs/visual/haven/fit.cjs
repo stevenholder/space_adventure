@@ -27,10 +27,11 @@ const forecourt=local(dir(canopy),[-94,0])
 const reed=gate('Reedmarket',0,-65), leaf=gate('High Leaf',-70,0), spore=gate('Spore',0,64)
 const roads=[
   ['Port road',10,[34,0],[52,-30],[1090,-629],forecourt],
-  ['Shuttle road',10,forecourt,[1010,-500],[1020,-184],shuttle[3],market[1],reed],
+  ['Canopy walk',3,forecourt,local(dir(canopy),[-60,20.6]),local(dir(canopy),[-30,10.3])],
+  ['Shuttle road',10,forecourt,[1010,-500],[1020,-184],market[2],market[1],reed],
   ['Market road',10,market[2],...market.slice(3,5),leaf,...market.slice(6)],
   ['Filter run',10,forecourt,[1070,-945],filter[1],spore,[1040,-1330],...filter.slice(4)],
-  ['Crown Trail',2.5,leaf,...trail.slice(1)],
+  ['Crown Trail',2.5,leaf,...trail.slice(1,-3),district([-109,31]),market.at(-2)],
   ['Deck',12,...span],
   ['Spillway approach',12,...supply.slice(0,3)],
   ['Reed quay',8,reed,gate('Reedmarket',9,-13),gate('Reedmarket',37,-13)],

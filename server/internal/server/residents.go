@@ -12,6 +12,7 @@ import (
 // Routes and occupations are authoritative. Tools and parcels are cosmetic,
 // with no inventory, crafting, trade or combat transactions.
 type resident struct {
+	deckRadius                      float64 // absolute radius of a level boardwalk over uneven terrain
 	ent                             *sim.Ent
 	steer                           ai.Steerer
 	stops                           [][3]float64
@@ -110,6 +111,20 @@ func (s *Server) stepResidents() {
 	for i := range s.residents {
 		r := &s.residents[i]
 		e := r.ent
+		// Boardwalk jobs are cosmetic. Use the Frontier wake range without
+		// suspending timed Port work, service interactions or persistent freight.
+		if r.deckRadius > 0 && (s.tickNo == 1 || s.tickNo%sightEvery == 0) {
+			e.Asleep = true
+			for _, c := range s.list {
+				if distSq(e.Pos, c.entity.State.Pos) < wakeIn*wakeIn {
+					e.Asleep = false
+					break
+				}
+			}
+			if e.Asleep {
+				e.Vel = [3]float64{}
+			}
+		}
 		if e.Asleep {
 			continue
 		}
@@ -148,6 +163,9 @@ func (s *Server) stepResidents() {
 		goal := r.stops[r.next]
 		before := vecDist(e.Pos, goal)
 		r.steer.Pos = e.Pos
+		if r.deckRadius > 0 {
+			r.steer.DeckOffset = r.deckRadius - s.terrain.SampleRadius(terrain.Normalize(e.Pos))
+		}
 		s.walk(&r.steer, e.ID, goal)
 		e.Pos, e.Vel = r.steer.Pos, r.steer.Vel
 		e.Quat = quatFromForward(r.steer.Facing, e.Pos)
