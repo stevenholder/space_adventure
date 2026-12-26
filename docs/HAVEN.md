@@ -8,7 +8,7 @@ A pilot lands with the equipment earned in private training or issued on skip. T
 
 ## Settlement region
 
-The [Haven concept atlas](visual/haven/README.md) covers the station, port, faction bases and three proposed districts beyond the starter roads. It includes village and outpost paintings, crossing plans and placement data for review.
+The [master world design](visual/haven/MASTER.md) separates the playable baseline from proposed districts, NPC encounters and the [implementation roadmap](visual/haven/MASTER.md#implementation-roadmap). The [Haven concept atlas](visual/haven/README.md) contains the plans, paintings and placement data.
 
 ![Proposed Haven regional map](visual/haven-region-plan.svg)
 
