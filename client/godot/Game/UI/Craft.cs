@@ -488,7 +488,7 @@ namespace SpaceAdventure.Game.UI
             LineEdit search = null;
             if (station != "hand")
             {
-                search = new LineEdit { Text=stationQuery,PlaceholderText="Find recipe or material",MaxLength=50 };
+                search = new LineEdit { Text=stationQuery,PlaceholderText="Find recipe",MaxLength=50 };
                 GameUI.Search(search);
                 opts.AddChild(Styles.Grow(search));
             }
@@ -548,7 +548,7 @@ namespace SpaceAdventure.Game.UI
                 if (!training && station != "hand")
                 {
                     var item = GameUI.Entry(r.Name,WorkshopUI.Status(check),active,()=>select(r));
-                    item.AddThemeFontSizeOverride("font_size",16);
+                    GameUI.FontSize(item,16);
                     names.AddChild(item);
                     continue;
                 }

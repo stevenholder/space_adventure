@@ -1618,6 +1618,29 @@ body copy, 16 px captions, 22–28 px headings and HUD numerals, and
 
 ### Combat feedback
 
+**Esc → Settings → Combat & motion** saves local preferences separately
+from interface scale. Reset combat & motion restores the standard palette,
+white cross and dot at 100%, normal motion and all six notifications.
+
+- Team markers use circles for allies, triangles for enemies and squares
+  for neutral contacts. Blue & gold and Mint & violet are alternatives to
+  Standard. They preserve faction crests and use a diamond for a confirmed
+  kill. A headshot still has a larger marker.
+- Choose cross and dot, cross alone or ring and dot. Preview white, yellow,
+  cyan or pink on light and dark backgrounds. Size adjusts stroke length,
+  thickness and dot size from 75% to 150%. The same sight preferences
+  apply on the training range.
+- Reduced motion cuts cosmetic walking bob by 85% outside aim transitions
+  and removes the upward drift of damage numbers.
+- Independently toggle hit markers, armor result text, damage numbers,
+  incoming direction, the headshot sound and war updates. Turning off
+  war updates leaves the capture objective visible.
+
+All options use the existing visibility checks, hit events, marker
+durations and incoming sectors. No extra contacts, bearings or hit
+information are available. Weapon spread, sight fade, camera, recoil,
+aim transitions and damage rules stay unchanged.
+
 - **Damage numbers**: spawn at the hit's world point, drift up 0.8 m
   over 0.6 s while fading; `cream` normal, `amber` + size 26 crits;
   stacking hits offset horizontally so volleys read as counts.
@@ -1647,8 +1670,22 @@ fullscreen** (borderless at the desktop size, the default) and
 **fullscreen** (exclusive) — on a SETTINGS page off the Esc menu, with
 a **UI scale** slider (0.75–1.5×, on top of the window scaling) and
 **mouse sensitivity** (0.25–3×), and four volume sliders (below). All
-persist in `user://sa.cfg` `[settings]` and apply at boot; the rig and the
-self-test own their own window and ignore them.
+persist in `user://sa.cfg` `[settings]` and apply at boot. The rig controls
+its own window mode and uses an isolated profile for menu checks.
+
+**Esc → Settings → Accessibility & HUD** opens the reading controls.
+Interface scale ranges from 75% to 150%. Text size ranges from 90% to
+125% independently, with a sample objective for comparison. Large panels
+fit the viewport, paired inventory and counter panels share one scale,
+and narrow rows move status below the name. Fixed spaces such as item
+slots may limit the type size to keep the full label visible.
+
+Expanded keeps the familiar credits, weight, keys and objective guidance.
+Compact keeps health, ammunition, the next step and urgent prompts.
+Move the tracker left or right, bring the side panels inward or raise the
+bottom readouts and quick slots together. The aiming point stays centered.
+Reset interface & HUD restores 100% sizes, Expanded, a right-hand tracker
+and the original margins. It preserves audio, display mode and controls.
 
 **Sound (#326).** Every sound plays through one of three buses, Effects,
 Ambience and Interface, under a master with a limiter. Each has a slider on

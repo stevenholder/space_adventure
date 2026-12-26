@@ -1,6 +1,8 @@
 package defs
 
 import (
+	"encoding/json"
+	"io/fs"
 	"math"
 	"slices"
 	"strings"
@@ -134,6 +136,32 @@ func TestCapitalsHaveTheirServices(t *testing.T) {
 		}
 		if !fought {
 			t.Errorf("%s: the capture point is in the safe zone, or there is none", id)
+		}
+	}
+}
+
+// Feet stand on a box where they are over its top to a millionth of a metre (sim.overTop).
+// A quaternion of five digits is not of length 1, and the feet went 0.55 m into the floor.
+func TestSolidsAreTurnedToTheMillionth(t *testing.T) {
+	files, err := fs.Glob(data.Frontier(), "solids/*.json")
+	if err != nil || len(files) == 0 {
+		t.Fatal("no solids", err)
+	}
+	for _, f := range files {
+		raw, err := fs.ReadFile(data.Frontier(), f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var kit map[string]struct{ Solids [][]float64 }
+		if err := json.Unmarshal(raw, &kit); err != nil {
+			t.Fatal(f, err)
+		}
+		for id, p := range kit {
+			for i, r := range p.Solids {
+				if l := math.Sqrt(r[7]*r[7] + r[8]*r[8] + r[9]*r[9] + r[10]*r[10]); math.Abs(l-1) > 1e-7 {
+					t.Errorf("%s: the quaternion of solid %d is %.7f long: run node art/tools/solids.mjs --write", id, i, l)
+				}
+			}
 		}
 	}
 }

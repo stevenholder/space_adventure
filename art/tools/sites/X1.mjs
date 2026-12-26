@@ -4,6 +4,7 @@
  * west bank, the raiders' camp south of the road, and the inspection walk under the bridge as the way round.
  */
 import { Crossing } from "./crossing.mjs";
+import { edges } from "./edges.mjs";
 import { along, turn } from "./town.mjs";
 
 const t = new Crossing("X1");
@@ -37,7 +38,7 @@ for (const p of t.put) if (/bridge_still/.test(p.id)) p.with = "deck";
 for (const [id, e, n, low] of [["blade_west", -80, 201, 9], ["blade_great", 0, 179, 7], ["blade_east", 76, 215, 11]]) t.add(id, e, n, { blade_west: 8, blade_great: 352, blade_east: 12 }[id], low - 6);
 
 // ---- the relay -------------------------------------------------------------------------------------------------
-for (const n of [41.5, 57.5, 73.5]) for (let e = 55; e < 156; e += 16) t.add("apron", e, n, ((e + n * 3) % 4) * 90, 0);
+for (const n of [41.5, 57.5, 73.5]) for (let e = 55; e < 156; e += 16) t.add("apron", e, n, (Math.floor(e + n * 3) % 4) * 90, 0);
 t.add("relay_store", 61, 59, 180, 0.02);
 t.add("hoist", 79, 42, 0, 0);
 const dome = t.add("radome", 102, 66, 0, 0.02);
@@ -56,7 +57,7 @@ for (const [e, n] of [[45.5, 36], [45.5, 44.2], [45.5, 52.4], [45.4, 60.6], [45.
 
 // ---- the west bank: a toll house that came down, a line of trenches, the tower on the rise ----------------------
 t.add("gate", -98, 0, 90, 0);
-const toll = t.want("ruin_house", -106, 25, 180); t.want("ruin_wall", -121, 27, 100); t.want("ruin_corner", -92, 34, 200);
+const toll = t.want("ruin_house", -106, 25, 180, t.height(-106, 25) + 0.3); t.want("ruin_wall", -121, 27, 100); t.want("ruin_corner", -92, 34, 200);
 const tower = t.want("watchtower", -133, -42, 300);
 t.want("nest", -110, 12, 285); t.want("nest", -125, -10, 260);
 for (const [e, n, y] of [[-140, -20, 270], [-140, -24, 270], [-140, -28, 270]]) t.want("trench", e, n, y, undefined, -0.1);
@@ -97,4 +98,5 @@ t.worker("controller", [[123.8, 42.4, 0.1]], { 0: ["operate", [123.8, 41]] });
 t.worker("rigger", [[86, 31, 0], [90, 36, 0.06]], { 0: ["signal", [79, 42]], 1: ["watch", [79, 42]] });
 for (const [def, e, n, grade] of [["node.ice", 60, 108, 3], ["node.silica", -78, -44, 3], ["node.ore.iron", 188, 70, 3]]) t.nodes.push({ def, east: e, north: n, grade });
 
+edges(t, { most: 450 });                 // the aprons end in spoil
 t.finish([100, 0]);

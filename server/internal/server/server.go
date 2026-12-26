@@ -72,7 +72,8 @@ type Server struct {
 	// tick's stream. Without this, DropLoot's LootDropped event went to a
 	// nil ctx.Events and no client ever saw one.
 	pendingEvents []protocol.Event
-	war           *warState // nil: nobody fights over this place (war.go); guarded by mu
+	war           *warState     // nil: nobody fights over this place (war.go); guarded by mu
+	lots          *freightState // nil: none, freight.go
 
 	// Phase 10 bounty machine (bounty.go), guarded by mu.
 	bounty         *bountyState
@@ -712,6 +713,7 @@ func (s *Server) Run(ctx context.Context) {
 	// s.mu (missions.go, "lock order").
 	scout := time.NewTicker(time.Second)
 	defer scout.Stop()
+	s.lots.begin(s)
 	go func() {
 		for {
 			select {
@@ -811,6 +813,7 @@ func (s *Server) CloseAll() {
 	if s.mesh != nil {
 		s.mesh.crossing.Wait() // each ship is here or there
 	}
+	s.lots.end()
 	s.lastVehicles()
 	s.meshDrain()
 	s.stopMesh()
@@ -1037,6 +1040,7 @@ func (s *Server) tick() {
 	// the type of.
 	s.syncWorldEnts()
 	s.lookAround(tick)
+	s.stepLoads(tick)
 
 	simmed := time.Now()
 	s.snaps.encode(s.snapshotRows(), tick, s.list)
@@ -1064,6 +1068,9 @@ func (s *Server) tick() {
 	gearDue := s.gearDueLocked(tick)
 	s.sendVehicleNews()
 	saveWar := s.stepWar(tick)
+	if tick%warEvery == 0 {
+		s.lots.look(s.war)
+	}
 	var takers []*client
 	if s.war != nil {
 		s.stepCapture(tick)
@@ -1632,6 +1639,7 @@ func (s *Server) worldFrames(c *client) (frames [][]byte) {
 		}
 	}
 	frames = append(frames, s.warFrames(c, c.link.Load())...)
+	frames = append(frames, s.freightFrames(c, c.link.Load())...)
 	frames = append(frames, s.portFrames()...)
 	return append(append(frames, s.ghostFrames()...), spawnFrame(c.entity))
 }

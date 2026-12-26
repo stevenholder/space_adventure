@@ -29,7 +29,13 @@ Use the brighter brand ivory for menu lettering. Keep item rarity bands and qual
 
 ## HUD placement
 
-Use [HUD V3 and the pilot views](../art-direction/flight/README.md) for visual hierarchy. Compact is the default. Offer Minimal and Expanded independently of inventory density. Let players collapse the objective tracker separately. During exploration, fade secondary information while keeping vitals, the reticle, active interactions and selected equipment readable. Retain adaptive brightness, manual override, independent reticle brightness and reduced motion. Use the production slots, bindings and vitals below even where the paintings simplify them.
+Keep ally circles, enemy triangles and neutral squares consistent across
+the map, compass, health bars and settings legend. Alternate team colors
+pair blue with gold or mint with violet. Faction emblems keep their own
+colors. Preview each crosshair on light and dark fields with the same
+outlined strokes used in play. Preserve the weapon's spread and fade.
+
+Use [HUD V3 and the pilot views](../art-direction/flight/README.md) for visual hierarchy. Expanded preserves the original readouts. Compact removes secondary guidance while retaining vitals, reload prompts and the next step. Both layouts use the player's objective side, side inset and bottom margin. Keep the aiming point fixed and avoid covering the quick slots. Review at 75–150% interface scale and 90–125% text size. Check long names with their status on a separate line. Use the production slots, bindings and vitals below even where the paintings simplify them.
 
 | Region | Normal use | Conflict rule |
 |---|---|---|

@@ -1,0 +1,7 @@
+{
+ "id": "struct.common.skiff",
+ "solids": [
+  {"kind": "box", "center": [0.2, 0.3, 0.0], "half": [2.2, 0.3, 0.75], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

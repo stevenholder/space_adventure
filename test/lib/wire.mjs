@@ -29,9 +29,9 @@ export const MSG = {
   TRANSFER_READY: 0x0016,
   PLACE_DATA: 0x0017,
   QUEUE: 0x0018,
-  WAR: 0x001b,
   SNAPSHOT_DELTA: 0x0019, // instead of SNAPSHOT, with ?delta=1
   WAR: 0x001b, // JSON, with ?war=1 (docs/FRONTIER-WAR.md)
+  FREIGHT: 0x001c, // JSON, with ?freight=1 (docs/INTERPLANETARY.md)
 }
 
 // seat_result codes (docs/PROTOCOL.md "Constants").
@@ -238,7 +238,7 @@ export function decodeSpawn(p) {
 }
 
 // event (0x0007): u32 entity_id | u16 event_id | u32 data_len | bytes data.
-export const EVENT = { SHOT_FIRED: 0x0002, HIT: 0x0003, DEATH: 0x0004, EQUIPPED: 0x0006, SKILL_XP: 0x000d, GATHER_END: 0x000e, WORN: 0x000f, CHAT: 0x0011, CRAFT_END: 0x0012, PICK_UP_END: 0x0013, GEAR: 0x0014, DOWNED: 0x0015, CHANNEL_END: 0x0016, VEHICLES: 0x0018, VEHICLE_TAKEN: 0x0019, VEHICLE_ALARM: 0x001a, FERRY: 0x001b, ACT: 0x001c, DRAG: 0x001d, LIFT: 0x001e, PORT: 0x001f, STANDING: 0x0020 }
+export const EVENT = { SHOT_FIRED: 0x0002, HIT: 0x0003, DEATH: 0x0004, EQUIPPED: 0x0006, SKILL_XP: 0x000d, GATHER_END: 0x000e, WORN: 0x000f, CHAT: 0x0011, CRAFT_END: 0x0012, PICK_UP_END: 0x0013, GEAR: 0x0014, DOWNED: 0x0015, CHANNEL_END: 0x0016, VEHICLES: 0x0018, VEHICLE_TAKEN: 0x0019, VEHICLE_ALARM: 0x001a, FERRY: 0x001b, ACT: 0x001c, DRAG: 0x001d, LIFT: 0x001e, PORT: 0x001f, STANDING: 0x0020, LOAD: 0x0021 }
 export function decodeEvent(p) {
   if (p.length < 10) throw new Error(`event: bad size ${p.length}`)
   const entityId = p.readUInt32LE(0)

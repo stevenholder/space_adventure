@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"space-adventure/server/data"
+	"space-adventure/server/internal/freight"
 	"space-adventure/server/internal/frontier"
 	"space-adventure/server/internal/terrain"
 )
@@ -766,6 +767,7 @@ type lootFile struct {
 type Registry struct {
 	Made         func() (*frontier.World, error) // the planet of a plan (docs/FRONTIER.md); nil: its ground comes from its seed
 	War          *War                            // nil: nobody fights over this world
+	Freight      *freight.Rules                  // nil: the data has none
 	StartCredits int64
 	StartItems   []StartItem
 	// StartVehicles is what SA_START gives a new character, one id a vehicle.
@@ -1149,6 +1151,12 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 	if err := loadSites(world, reg); err != nil {
 		return nil, err
 	}
+	if _, err := fs.Stat(fsys, "freight.json"); err == nil {
+		reg.Freight = new(freight.Rules)
+		if err := errors.Join(readJSON(fsys, "freight.json", reg.Freight), reg.Freight.Check()); err != nil {
+			return nil, err
+		}
+	}
 	if err := loadWar(fsys, world, reg); err != nil {
 		return nil, err
 	}
@@ -1196,7 +1204,11 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		return nil, err
 	}
 
-	if reg.System, reg.Ferries, reg.Ports, err = loadSystem(world); err != nil {
+	var stationKit Kit
+	if err := readJSON(fsys, "station_solids.json", &stationKit); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if reg.System, reg.Ferries, reg.Ports, err = loadSystem(world, stationKit); err != nil {
 		return nil, err
 	}
 	lines := map[string]bool{}

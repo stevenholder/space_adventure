@@ -7,6 +7,11 @@ func EncodeWar(json []byte) []byte {
 	return append(binary.LittleEndian.AppendUint16(nil, MsgWar), json...)
 }
 
+// EncodeFreight is the frame of `freight` with that JSON in it (docs/INTERPLANETARY.md).
+func EncodeFreight(json []byte) []byte {
+	return append(binary.LittleEndian.AppendUint16(nil, MsgFreight), json...)
+}
+
 // The commands of the supply war.
 const (
 	OpFreight      uint16 = 0x0031 // {"place","good","qty","vehicle"}

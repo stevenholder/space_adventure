@@ -571,6 +571,7 @@ void fragment() {
         private readonly Dictionary<string, Node3D> _fpWornNodes = new Dictionary<string, Node3D>();
 
         private Vector2 _sway;
+        internal bool ReducedMotion;
         private float _bobPhase, _kick, _moving;
         private bool _lowered, _aiming;
         private float _adsW;   // 0 hip .. 1 aimed: how far the gun is on the sight line
@@ -2031,7 +2032,9 @@ void fragment() {
                 _downMove = Mathf.Lerp(_downMove, Mathf.Min(k, 1f), 1f - Mathf.Exp(-6f * dt));
             }
             _bobPhase += dt * BobSpeed * moving;
-            var bob = new Vector3(Mathf.Cos(_bobPhase), -Mathf.Abs(Mathf.Sin(_bobPhase)), 0f) * BobAmount * moving * scale + Vector3.Down * (SwapDrop * Ease(_swapW));
+            // Cosmetic walk cycle only. Keep sight alignment, aim transitions and kick intact.
+            float walkScale=ReducedMotion && !ads && _adsW<=0 ? .15f : 1;
+            var bob = new Vector3(Mathf.Cos(_bobPhase), -Mathf.Abs(Mathf.Sin(_bobPhase)), 0f) * BobAmount * moving * scale * walkScale + Vector3.Down * (SwapDrop * Ease(_swapW));
             _kick = Mathf.Lerp(_kick, 0f, 1f - Mathf.Exp(-18f * dt));
 
             _adsW = Mathf.MoveToward(_adsW, ads ? 1f : 0f, dt / (0.18f * AdsTimeScale));   // 0.18 s in or out (Phase 32: × ads_time / 0.25)

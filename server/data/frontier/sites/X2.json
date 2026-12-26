@@ -332,7 +332,10 @@
  {"id":"struct.common.ledge","east":16.64,"north":-177.19,"yaw":311,"height":-13.46},
  {"id":"struct.common.riprap","east":4.53,"north":-123.74,"yaw":30,"height":-10.77},
  {"id":"struct.common.ledge","east":-32.22,"north":-68.86,"yaw":285,"height":-5.77},
- {"id":"struct.common.riprap","east":73.16,"north":-100.76,"yaw":341,"height":-10.18}
+ {"id":"struct.common.riprap","east":73.16,"north":-100.76,"yaw":341,"height":-10.18},
+ {"id":"struct.common.deck_edge_red","east":-70.6,"north":49.6,"yaw":90,"height":10.2},
+ {"id":"struct.common.deck_edgehalf_red","east":-98.6,"north":46.6,"yaw":270,"height":10.2},
+ {"id":"struct.common.deck_edgehalf_red","east":-71.6,"north":53.6,"yaw":0,"height":10.2}
 ],
 "gates": [
  [-155.2,50.44,-72],

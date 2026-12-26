@@ -580,6 +580,14 @@ outright. The first-person material reads the metal, roughness and glow maps,
 and shows a baked item at 60 % (`ViewModel.BakedTone`), because the light at the
 eye is 40 cm away.
 
+### The home stations' annexes (from 2026-12-26)
+
+`struct.home.*`: `tools/bpy/home_stations.py [-- piece ...]`, on the Frontier's kit below and with its rules. A piece stands on
+a station's deck where the `pieces` of its hull put it (`docs/WORLDS.md` "Stations"). After a change run
+`node tools/solids.mjs --write`, which writes `server/data/station_solids.json`. To look at it in the game:
+`godot --path client/godot -- -orbitalCapture <dir> -station tidemark.station -views <file>`, a line per picture:
+name, eye x y z, looked at x y z, in the station's frame.
+
 ### The frontier's building kits (from 2026-12-25)
 
 `struct.compact.*`, `struct.league.*`, `struct.assembly.*` and the shared `struct.common.*`
@@ -668,6 +676,11 @@ stops if one has.
   last of all, before the check. On a file another tool writes: `node tools/sites/edges.mjs L0 --ground=<out>.h
   --most=3400`; with `--look` instead of `--most` it only says how much bare edge there is and where. A kit needs an
   entry in its `KITS` and the flat pieces named there; those must count as floor in the layout checks.
+  `rounded: true` is for a layout that goes by the straight `links`: only the edges follow the roads as they run.
+  `houses: true` in a kit's entry keeps rims and shoulders out of buildings, `drop` lets a rim run down to ground that
+  lies lower than the slab, and `on: "snow"` takes the pieces `<id>_snow`. The Compact's pieces come from
+  `tools/bpy/frontier_compact_edges.py`, those for the aprons of the crossings from
+  `tools/bpy/frontier_field_edges.py` (`deck_edge*`, also `_snow` and `_red`).
 - `node tools/sites/league.mjs L5 --ground=<out of heights.mjs>.h` lays such a place out, checks it and
   writes it when nothing is wrong (`--force`: also when something is). `--look=e,n,width,depth` prints the
   heights one can walk on, `#` where something stands.
@@ -928,7 +941,9 @@ the same way: `--maker default|switchback|rivet|lumen`, `--draft`, `--fast`. It 
 ## The freight truck
 
 `tools/bpy/truck.py` (`--draft`, `--fast`) builds `vehicle.truck.neutral.v1`: six wheels, a cab modelled inside and
-out, two cases of freight. It writes `vehicles/truck.neutral.v1.glb` and the manifest row. The seats, the eye and
+out, a container and an open bed. Its node `load` is where the client puts the cases of the hold:
+`freight.supply.load` and `freight.raw.load`, the two cases of `tools/bpy/freight.py` with few triangles
+(`NOICON=1 tools/items.sh`). It writes `vehicles/truck.neutral.v1.glb` and the manifest row. The seats, the eye and
 the measures are the same numbers as in the truck's row of `server/data/vehicles.json`. The driver's wheel
 and display are `vehicle.cockpit.v1`, hung on its `cockpit` node as in the other ground vehicles.
 

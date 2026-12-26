@@ -1,0 +1,7 @@
+{
+ "id": "struct.common.log_crib",
+ "solids": [
+  {"kind": "box", "center": [0.0, -1.1, 0.1], "half": [4.05, 2.15, 0.25], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

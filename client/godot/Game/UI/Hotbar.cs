@@ -257,6 +257,9 @@ namespace SpaceAdventure.Game.UI
             _home.AddChild(row);
         }
 
+        internal void SetLift(float lift) =>
+            Styles.Pin(_home,Control.LayoutPreset.CenterBottom,0,FrontierHud.BottomMargin(lift));
+
         private readonly CenterContainer _home = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
         private readonly HBoxContainer _row;
 

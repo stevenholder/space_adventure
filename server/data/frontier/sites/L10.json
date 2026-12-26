@@ -284,7 +284,7 @@
  {"id":"struct.league.shoulderlong","east":12,"north":-6,"yaw":180,"height":0},
  {"id":"struct.league.shoulder","east":30.37,"north":-6,"yaw":180,"height":0.01},
  {"id":"struct.league.shoulder","east":42.54,"north":-6.3,"yaw":182.82,"height":0},
- {"id":"struct.league.shoulderhalf","east":51.79,"north":-6.88,"yaw":185.35,"height":0},
+ {"id":"struct.league.shoulderslim","east":51.79,"north":-6.88,"yaw":185.35,"height":0},
  {"id":"struct.league.shoulderhalf","east":57.54,"north":-7.59,"yaw":188.6,"height":0.01},
  {"id":"struct.league.shoulderhalf","east":63,"north":-8.9,"yaw":197.66,"height":0},
  {"id":"struct.league.shoulderlong","east":12,"north":6,"yaw":0,"height":0},

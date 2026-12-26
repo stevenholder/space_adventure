@@ -2,7 +2,6 @@ package defs
 
 import (
 	"math"
-	"strings"
 	"testing"
 
 	"space-adventure/server/internal/frontier"
@@ -157,9 +156,6 @@ func TestBridgesCarryTheirWays(t *testing.T) {
 		way, step := b.Way, .36
 		if b.Width < 4 {
 			step = .46
-		}
-		if strings.Contains(way, "Z1") { // four ways meet on the platform that Z1's site file brings
-			continue
 		}
 		long := math.Acos(b.A.Dir.Dot(b.B.Dir)) * field.Datum()
 		ahead := terrain.Normalize(b.B.Dir.Sub(b.A.Dir))

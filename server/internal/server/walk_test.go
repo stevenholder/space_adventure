@@ -18,8 +18,6 @@ import (
 	"space-adventure/server/internal/terrain"
 )
 
-const cellSize = .45
-
 // A placeWalker goes everywhere in a place that a player's own steps lead to, from cell
 // to cell with the game's step, and notes from where there is no way back.
 type placeWalker struct {
@@ -27,6 +25,7 @@ type placeWalker struct {
 	solids *sim.Solids
 	frame  frontier.Frame
 	reach  float64 // m round the middle of the place
+	cell   float64 // m
 	cells  map[[3]int]*stand
 	order  []*stand
 	buf    []protocol.Collider
@@ -43,12 +42,12 @@ type stand struct {
 
 func (w *placeWalker) key(pos sim.Vec) [3]int {
 	e, n := w.frame.Local(terrain.Normalize(pos))
-	return [3]int{int(math.Round(e / cellSize)), int(math.Round(n / cellSize)), int(math.Round((pos.Len() - w.frame.R) / .5))}
+	return [3]int{int(math.Round(e / w.cell)), int(math.Round(n / w.cell)), int(math.Round((pos.Len() - w.frame.R) / .5))}
 }
 
 // step walks from pos toward the middle of the cell (x, y) and says where that ends.
 func (w *placeWalker) step(from sim.Vec, x, y int, mask uint16) (sim.Vec, bool) {
-	goal := w.frame.At(float64(x)*cellSize, float64(y)*cellSize)
+	goal := w.frame.At(float64(x)*w.cell, float64(y)*w.cell)
 	st := sim.State{Pos: from, Grounded: true}
 	up := terrain.Normalize(from)
 	d := goal.Scale(from.Len()).Sub(from)
@@ -120,23 +119,27 @@ func (w *placeWalker) flood(start sim.Vec) {
 	w.cells = map[[3]int]*stand{}
 	w.add(start, nil)
 	for i := 0; i < len(w.order); i++ {
-		c := w.order[i]
-		for _, d := range around {
-			x, y := c.key[0]+d[0], c.key[1]+d[1]
-			if math.Hypot(float64(x), float64(y))*cellSize > w.reach {
-				continue
-			}
-			pos, ok := w.step(c.pos, x, y, 0)
-			if !ok {
-				continue
-			}
-			t := w.at(pos)
-			if t == nil {
-				t = w.add(pos, c)
-			}
-			c.to = append(c.to, t)
-			t.from = append(t.from, c)
+		w.look(w.order[i])
+	}
+}
+
+// look finds where one gets from c in a step.
+func (w *placeWalker) look(c *stand) {
+	for _, d := range around {
+		x, y := c.key[0]+d[0], c.key[1]+d[1]
+		if math.Hypot(float64(x), float64(y))*w.cell > w.reach {
+			continue
 		}
+		pos, ok := w.step(c.pos, x, y, 0)
+		if !ok {
+			continue
+		}
+		t := w.at(pos)
+		if t == nil {
+			t = w.add(pos, c)
+		}
+		c.to = append(c.to, t)
+		t.from = append(t.from, c)
 	}
 }
 
@@ -196,7 +199,7 @@ func (w *placeWalker) travel(pos sim.Vec, way []*stand) (sim.Vec, *stand) {
 		c := way[i]
 		for still := 0; ; still++ {
 			up := terrain.Normalize(st.Pos)
-			d := w.frame.At(float64(c.key[0])*cellSize, float64(c.key[1])*cellSize).Scale(st.Pos.Len()).Sub(st.Pos)
+			d := w.frame.At(float64(c.key[0])*w.cell, float64(c.key[1])*w.cell).Scale(st.Pos.Len()).Sub(st.Pos)
 			d = d.Sub(up.Scale(d.Dot(up)))
 			if d.Len() < .12 {
 				break
@@ -288,7 +291,7 @@ func TestSmallPlacesAreWalked(t *testing.T) {
 	if _, err := os.Stat("../../../art/structs"); err != nil {
 		t.Skip("no art here")
 	}
-	s, err := NewPlanet("frontier")
+	s, err := NewPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +333,7 @@ func TestSmallPlacesAreWalked(t *testing.T) {
 func walkPlace(t *testing.T, s *Server, solids *sim.Solids, id string, put []placedPiece) {
 	middle := terrain.Normalize(sim.Vec(s.reg.Zones[id].OriginDir))
 	f := frontier.FrameAt(middle, s.terrain.SampleRadius(middle)-s.reg.Planet.Radius)
-	w := &placeWalker{s: s, solids: solids, frame: f, reach: 48}
+	w := &placeWalker{s: s, solids: solids, frame: f, reach: 48, cell: .45}
 	// from the first free spot near the middle
 	var start sim.Vec
 	for k := 0; k < 400 && start == (sim.Vec{}); k++ {

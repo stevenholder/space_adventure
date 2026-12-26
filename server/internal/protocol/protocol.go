@@ -49,6 +49,7 @@ const (
 	MsgSnapshotDelta uint16 = 0x0019 // S→C, only with ?delta=1 (delta.go)
 	MsgPack          uint16 = 0x001A // S→C JSON {"place","sha256","bytes"}, before terrain (docs/FRONTIER.md)
 	MsgWar           uint16 = 0x001B // S→C JSON, only with ?war=1 (docs/FRONTIER-WAR.md)
+	MsgFreight       uint16 = 0x001C // S→C JSON, only with ?freight=1 (docs/INTERPLANETARY.md)
 )
 
 // entity_type values (PROTOCOL.md constants).
@@ -210,6 +211,7 @@ const (
 	EventLift            uint16 = 0x001E // JSON {port,pad,dir,tick}, broadcast and to who joins: a port's lift moves entity_id (docs/HANGARS.md)
 	EventPort            uint16 = 0x001F // JSON {port,line,position,vehicle,reason}: the line of a port's lifts (docs/HANGARS.md)
 	EventStanding        uint16 = 0x0020 // unicast on join and on every change: JSON {faction,rank,standing,left} (docs/FRONTIER-WAR.md)
+	EventLoad            uint16 = 0x0021 // u16 supply | u16 raw: the cases of freight in entity_id's hold, to who sees it, with its spawn and on every change
 	EventDeployed        uint16 = 0x0017 // unicast at public spawn for a deployed colonist, no payload
 	EventChannelEnd      uint16 = 0x0016 // Phase 31: {target,kind,reason}, unicast to the channelling player
 )

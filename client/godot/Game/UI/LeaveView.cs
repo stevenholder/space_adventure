@@ -53,7 +53,7 @@ namespace SpaceAdventure.Game.UI
             {
                 var b = FrontierPanel.Button(text, primary, press);
                 b.CustomMinimumSize = new(0, 54);
-                b.AddThemeFontSizeOverride("font_size", 19);
+                GameUI.FontSize(b,19);
                 body.AddChild(b);
                 return b;
             }
