@@ -1,0 +1,162 @@
+[
+  [
+    "basin",
+    "Estuary meadows",
+    "blob",
+    "Green Blob",
+    0,
+    [600, 535, 4.9],
+    [600, 583],
+    "North causeway",
+    "Buttercups and meadow grass",
+    "Blue posts mark the raised road through the inlet. From the crest, the rescue quay at Breakwater appears above the tidal flats.",
+    "Look through the stems at ankle height. Petals cling to the translucent grazers, and the grass springs back as they pass.",
+    "Leave Haven Port by the north road. The starter spurs branch off before the wet ground. Stay on the causeway to reach Breakwater.",
+    [
+      [595, 433, "Causeway crest"],
+      [585, 600, "Western meadow"],
+      [650, 506, "Freight valley"]
+    ],
+    [0, 1]
+  ],
+  [
+    "sound",
+    "North Sound",
+    "kelp",
+    "Shellback grazer",
+    0,
+    [558, 352, 3.85],
+    [506, 399],
+    "Coast bus",
+    "Ribbon kelp and cliff grass",
+    "A single arch in the basalt frames the last turn down to the fishing quay. Watch for sea spray on the outer lane.",
+    "Six amber legs grip the rock while the animal scrapes kelp from the tide line. Look in pools sheltered by the arch.",
+    "Ride from Net End to Breakwater. The road through Fog Bell goes to the Narrows, while the ambulance run connects Lifeline.",
+    [
+      [394, 455, "Arch pools"],
+      [487, 382, "Spray ledge"],
+      [599, 309, "Lift channel"]
+    ],
+    [10, 1]
+  ],
+  [
+    "fen",
+    "Lantern wetlands",
+    "lantern",
+    "Lantern grazer",
+    0,
+    [810, 542, 4.8],
+    [759, 471],
+    "Market road",
+    "Gold reeds and fluted lilies",
+    "Timber trestles lift the freight road above the wetland. Watch for the yellow truck door as the route climbs away from the water.",
+    "The transparent floats rise just above the reed bed. Fine feeding strands trail over the surface and leave small rings on still water.",
+    "Start at Reedmarket. The market road bends toward High Leaf. At the raised junction the shuttle road turns toward Canopy.",
+    [
+      [733, 452, "Lantern Fen"],
+      [781, 499, "Reed trestle"],
+      [824, 562, "Raised junction"]
+    ],
+    [12, 9]
+  ],
+  [
+    "rim",
+    "Cinder Rim",
+    "thorn",
+    "Shale browser",
+    0,
+    [355, 710, 4],
+    [391, 727],
+    "Firing road",
+    "Silver thorn and bell flowers",
+    "Dark columns flank the red cut. From the last ramp, the trestle looks like a thin line suspended between the two walls.",
+    "A narrow beak reaches the centre of a thorn rosette. Overlapping plates resemble the shale below the cliff. Look for pale bite marks.",
+    "From Clay Camp, take the firing road through Axle to Iron Pass. The Kiln bypass keeps village freight moving when the trestle closes.",
+    [
+      [452, 630, "Slipwater Cut"],
+      [350, 711, "Thorn ledges"],
+      [306, 778, "Twin buttresses"]
+    ],
+    [11, 17]
+  ],
+  [
+    "mist",
+    "Mistwood",
+    "glider",
+    "Copper-wing glider",
+    0,
+    [826, 744, 4.7],
+    [799, 771],
+    "Filter run",
+    "Umbrella trees and cup ferns",
+    "The footway passes under the spray of three falls. A jade arch above the lagoon marks the last dry turn before the growing rooms.",
+    "A copper stripe flashes when a glider opens its membranes. Look for the animals on rain-filled epiphytes between the high crowns.",
+    "Follow the filter run from Canopy through Spore to Sluice Nine. The Crown trail from High Leaf gives walkers a second approach.",
+    [
+      [774, 772, "Three falls"],
+      [839, 685, "Crown ledge"],
+      [861, 739, "West turnout"]
+    ],
+    [3, 18]
+  ],
+  [
+    "grass",
+    "Southern highlands",
+    "shield",
+    "Browshield grazer",
+    0,
+    [590, 825, 3.6],
+    [565, 830],
+    "Southern saddle",
+    "Seed grass and purple spires",
+    "Between the distant peaks, a low notch carries the road across the watershed. An orange windsock marks the seasonal camp below.",
+    "The herd gives calves the sheltered side of the stream. A broad horn plate parts the tall stems. Watch from the ridge above the ford.",
+    "Travel from Kiln to Canopy by way of Herd Rest. Pull off before the ford and let the last calf pass before moving on.",
+    [
+      [490, 803, "Stone teeth"],
+      [613, 806, "Browshield Ford"],
+      [704, 875, "High saddle"]
+    ],
+    [2, 3]
+  ],
+  [
+    "brine",
+    "Brine Sea and salt basin",
+    "salt",
+    "Salt skater",
+    1,
+    [766, 1124, 1.46],
+    [833, 1224],
+    "Salt road",
+    "Ruby succulents and salt crust",
+    "An ivory hull rib arches over Glass Run. Twin pumps on the skyline mark Saltwake. Keep trucks on the packed causeway to the west.",
+    "Skaters gather where pink saltwort meets the water. Their broad feet spread over the wet crust and tiny sails catch the afternoon breeze.",
+    "Follow the Salt road from the Keel to Saltwake and Spillway. Glass Run is a foot route. Boats link Driftbank and Skerry Light.",
+    [
+      [877, 1161, "Ivory arch"],
+      [687, 1226, "Salt pans"],
+      [827, 811, "Brine Sea"]
+    ],
+    [23, 21]
+  ],
+  [
+    "outer",
+    "Basalt uplands",
+    "tube",
+    "Skylight moth",
+    1,
+    [1260, 1000, 1.12],
+    [1347, 900],
+    "Relay ridge",
+    "Filament ferns and copper grass",
+    "Truck lights appear between steam columns above the hot springs. Under the ridge, daylight reaches a string of pools through holes in the lava roof.",
+    "At Hollow Mile, pale moths settle on white ferns. Orange tips show when they leave the fronds and circle into the light.",
+    "Run from Bristlefold to Ash Camp, then climb toward Cairn Relay. A footpath leaves the ridge for the broken rail at Hollow Mile.",
+    [
+      [1462, 1062, "Steam fins"],
+      [1049, 730, "Skylight pools"],
+      [1370, 821, "Relay spine"]
+    ],
+    [25, 27]
+  ]
+]
