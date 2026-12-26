@@ -101,6 +101,7 @@ func (s *Server) postBountyLocked() {
 		Quat:   quat,
 		Health: arch.MaxHealth,
 		Def:    m.Archetype,
+		Shown:  true, // its hunters see on the map where it is
 		Data:   sim.CombatStateFor(m.Archetype, arch, pos, quat),
 	}
 	s.world.Add(ent)
