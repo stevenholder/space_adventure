@@ -52,6 +52,7 @@ const CELL = 4.0;
 const CELL_MARGIN = 0.45;
 
 const BUDGETS = [
+  [/^freight\..*\.load$/, 700],                            // the same, up to 96 at once on a truck's bed
   [/^freight\./, 9000],                                    // a case of the supply war (docs/visual/ITEM_SET.md)
   [/^char\.player(\.f)?$/, 15000],
   [/^char\./, 9000],
@@ -243,7 +244,7 @@ const NODE_CONTRACTS = {
   "ship.scout.rivet": SCOUT,
   "ship.scout.lumen": SCOUT,
   "vehicle.rover.v2": { nodes: ["cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.rl", "wheel.rr"] },
-  "vehicle.truck.neutral.v1": { nodes: ["cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.ml", "wheel.mr", "wheel.rl", "wheel.rr"] },
+  "vehicle.truck.neutral.v1": { nodes: ["load", "cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.ml", "wheel.mr", "wheel.rl", "wheel.rr"] },
   // Phase 32: every gun carries its attachment sockets (long guns an under
   // rail too); the client parents att.* on them by name.
   "weapon.pulse": { nodes: ["grip", "muzzle", "fore", "sight", "front", "irons", "magazine", ...LONG_SOCKETS] },

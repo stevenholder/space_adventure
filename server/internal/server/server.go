@@ -1037,6 +1037,7 @@ func (s *Server) tick() {
 	// the type of.
 	s.syncWorldEnts()
 	s.lookAround(tick)
+	s.stepLoads(tick)
 
 	simmed := time.Now()
 	s.snaps.encode(s.snapshotRows(), tick, s.list)

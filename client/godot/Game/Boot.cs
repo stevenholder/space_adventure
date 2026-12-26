@@ -2137,6 +2137,9 @@ namespace SpaceAdventure.Game
                         case EventId.CraftEnd:
                             OnCraftEnd(ChannelEnd.Parse(ev.Data));
                             break;
+                        case EventId.Load when LoadEvent.TryParse(ev.Data, out LoadEvent load):
+                            _views.OnLoad(ev.EntityId, load);
+                            break;
                         case EventId.Drag:
                             OnDragEvent(ev);
                             break;
@@ -3923,6 +3926,11 @@ namespace SpaceAdventure.Game
         /// </summary>
         private static void StructureChecks(Action<string, bool> Check)
         {
+            Check("load: event 0x0021 is u16 supply, u16 raw", EventId.Load == 0x0021 && !LoadEvent.TryParse(new byte[3], out _)
+                && LoadEvent.TryParse(new byte[] { 20, 0, 1, 2 }, out LoadEvent hold) && hold.Supply == 20 && hold.Raw == 513);
+            Check("load: a full hold fills every place of the bed, one case is never lost beside many",
+                VehicleLoad.Drawn(20, 5) == (20, 5) && VehicleLoad.Drawn(200, 0) == (VehicleLoad.Places, 0) && VehicleLoad.Drawn(999, 1) == (VehicleLoad.Places - 1, 1) && VehicleLoad.Drawn(1, 999) == (1, VehicleLoad.Places - 1)
+                && Enumerable.Range(0, VehicleLoad.Places).Select(VehicleLoad.Place).Distinct().Count() == VehicleLoad.Places);
             Check("structure: wire numbers (type 0x0009, ops 0x0017-0x0019 + 0x001B, event 0x0013)",
                 EntityType.Structure == 0x0009 && Op.Place == 0x0017 && Op.ChestPut == 0x0018 && Op.ChestTake == 0x0019
                 && Op.PickUp == 0x001B && EventId.PickUpEnd == 0x0013);
