@@ -185,6 +185,18 @@ internal static partial class Program
         }
         Check("globe: what is at a player's right hand is right of the arrow", hand);
         Check("globe: the compass and the map say the same north and east", compass);
+        double seam = 0;
+        foreach (double middle in new[] { 180.0, -170, 150, 60 }) // over longitude 180, wherever the map is turned to
+        {
+            var map = new GlobeView(WorldPack.Dir(middle, 5), r);
+            for (double lon = 170; lon < 190; lon += .01)
+            {
+                (double ax, double ay) = map.To(WorldPack.Dir(lon > 180 ? lon - 360 : lon, 0));
+                (double bx, double by) = map.To(WorldPack.Dir(lon + .01 > 180 ? lon + .01 - 360 : lon + .01, 0));
+                seam = Math.Max(seam, Math.Sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by)));
+            }
+        }
+        Check("globe: no line over the whole map at longitude 180", seam < 5, F(seam) + " m for .87 m");
         double worst = 0, off = 0;
         var random = new Random(7);
         for (int i = 0; i < 2000; i++)
@@ -220,6 +232,34 @@ internal static partial class Program
         Check("war: trucks could reach every place", far.Count == 42, string.Join(" ", w.Places.Keys.Where(k => !far.ContainsKey(k))));
         double ends = w.Roads.Max(r => Math.Max(w.Metres(r.Line[0], r.A), w.Metres(r.Line[r.Line.Length - 1], r.B)));
         Check("war: a way starts and ends at its places", ends < 400, F(ends) + " m");
+        foreach (string[] over in new[] { new[] { "L10", "Y1", "A9" }, new[] { "A9", "Y1", "L10" } }) // over longitude 180
+        {
+            w.Apply(new WarMsg { Full = true, Places = new(), Trucks = new() { new WarTruckRow { Id = 7, From = over[0], To = over[2], Way = over, State = WarTruckRow.Driving, Good = "supply", Cases = 20 } } }, 0);
+            WarTruck t = w.Trucks.SingleOrDefault();
+            double step = 0, bend = 0, drawn = 0;
+            int icons = w.Trucks.Count();
+            Vec3 was = default, look = default;
+            bool ok = t != null;
+            for (double now = 0; ok && now < t.Length / w.Rules.Truck.Speed; now += .5)
+            {
+                ok = w.Spot(t, now, out Vec3 at, out Vec3 on);
+                if (now > 0)
+                {
+                    step = Math.Max(step, (at - was).Length * WarDatum);
+                    bend = Math.Max(bend, Math.Acos(Math.Max(-1, Math.Min(1, Vec3.Dot(on.Normalized(), look.Normalized())))) * 180 / Math.PI);
+                    foreach (string from in over)
+                    {
+                        var map = new GlobeView(w.Places[from].Dir, WarDatum);
+                        (double ax, double ay) = map.To(was);
+                        (double bx, double by) = map.To(at);
+                        drawn = Math.Max(drawn, Math.Sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by)));
+                    }
+                }
+                (was, look) = (at, on);
+            }
+            Check("war: a truck " + string.Join("-", over) + " goes on over longitude 180, on the ground and on the map", ok && icons == 1 && step < 6 && drawn < 7,
+                F(step) + " m a step, " + F(drawn) + " m on the map, " + F(bend) + " degrees at most");
+        }
         double closest = double.MaxValue;
         foreach (WarPlace a in w.Places.Values) foreach (WarPlace b in w.Places.Values) if (a != b) closest = Math.Min(closest, w.Metres(a.Dir, b) - a.Reach - b.Reach);
         Check("war: no two places overlap", closest > 0, F(closest) + " m between");

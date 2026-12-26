@@ -252,10 +252,13 @@ func onRoad(r road, s, lane float64) (pos, fwd sim.Vec) {
 	return terrain.Normalize(mid.Add(terrain.Cross(fwd, up).Scale(lane))).Scale(mid.Len()), fwd
 }
 
+// upTo is the same speed everywhere.
+func upTo(to float64) func(float64) float64 { return func(float64) float64 { return to } }
+
 // drive takes a vehicle along r from from to to, lane metres right of its middle, as fast
-// as its bends let it and no faster than most. It stops at the first thing that goes wrong,
+// as its bends let it and no faster than most says there. It stops at the first thing that goes wrong,
 // and says what and where.
-func (p *planetTour) drive(def string, r road, lane, from, to, most float64) (at, took float64, wrong string) {
+func (p *planetTour) drive(def string, r road, lane, from, to float64, most func(s float64) float64) (at, took float64, wrong string) {
 	long := r.length()
 	pos, fwd := onRoad(r, from, lane)
 	dir := terrain.Normalize(pos)
@@ -264,7 +267,6 @@ func (p *planetTour) drive(def string, r road, lane, from, to, most float64) (at
 	if drive.Steer == 0 {
 		drive.Steer, drive.Vmax = sim.SteerRate, sim.VmaxDrive
 	}
-	most = min(most, drive.Vmax)
 	s, best, waited, flew, was := from, from, 0, 0, 0.
 	fail := func(format string, a ...any) (float64, float64, string) {
 		return s, took, fmt.Sprintf("at %.0f of %.0f m (%s): ", s, long, p.where(sim.Vec(c.Pos))) + fmt.Sprintf(format, a...)
@@ -279,7 +281,7 @@ func (p *planetTour) drive(def string, r road, lane, from, to, most float64) (at
 		up, nose, d := terrain.Normalize(here), c.nose(), aim.Sub(here)
 		off := math.Atan2(terrain.Cross(up, nose).Dot(d), nose.Dot(d)) // to the left
 		c.v.Steer = max(-1, min(1, -off*3/drive.Steer))
-		goal := most
+		goal := min(most(s), drive.Vmax)
 		for m := 0.; m < 48; m += 4 { // as fast as it can turn in what comes
 			_, f0 := onRoad(r, min(s+m, long), lane)
 			_, f1 := onRoad(r, min(s+m+8, long), lane)
@@ -512,17 +514,17 @@ func TestTourRoads(t *testing.T) {
 		}
 		long, all := r.length(), 0.
 		for s := 4.; s < long-6; {
-			at, took, wrong := p.drive(q.def, r, lane, s, long, most)
+			at, took, wrong := p.drive(q.def, r, lane, s, long, upTo(most))
 			if all += took; wrong == "" {
 				break
 			}
 			from, to := max(4, at-40), min(long, at+25)
-			at2, _, slow := p.drive(q.def, r, lane, from, to, 4)
+			at2, _, slow := p.drive(q.def, r, lane, from, to, upTo(4))
 			if slow != "" { // a truck does not get round a sharp corner any faster
-				at2, _, slow = p.drive(q.def, r, lane, from, to, 2.5)
+				at2, _, slow = p.drive(q.def, r, lane, from, to, upTo(2.5))
 			}
 			if slow != "" && kind != "trail" { // nor so near to the edge as on the straight
-				at2, _, slow = p.drive(q.def, r, lane-.7, from, to, 2.5)
+				at2, _, slow = p.drive(q.def, r, lane-.7, from, to, upTo(2.5))
 			}
 			switch {
 			case slow == "":

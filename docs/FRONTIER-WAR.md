@@ -207,6 +207,10 @@ what is wrong with the piece, the place and the metres east and north of its mid
 some places or roads (`C5-C1`). Without `SA_TOUR`, as in CI, it is one town and one road. Run it for a place
 after every change to its site.
 
+`-run TestTourApproaches` measures the nine crossings from both sides: what a truck of the war takes from the
+capital, and what a player's truck takes to the counter and to the capture point, and says where one side is
+over a tenth behind. A crossing without a site is measured by the war's truck only.
+
 ## Criteria
 
 | # | |
