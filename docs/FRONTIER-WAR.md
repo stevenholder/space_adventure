@@ -13,8 +13,9 @@ garrison, lets its people respawn and draw a truck, and repairs them. A place wi
 ## Factions and players
 
 - `compact`, `league`, `assembly`. A character has one or none, and `standing` −100…+100 with each.
-- A faction is joined and left with a recruiter, `npc.<faction>.recruiter`; each capital has one, in its main
-  hall, and beside them `npc.<faction>.quartermaster` with the faction's store.
+- A faction is joined and left with a recruiter, `npc.<faction>.recruiter`; each capital has one, in its
+  safe zone (110 m round the landing), and near them `npc.<faction>.quartermaster` with the faction's store. The
+  main hall with the `capture` point lies outside it.
 - **Members of another faction** are enemies of a faction's guards, on sight, everywhere but in the
   safe zones. **Who has no faction is a guest**: guards leave them alone until they shoot, they may
   trade and haul for anybody, and they can bring a bar down but not take a place.
@@ -147,7 +148,10 @@ making and using is caught up, and trucks go on from where they were.
   stands at the capture point, people of each faction, `""` guests; it comes when it changes, `{}` once when they are gone.
   A `rank` in the store's rows is the standing one needs. `at` is metres along the way from its first place. A client is told of the trucks of its own
   faction, and of any whose entity it sees. `state`: `driving`, `stopped`, `fighting`.
-  Guests are told of places, and of trucks they see.
+  Guests are told of places, and of trucks they see. Between two messages the client moves a truck
+  that is `driving` along its way at `rules.truck.speed`.
+  Without `rules` a client shows no prices. What it shows is an estimate: the answer to `freight` is what counts.
+- The recruiter is `npc.<faction>.recruiter`, who sells from the store `npc.<faction>.quartermaster`.
 - `news.kind`: `taken`, `attacked` (a bar moves, once in 60 s for each place), `delivered`, `lost`, `short`, `cut`.
 - Event `0x0020` `standing`, to one player, on joining and at every change:
   `{"faction","rank","standing":{"compact":12,…},"left":<unix seconds, 0>}`. `rank` is the standing it begins
@@ -159,16 +163,16 @@ making and using is caught up, and trucks go on from where they were.
 | Cmd | Body | Answer |
 |---|---|---|
 | `0x0030` `pledge` | `{"npc","join":true}` or `{"npc","join":false}` | `{"faction","standing"}`. `out_of_range`, `wrong_npc`, `standing`, `too_soon`, `already` |
-| `0x0031` `freight` | `{"place","good","qty"}`: above 0 buys, below 0 sells, 0 asks. `"vehicle"` in place of the bag: its hold | `{"stock","holds","buy","sell","inventory","credits"}`, the prices of the next case. `out_of_range`, `not_yours`, `enemy`, `no_stock`, `no_room`, `no_money`, `not_owned` |
+| `0x0031` `freight` | `{"place","good","qty"}`: above 0 buys, below 0 sells, 0 asks. `"vehicle"` in place of the bag: its hold | `{"stock","holds","buy","sell","cases","inventory","credits"}`, the prices of the next case, how many it was, and `hold` of the vehicle if one was named. `out_of_range`, `not_yours`, `enemy`, `no_stock`, `no_room`, `no_money`, `not_owned` |
 | `0x0032` `draw` | `{"place","vehicle":<def>}` | `{"entity"}`: a loaner on a free `bay`. `out_of_range`, `enemy`, `short`, `no_bay`, `one_only` |
 | `0x0033` `respawn_at` | `{"place"}`, while dead; `""` for the nearest safe place. A member who has said nothing after the usual 5 s gets 10 s more | `{}`. `enemy`, `out`, `cut`, `not_dead` |
-| `0x0034` `faction_store` | `{"npc"}` or `{"npc","item","qty"}` | `{"rows":[{"item","qty","price","rank"}],"inventory","credits"}` |
+| `0x0034` `faction_store` | `{"npc"}` or `{"npc","item","qty"}` | `{"rows":[{"item","qty","price","rank"}],"inventory","credits"}`, `rank` the standing it takes |
 
 ## In a site's file
 
 - `marks`: `[{"id":"capture","east":0,"north":4,"height":3.2}, …]`, height over the node, or left
   out for the ground. `capture` says which of the kit's `capture` points it is; `counter` where freight is bought and
-  sold (at the stores, in reach of a `bay`); a capital has `recruit` and `store` in its main hall, where the server
+  sold (at the stores, in reach of a `bay`); a capital has `recruit` and `store` in its safe zone, where the server
   puts the recruiter and the quartermaster of its faction, looking along `yaw` (0 is north). A place without
   marks takes the first `capture` point in it for both.
 - `bay`, `stock.N` and `spawn` are the points the pieces bring.

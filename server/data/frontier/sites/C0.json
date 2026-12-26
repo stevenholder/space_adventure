@@ -2112,8 +2112,8 @@
 ],
 "marks": [
  {"id":"capture","east":146,"north":219.4,"height":8.08},
- {"id":"recruit","east":142,"north":230,"height":8.08},
- {"id":"store","east":150,"north":230,"height":8.08},
+ {"id":"recruit","east":-26,"north":-10,"height":0},
+ {"id":"store","east":23.5,"north":-10,"height":0},
  {"id":"counter","east":187.8,"north":94.8,"height":4.08}
 ],
 "people": [

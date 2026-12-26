@@ -1167,6 +1167,12 @@ left to the GDD's prose.
 - **Normal / slope.** Use the GDD "Terrain sampling" finite-difference formula
   verbatim (same `normal_eps` on both ends).
 
+## The supply war (#547)
+
+The message `war` (`0x001B`), the event `0x0020` `standing` and the commands `0x0030` `pledge`,
+`0x0031` `freight`, `0x0032` `draw`, `0x0033` `respawn_at` and `0x0034` `faction_store` are in
+[FRONTIER-WAR.md](FRONTIER-WAR.md) "On the wire", with what each is refused for.
+
 ## Vehicles (#309)
 
 A vehicle is no item. `defs` has the kinds in `vehicles` (the rows of

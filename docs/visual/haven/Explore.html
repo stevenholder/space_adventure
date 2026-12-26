@@ -157,6 +157,7 @@
     }
   </style>
   <nav>
+    <a href="#bases">Faction bases</a> <a href="#port">Haven Port</a>
     <a href="#haven">Haven</a><a href="#sluice">Sluice Nine</a>
     <a href="#world">Globe</a><a href="#map">Planet map</a
     ><a href="#iron">Iron Pass</a><a href="#narrows">The Narrows</a
@@ -176,6 +177,10 @@
       arch, three roads lead out of the city. Each takes you to a different crew
       and a different way to keep the colony supplied.
     </p>
+    <p>
+      <a href="#port"><small>Explore Haven Port • 10 stops ↓</small></a> &nbsp;
+      <a href="#bases"><small>Visit the three bases ↓</small></a>
+    </p>
     <div class="fronts">
       <a href="#sluice"
         ><img src="sluice.webp" alt="Sluice Nine" />
@@ -189,6 +194,323 @@
       >
     </div>
   </header>
+  <style>
+    .cityplan {
+      position: relative;
+    }
+    .cityplan a {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 2.65%;
+      aspect-ratio: 1;
+      border-radius: 100%;
+    }
+    .cityplan a:hover,
+    .cityplan a:focus-visible {
+      outline: 3px solid #ffcf65;
+      background: #ffce5320;
+    }
+    .portindex {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(172px, 1fr));
+      gap: 8px;
+      margin: 18px 0;
+    }
+    .portindex a {
+      background: #1c3540;
+      padding: 10px;
+      color: #ffcf85;
+      font-size: 16px;
+    }
+    .portindex a:hover {
+      background: #2b4952;
+    }
+    #port article {
+      scroll-margin-top: 30px;
+    }
+  </style>
+  <section id="port">
+    <small>City survey / Haven Port</small>
+    <h2>From the ramp to the rooftops</h2>
+    <p>
+      Choose a numbered stop on the city plan or use the directory below. Gold
+      marks the working port. Green marks proposed views beyond the walls. The
+      central meadow stays open for building.
+    </p>
+    <div class="cityplan">
+      <img
+        src="port/city.webp"
+        alt="Haven Port district map, with Tide Quay west and Sunstep Terraces east"
+      /><a
+        href="#hp-arrival"
+        aria-label="Beacon Square"
+        title="Beacon Square"
+        style="left: 37.143%; top: 50.111%"
+      ></a
+      ><a
+        href="#hp-pads"
+        aria-label="Orbital landing"
+        title="Orbital landing"
+        style="left: 32.857%; top: 40.111%"
+      ></a
+      ><a
+        href="#hp-lines"
+        aria-label="Three Lines"
+        title="Three Lines"
+        style="left: 32.101%; top: 32.111%"
+      ></a
+      ><a
+        href="#hp-cargo"
+        aria-label="Freight yard"
+        title="Freight yard"
+        style="left: 41.933%; top: 39.444%"
+      ></a
+      ><a
+        href="#hp-market"
+        aria-label="East Market"
+        title="East Market"
+        style="left: 38.908%; top: 53.444%"
+      ></a
+      ><a
+        href="#hp-forge"
+        aria-label="Foundry Row"
+        title="Foundry Row"
+        style="left: 35.378%; top: 53.444%"
+      ></a
+      ><a
+        href="#hp-quay"
+        aria-label="Tide Quay"
+        title="Tide Quay"
+        style="left: 13.95%; top: 47.778%"
+      ></a
+      ><a
+        href="#hp-homes"
+        aria-label="Sunstep Terraces"
+        title="Sunstep Terraces"
+        style="left: 60.084%; top: 35.444%"
+      ></a
+      ><a
+        href="#hp-hall"
+        aria-label="Assembly Court"
+        title="Assembly Court"
+        style="left: 51.261%; top: 64.778%"
+      ></a
+      ><a
+        href="#hp-common"
+        aria-label="South Common"
+        title="South Common"
+        style="left: 37.143%; top: 68.778%"
+      ></a>
+    </div>
+    <div class="portindex">
+      <a href="#hp-arrival">01 Beacon Square</a
+      ><a href="#hp-pads">02 Orbital landing</a
+      ><a href="#hp-lines">03 Three Lines</a
+      ><a href="#hp-cargo">04 Freight yard</a
+      ><a href="#hp-market">05 East Market</a
+      ><a href="#hp-forge">06 Foundry Row</a><a href="#hp-quay">07 Tide Quay</a
+      ><a href="#hp-homes">08 Sunstep Terraces</a
+      ><a href="#hp-hall">09 Assembly Court</a
+      ><a href="#hp-common">10 South Common</a>
+    </div>
+    <nav>
+      <a href="port/city.webp">Full city plan ↗</a
+      ><a href="#port-detail">Field and square plans ↓</a
+      ><a href="port/README.md">Design notes</a
+      ><a href="port/plan.json">Placement data</a>
+    </nav>
+    <article id="hp-arrival">
+      <a href="port/arrival.webp"
+        ><img loading="lazy" src="port/arrival.webp" alt="Beacon Square"
+      /></a>
+      <div>
+        <small>01 / Port core</small>
+        <h3>Beacon Square</h3>
+        <p>
+          From the shuttle gate, keep the amber arch between the glazed towers.
+          A porter wheels a crate toward Mira while a courier waits at the arch.
+          Vex offers the first job just inside the market side of the lane.
+        </p>
+        <a href="#port"><small>↑ City plan</small></a>
+      </div>
+    </article>
+    <article id="hp-pads">
+      <a href="port/pads.webp"
+        ><img loading="lazy" src="port/pads.webp" alt="Orbital landing"
+      /></a>
+      <div>
+        <small>02 / Port core</small>
+        <h3>Orbital landing</h3>
+        <p>
+          The orbital ferry lowers its ramp toward the square. Ground power
+          connects from the west edge. Beyond the boarding walk, four personal
+          lifts face the north gate. The painting includes an extra platform.
+          Follow the four lift positions on the field plan.
+        </p>
+        <a href="#port"><small>↑ City plan</small></a>
+      </div>
+    </article>
+    <article id="hp-lines">
+      <a href="port/lines.webp"
+        ><img loading="lazy" src="port/lines.webp" alt="Three Lines"
+      /></a>
+      <div>
+        <small>03 / Port core</small>
+        <h3>Three Lines</h3>
+        <p>
+          Take the green lane to Pad 02. A medic bound for Breakwater, a Kiln
+          fitter and a Canopy surveyor shelter from the same shower. Use the
+          board beside the north gate to check their lines before boarding.
+        </p>
+        <a href="#port"><small>↑ City plan</small></a>
+      </div>
+    </article>
+    <article id="hp-cargo">
+      <a href="port/cargo.webp"
+        ><img loading="lazy" src="port/cargo.webp" alt="Freight yard"
+      /></a>
+      <div>
+        <small>04 / Port core</small>
+        <h3>Freight yard</h3>
+        <p>
+          Watch the carrier lower a pod between two banks of bays. A marshal
+          pauses the tugs at the cart lane, then releases a cold box toward the
+          east gate. Keep passengers on the other side of the lift row.
+        </p>
+        <a href="#port"><small>↑ City plan</small></a>
+      </div>
+    </article>
+    <article id="hp-market">
+      <a href="port/market.webp"
+        ><img loading="lazy" src="port/market.webp" alt="East Market"
+      /></a>
+      <div>
+        <small>05 / Port core</small>
+        <h3>East Market</h3>
+        <p>
+          At the first bell, the fish stall opens under saffron cloth. Mira
+          trades at the north edge. A produce stand and a salvage counter give
+          two reasons to return after the ferry leaves. Keep the centre lane
+          free of queues.
+        </p>
+        <a href="#port"><small>↑ City plan</small></a>
+      </div>
+    </article>
+    <article id="hp-forge">
+      <a href="port/forge.webp"
+        ><img loading="lazy" src="port/forge.webp" alt="Foundry Row"
+      /></a>
+      <div>
+        <small>06 / Port core</small>
+        <h3>Foundry Row</h3>
+        <p>
+          Bring ore in through the west gate. The furnace sits behind glass at
+          the back of the bay. Finish a drill head at the public bench and take
+          it straight back to the quarry without crossing the market queue.
+        </p>
+        <a href="#port"><small>↑ City plan</small></a>
+      </div>
+    </article>
+    <article id="hp-quay">
+      <a href="port/quay.webp"
+        ><img loading="lazy" src="port/quay.webp" alt="Tide Quay"
+      /></a>
+      <div>
+        <small>07 / District proposal</small>
+        <h3>Tide Quay</h3>
+        <p>
+          The proposed quay gives the port a second market. Net End launches
+          unload at dawn. Crews sort the catch beside the ice plant and sell the
+          morning haul from teal stalls. By evening the same steps fill with
+          ferry passengers.
+        </p>
+        <a href="#port"><small>↑ City plan</small></a>
+      </div>
+    </article>
+    <article id="hp-homes">
+      <a href="port/homes.webp"
+        ><img loading="lazy" src="port/homes.webp" alt="Sunstep Terraces"
+      /></a>
+      <div>
+        <small>08 / District proposal</small>
+        <h3>Sunstep Terraces</h3>
+        <p>
+          Three rows of flats climb the eastern slope. Between shifts, neighbors
+          share a kitchen and tend roof gardens. Keep the lanes between
+          courtyards open so a worker can see the lookout lights on the walk
+          home.
+        </p>
+        <a href="#port"><small>↑ City plan</small></a>
+      </div>
+    </article>
+    <article id="hp-hall">
+      <a href="port/hall.webp"
+        ><img loading="lazy" src="port/hall.webp" alt="Assembly Court"
+      /></a>
+      <div>
+        <small>09 / District proposal</small>
+        <h3>Assembly Court</h3>
+        <p>
+          The copper roof marks a public meeting place beside the clinic and
+          transit stop. Compare the three crews at staffed desks, then ride to a
+          base for the actual recruitment conversation. The hall belongs to the
+          colonists.
+        </p>
+        <a href="#port"><small>↑ City plan</small></a>
+      </div>
+    </article>
+    <article id="hp-common">
+      <a href="port/common.webp"
+        ><img loading="lazy" src="port/common.webp" alt="South Common"
+      /></a>
+      <div>
+        <small>10 / District proposal</small>
+        <h3>South Common</h3>
+        <p>
+          Frame the meadow through the beacon arch. Keep permanent structures at
+          the edges so the first new roof a player sees here can belong to
+          another player. The habitat in the painting illustrates one possible
+          build.
+        </p>
+        <a href="#port"><small>↑ City plan</small></a>
+      </div>
+    </article>
+    <div id="port-detail">
+      <small>Blockout / Open a sheet for full size</small>
+      <h3>Inside the walls</h3>
+      <div class="pair">
+        <figure>
+          <a href="port/field.webp"
+            ><img
+              loading="lazy"
+              src="port/field.webp"
+              alt="Landing field, pads, lifts and cargo bays"
+          /></a>
+          <figcaption>North Field • 5 m grid</figcaption>
+        </figure>
+        <figure>
+          <a href="port/square.webp"
+            ><img
+              loading="lazy"
+              src="port/square.webp"
+              alt="Beacon Square, gates, services and homes"
+          /></a>
+          <figcaption>Beacon Square • 2 m grid</figcaption>
+        </figure>
+      </div>
+      <p>
+        Follow the cart lane from the freight portal to the shuttle ramp, then
+        trace a passenger’s walk south to the square. The paths meet at the
+        painted crossing. A departing ferry should be visible from the lookout
+        before the queue starts to move.
+      </p>
+      <nav>
+        <a href="#port">City plan ↑</a><a href="#world">Globe ↓</a
+        ><a href="#sluice">Sluice Nine</a><a href="#iron">Iron Pass</a
+        ><a href="#narrows">The Narrows</a>
+      </nav>
+    </div>
+  </section>
   <section id="world">
     <article>
       <canvas
@@ -342,6 +664,63 @@
       </div>
     </article>
   </section>
+  <section id="bases">
+    <small>Haven / Faction bases</small>
+    <h2>Three crews, three first jobs</h2>
+    <p>
+      Take a shuttle from Pad 02 or follow the road from the port. Meet the crew
+      and try a shift before deciding whether to enlist. These studies keep the
+      existing building locations and propose new interiors and jobs.
+    </p>
+    <div class="fronts basecards">
+      <a href="#compact"
+        ><img loading="lazy" src="bases/sound.webp" alt="Rescue causeway" />
+        <h3>Breakwater Compact ↘</h3></a
+      >
+      <a href="#league"
+        ><img loading="lazy" src="bases/ridge.webp" alt="Ore road" />
+        <h3>Kiln League ↘</h3></a
+      >
+      <a href="#assembly"
+        ><img loading="lazy" src="bases/ford.webp" alt="Lagoon ford" />
+        <h3>Canopy Assembly ↘</h3></a
+      >
+    </div>
+  </section>
+  <style>
+    .basecards {
+      display: grid;
+      gap: 18px;
+    }
+    .basecards h3 {
+      font-size: 27px;
+    }
+    .base .cityplan a {
+      width: 2.5%;
+    }
+    .base .portindex {
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    }
+    .base .portindex a,
+    .base small {
+      color: var(--team);
+    }
+    .base .cityplan a:hover,
+    .base .cityplan a:focus-visible {
+      outline-color: var(--team);
+    }
+    .base article {
+      scroll-margin-top: 32px;
+    }
+    @media (max-width: 899px) {
+      .basecards {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <div id="base-tours"></div>
+  <script src="bases/views.js"></script>
+  <script src="bases/tour.js"></script>
   <main></main>
   <script src="locations.js"></script>
   <script src="surface.js"></script>

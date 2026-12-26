@@ -47,7 +47,11 @@ The whole surface protects players from PvP and contested drops. Wildlife encoun
 
 Open the map (M by default) and use the tabs or mouse wheel to switch between the region and the port. Select a label or destination row to pin it. The cyan arrow shows the player. The lines indicate roads, with exits branching beyond the walls. Select the same activity or the pinned destination card to clear the pin. Pinning never accepts a job. Press F at Vex for starter missions or at Oru for the full list. J opens your personal journal anywhere. Return to either contact with F to deliver scrap.
 
+The [three base studies](visual/haven/bases/README.md) link the existing shuttle landings and building positions to proposed room layouts and first visits.
+
 ### Port layout
+
+[Haven Port city study](visual/haven/port/README.md) pairs the field and square plans with ten district views. The outer neighborhoods are design proposals.
 
 From pad 01 the market is on the left, the workbench and forge on the right. The beacon sits on the arch so the middle lane stays clear. The two watchtowers at (±13.9, 17) overlook the square, the shuttle and the freight yard. Each has an open door toward the square under a LOOKOUT sign, and 96 steps up to a glazed watch room at 15.36 m. Two traffic consoles stand at its northern windows, one for the ship row and one for the shuttle pad (west) or the cargo yard (east); the pad console shows the same shuttle status as the departures boards (`ferry_status`). A guard works at both and looks out over the field between them (action `watch`: stand and look for 7 s). The side gates lead to the wrecks and quarry. Walk through the arch between the two service blocks to reach South Common.
 

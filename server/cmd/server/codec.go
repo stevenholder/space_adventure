@@ -92,6 +92,13 @@ func codecEmit(path string) error {
 		{Asset: "prop.dish", Pos: [3]float32{-8, 0.5, 4}, Quat: [4]float32{0.5, -0.5, 0.5, 0.5}, Scale: 1.5},
 	}})))
 	put("pack", protocol.EncodePack(protocol.PackName{Place: "frontier", SHA256: strings.Repeat("0a", 32), Bytes: 21743394}))
+	// The supply war (docs/FRONTIER-WAR.md): every part of a message once.
+	put("war", protocol.EncodeWar([]byte(`{"full":true,"rules":{"kinds":{"front":{"pays":1.8,"uses":12,"holds_supply":80}},"price":{"supply":12,"raw":7,"fee":0.1},"supplied":0.25,"truck":{"speed":10},"capture":{"radius":12,"seconds":60},"draw":["vehicle.rover"]},`+
+		`"places":{"X1":{"owner":"","bar":40.5,"by":"league","supply":61,"raw":0,"state":"","cut":false,"here":{"compact":2,"":1},"marks":{"capture":[1.5,-2,5003.25]}}},`+
+		`"trucks":[{"id":7,"faction":"compact","from":"C10","to":"X1","way":["C10","X1"],"at":412.5,"good":"supply","cases":20,"entity":168496141,"state":"driving"}],"gone":[6],`+
+		`"news":[{"kind":"taken","place":"X1","by":"compact","from":"league"}]}`)))
+	put("standing", protocol.EncodeEvent(protocol.Event{EntityID: 0x0A0B0C0D, EventID: protocol.EventStanding,
+		Data: []byte(`{"faction":"league","rank":25,"standing":{"compact":-12,"league":31,"assembly":0},"left":1766600000}`)}))
 	// #486: a full snapshot_delta, one that changes, adds and takes away, and one
 	// after a gap. Near and slow, far, fast, and a thing without a rotation.
 	rows := []protocol.Entity{
@@ -140,7 +147,7 @@ func codecParse(path string) error {
 			return fmt.Errorf("%s: DecodeFrame: %w", f[0], err)
 		}
 		switch f[0] {
-		case "cmd":
+		case "cmd", "pledge", "freight", "freight_hold", "draw", "respawn_at", "faction_store":
 			if typ != protocol.MsgCmd {
 				return fmt.Errorf("cmd: frame type %#04x, want %#04x (encoder did not frame?)", typ, protocol.MsgCmd)
 			}

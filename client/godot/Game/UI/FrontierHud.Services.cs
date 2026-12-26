@@ -48,6 +48,8 @@ public partial class FrontierHud
         {
             case EntityType.Npc:
                 var npc = defs.Npc(v.Label);
+                if (Boot.WarService(v.Label) is { } job && !v.Dead)
+                    return new(job == "recruiter" ? Glyph.Talk : Glyph.Shop, job == "recruiter" ? "Recruiter" : "Quartermaster", npc.Height + .04f, 18, true, job == "recruiter" ? "Join or leave" : "Faction store");
                 if (focused && string.IsNullOrWhiteSpace(npc.Verb)) return new(Glyph.Person, npc.Name, .7f, 0, false); // downed
                 return string.IsNullOrWhiteSpace(npc.Verb) ? null : new(npc.Kind == "shop" ? Glyph.Talk : Glyph.Person, npc.Name, npc.Height + .04f, 12, false);
             case EntityType.Loot:

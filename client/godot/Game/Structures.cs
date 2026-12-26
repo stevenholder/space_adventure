@@ -53,6 +53,8 @@ namespace SpaceAdventure.Game
         private CityKit _city;
         /// <summary>What the map of a city shows.</summary>
         internal Vector3[] Streets = System.Array.Empty<Vector3>(), Buildings = System.Array.Empty<Vector3>();
+        /// <summary>The flags of the frontier's towns, null elsewhere.</summary>
+        internal KitFlags Flags { get; private set; }
         internal ReclaimCrane Crane { get; private set; }
         internal KilnConveyor Conveyor { get; private set; }
         internal BreakwaterHoist Hoist { get; private set; }
@@ -101,6 +103,7 @@ namespace SpaceAdventure.Game
             _propRoot = new Node3D { Name = "props" };
             _parent.AddChild(_propRoot);
             Masts.Clear();
+            Flags = null;
             Hoist=null;
             Conveyor=null;
             Crane=null;
@@ -110,7 +113,9 @@ namespace SpaceAdventure.Game
             Prop[] town = System.Array.FindAll(props, p => KitTown.Has(p.Asset) && _assets.Has(p.Asset));
             if (town.Length > 0)
             {
-                foreach (int step in new KitTown(_assets).Build(_propRoot, town)) yield return step;
+                var stands = new KitTown(_assets);
+                Flags = stands.Flags;
+                foreach (int step in stands.Build(_propRoot, town)) yield return step;
                 props = System.Array.FindAll(props, p => !KitTown.Has(p.Asset));
             }
 

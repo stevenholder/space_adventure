@@ -1,0 +1,173 @@
+[
+  {
+    "id": "CS",
+    "name": "Breakwater Watch",
+    "color": "#447cc6",
+    "cue": "Paired white lamps lead from the rescue bay to blue lintels. Warm cabin lights mark the quiet wing.",
+    "side": -1,
+    "rooms": {
+      "hangar": {
+        "title": "Slip One",
+        "staff": "Tow chief",
+        "quiet": "A returning search pilot passes a signed inspection card to the tow chief.",
+        "busy": "Stage a strap cart against the side wall only after the scout is parked.",
+        "late": "The crew packs the straps and checks the lamp pair before relief.",
+        "audio": "Wheel rattle, then two latches"
+      },
+      "market": {
+        "title": "The Chandlery",
+        "staff": "Outfitter",
+        "quiet": "A mill courier tests a glove seal while a ferry pilot tries a dry jacket.",
+        "busy": "Move the next fitting to the side bench and keep the doorway clear.",
+        "late": "A mender stitches a familiar blue cuff for morning pickup.",
+        "audio": "Raincoat rustle and a snap clasp"
+      },
+      "exchange": {
+        "title": "Cold-chain desk",
+        "staff": "Manifest clerk",
+        "quiet": "A clerk checks a chilled sample seal against an incoming lot.",
+        "busy": "Call the next ticket and turn the display toward the buyer.",
+        "late": "A delayed lot leaves an empty sample stand and a pending notice.",
+        "audio": "Soft compressor hum"
+      },
+      "commons": {
+        "title": "Watch galley",
+        "staff": "Galley cook",
+        "quiet": "A pilot trades the last bowl of soup for an empty tray.",
+        "busy": "Open a second serving position as the incoming crew takes a break.",
+        "late": "A late medic eats with the night cook beside the window.",
+        "audio": "Steam valve and ceramic bowls"
+      },
+      "home": {
+        "title": "Tide bunks",
+        "staff": "Rescue technician",
+        "quiet": "The returning shift hangs damp jackets in the entry lockers.",
+        "busy": "A resident repairs a strap by the reading light.",
+        "late": "Draw quilted curtains and leave the low floor lamps on.",
+        "audio": "Muted air vents and a zipper"
+      },
+      "service": {
+        "title": "Dry room",
+        "staff": "Kit keeper",
+        "quiet": "Inspect a damaged flotation collar before returning it to the shop.",
+        "busy": "Sort wet and dry returns at separate benches.",
+        "late": "Hang a repaired sling on the morning rail.",
+        "audio": "Boot dryer hum"
+      }
+    }
+  },
+  {
+    "id": "LS",
+    "name": "Kiln Crossing",
+    "color": "#d06a49",
+    "cue": "Follow twin slash plates past open trusses. Amber bench lamps fade to a single shaded strip outside the bunks.",
+    "side": 1,
+    "rooms": {
+      "hangar": {
+        "title": "Shoe inspection",
+        "staff": "Landing mechanic",
+        "quiet": "A ground mechanic kneels beside a parked scout while the pilot logs a vibration.",
+        "busy": "Keep the inspection trolley in its recess while the next flight unloads.",
+        "late": "Return the lamp and mark the bay ready.",
+        "audio": "Ratchet ticks and trolley brakes"
+      },
+      "market": {
+        "title": "The Apron Rail",
+        "staff": "Shift outfitter",
+        "quiet": "A machinist tries a new buckle while a tailor matches worn canvas.",
+        "busy": "Roll returned workwear to the back bench.",
+        "late": "A patched apron hangs from its numbered hook.",
+        "audio": "Canvas brushing against steel"
+      },
+      "exchange": {
+        "title": "Assay hall",
+        "staff": "Lot broker",
+        "quiet": "A rigger brings an ore sample to the scale. A broker acknowledges its lot.",
+        "busy": "Display the assay beside a sample while buyers compare offers.",
+        "late": "Cover the scale and leave unresolved claims on the board.",
+        "audio": "A scale chime and paper shuffle"
+      },
+      "commons": {
+        "title": "Trestle mess",
+        "staff": "Canteen steward",
+        "quiet": "A card game ends as the new shift arrives with enamel cups.",
+        "busy": "Fill the long tables from the aisle ends to protect the through route.",
+        "late": "One table stays lit for late riggers.",
+        "audio": "Domino tiles on steel"
+      },
+      "home": {
+        "title": "Quiet frame",
+        "staff": "Millwright",
+        "quiet": "An off-duty worker leaves boots in the entry rack.",
+        "busy": "A resident sketches a tug behind a half-drawn curtain.",
+        "late": "Close the acoustic screen as the next shift heads out.",
+        "audio": "Muffled ventilation and a pencil"
+      },
+      "service": {
+        "title": "Repair cage",
+        "staff": "Tool custodian",
+        "quiet": "Accept a broken latch from the market and check the return tag.",
+        "busy": "Pass a replacement through the side rack.",
+        "late": "Count the remaining tools with the relief custodian.",
+        "audio": "Metal drawers settling"
+      }
+    }
+  },
+  {
+    "id": "AS",
+    "name": "Canopy Vigil",
+    "color": "#3c9c80",
+    "cue": "A line of closed jade rings connects the sample desk and shop. Soft woven screens separate sleeping rooms from the planted commons.",
+    "side": -1,
+    "rooms": {
+      "hangar": {
+        "title": "Survey berth",
+        "staff": "Field mechanic",
+        "quiet": "A survey crew compares a sensor cover with the pilot’s report.",
+        "busy": "Seal the case before the next passenger wave reaches the deck.",
+        "late": "Roll the empty cradle back to the wall.",
+        "audio": "A seal click and soft wheels"
+      },
+      "market": {
+        "title": "Field provisions",
+        "staff": "Sample outfitter",
+        "quiet": "A gardener checks the catch on an insulated satchel.",
+        "busy": "Fit the carrier at the side bench while a courier returns an empty pod.",
+        "late": "Clean the clasps and return display cases to the wall.",
+        "audio": "A ceramic tap and cloth slide"
+      },
+      "exchange": {
+        "title": "Culture exchange",
+        "staff": "Sample registrar",
+        "quiet": "A grower presents a sealed tube under the viewing light.",
+        "busy": "Show origin and inspection status to the next buyer.",
+        "late": "Keep an unverified sample behind the counter for the next registrar.",
+        "audio": "Low chiller fan and glass clicks"
+      },
+      "commons": {
+        "title": "Tea conservatory",
+        "staff": "Tea steward",
+        "quiet": "A returning pilot and nursery worker share the window table.",
+        "busy": "Serve the new shift from two urns. Keep the planter edges clear.",
+        "late": "Dim the leaf lamps as the last tea is poured.",
+        "audio": "Kettle hiss and quiet chatter"
+      },
+      "home": {
+        "title": "Seed alcoves",
+        "staff": "Water technician",
+        "quiet": "A resident rinses a sealed herb pot at the entry.",
+        "busy": "Two roommates trade a plant cutting across the desk.",
+        "late": "Lower woven screens before dimming the reading lamps.",
+        "audio": "A soft water pulse"
+      },
+      "service": {
+        "title": "Clean return",
+        "staff": "Tray attendant",
+        "quiet": "Receive empty carriers on the marked return side.",
+        "busy": "Transfer cleaned trays to a separate rack for pickup.",
+        "late": "Close both racks and log the next inspection.",
+        "audio": "Water through a filter"
+      }
+    }
+  }
+]

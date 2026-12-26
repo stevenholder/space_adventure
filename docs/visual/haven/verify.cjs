@@ -23,6 +23,8 @@ function clearance(name, structures, roads) {
   assert(min >= 0);
 }
 async function check() {
+  await require("./port/verify.cjs")();
+  await require("./bases/verify.cjs")();
   const photos = [
     "Planet",
     "port",

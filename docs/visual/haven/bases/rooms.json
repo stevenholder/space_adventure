@@ -1,0 +1,219 @@
+{
+  "compact": [
+    [
+      "Marine triage",
+      10,
+      8,
+      "A stretcher enters between the beds.",
+      [
+        ["Cot", 2, 3, 2, 1],
+        ["Cot", 8, 3, 2, 1],
+        ["Triage", 5, 6.4, 3, 1],
+        ["Kits", 2, 6.4, 1.6, 1],
+        ["Kits", 8, 6.4, 1.6, 1]
+      ],
+      [
+        [5, 0],
+        [5, 4.5],
+        [3, 4.5]
+      ]
+    ],
+    [
+      "Harbour Ops",
+      10,
+      8,
+      "Walk around the chart to the dispatch consoles.",
+      [
+        ["Chart", 5, 4, 3, 1.6],
+        ["Radio", 2, 6.7, 2.5, 1],
+        ["Fleet", 8, 6.7, 2.5, 1],
+        ["Coats", 1.1, 1.8, 1, 2]
+      ],
+      [
+        [5, 0],
+        [5, 1.9],
+        [2.4, 1.9],
+        [2.4, 5.3],
+        [7.5, 5.3]
+      ]
+    ],
+    [
+      "Cold store",
+      10,
+      8,
+      "Leave the centre clear for a loaded dolly.",
+      [
+        ["Rack", 1.6, 2, 1.5, 2.6],
+        ["Rack", 1.6, 6, 1.5, 2.6],
+        ["Rack", 8.4, 2, 1.5, 2.6],
+        ["Rack", 8.4, 6, 1.5, 2.6],
+        ["Chiller", 5, 6.6, 3, 1.6]
+      ],
+      [
+        [5, 0],
+        [5, 4.5],
+        [3.3, 4.5]
+      ]
+    ],
+    [
+      "Watch room",
+      8,
+      8,
+      "Set the gallery floor 15.36 m above the quay.",
+      [
+        ["Radar", 4, 6.8, 3, 1],
+        ["Hoist", 6.8, 4.4, 1, 2.5],
+        ["Stair", 1.2, 1.8, 1.7, 3]
+      ],
+      [
+        [4, 0],
+        [4, 5.4],
+        [5.5, 5.4],
+        [5.5, 3.4]
+      ]
+    ]
+  ],
+  "league": [
+    [
+      "Smelting hall",
+      10,
+      9,
+      "Keep the visitor aisle outside the hot end.",
+      [
+        ["Furnace", 5, 7, 4, 2.4],
+        ["Screen", 5, 5.2, 5, 0.4],
+        ["Panel", 1.3, 4, 1.4, 2],
+        ["Bench", 8.4, 2, 2, 2]
+      ],
+      [
+        [5, 0],
+        [5, 3.7],
+        [3, 3.7]
+      ]
+    ],
+    [
+      "Casting hall",
+      10,
+      9,
+      "Collect billets from the cool side of the rail.",
+      [
+        ["Heat", 2, 7, 2.5, 2],
+        ["Moulds", 6.5, 7, 4.6, 2],
+        ["Rail", 5, 5, 8, 0.35],
+        ["Cool", 8, 2.2, 2, 2.5]
+      ],
+      [
+        [5, 0],
+        [5, 3.5],
+        [6.4, 3.5]
+      ]
+    ],
+    [
+      "Fitting hall",
+      10,
+      9,
+      "The chain lift serves the central stand.",
+      [
+        ["Hub", 5, 4.3, 2.7, 2.1],
+        ["Bench", 5, 7.8, 4, 1.2],
+        ["Parts", 8.7, 4.5, 1.4, 4],
+        ["Tools", 1.1, 6.8, 1, 2.5]
+      ],
+      [
+        [5, 0],
+        [5, 2],
+        [2.6, 2],
+        [2.6, 6],
+        [5, 6]
+      ]
+    ],
+    [
+      "Plate yard",
+      14,
+      10,
+      "Walk beside the crane lane to the inspection point.",
+      [
+        ["Plates", 3, 7.5, 4, 2],
+        ["Crane", 10, 7.5, 5, 2],
+        ["Flatbed", 10.5, 3, 4, 2.5],
+        ["Check", 2.2, 2, 2.4, 2]
+      ],
+      [
+        [7, 0],
+        [7, 5.2],
+        [2.5, 5.2],
+        [2.5, 4]
+      ]
+    ]
+  ],
+  "assembly": [
+    [
+      "Specimen intake",
+      9,
+      6,
+      "Wet samples stay at the counter below the stairs.",
+      [
+        ["Resin", 1.4, 4.9, 1.6, 1],
+        ["Counter", 4.5, 4.9, 3, 1],
+        ["Tools", 7.5, 4.9, 1.7, 1],
+        ["Tray", 1.2, 1.4, 1.5, 1.5]
+      ],
+      [
+        [4.5, 0],
+        [4.5, 3.2],
+        [7.1, 3.2]
+      ]
+    ],
+    [
+      "Growing wing",
+      6,
+      12,
+      "Two coupled modules make one glazed wing.",
+      [
+        ["Bed", 1.2, 3, 1.5, 4],
+        ["Bed", 4.8, 3, 1.5, 4],
+        ["Bed", 1.2, 9, 1.5, 4],
+        ["Bed", 4.8, 9, 1.5, 4]
+      ],
+      [
+        [3, 0],
+        [3, 6],
+        [3, 11]
+      ]
+    ],
+    [
+      "Seed archive",
+      7,
+      6,
+      "Sort dry stock around the reference table.",
+      [
+        ["Lot A", 1, 4, 1, 3],
+        ["Lot B", 6, 4, 1, 3],
+        ["Seeds", 3.5, 3.5, 1.8, 1.5]
+      ],
+      [
+        [3.5, 0],
+        [3.5, 1.6],
+        [2, 1.6],
+        [2, 4.9],
+        [4.7, 4.9]
+      ]
+    ],
+    [
+      "Survey lab",
+      7,
+      6,
+      "Compare the two desk samples under the cupola.",
+      [
+        ["Desk", 1.5, 3.6, 1.6, 2],
+        ["Desk", 5.5, 3.6, 1.6, 2],
+        ["Optics", 3.5, 5.4, 2, 0.6]
+      ],
+      [
+        [3.5, 0],
+        [3.5, 3.6],
+        [3.5, 4.5]
+      ]
+    ]
+  ]
+}

@@ -305,7 +305,6 @@ for (const [e, n, , yaw] of along([[-226, -236], [-164, -234]], 9).concat(along(
 
 // ---- people -----------------------------------------------------------------------------------------------------------------------------
 for (const [def, e, yaw] of [["npc.quartermaster", -13], ["npc.bank", -6.5], ["npc.workbench", 0], ["npc.forge", 6.5], ["npc.dispatcher", 13]].map((q) => [...q, 0])) t.person(def, [[e, -12.5, 0]], null, yaw);
-// The recruiter and the quartermaster of the Compact stand in the hall: the marks below put them there.
 const H = "npc.haven.";
 t.person(H + "courier", [[-20, 6, 0], [-20, -20, 0], [20, -20, 0], [20, 6, 0]], [{ stop: 0, action: "deliver", face: [-20, -21.5, 0] }, { stop: 2, action: "load", face: [20, 8, 0] }]);
 t.person(H + "breaker", [[29.4, -20, 0], [29.4, -56, 0], [18, -58, 0]], [{ stop: 1, action: "service", face: [18, -60, 0] }]);
@@ -361,8 +360,8 @@ t.garrison([
 ]);
 t.join.push(["arc", "arc"], ["arc", "arc_steps"], ["lock", "portal"]);
 t.mark("capture", t.the("citadel", "capture"));
-t.mark("recruit", t.the("citadel", "work.1"));
-t.mark("store", t.the("citadel", "work.3"));
+t.mark("recruit", { east: -26, north: -10, height: 0 });      // on the landing, in the safe zone, by the other services
+t.mark("store", { east: 23.5, north: -10, height: 0 });
 t.mark("counter", t.the("store", "work.1", 2));          // the port exchange, on the road to the storm gate
 
 

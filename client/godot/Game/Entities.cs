@@ -223,12 +223,19 @@ namespace SpaceAdventure.Game
             foreach (EntityView v in _views.Values)
             {
                 if (v.Root == null || !v.Root.Visible || v.IsSelf || Mine?.Invoke(v.Id) == true) continue;
+                // Those who ride are one mark, and none in a truck: the war's map draws that itself.
+                if (v.Type == EntityType.Npc && v.ParentId != 0 && (v.Seat != 1 || _views.TryGetValue(v.ParentId, out var ride) && ride.Label.StartsWith("vehicle.truck"))) continue;
                 yield return new MapMarker(Frame.Site(v.Root), v.Type, MapLabel(v), MapIcon(v), v.Depleted || v.Dead);
             }
         }
 
         /// <summary>Our own vehicles: Boot marks those, seen or not.</summary>
         public Func<uint, bool> Mine;
+
+        /// <summary>Whether a body of a faction is a friend or an enemy (Boot.War.cs); null for one that takes no side.</summary>
+        internal Func<EntityView, Stance?> Side;
+        /// <summary>On a planet with factions its townspeople are nobody's: Boot.War.cs.</summary>
+        internal bool MapCivil;
 
         /// <summary>Who sits in a vehicle, name by seat.</summary>
         public Dictionary<int, string> SeatedIn(uint vehicle)
@@ -242,6 +249,7 @@ namespace SpaceAdventure.Game
         /// <summary>The glyph a thing gets on the map (Map.cs draws these).</summary>
         private string MapIcon(EntityView v) => v.Type switch
         {
+            EntityType.Npc when Side?.Invoke(v) is { } side => side switch { Stance.Enemy => "hostile", Stance.Friend => "friendly", _ => "neutral" },
             EntityType.Player => "player",
             EntityType.Npc => v.Label switch
             {
@@ -254,7 +262,7 @@ namespace SpaceAdventure.Game
                 // traders drew as red hostile triangles.
                 "npc.bank" or "npc.recruit" or "npc.veteran" => "shop",
                 "npc.guard" => "friendly",
-                string label when label.StartsWith("npc.haven.") => "friendly",
+                string label when label.StartsWith("npc.haven.") => MapCivil ? "civil" : "friendly",
                 _ => "hostile",
             },
             EntityType.Node => v.Label.Contains("copper") ? "copper" : v.Label.Contains("wreck") ? "wreck" : "iron",

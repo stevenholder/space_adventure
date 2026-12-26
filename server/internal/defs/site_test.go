@@ -2,6 +2,8 @@ package defs
 
 import (
 	"math"
+	"slices"
+	"strings"
 	"testing"
 
 	"space-adventure/server/data"
@@ -94,21 +96,44 @@ func TestGroundAndZonesAgree(t *testing.T) {
 	}
 }
 
-// A site's file takes the place of all the people of its zone: no capital may lose its clerks.
+// A site's file takes the place of all the people of its zone: no capital may lose its clerks. All of them stand in
+// the safe zone, with whoever comes to them: a new player joins and buys without being shot at. What is fought
+// over, the hall's capture point, stays outside it.
 func TestCapitalsHaveTheirServices(t *testing.T) {
+	const talk, ring = 5, 12 // metres: how far off one stands to talk, how wide a place is taken
 	reg, err := LoadPlanet("frontier")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for id, owner := range map[string]string{"watch": "compact", "crossing": "league", "vigil": "assembly"} {
+	for id, c := range map[string]struct{ site, owner string }{"watch": {"C0", "compact"}, "crossing": {"L0", "league"}, "vigil": {"A0", "assembly"}} {
+		z := reg.Zones[id]
+		services := []string{"quartermaster", "bank", "workbench", "forge", "dispatcher", c.owner + ".recruiter", c.owner + ".quartermaster"}
 		here := map[string]int{}
-		for _, e := range reg.Zones[id].Entities {
+		for _, e := range z.Entities {
 			here[e.Def]++
-		}
-		for _, who := range []string{"quartermaster", "bank", "workbench", "forge", "dispatcher", owner + ".recruiter", owner + ".quartermaster"} {
-			if n := here["npc."+who]; n != 1 { // the marks place the faction's own two: a site file must not list them too
-				t.Errorf("%s has %d of %s, want one", id, n, who)
+			if who := strings.TrimPrefix(e.Def, "npc."); slices.Contains(services, who) {
+				if off := math.Hypot(e.Pos[0], e.Pos[2]); z.Security != "safe" || off+talk > z.SafeRadius {
+					t.Errorf("%s: %s stands %.0f m from the middle, the safe zone ends at %.0f m", id, who, off, z.SafeRadius)
+				}
 			}
+		}
+		for _, who := range services {
+			if n := here["npc."+who]; n != 1 {
+				t.Errorf("%s has %d of %s, not one", id, n, who)
+			}
+		}
+		var s siteFile
+		if err := readJSON(data.Frontier(), "sites/"+c.site+".json", &s); err != nil {
+			t.Fatal(err)
+		}
+		fought := false
+		for _, m := range s.Marks {
+			if m.ID == "capture" {
+				fought = math.Hypot(m.East, m.North)-ring > z.SafeRadius
+			}
+		}
+		if !fought {
+			t.Errorf("%s: the capture point is in the safe zone, or there is none", id)
 		}
 	}
 }
