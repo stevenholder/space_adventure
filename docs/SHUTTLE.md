@@ -26,10 +26,8 @@ cabin 1 to 5 in the same folder).
 - On board one sits. One gets up while the ramp is down, and stands in the aisle.
   Who stays seated flies back with it.
 - **It leaves regardless.** With nobody aboard it simply flies.
-- If the other side cannot take the passengers, they are put down at the port
-  (or on the station's deck) and told so. The shuttle flies on without them.
-- Where the station cannot be reached (a single host without the mesh), it stands
-  at the port with the ramp down and the board says NO SERVICE.
+- The station is in the same place as the port (#742), so no line crosses a border and every line
+  flies on a single host too.
 - Its pads are kept free: a parked vehicle on one is moved to the next free place
   when the shuttle comes in, and nobody stands under it.
 - *Default:* **cargo is scenery for now.** Each run carries 0 to 6 freight cases,
@@ -91,7 +89,6 @@ station. Everything under "Rules" holds for all four. *Defaults chosen, open to 
   the node `mark.faction`. Anybody may ride, whatever their faction.
 - The three share **pad 02 of Haven Port, (20, 68), nose to +X**: the foot of the ramp is at x 8.2, on the walk along the ship row.
 - A round trip is 240 s: 50 s at the port, 60 s out, 70 s at the base, 60 s back. The next one lands 30 s after one has left.
-- These lines stay on one host. They cross no border and also fly on a single host without the mesh.
 - They climb over the port first, cross at a height that clears everything solid and the hills, and come down over the pad.
 
 **Ground.** The owner, 2026-12-24: the base pads are part of the bases, inside their walls, and in

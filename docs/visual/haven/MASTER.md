@@ -54,7 +54,7 @@ The [city plan](port/city.webp) keeps passengers and freight on different sides 
 
 Build **Tide Quay** when Net End can supply a fish stall. Use handcarts inside the core. Let **Sunstep Terraces** overlook the walk home and keep the common free for players. **Assembly Court** belongs to the colonists. Its desks explain all three careers. Recruitment belongs at the bases. Housing art establishes residential life without implying a new apartment ownership system.
 
-At [Haven Station](Explore.html#station), keep pad 02 for the public shuttle and the other four targets available to existing storage and flight operations. Beyond Arrivals, open the public market and return route first, then the clinic, homes, operations and service spaces. Test a full deck before opening another room. Preserve the deck altitude of 3,850 m and the separate sector handoffs at 1,350 m outbound and 1,250 m inbound.
+At [Haven Station](Explore.html#station), keep pad 02 for the public shuttle and the other four targets available to existing storage and flight operations. Beyond Arrivals, open the public market and return route first, then the clinic, homes, operations and service spaces. Test a full deck before opening another room. Preserve the deck altitude of 1,000 m and the separate sector handoffs at 1,350 m outbound and 1,250 m inbound.
 
 ## Planet and placement
 

@@ -26,7 +26,7 @@ no faction starts at home or at its own outpost.
 | | League | Kiln Landing (`crossing`) | Kiln Crossing | `conflict.league`, Switchback |
 | | Assembly | Canopy Landing (`vigil`) | Canopy Vigil | `conflict.assembly`, Lumen |
 
-- Every station hangs 1,000 m over its city or outpost, on the line through the planet's centre.
+- Every station hangs 1,000 m over its city, outpost or port, on the line through the planet's centre.
 - The contested planet's three are 120 degrees apart on one great circle: 6,062 m from each other.
 - The homes are safe everywhere. On the contested planet it is safe within 110 m of an
   outpost's middle and on the stations' decks; the rest is contested.
@@ -96,8 +96,7 @@ A hull may be `like` another and has only what differs. The home stations have h
   the planet's colliders. Only for stations over a planet.
 - `lights`: lamps indoors, `[x, y, z, range, strength]`.
 
-A station over a planet belongs to that planet's place and host: no crossing on the way up. Haven's
-stays in `space`. Everything else under "The station" in SERVER-MESH holds.
+A station over a planet belongs to that planet's place and host, Haven's too: no crossing on the way up. Everything else under "The station" in SERVER-MESH holds.
 
 ## In the client
 

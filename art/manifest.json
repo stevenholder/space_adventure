@@ -44222,6 +44222,54 @@
       ]
     },
     {
+      "id": "ship.lift.rivet",
+      "file": "ships/lift_rivet.glb",
+      "tris": 31552,
+      "license": "CC0",
+      "source": "tools/bpy/freighters.py",
+      "description": "The home lift by Rivet Works, flown for the Breakwater Compact (docs/INTERPLANETARY.md). -Z forward, origin on the floor of the hold. Nodes: part.door.1 to 5 (the stern, the lowest leaf first) and part.gear.1 to 4, each with part.<name>.end where it goes; engine.0 to engine.5 at the lift engines, which blow along their own +Z; lamp.*.",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_ribs.jpg",
+        "tex/frontier_ribs_n.jpg",
+        "tex/frontier_ribs_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "ship.lift.rivet.lod1",
+      "file": "ships/lift_rivet.lod1.glb",
+      "tris": 7202,
+      "license": "CC0",
+      "source": "tools/bpy/freighters.py",
+      "description": "The home lift by Rivet Works, flown for the Breakwater Compact (docs/INTERPLANETARY.md). -Z forward, origin on the floor of the hold. Nodes: part.door.1 to 5 (the stern, the lowest leaf first) and part.gear.1 to 4, each with part.<name>.end where it goes; engine.0 to engine.5 at the lift engines, which blow along their own +Z; lamp.*, from afar.",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_ribs.jpg",
+        "tex/frontier_ribs_n.jpg",
+        "tex/frontier_ribs_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
       "id": "struct.compact.quay_hall",
       "file": "structs/compact_quay_hall.glb",
       "tris": 21024,

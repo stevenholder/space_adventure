@@ -1,0 +1,181 @@
+{
+ "checks": [
+  {
+   "name": "a new character leaves the station and lands on Haven",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "a guest on the square",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "has no credits and only the undersuit",
+   "ok": true,
+   "detail": "[\"undersuit.standard\"]"
+  },
+  {
+   "name": "the quartermaster of Hearthfall sells nothing and buys nothing",
+   "ok": true,
+   "detail": "[{\"reason\":\"no_stock\"},{\"reason\":\"no_stock\"},{\"reason\":\"no_stock\"}]"
+  },
+  {
+   "name": "nobody else there keeps a shop",
+   "ok": true,
+   "detail": "board,bank,bench,forge,resident,melee"
+  },
+  {
+   "name": "the new character is at Hearthfall",
+   "ok": true,
+   "detail": "(0,0)"
+  },
+  {
+   "name": "with a Pocket Pulser in hand and 24 cells, and no credits",
+   "ok": true,
+   "detail": "[\"1 undersuit.standard\",\"1 weapon.sidearm\",\"24 ammo.cell\"]"
+  },
+  {
+   "name": "and nothing else",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "at the node.sulfur",
+   "ok": true,
+   "detail": "(167,138)"
+  },
+  {
+   "name": "it is dug with bare hands",
+   "ok": true,
+   "detail": "{\"duration\":9,\"hand\":true,\"node\":1048593}"
+  },
+  {
+   "name": "one mat.sulfur",
+   "ok": true,
+   "detail": "{\"item\":\"mat.sulfur\",\"node\":1048593,\"qty\":1,\"reason\":\"done\"}"
+  },
+  {
+   "name": "at the node.carbon",
+   "ok": true,
+   "detail": "(208,64)"
+  },
+  {
+   "name": "it is dug with bare hands",
+   "ok": true,
+   "detail": "{\"duration\":9,\"hand\":true,\"node\":1048594}"
+  },
+  {
+   "name": "one mat.carbon",
+   "ok": true,
+   "detail": "{\"item\":\"mat.carbon\",\"node\":1048594,\"qty\":1,\"reason\":\"done\"}"
+  },
+  {
+   "name": "at the herd",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "six scrap from its animals",
+   "ok": true,
+   "detail": "6 scrap from 4 kills, 12 shots, 12 hit, health down to 100 "
+  },
+  {
+   "name": "back at the forge",
+   "ok": true,
+   "detail": "(8,-13)"
+  },
+  {
+   "name": "it takes the sulfur and the carbon",
+   "ok": true,
+   "detail": "{\"forge\":{\"Recipe\":\"recipe.mat.powder\",\"Units\":1,\"Duration\":3,\"Remaining\":3,\"Limit\":5}}"
+  },
+  {
+   "name": "two powder",
+   "ok": true,
+   "detail": "{\"collected\":\"recipe.mat.powder\",\"forge\":null,\"orders\":1}"
+  },
+  {
+   "name": "recipe.mat.parts in the hands",
+   "ok": true,
+   "detail": "{\"duration\":1,\"qty\":2,\"recipe\":\"recipe.mat.parts\"}"
+  },
+  {
+   "name": "recipe.cells in the hands",
+   "ok": true,
+   "detail": "{\"duration\":2,\"qty\":2,\"recipe\":\"recipe.cells\"}"
+  },
+  {
+   "name": "60 Energy Cells made",
+   "ok": true,
+   "detail": "60 made, 72 in the bag, 12 of the 24 were left"
+  },
+  {
+   "name": "and nothing but scrap over",
+   "ok": true,
+   "detail": "0 scrap"
+  }
+ ],
+ "legs": [
+  {
+   "name": "to node.sulfur at (169,138)",
+   "metres": 337,
+   "seconds": 54.3
+  },
+  {
+   "name": "dig one mat.sulfur",
+   "metres": 0,
+   "seconds": 9
+  },
+  {
+   "name": "to node.carbon at (209,63)",
+   "metres": 84,
+   "seconds": 11.4
+  },
+  {
+   "name": "dig one mat.carbon",
+   "metres": 0,
+   "seconds": 9
+  },
+  {
+   "name": "to the herd at (260,43)",
+   "metres": 41,
+   "seconds": 5.6
+  },
+  {
+   "name": "shoot and search",
+   "metres": 14,
+   "seconds": 6.4
+  },
+  {
+   "name": "to the forge",
+   "metres": 292,
+   "seconds": 40.3
+  },
+  {
+   "name": "powder at the forge",
+   "metres": 0,
+   "seconds": 3.1
+  },
+  {
+   "name": "sort the parts",
+   "metres": 0,
+   "seconds": 2
+  },
+  {
+   "name": "make the cells",
+   "metres": 0,
+   "seconds": 4
+  }
+ ],
+ "total": {
+  "metres": 768,
+  "minutes": 2.4,
+  "kills": 4,
+  "shots": 12,
+  "hits": 12,
+  "least_health": 92,
+  "scrap": 6,
+  "cells": 60
+ }
+}

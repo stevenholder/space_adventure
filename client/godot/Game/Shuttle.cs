@@ -131,68 +131,36 @@ public partial class Boot
         await Until(() => Note().State == FerryNote.Away, 70);
         await Shot("09-off", 6);
         await Shot("10-climb", 10);
-        if (local)
-        {
-            end = 1;
-            await Look(Part(3, 2.4f, 5));
-            await Shot("11-cruise", 12);
-            await Until(() => Note().Left(ServerNow) < 12, 60);
-            await Shot("12-coming-down");
-            if (!await Until(Standing, 30)) { Quit("it does not land at the base"); return; }
-            await Until(() => false, 3);
-            _net.Send(Encode.Disembark());
-            if (!await Until(() => _seat == 0, 3)) { Quit("does not get out"); return; }
-            await ApproachTo(Part(0, 3f, -5.5f), 1f);
-            await Look(Part(0, 2.6f, -30));
-            await Shot("13-down-the-ramp");
-            await ApproachTo(Part(0, 1.6f, -14.5f), 1.5f);
-            await Look(Part(0, 3f, -40));
-            await Shot("14-the-base");
-            if (port != null)
-            {
-                await ApproachTo(Part(-9, 1.6f, -14), 1.5f);
-                await Look(Part(0, 2.6f, -2));
-                await Shot("15-at-the-station");
-                await Until(() => Note().State == FerryNote.Away, 80);
-                await Shot("16-leaving", 5);
-                Quit(OnDeck ? null : "not on the deck");
-                return;
-            }
-            await Look(Part(0, 2.6f, 0));
-            await Shot("15-at-the-base");
-            await Until(() => Note().State == FerryNote.Away, 80);
-            await Shot("16-leaving", 7);
-            Quit(null);
-            return;
-        }
-        if (!await Until(() => _here?.Space == true, 40)) { Quit("not in space"); return; }
-        if (!await Until(Here, 5) || _seat < 3) { Quit("lost the seat"); return; }
-        await Look(Part(0, 2.7f, 6));
-        await Shot("11-space", 1);
-        await Until(() => Note().Left(ServerNow) < 9, 60);
-        await Shot("12-entering");
-        if (!await Until(Standing, 30)) { Quit("it does not land there"); return; }
+        end = 1;
+        await Look(Part(3, 2.4f, 5));
+        await Shot("11-cruise", 12);
+        await Until(() => Note().Left(ServerNow) < 12, 60);
+        await Shot("12-coming-down");
+        if (!await Until(Standing, 30)) { Quit("it does not land at the base"); return; }
         await Until(() => false, 3);
         _net.Send(Encode.Disembark());
         if (!await Until(() => _seat == 0, 3)) { Quit("does not get out"); return; }
-        await Look(Part(0, 1.8f, -14));
-        await Shot("13-out");
-        await ApproachTo(Part(0, 1.6f, -9.5f), 1f);
-        await ApproachTo(Part(0, 1.6f, -13.5f), 1f);
-        await Look(new Vector3(0, 0, -1) + Eye + Vector3.Up * .25f);
-        await Shot("14-arrivals");
-        await ApproachTo(Part(-9, 1.6f, -14), 1.5f);
-        await Look(Part(0, 2.6f, -2));
-        await Shot("15-at-the-station");
-        bool deck = OnDeck;
-        await Until(() => Note().State == FerryNote.Away, 70);
-        foreach (int t in new[] { 1, 5, 7, 10 }) // seconds after it lifted off
+        await ApproachTo(Part(0, 3f, -5.5f), 1f);
+        await Look(Part(0, 2.6f, -30));
+        await Shot("13-down-the-ramp");
+        await ApproachTo(Part(0, 1.6f, -14.5f), 1.5f);
+        await Look(Part(0, 3f, -40));
+        await Shot("14-the-base");
+        if (port != null || !local)
         {
-            await Until(() => Note().Leg * 2 - Note().Left(ServerNow) > 60 + t, 12);
-            if (Here()) await Look(Part(0, 3, 0));
-            await Shot($"16-leaving-{t}", 0);
+            await ApproachTo(Part(-9, 1.6f, -14), 1.5f);
+            await Look(Part(0, 2.6f, -2));
+            await Shot("15-at-the-station");
+            await Until(() => Note().State == FerryNote.Away, 80);
+            await Shot("16-leaving", 5);
+            Quit(OnDeck ? null : "not on the deck");
+            return;
         }
-        Quit(deck ? null : "not on the deck");
+        await Look(Part(0, 2.6f, 0));
+        await Shot("15-at-the-base");
+        await Until(() => Note().State == FerryNote.Away, 80);
+        await Shot("16-leaving", 7);
+        Quit(null);
     }
 }
 

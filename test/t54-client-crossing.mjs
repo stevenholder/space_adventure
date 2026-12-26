@@ -3,7 +3,8 @@
  * The real game client flies from Haven to open space and back, headless,
  * through a gateway and two sector hosts (docs/SERVER-MESH.md). Then it signs
  * in out there, sees a planet whose terrain it was never sent, and flies in.
- * Then it docks at the station, walks, quits, comes back there and flies home.
+ * Then it docks at the station over the port, walks, quits, comes back there,
+ * flies out into space and home.
  * t53 is the same over the bare wire.
  *
  *   GODOT=<the editor> make harness-mesh ARGS="--gateway t54"
@@ -56,7 +57,7 @@ if (part.includes('a')) {
   smooth(r, 'out')
   smooth(r, 'back')
   const sight = r.out.match(/travel: in sight: (.*?)\r?\n/)?.[1]
-  check('space is empty but for the station\'s loaner', sight?.replace('ship.shuttle ferry, ', '') === 'self, ship.v1 loaner, ship.v1 ours', sight) // the shuttle comes and goes by its timetable
+  check('space is empty', sight === 'self, ship.v1 ours', sight)
   check('Haven has its people again', r.num(/(\d+) views, terrain/) > 10, `${r.num(/(\d+) views, terrain/)} views`)
 }
 

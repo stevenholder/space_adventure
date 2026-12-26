@@ -30,7 +30,7 @@ func TestPorts(t *testing.T) {
 					}
 				}
 			}
-			if main := p.ID == "haven.port" || p.ID == "space.haven-station"; p.Main != main {
+			if main := p.ID == "haven.port"; p.Main != main {
 				t.Errorf("%s: %s: main is %v", world, p.ID, p.Main)
 			}
 			for _, k := range p.Kiosks {

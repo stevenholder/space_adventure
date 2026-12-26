@@ -59,6 +59,8 @@ const BUDGETS = [
   [/^npc\./, 9000],
   [/^ship\.shuttle(\.|$)/, 40000], // walked through and ridden in first person
   [/^ship\.scout(\.|$)/, 40000],   // flown in first person
+  [/^ship\.lift\..*\.lod1$/, 10000],
+  [/^ship\.lift\./, 40000],         // 36 by 44 m, its hold walked through; the measures are in freighters.mjs
   [/^ship\./, 15000],
   [/^vehicle\./, 40000], // baked from an HD source: 26k body, four 2.6k wheels, sat in
   [/^weapon\.sidearm$/, 14000], // baked from an HD source; held 40 cm from the eye

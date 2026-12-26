@@ -66,10 +66,10 @@ func makePorts(ground []Port, places []Place, lines []Ferry) ([]Port, error) {
 			if len(st.Kiosks) == 0 {
 				continue
 			}
-			port := Port{ID: st.ID, Name: st.Name, Place: p.ID, Main: p.Space(), Station: true, Kiosks: st.Kiosks}
+			port := Port{ID: st.ID, Name: st.Name, Place: p.ID, Station: true, Kiosks: st.Kiosks}
 			for i, at := range st.Pads {
 				if !slices.ContainsFunc(lines, func(f Ferry) bool {
-					return f.Far.Pad != nil && *f.Far.Pad == i && (f.Far.Station == st.ID || f.Far.Station == "" && p.Space())
+					return f.Far.Pad != nil && *f.Far.Pad == i && f.Far.Station == st.ID
 				}) {
 					port.Pads = append(port.Pads, PortSpot{No: i + 1, At: at})
 				}

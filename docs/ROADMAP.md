@@ -3063,7 +3063,7 @@ Built behind the mesh, which production runs since #455.
 | Topic | Default | Alternative not taken |
 |---|---|---|
 | Names | Lantern Reach, Hearthfall, Ringwood; Breakwater, Kiln and Canopy Landing; Breakwater Watch, Kiln Crossing, Canopy Vigil | the planet's name for all |
-| Where a station hangs | 1,000 m over its city | higher, as Haven's (3,850 m), which takes the shuttle longer |
+| Where a station hangs | 1,000 m over its city; Haven's too since #742 | higher, as Haven's was (3,850 m), which takes the shuttle longer |
 | Who may enter | everybody, whatever their faction | capitals closed to the other two |
 | Safety | homes safe everywhere; an outpost 110 m around, the rest of the contested planet open PvP | no safe ground there |
 | Inside a station | Haven Station's hangar in each faction's own hull | an inside for each |

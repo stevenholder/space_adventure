@@ -63,7 +63,7 @@ func stolen(t *testing.T) (r *travelRig, kade, mia *flyer, thief string) {
 	thief = c.char
 	r.space.freeSeat(owner)
 	owner.sat = nil
-	r.space.standInSpace(owner, nil)
+	r.space.standInSpace(owner)
 	c.arrivedAt = time.Time{} // it may cross again at once
 	id := c.seatVehicle
 	r.space.mu.Unlock()
@@ -142,8 +142,8 @@ func TestStolenShipSourceDies(t *testing.T) {
 	}
 	r.space.mu.Lock()
 	defer r.space.mu.Unlock()
-	if c.seat != 0 {
-		t.Errorf("Kade sits in seat %d", c.seat)
+	if c.seatVehicle != r.space.loanerOf(c) {
+		t.Errorf("Kade sits in seat %d, not in a loaner", c.seat)
 	}
 }
 

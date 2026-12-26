@@ -11,7 +11,7 @@
  */
 import { writeFileSync } from 'node:fs'
 import { MSG, SEAT, OP, ACTION, TYPE_SHIP, encodeBoard, frame, norm3, len3, dot3 } from './lib/wire.mjs'
-import { play, until, flyAlong, sleep, sub } from './lib/pilot.mjs'
+import { play, until, flyAlong, sleep, sub, skyward } from './lib/pilot.mjs'
 
 const evidence = { checks: [], crossings: [] }
 let fails = 0
@@ -58,7 +58,7 @@ const crossed = (n) => {
 
 // ---- out -----------------------------------------------------------------
 a.mode = 1
-a.steer = flyAlong(a, () => a.ship().pos)
+a.steer = skyward(a)
 await until(() => phase('arrive', 0), 60000)
 await sleep(600)
 check('approach, hold, arrive', a.phases.map((p) => p.phase).join() === 'approach,hold,arrive', a.phases.map((p) => p.phase + (p.reason ? ':' + p.reason : '')).join())
@@ -67,7 +67,7 @@ let r = crossed(0)
 check('one flight: no step longer than the ship flies in a few ticks', r && r.largest_step_m < 20, JSON.stringify(r))
 check('held for less than half a second', r && r.held_ms < 500)
 check('still in the ship, in space', a.ship() && len3(a.ship().pos) > 2750, a.ship() && `${len3(a.ship().pos).toFixed(0)} m`)
-check('nobody else is there, only the station\'s loaner', [...a.spawns.values()].filter((s) => !s.data.startsWith('ship.shuttle')).length === 3 && [...a.spawns.values()].some((s) => s.data === 'ship.v1\0\0loaner'), `${a.spawns.size} entities told`)
+check('nobody else is there', a.spawns.size === 2, `${a.spawns.size} entities told`)
 check('the same bag', (await invOf(a)) === before && before)
 const beyond = () => len3(watcher.ents.get(ship)?.pos ?? [0, 0, 0])
 check('Haven still sees it, on the other side', watcher.spawns.has(ship) && await until(() => beyond() > 2860, 3000), `${beyond().toFixed(0)} m`)
