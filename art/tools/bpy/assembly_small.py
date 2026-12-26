@@ -27,7 +27,7 @@ def root():
     solid(0, 0, -.3, .4, .4, .2)
 
 
-bark = fk.paint('Fir bark', '5d4a3d', .95, tex='concrete', span=2)
+bark = fk.paint('Fir bark', 'a08a78', tex='bark')
 
 
 @piece('A tall dark fir', 1600)
