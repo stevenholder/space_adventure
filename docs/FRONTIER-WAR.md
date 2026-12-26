@@ -13,7 +13,8 @@ garrison, lets its people respawn and draw a truck, and repairs them. A place wi
 ## Factions and players
 
 - `compact`, `league`, `assembly`. A character has one or none, and `standing` −100…+100 with each.
-- A faction is joined and left with a recruiter; each capital has one, in its main hall.
+- A faction is joined and left with a recruiter, `npc.<faction>.recruiter`; each capital has one, in its main
+  hall, and beside them `npc.<faction>.quartermaster` with the faction's store.
 - **Members of another faction** are enemies of a faction's guards, on sight, everywhere but in the
   safe zones. **Who has no faction is a guest**: guards leave them alone until they shoot, they may
   trade and haul for anybody, and they can bring a bar down but not take a place.
@@ -141,7 +142,10 @@ making and using is caught up, and trucks go on from where they were.
   Guests are told of places, and of trucks they see.
 - `news.kind`: `taken`, `attacked` (a bar moves, once in 60 s for each place), `delivered`, `lost`, `short`, `cut`.
 - Event `0x0020` `standing`, to one player, on joining and at every change:
-  `{"faction","rank","standing":{"compact":12,…},"left":<unix seconds, 0>}`.
+  `{"faction","rank","standing":{"compact":12,…},"left":<unix seconds, 0>}`. `rank` is the standing it begins
+  at, as in the store's rows: 0 Recruit, 25 Trooper, 50 Veteran, 75 Officer; 0 without a faction.
+- Whose a player is hears everybody as event `0x000F` `worn`, `faction=compact`, with their other looks;
+  `faction=` when they left.
 - Commands, each refused with `reason`:
 
 | Cmd | Body | Answer |
@@ -156,7 +160,8 @@ making and using is caught up, and trucks go on from where they were.
 
 - `marks`: `[{"id":"capture","east":0,"north":4,"height":3.2}, …]`, height over the node, or left
   out for the ground. `capture` says which of the kit's `capture` points it is; `counter` where freight is bought and
-  sold (at the stores, in reach of a `bay`); a capital has `recruit` and `store` in its main hall. A place without
+  sold (at the stores, in reach of a `bay`); a capital has `recruit` and `store` in its main hall, where the server
+  puts the recruiter and the quartermaster of its faction. A place without
   marks takes the first `capture` point in it for both.
 - `bay`, `stock.N` and `spawn` are the points the pieces bring.
 - **The garrison** is who `people` puts there as `npc.<faction>.guard` or `npc.<faction>.gunner`. After a capture the

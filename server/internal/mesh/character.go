@@ -416,9 +416,10 @@ func (t *tx) saveRow(h *Host, c *CharacterSave) error {
 			return err
 		}
 		set = `, credits = $10, inventory = $11, equipped = $12, missions = $13, skills = $14,
-			pos_x = $15, pos_y = $16, pos_z = $17, updated_ms = $18, played_ms = $18, bench_order = $19`
+			pos_x = $15, pos_y = $16, pos_z = $17, updated_ms = $18, played_ms = $18, bench_order = $19, faction = $20, faction_left = $21, standing = $22`
 		args = append(args, c.Row.Credits, doc.Inventory, doc.Equipped, doc.Missions, doc.Skills,
-			c.Row.Pos[0], c.Row.Pos[1], c.Row.Pos[2], time.Now().UnixMilli(), doc.BenchOrder)
+			c.Row.Pos[0], c.Row.Pos[1], c.Row.Pos[2], time.Now().UnixMilli(), doc.BenchOrder,
+			c.Row.Allegiance.Faction, c.Row.Allegiance.Left, doc.Standing)
 	} else if c.Release { // since when nobody plays it (SweepParties)
 		set, args = `, updated_ms = $10`, append(args, time.Now().UnixMilli())
 	}

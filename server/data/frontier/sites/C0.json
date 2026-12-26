@@ -2108,6 +2108,8 @@
  {"def":"npc.workbench","east":0,"north":-12.5,"height":0,"yaw":0},
  {"def":"npc.forge","east":6.5,"north":-12.5,"height":0,"yaw":0},
  {"def":"npc.dispatcher","east":13,"north":-12.5,"height":0,"yaw":0},
+ {"def":"npc.compact.recruiter","east":-26,"north":-10,"height":0,"yaw":0},
+ {"def":"npc.compact.quartermaster","east":23.5,"north":-10,"height":0,"yaw":0},
  {"def":"npc.haven.guard","east":-7,"north":-36,"height":0,"yaw":0},
  {"def":"npc.haven.sentry","east":7,"north":-36,"height":0,"yaw":0},
  {"def":"npc.haven.marshal","east":-46,"north":50,"height":0,"yaw":90},

@@ -684,9 +684,9 @@ func (s *Server) departed(t *trip) {
 	}
 	for _, c := range t.crew {
 		c.moved = true
-		if len(c.xpPending) > 0 { // earned here by somebody else's hand since the freeze
-			late = append(late, mesh.Grant{ID: rand.Text(), CharacterID: c.ident.mesh.char.ID, JSON: string(encodeJSON(meshXP{c.xpPending}))})
-			c.xpPending = nil
+		if len(c.xpPending)+len(c.standOwed) > 0 { // earned here by somebody else's hand since the freeze
+			late = append(late, mesh.Grant{ID: rand.Text(), CharacterID: c.ident.mesh.char.ID, JSON: string(encodeJSON(meshXP{c.xpPending, c.standOwed}))})
+			c.xpPending, c.standOwed = nil, nil
 		}
 		s.freeSeat(c)
 		s.removeFromParty(c) // from the members here

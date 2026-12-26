@@ -4408,6 +4408,38 @@ to pick it up.
   you go. Guards are humanoids: they go down and die like anyone.
 - PvP earns no XP.
 
+#### Factions and standing (#547)
+
+On the Contested Frontier (a planet with a world file), and nowhere else:
+
+- `compact`, `league` and `assembly`. A character has one of them or none, and a
+  **standing** of −100 to +100 with each. A guest account's character too.
+- **Joining** is free at a recruiter of the faction (`npc.<faction>.recruiter`,
+  within 3 m), with a standing of 0 or more there, for who has no faction.
+  **Leaving** is at one's own recruiter, costs 30 standing with it, and nobody
+  takes one for 24 h. Who leaves at a standing below 5 is therefore hunted by
+  its guards and has to win the standing back before joining it again.
+- **Rank** follows the standing with one's own faction: Recruit, Trooper from
+  25, Veteran from 50, Officer from 75.
+- **Standing changes**: +1 with one's own faction for each guard or gunner of
+  another, or raider, killed outside the safe zones, at most 20 a UTC day; −5 for
+  bringing down one of one's own, a member or an NPC; −10 for executing a member,
+  or finishing them where they lie. Hauling (at most 10 a day) and capture add to
+  it (docs/FRONTIER-WAR.md).
+- **Whose an NPC is** says its archetype: `npc.<faction>.…`, or `npc.raider.…`.
+  All others belong to nobody and are as everywhere.
+- **Guards attack** members of the other two factions, and who has a standing
+  below −25 with theirs, on sight. Everybody else they leave alone until that
+  one hurts one of theirs, or a member with a guard within 60 m: then for 60 s.
+  **Raiders attack everybody.**
+- **Never in a safe zone**, which are the three capitals; only who hurt a
+  guard or a member is hunted into one, for those 60 s.
+- **Guards of different factions, and raiders, fight each other.** Each looks
+  twice a second for the nearest rival it sees within its aggro radius. An NPC
+  killed by an NPC is dead at once and pays nobody.
+- A guard's round or blade does nothing to a player who is no foe of it, and flies past
+  other NPCs who are none. A player's hurts whom it hits.
+
 ### Loot
 
 - A killed NPC with loot leaves one body at its death position. All successful

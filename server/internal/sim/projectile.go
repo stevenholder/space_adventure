@@ -120,7 +120,7 @@ func StepProjectile(e *Ent, dt float64, ctx StepCtx) {
 				continue
 			}
 			def := ctx.DefOf(victim)
-			if !def.Damageable {
+			if !def.Damageable || ctx.Spares != nil && ctx.Spares(state.Owner, victim) {
 				continue
 			}
 			feet := Vec(victim.Pos)

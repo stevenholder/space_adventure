@@ -163,6 +163,8 @@ type Server struct {
 	structWriteMu sync.Mutex
 	// space: this is the open space round the planets (NewSpace), not a planet.
 	space bool
+	// sided: factions fight here, on a planet with a world file (factions.go).
+	sided bool
 	// mesh is this process as one host of several (mesh.go); nil without
 	// SA_MESH=1.
 	mesh *meshState
@@ -301,13 +303,17 @@ func NewPlanet(id string) (*Server, error) {
 }
 
 // NewWorld is Haven with other things standing on it (defs.LoadWorld), for tests
-// and development.
+// and development, or another planet where the folder's planets.json names one.
 func NewWorld(dir fs.FS) (*Server, error) {
 	reg, err := defs.LoadWorld(dir)
 	if err != nil {
 		return nil, err
 	}
-	return newWorld(terrain.GenerateHaven(reg.Planet.Seed), reg.Planet.Seed, reg, false)
+	t := terrain.GenerateHaven(reg.Planet.Seed)
+	if reg.Planet.ID != "haven" {
+		t = defs.BuildTerrain(reg)
+	}
+	return newWorld(t, reg.Planet.Seed, reg, false)
 }
 
 // NewSpace is open space around Haven (docs/SERVER-MESH.md "Places"): the same
@@ -559,7 +565,7 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		if err != nil {
 			return nil, err
 		}
-		s.pack = p
+		s.pack, s.sided = p, true
 		s.solid = append(s.solid, p.solids...)
 	} else if q, err := terrain.Decode(t.Encode()); err == nil {
 		for _, r := range sim.RockScatter(q, uint32(s.seed)) {
@@ -683,6 +689,7 @@ func (s *Server) Run(ctx context.Context) {
 				s.scoutSweep()
 				s.bountyTick()
 				s.skillsTick()
+				s.sweepStanding()
 			}
 		}
 	}()
@@ -906,6 +913,7 @@ func (s *Server) tick() {
 		Bodies:       s.bodies,
 		HitBody:      func(id, attacker uint32, st sim.Strike, z sim.Zone) { s.damagePlayer(id, st, z, attacker) },
 		Protect:      s.protectEnt,
+		Spares:       s.spares,
 		Burst:        s.burstLocked,
 		Rests:        s.rests,
 	})
@@ -1186,8 +1194,8 @@ const (
 )
 
 // lookFrames are the `worn` events for e's looks, in order hair, skin,
-// suit; none for a guest, no hair frame for a bald (hair.none) character.
-// Skin and suit go out even at their defaults: a character always has
+// suit, faction; none for a guest but its faction, no hair frame for a bald
+// (hair.none) character. Skin and suit go out even at their defaults: a character always has
 // both. Sent right after every spawn row of e, the way an NPC's worn
 // pieces follow its spawn.
 func lookFrames(e *entity) [][]byte {
@@ -1200,6 +1208,9 @@ func lookFrames(e *entity) [][]byte {
 	}
 	if e.Suit != "" {
 		out = append(out, wornFrame(e.ID, slotSuit, e.Suit))
+	}
+	if e.Faction != "" {
+		out = append(out, wornFrame(e.ID, slotFaction, e.Faction))
 	}
 	return out
 }
@@ -1434,6 +1445,7 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 		s.startVehicles(c.char, name, c.sessionOnly())
 	}
 	s.meshAttach(c, c.ident)
+	c.loadAllegiance()
 	if s.seated == nil {
 		s.seated = map[*client]struct{}{}
 	}
@@ -1498,6 +1510,7 @@ func (s *Server) settleIn(c *client) {
 	// What was towed is waiting for its owner (GDD "Vehicles").
 	s.mu.Lock()
 	if s.clients[c.id] == c {
+		c.send(msg{data: s.standingFrame(c)})
 		s.deliverTowed(c)
 		s.hearAlarms(c)
 	}
@@ -1764,6 +1777,7 @@ func (c *client) credit(p pending) {
 		})
 	}
 	c.creditXP(func() map[string]int64 { return p.xp })
+	c.srv.saveStanding(c, true)
 }
 
 // poseOf copies the requester's position, look and eye height under s.mu: the tick
@@ -1806,6 +1820,8 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		return s.skillsCmd(c, req)
 	case protocol.OpWield:
 		return s.wieldCmd(c, req)
+	case protocol.OpPledge:
+		return s.pledgeCmd(c, req)
 	case protocol.OpChat:
 		return s.chatCmd(c, req)
 	case protocol.OpRevive, protocol.OpExecute, protocol.OpGiveUp:
@@ -2388,9 +2404,7 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 			oc.send(msg{data: hitFrame})
 		}
 		c.awardLocked("marksmanship", int64(hit.Damage)*s.reg.Awards.DamageXPPerPoint)
-		if n := s.npcOf(hit.Victim); n != nil && n.arch.Guard {
-			s.markAggressor(c) // shooting a guard makes you its business
-		}
+		s.provoked(c, s.npcOf(hit.Victim))
 		if hit.HealthAfter == 0 {
 			// Phase 31: a humanoid goes down first; the kill (and its XP,
 			// loot and credit) lands at death, here or later.
