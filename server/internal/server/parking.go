@@ -201,7 +201,7 @@ func (s *Server) keepLoaner(now time.Time) {
 func (s *Server) keepLoanerAt(st *defs.Station, now time.Time) {
 	there := false
 	for _, v := range s.byMade() {
-		if !v.public || s.ferryOf(v) != nil || v.ent == nil || !v.bank().Empty() || !s.onPad(st, v) {
+		if !v.public || v.rail != "" || v.ent == nil || !v.bank().Empty() || !s.onPad(st, v) {
 			continue
 		}
 		if there && !v.empty.IsZero() && now.Sub(v.empty) >= loanerStay {

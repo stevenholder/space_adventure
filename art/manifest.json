@@ -13363,13 +13363,16 @@
     {
       "id": "struct.reed.stall",
       "file": "structs/reed_stall.glb",
-      "tris": 1224,
+      "tris": 1384,
       "license": "CC0",
       "source": "tools/bpy/haven_works.py",
-      "description": "Produce under a striped awning, in three wooden trays",
+      "description": "Reedmarket counter with striped canvas, scales and two trays of produce",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_cloth.jpg",
+        "tex/frontier_cloth_n.jpg",
+        "tex/frontier_cloth_r.jpg",
         "tex/frontier_plate.jpg",
         "tex/frontier_plate_n.jpg",
         "tex/frontier_plate_r.jpg",
@@ -29944,7 +29947,7 @@
     {
       "id": "struct.compact.loom",
       "file": "structs/compact_loom.glb",
-      "tris": 22643,
+      "tris": 23363,
       "license": "CC0",
       "source": "tools/bpy/compact_places.py",
       "description": "Loom hall of Sailbank, 50 x 40 m, 19 m to the dome: the great loom in its open mouth, a dye works beside it, galleries, a way over the roof",
@@ -29989,7 +29992,7 @@
     {
       "id": "struct.compact.loom.lod1",
       "file": "structs/compact_loom.lod1.glb",
-      "tris": 5428,
+      "tris": 5582,
       "license": "CC0",
       "source": "tools/bpy/compact_places.py",
       "description": "Loom hall of Sailbank, 50 x 40 m, 19 m to the dome: the great loom in its open mouth, a dye works beside it, galleries, a way over the roof, from afar",
@@ -45129,6 +45132,150 @@
         "tex/frontier_tread.jpg",
         "tex/frontier_tread_n.jpg",
         "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_supply",
+      "file": "structs/common_stillage_supply.glb",
+      "tris": 2508,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 16 cases of supplies: shows how full the store of its place is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_supply.lod1",
+      "file": "structs/common_stillage_supply.lod1.glb",
+      "tris": 540,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 16 cases of supplies: shows how full the store of its place is, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_supply_3",
+      "file": "structs/common_stillage_supply_3.glb",
+      "tris": 7260,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 48 cases of supplies, 4.2 m: shows how full the store of its place is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_supply_3.lod1",
+      "file": "structs/common_stillage_supply_3.lod1.glb",
+      "tris": 1428,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 48 cases of supplies, 4.2 m: shows how full the store of its place is, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_raw",
+      "file": "structs/common_stillage_raw.glb",
+      "tris": 2252,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 16 cases of raw freight: shows how full the store of its place is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_raw.lod1",
+      "file": "structs/common_stillage_raw.lod1.glb",
+      "tris": 510,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 16 cases of raw freight: shows how full the store of its place is, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_raw_3",
+      "file": "structs/common_stillage_raw_3.glb",
+      "tris": 6492,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 48 cases of raw freight, 4.2 m: shows how full the store of its place is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_raw_3.lod1",
+      "file": "structs/common_stillage_raw_3.lod1.glb",
+      "tris": 1484,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 48 cases of raw freight, 4.2 m: shows how full the store of its place is, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
       ]
     }
   ],

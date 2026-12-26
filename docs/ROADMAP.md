@@ -3133,7 +3133,8 @@ any balance number changes. The new planet takes the place of `conflict` after t
 passed, and then with the owner's approval. The three [capital freight yards](visual/frontier/aprons/README.md) are
 built after the three supply corridors work.
 The [freight from the home worlds](INTERPLANETARY.md) follows the ground baseline, the Compact's route first; Haven
-Lock's yard is built with its fourth slice. What it does to the economy is not decided.
+Lock's yard is built with its fourth slice. What it does to the economy was decided on 2026-12-26: lots are made of the
+raw freight that comes home, and stock small stores of the faction at the depots (INTERPLANETARY, "What makes it one economy").
 
 ## Moves, shown actions and dragging (#496, decided 2026-12-25; defaults open to review)
 

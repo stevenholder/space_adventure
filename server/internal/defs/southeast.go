@@ -20,7 +20,7 @@ func addSoutheast(reg *Registry) {
 			}
 		}
 		for _, p := range site.People {
-			e := ZoneEntity{Type: "npc", Def: p.Def, Pos: p.Pos, Route: p.Route}
+			e := ZoneEntity{Type: "npc", Def: p.Def, Pos: p.Pos, Yaw: p.Yaw, Route: p.Route}
 			if len(p.Route) > 0 {
 				action := "service"
 				switch p.Def {

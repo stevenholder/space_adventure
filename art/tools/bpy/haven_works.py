@@ -117,27 +117,44 @@ for z in (13.5,13.78,17.74):
 fk.export('blind','High Leaf observation crown with four forked braces')
 
 wood = finish('956344')
-for x in (-1.87,1.87):
-    for y in (-.66,.66):
-        fk.box(x,y,.66,.18,.18,1.32,post)
-    fk.box(x,-.69,1.78,.1,.1,3.56,wood)
-for h in (.24,.6,.96,1.29):
-    fk.box(0,0,h,4,1.6,.29,wood)
+canvas = fk.paint('Saffron duck','c78735',tex='cloth')
+# Keep the middle open for a customer and the seller to see one another.
+# Model and collision share the 90 cm counter height, with raised tray lips.
+for x in (-1.88,1.88):
+    for y in (-.45,.45):
+        fk.box(x,y,.42,.15,.15,.84,post)
+    fk.box(x,-.46,1.76,.12,.12,3.52,wood,hard=True)
+    fk.bar((x,-.46,2.59),(x,.65,3.04),.055,post,6)
+for h in (.18,.42,.66):
+    fk.box(0,0,h,3.8,1.02,.205,wood)
+fk.box(0,0,.84,4,1.12,.12,wood)
+fk.solid(0,0,.45,4,1.12,.90)
 for j in range(7):
-    fk.box((j-3)*.57,0,3.23,.58,2.38,.085,white if j%2 else jade,tilt=-14)
-    fk.box((j-3)*.57,1.15,2.84,.58,.085,.24,white if j%2 else jade)
-for i in range(3):
-    x = (i-1)*1.29
-    for y in (-.61,.61):
-        fk.box(x,y,1.56,1.23,.085,.34,wood)
-    for j in range(3):
+    c = canvas if j%2 else jade
+    x = (j-3)*.57
+    fk.box(x,0,3.23,.58,2.38,.065,c,tilt=-14)
+    fk.box(x,1.15,2.84,.58,.085,.24,c)
+    fk.box(x,1.15,2.72,.58,.09,.04,white)
+for side in (-1,1):
+    x = side*1.25
+    fk.solid(x,0,1.025,1.38,1.02,.25)
+    for y in (-.47,.47):
+        fk.box(x,y,1.0,1.38,.08,.2,wood)
+        fk.box(x,y,1.12,1.38,.09,.055,white)
+    for end in (-.66,.66):
+        fk.box(x+end,0,1.0,.06,.97,.2,wood)
+    for j in range(4):
         for k in range(3):
-            fk.lathe(x+.36*(j-1),.36*(k-1),[(.1,1.47),(.21,1.7),(.09,1.88)],
-                     [yellow,finish('ae532f'),finish('88a041')][i],6)
-fk.export('stall','Produce under a striped awning, in three wooden trays')
+            fruit = [yellow,finish('c05629'),finish('829c34')][(j+side)%3]
+            fk.lathe(x+.31*(j-1.5),.294*(k-1),
+                     [(.08,.91),(.157,1.07),(.07,1.225+.03*math.sin(j+k))],fruit,6)
+# Scales and a small green display on the seller's side.
+fk.box(0,-.19,.96,.64,.42,.12,post)
+fk.lathe(0,-.19,[(.14,1.02),(.27,1.10)],white,10)
+fk.box(0,.024,.97,.41,.032,.076,jade)
+fk.export('stall','Reedmarket counter with striped canvas, scales and two trays of produce')
 
 # The old ferry's weather screens rolled up between corrugated ribs.
-canvas = fk.paint('Saffron duck','c78735',tex='cloth')
 twine = fk.paint('Hemp straps','815335',tex='timber')
 honey = fk.paint('Honey glass','ffae39',light=1.35)
 def swag(i,j):

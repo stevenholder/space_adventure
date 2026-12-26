@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
@@ -30,6 +31,20 @@ func ferryStep(s *Server, sec float64) *vehicle {
 	s.stepFerries(s.tickNo)
 	s.syncWorldEnts()
 	return s.vehicles[s.stationFerry().id]
+}
+
+// One that is taken in from another host (arriveIn) stays the shuttle.
+func TestFerryComesInAsOne(t *testing.T) {
+	s := ferryHost(t)
+	s.mesh = &meshState{place: mesh.Place{ID: "haven"}, here: s.reg.PlaceByID("haven"), secret: testSecret, trips: map[uint32]*trip{}}
+	row := ferryStep(s, 5).Vehicle
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v := s.arriveIn(&shipSnapshot{Vehicle: row, Loaner: true})
+	b := s.stand(v, 0, sim.Vec{0, 3000, 0}, sim.Quat{0, 0, 0, 1}).Data.(*sim.ShipState)
+	if v.rail != sim.PublicFerry || !b.Rail || b.Public != sim.PublicFerry {
+		t.Errorf("rail %q, state %+v", v.rail, b)
+	}
 }
 
 // Raised pads: whoever is put down stands on the deck, each in a place of their own.

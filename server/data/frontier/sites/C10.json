@@ -109,9 +109,7 @@
  {"id":"struct.compact.truck","east":24,"north":19,"yaw":90,"height":0},
  {"id":"struct.compact.supplies","east":-18.6,"north":3.6,"yaw":0,"height":0},
  {"id":"struct.compact.supplies","east":9,"north":-15,"yaw":30,"height":0},
- {"id":"struct.compact.supplies","east":13,"north":-13.4,"yaw":0,"height":0},
  {"id":"struct.compact.supplies","east":17,"north":15,"yaw":90,"height":0},
- {"id":"struct.compact.supplies","east":21,"north":-7,"yaw":0,"height":0},
  {"id":"struct.compact.supplies","east":-31,"north":-20,"yaw":0,"height":0},
  {"id":"struct.compact.medcase","east":-27,"north":-23,"yaw":0,"height":0},
  {"id":"struct.compact.medcase","east":-4,"north":-17.6,"yaw":0,"height":0},
@@ -308,7 +306,10 @@
  {"id":"struct.compact.rimhalf","east":-48,"north":-25,"yaw":270,"height":-0.03},
  {"id":"struct.compact.rimhalf","east":-48,"north":39,"yaw":270,"height":-0.03},
  {"id":"struct.compact.rimhalf","east":48,"north":-15,"yaw":90,"height":-0.03},
- {"id":"struct.compact.rimhalf","east":48,"north":39,"yaw":90,"height":-0.03}
+ {"id":"struct.compact.rimhalf","east":48,"north":39,"yaw":90,"height":-0.03},
+ {"id":"struct.common.stillage_supply","east":31.8,"north":-15.2,"yaw":0,"height":0.08},
+ {"id":"struct.common.stillage_supply_3","east":20.6,"north":-7.4,"yaw":0,"height":0},
+ {"id":"struct.common.stillage_supply","east":23,"north":-9.6,"yaw":0,"height":0}
 ],
 "join": [
  ["bastion_corner","bastion"],
@@ -340,8 +341,8 @@
  {"def":"npc.haven.fitter","east":6.5,"north":-20,"height":0.08,"yaw":0,"route":[[5,-22.6,0.08]],"jobs":[{"stop":0,"action":"service","face":[5,-24,0.08]}]},
  {"def":"npc.haven.medic","east":-1.8,"north":-24.2,"height":0.08,"yaw":0,"route":[[-3.3,-26.8,0.08]],"jobs":[{"stop":0,"action":"service","face":[-3.3000000000000003,-28.2,0.08]}]},
  {"def":"npc.haven.fitter","east":20.9,"north":-20,"height":0.08,"yaw":0,"route":[[19.4,-22.6,0.08]],"jobs":[{"stop":0,"action":"service","face":[19.4,-24,0.08]}]},
- {"def":"npc.haven.porter","east":36,"north":1,"height":0.05,"yaw":0,"route":[[36,-4,0.05],[26,-5,0.05]],"jobs":[{"stop":0,"action":"load","face":[36,1,0.05000000074505806]},{"stop":1,"action":"deliver","face":[26.7,-3.8,0.05000000074505806]}]},
- {"def":"npc.haven.stevedore","east":-20,"north":-11,"height":0.05,"yaw":0,"route":[[-10,-9,0.05],[2,-9.6,0.05]],"jobs":[{"stop":0,"action":"load","face":[-20,-11,0.05000000074505806]},{"stop":1,"action":"deliver","face":[2.7,-8.4,0.05000000074505806]}]},
+ {"def":"npc.haven.porter","east":36,"north":1,"height":0.05,"yaw":0,"route":[[36,-4,0.05],[26,-5,0.05]],"jobs":[{"stop":0,"action":"load","face":[36,1,0.05000000074505806],"when":"supply"},{"stop":1,"action":"deliver","face":[26.7,-3.8,0.05000000074505806]}]},
+ {"def":"npc.haven.stevedore","east":-20,"north":-11,"height":0.05,"yaw":0,"route":[[-10,-9,0.05],[2,-9.6,0.05]],"jobs":[{"stop":0,"action":"load","face":[-20,-11,0.05000000074505806],"when":"supply"},{"stop":1,"action":"deliver","face":[2.7,-8.4,0.05000000074505806]}]},
  {"def":"npc.haven.courier","east":-14,"north":10.4,"height":0.05,"yaw":0,"route":[[-1.73,11.33,0.05],[2,14,0.05]],"jobs":[{"stop":0,"action":"load","face":[-14,10.4,0.05000000074505806]},{"stop":1,"action":"deliver","face":[2.7,15.2,0.05000000074505806]}]},
  {"def":"npc.haven.runner","east":-26,"north":-34,"height":0.05,"yaw":0,"route":[[-10,-34,0.05],[10,-34,0.05]],"jobs":[{"stop":1,"action":"service","face":[10.7,-32.8,0.05000000074505806]}]},
  {"def":"npc.haven.custodian","east":24,"north":14,"height":0.05,"yaw":0,"route":[[34,15,0.05],[43,14,0.05]],"jobs":[{"stop":1,"action":"service","face":[43.7,15.2,0.05000000074505806]}]},

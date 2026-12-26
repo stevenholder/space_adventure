@@ -444,6 +444,7 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 				if z.Even && z.Level != nil && z.Planet == "haven" {
 					r.deckRadius = terrain.Vec(p.Pos).Len()
 				}
+				r.place = p.Place
 				// Civilian routes stay on the same deck as their authored spawn.
 				r.steer.DeckOffset = terrain.Vec(p.Pos).Len() - radiusFn(terrain.Normalize(p.Pos))
 				residents = append(residents, r)
@@ -1019,6 +1020,7 @@ func (s *Server) tick() {
 	}
 
 	s.stepFerries(tick)
+	s.stepCargo()
 	s.stepTravel()
 	s.stepNeighbours(tick)
 

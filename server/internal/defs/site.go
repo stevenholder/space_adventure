@@ -67,6 +67,7 @@ type siteFile struct {
 			Stop   int
 			Action string
 			Face   []float64
+			When   string
 		}
 	}
 	Nodes []struct {
@@ -236,8 +237,11 @@ func loadSites(world fs.FS, reg *Registry) error {
 				if err != nil {
 					return err
 				}
+				if !slices.Contains([]string{"", "raw", "supply", "work"}, j.When) {
+					return fmt.Errorf("defs: %s: a job when %q", name, j.When)
+				}
 				if j.Stop < len(e.Route) { // one who stands still has no stop to work at
-					e.Jobs = append(e.Jobs, ResidentJob{Stop: j.Stop, Action: j.Action, Face: q})
+					e.Jobs = append(e.Jobs, ResidentJob{Stop: j.Stop, Action: j.Action, Face: q, When: j.When})
 				}
 			}
 			z.Entities = append(z.Entities, e)

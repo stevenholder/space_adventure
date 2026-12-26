@@ -62,6 +62,24 @@ type Way struct {
 	Shuttle   string   `json:"shuttle"`
 	Capital   string   `json:"capital"`
 	Depots    []string `json:"depots"`
+	// Ships are the vehicles seen on the home leg, by mover, and Yard is where
+	// the lift stands at home. A ship whose vehicle is not in the data is not
+	// seen; the freight goes on without.
+	Ships map[string]string `json:"ships"`
+	Yard  Yard              `json:"yard"`
+	Berth float64           `json:"berth"`  // x of the freight axis of the home station
+	PierX float64           `json:"pier_x"` // and of the Frontier's
+}
+
+// Yard is a hall at the home capital: At is its middle, x and z in the frame of
+// the zone, Yaw turns its way out from +Z towards +X.
+type Yard struct {
+	Zone   string     `json:"zone"`
+	At     [2]float64 `json:"at"`
+	Yaw    float64    `json:"yaw"`
+	Height float64    `json:"height"` // of the transfer plane over the planet's datum
+	Out    float64    `json:"out"`    // from the hall's middle to the lift's
+	Road   float64    `json:"road"`   // and the other way to the road before it
 }
 
 // Rules is server/data/freight.json.

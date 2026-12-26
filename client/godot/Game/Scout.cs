@@ -25,7 +25,7 @@ namespace SpaceAdventure.Game
         {
             foreach (EntityView v in _views.All)
             {
-                if (v.Type != EntityType.Ship || v.PublicKind == "ferry" || v.Model == null || v.Root == null) continue;
+                if (v.Type != EntityType.Ship || v.PublicKind is "ferry" or CargoBody.Kind || v.Model == null || v.Root == null) continue;
                 Vec3 at = Frame.Where(v.Root.GlobalPosition);
                 TerrainField under = _terrain.At(at);
                 bool ours = Piloting && v.Id == _seatVehicle && _ship.Ready;
