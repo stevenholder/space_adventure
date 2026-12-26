@@ -1,0 +1,67 @@
+/**
+ * What the nine crossings share (docs/FRONTIER.md): the bare start of a town of the field kit, what lines a
+ * road, the people who hold it for nobody, and the end of the run. sites/<ID>.mjs is the plan of each.
+ *
+ * node art/tools/sites/heights.mjs X1 <out> && node art/tools/sites/X1.mjs --ground=<out>.h
+ * A site changes the ground it stands on: write the file (--force), take the ground, run it again.
+ */
+import fs from "node:fs";
+import { Town, along, turn } from "./town.mjs";
+
+const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")).map(([k, v]) => [k, v ?? true]));
+const FLOOR = /[.](apron|loadmarks|landing|bridge_still|bridge_still_west|bridge_still_east|deck_\w+|gallery\w*|bridge\d+|truss\d+|end\d+|walk|walk_end|ropewalk|ropewalk_end)$/;
+
+export class Crossing extends Town {
+  constructor(id, opts = {}) {
+    super(id, "common", { r: 340, ...opts });
+    const file = args.ground && fs.readFileSync(args.ground);
+    const h = file && new Float32Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+    this.ground = h ? (e, n) => {
+      const x = Math.max(0, Math.min(399.99, (e + 400) / 2)), z = Math.max(0, Math.min(399.99, (n + 400) / 2)), i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, q = (a, b) => h[b * 401 + a];
+      return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v;
+    } : (e, n) => super.height(e, n);
+    this.missed = [];
+  }
+  isFloor(p) { return FLOOR.test(p.id); }
+  height(e, n) { return this.ground ? this.ground(e, n) : super.height(e, n); }
+  /** A road of the network: the generator lays it, trucks come in by it. */
+  net(width, points) { this.known(width, points); this.lines.at(-1).main = true; return points; }
+  /** Puts it there if it fits; what does not is told at the end. */
+  want(id, e, n, yaw = 0, h, gap = 0.15, road = 0.3) {
+    const p = this.tryAdd(id, e, n, yaw, h ?? this.height(e, n), gap, road);
+    if (!p) this.missed.push(`${id} at ${e} ${n}`);
+    return p;
+  }
+  /** A row of pieces, `long` metres each, along points; `face` turns their fronts from the line's left. */
+  row(id, long, points, face = -90, h) {
+    for (let i = 0; i + 1 < points.length; i++) {
+      const [a, b] = [points[i], points[i + 1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d / long)), yaw = Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI;
+      for (let k = 0; k < n; k++) { const q = (k + 0.5) / n; this.want(id, a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, yaw + face, h, -0.12); }
+    }
+  }
+  /** Things at the edge of a road: every `step` metres, `off` beyond its edge, on the sides given. */
+  verge(id, width, points, { step = 24, off = 1.2, sides = [1, -1], turned = 90, from = 0, by = 0 } = {}) {
+    along(points, step).slice(from).forEach(([e, n, , yaw], i) => { const s = sides[i % sides.length], [x, z] = turn(yaw, s * (width / 2 + off), by); this.tryAdd(id, e + x, n + z, yaw - s * turned, this.height(e + x, n + z), 0.1, 0.2); });
+  }
+  /** Where it is captured, where freight is bought and sold (docs/FRONTIER-WAR.md). */
+  mark(id, east, north, height) { super.mark(id, { east, north, height: height ?? this.height(east, north) }); }
+  /** Who holds it, for nobody: [east, north, yaw, height?, marksman?]. */
+  garrison(list) { for (const [e, n, yaw, h, far] of list) this.person(far ? "npc.raider.gunner" : "npc.raider.guard", [[e, n, h ?? this.height(e, n)]], null, yaw); }
+  /** The spot a piece brings, for the garrison: spot(tower, "post.1", 300, true). */
+  spot(p, name, yaw, far = false) { const q = this.points(p, name.split(".")[0]).find((q) => q.name === name); return [q.east, q.north, yaw ?? q.yaw, q.height, far]; }
+  /** Someone at work: stops [e, n, h?], and what is done there {stop: [action, face]}. */
+  worker(who, stops, jobs) { this.person("npc.haven." + who, stops, Object.entries(jobs).map(([stop, [action, face]]) => ({ stop: +stop, action, face: [face[0], face[1], face[2] ?? this.height(face[0], face[1])] }))); }
+
+  finish(start) {
+    const bad = this.check(this.ground, start), kinds = {};
+    for (const p of this.put) kinds[p.id.split(".").slice(-1)[0]] = (kinds[p.id.split(".").slice(-1)[0]] ?? 0) + 1;
+    this.missed.forEach((m) => console.log("no room:", m));
+    bad.slice(0, 80).forEach((b) => console.error("FAIL", b));
+    const guards = this.people.filter((p) => /raider/.test(p.def)).length;
+    console.log(Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", "));
+    console.log(`${this.id}: ${this.put.length} pieces, ${this.people.length} people, ${guards} of them guards, ${this.nodes.length} nodes, ${bad.length} problems`);
+    if (this.put.length > 450 || this.people.length > 18 || guards > 12 || this.nodes.length > 3) bad.push("more than a crossing may cost");
+    if (!bad.length || args.force) this.save(`art/tools/sites/${this.id}.mjs`);
+    process.exit(bad.length ? 1 : 0);
+  }
+}

@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -30,9 +31,11 @@ import (
 // that the client downloads.
 type World struct {
 	*Plan
-	Fine  *terrain.Fine
-	Flora []Plant
-	base  []byte // the sections made here, gzipped
+	Fine    *terrain.Fine
+	Flora   []Plant
+	Bridges []Bridge
+	ways    []*Way
+	base    []byte // the sections made here, gzipped
 }
 
 // Open makes the planet, or reads it from the cache of an earlier start of the
@@ -68,6 +71,9 @@ var Open = sync.OnceValues(func() (*World, error) {
 		section{"flora", encodeFlora(w.Flora)},
 		section{"plan", plan},
 	)...))
+	if w.Bridges, w.ways, err = ways(plan); err != nil {
+		return nil, err
+	}
 	log.Printf("frontier: made in %.1f s, %d plants, %.1f MB", time.Since(start).Seconds(), len(w.Flora), float64(len(w.base))/1e6)
 	if name != "" {
 		if err := keep(name, w.base); err != nil {
@@ -237,8 +243,37 @@ func (w *World) read() error {
 		return errors.New("no flora")
 	}
 	w.Flora = decodeFlora(s["flora"])
-	return nil
+	w.Bridges, w.ways, err = ways(s["plan"])
+	return err
 }
+
+// ways reads them and their bridges from the section `plan`: the same from the cache as made new.
+func ways(plan []byte) (all []Bridge, ws []*Way, err error) {
+	var o struct {
+		Bridges []outSpan
+		Ways    []outWay
+	}
+	if err = json.Unmarshal(plan, &o); err != nil {
+		return nil, nil, fmt.Errorf("plan: %w", err)
+	}
+	points := func(l []float64) (pts []Point) {
+		for i := 0; i+2 < len(l); i += 3 {
+			pts = append(pts, Point{Dir(l[i], l[i+1]), l[i+2]})
+		}
+		return pts
+	}
+	for _, b := range o.Bridges {
+		p := points(b.Line)
+		all = append(all, Bridge{b.Way, p[0], p[1], b.Width, b.Water})
+	}
+	for _, w := range o.Ways {
+		ws = append(ws, &Way{ID: w.ID, Kind: w.Kind, Width: w.Width, Points: points(w.Line)})
+	}
+	return all, ws, nil
+}
+
+// Ways are the roads, tracks, trails and paths, and the lanes of the places.
+func (w *World) Ways() []*Way { return w.ways }
 
 // Field is the ground as the server uses it.
 func (w *World) Field(seed uint64) *terrain.Field {
@@ -301,7 +336,7 @@ func (g *gen) outline() (o Outline) {
 	for _, w := range append(g.ways[:len(g.ways):len(g.ways)], g.lanes...) {
 		var pts []Point
 		for i, p := range w.Points {
-			if w.Kind == "lane" || i%2 == 0 || i == len(w.Points)-1 {
+			if w.Kind == "lane" || i%2 == 0 || i == len(w.Points)-1 || slices.ContainsFunc(g.Bridges, func(b Bridge) bool { return b.Way == w.ID && (b.A == p || b.B == p) }) {
 				pts = append(pts, p)
 			}
 		}

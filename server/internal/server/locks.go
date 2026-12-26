@@ -153,7 +153,7 @@ func (s *Server) breachCmd(c *client, req protocol.Cmd) (res protocol.CmdResult)
 			res = refuseTo(req, "not_locked")
 		case s.together(c, v.Owner):
 			res = refuseTo(req, "yours")
-		case c.seat != 0 || c.vitals.Dead() || s.channelling(c) || v.held():
+		case c.seat != 0 || c.vitals.Dead() || s.channelling(c) || v.busy():
 			res = refuseTo(req, "busy")
 		case v.breaker != nil:
 			res = refuseTo(req, "in_progress")
@@ -210,6 +210,7 @@ func (s *Server) endBreach(c *client, reason string) {
 	if b.v.ent != nil {
 		target = b.v.ent.ID
 		b.v.howling = time.Now().Add(howlAfter)
+		b.v.alarmed = time.Now()
 	}
 	if reason == "done" {
 		state = alarmOpened

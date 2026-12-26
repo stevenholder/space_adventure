@@ -158,6 +158,7 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t68 moves | bare | crouch, slide, roll and climb as another player sees them: speeds, ticks, the row's flags, no shot in a roll, a shot over a crouched player that hits a standing one, and a barrel climbed and stood on | 45 s |
 | t70 factions | self | `SA_PORT`; `T70_DATABASE_URL` = Postgres. The frontier's planet with a zone of its own: a recruiter's refusals, joining, `worn` and `standing`, a guard that shoots at a member and not at a guest, a guest who shoots first, guards against a raider, a restart, leaving | 1 min |
 | t69 frontier ground | offline, dotnet | seven walks over the contested frontier's ground (a river, a wood, a mountain, a lake, a town, a road, a cube edge) through the Go sim and the C# sim: the same to 1e-10 m, each over 15 m long | 10 s |
+| t71 hangar | bare, + rover | a stored ship asked for at a kiosk, refused to a stranger and at a distance, down and up by a lift that three clients see the same, its box in the way, its hold whole after its owner was away, put away from the seat, and a line of seven for four pads | 90 s |
 | t55 station | as t53 | two pilots dock, walk and see each other; one line breaks; one flies home | 2.5 min |
 
 Every server is on Haven, the default world, except where the runner's table

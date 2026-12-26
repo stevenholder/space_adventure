@@ -476,6 +476,9 @@ func TestHavenLandingField(t *testing.T) {
 		// gate and the port wall, which berth 1 stands against, are south of z 23.4.
 		for x := -6.15; x <= 6.2; x += .4 {
 			for z := 23.75; z <= 72; z += .4 {
+				if x < -2.3 && z < 27.1 {
+					continue // the kiosk, in sight of the gate and 3.5 m from berth 1
+				}
 				free("ship row", x, z, .25)
 			}
 		}

@@ -1,6 +1,7 @@
 package frontier
 
 import (
+	"cmp"
 	"math"
 	"runtime"
 	"slices"
@@ -405,12 +406,13 @@ func newGen(p *Plan) *gen {
 	for i, w := range g.ways {
 		if i >= g.roads { // from its road, which has heights by now, to the site
 			road := g.ways[slices.IndexFunc(g.ways[:g.roads], func(o *Way) bool { return o.ID == g.local(w.ID).Via })]
-			start := slices.MinFunc(road.Points, func(a, b Point) int {
-				if arc(a.Dir, w.Points[0].Dir) < arc(b.Dir, w.Points[0].Dir) {
-					return -1
-				}
-				return 1
-			})
+			start := g.ashore(road, w.Points[0].Dir)
+			if arc(start.Dir, w.Points[0].Dir) > 9 {
+				l := g.local(w.ID)
+				start = g.ashore(road, Dir(l.Lon, l.Lat))
+				w = g.path(l, start)
+				g.ways[i] = w
+			}
 			end := &w.Points[len(w.Points)-1]
 			for k := len(w.Points) - 4; k >= 0; k-- { // a city has streets of its own, up to its edge
 				if h, ok := g.pad(w.Points[k].Dir); ok {
@@ -550,7 +552,7 @@ func (g *gen) makeCuts() {
 		f, l := g.frame(n.ID), g.Layouts[n.ID]
 		if s := g.Sites[n.ID]; s != nil {
 			for _, c := range s.Cut {
-				g.cut(f, c, n.Height, 2.5)
+				g.cut(f, c, n.Height, cmp.Or(c.Wall, 2.5))
 			}
 			continue
 		}
@@ -654,7 +656,7 @@ func (g *gen) makeSites() {
 		}
 		if g.node[id] == nil {
 			for _, c := range s.Cut {
-				g.cut(f, c, h, 2.5)
+				g.cut(f, c, h, cmp.Or(c.Wall, 2.5))
 			}
 		}
 		for _, r := range s.Roads {

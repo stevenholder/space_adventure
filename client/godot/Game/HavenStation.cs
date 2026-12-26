@@ -7,7 +7,7 @@ namespace SpaceAdventure.Game;
 internal static class HavenStation
 {
     // The silhouette stays up while the detail loads. No seam between LODs.
-    public static IEnumerable<int> Build(StationDef def, Node parent, AssetRegistry assets)
+    public static IEnumerable<int> Build(StationDef def, Node parent, AssetRegistry assets, PortDef port = null)
     {
         var root = new Node3D { Name = "HavenStation", Transform = new Transform3D(
             new Basis(Frame.ToGodot(def.Deck.East), Frame.ToGodot(def.Deck.Up), Frame.ToGodot(def.Deck.North)),
@@ -96,8 +96,10 @@ internal static class HavenStation
         for (int i = 0; i < def.Pads.Length; i++)
         {
             Vector3 center = new((float)def.Pads[i][0], 0, (float)def.Pads[i][1]);
-            foreach (int step in Place("pad", center)) yield return step;
-            Sign($"{i+1:00}", center + new Vector3(0,.045f,4.6f), 2.1f, "fff3cf", -90);
+            // One with a lift has the lift's marks (Boot.Hangar.cs), its number beside them.
+            bool lift = port != null && System.Array.Exists(port.Pads, p => p.No == i + 1);
+            if (!lift) foreach (int step in Place("pad", center)) yield return step;
+            Sign($"{i+1:00}", center + new Vector3(0,.045f,lift ? 6.1f : 4.6f), 2.1f, "fff3cf", -90);
         }
         for (int i = -20; i <= 20; i += 8)
         {

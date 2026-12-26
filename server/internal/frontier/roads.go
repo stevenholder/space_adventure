@@ -157,18 +157,38 @@ func (g *gen) makeWays() {
 		if best < 12 { // on the road itself
 			continue
 		}
-		var middle []Point
-		n := max(2, int(best/45))
-		for i := 1; i < n; i++ {
-			t := float64(i) / float64(n)
-			d := unit(near.Dir.Scale(1 - t).Add(at.Scale(t)))
-			k := math.Min(38, best*.12) * math.Sin(math.Pi*t)
-			middle = append(middle, Point{Dir: FrameAt(d, 0).At(k*noise(d, 190, 23)*1.6, k*noise(d, 190, 24)*1.6)})
-		}
-		g.around(middle)
-		w := lay(l.ID, l.Access, widths[l.Access], []Point{near}, middle, []Point{{Dir: at}})
-		g.ways = append(g.ways, w)
+		g.ways = append(g.ways, g.path(l, near))
 	}
+}
+
+// path is the way from a point of a road to a local site.
+func (g *gen) path(l Local, near Point) *Way {
+	at := Dir(l.Lon, l.Lat)
+	best := arc(near.Dir, at)
+	var middle []Point
+	n := max(2, int(best/45))
+	for i := 1; i < n; i++ {
+		t := float64(i) / float64(n)
+		d := unit(near.Dir.Scale(1 - t).Add(at.Scale(t)))
+		k := math.Min(38, best*.12) * math.Sin(math.Pi*t)
+		middle = append(middle, Point{Dir: FrameAt(d, 0).At(k*noise(d, 190, 23)*1.6, k*noise(d, 190, 24)*1.6)})
+	}
+	g.around(middle)
+	return lay(l.ID, l.Access, widths[l.Access], []Point{near}, middle, []Point{{Dir: at}})
+}
+
+// ashore is the point of a road nearest to d that is on no bridge: nothing turns off in the middle of one.
+func (g *gen) ashore(road *Way, d Vec) Point {
+	best, near := math.Inf(1), road.Points[0]
+	for _, p := range road.Points {
+		if s := arc(p.Dir, d); s < best && !slices.ContainsFunc(g.Bridges, func(b Bridge) bool {
+			off, _ := toLine(metres(p.Dir), metres(b.A.Dir), metres(b.B.Dir))
+			return b.Way == road.ID && off < 14
+		}) {
+			best, near = s, p
+		}
+	}
+	return near
 }
 
 // around leads a way that the map draws through a lake along its shore.

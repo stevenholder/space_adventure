@@ -146,6 +146,7 @@ var opNames = map[uint16]string{
 	protocol.OpPlace: "place", protocol.OpChestPut: "chest_put", protocol.OpChestTake: "chest_take", protocol.OpDeliver: "deliver",
 	protocol.OpPickUp: "pick_up", protocol.OpDrop: "drop", protocol.OpRepair: "repair", protocol.OpRevive: "revive", protocol.OpExecute: "execute",
 	protocol.OpGiveUp: "give_up", protocol.OpMachine: "machine", protocol.OpMod: "mod", protocol.OpAmmo: "ammo", protocol.OpLoot: "loot",
+	protocol.OpVehicleFetch: "vehicle_fetch", protocol.OpVehicleStore: "vehicle_store",
 	protocol.OpVehicleLock: "vehicle_lock", protocol.OpVehicleBreach: "vehicle_breach", protocol.OpEmote: "emote",
 	protocol.OpGrab: "grab", protocol.OpLetGo: "let_go",
 }

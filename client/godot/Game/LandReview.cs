@@ -3,7 +3,7 @@
 //   ... --resolution 1600x900 -- -landReview f.pack -landViews views.txt -landShots dir [-landStay]
 // -landSolids draws the world's solids over it as red wire: what the server has walls of.
 // A line of views.txt: name longitude latitude metres-over-the-ground course pitch [field of view].
-// With -landStay the window stays and takes the list again whenever the file changes, until a line says quit.
+// @20 for the metres is 20 over the sea. With -landStay the window stays and takes the list again whenever the file changes, until a line says quit.
 
 using System;
 using System.Collections.Generic;
@@ -17,7 +17,7 @@ namespace SpaceAdventure.Game;
 
 internal sealed partial class LandReview : Node3D
 {
-    private readonly record struct View(string Name, double Lon, double Lat, double High, double Course, double Pitch, float Fov);
+    private readonly record struct View(string Name, double Lon, double Lat, double High, double Course, double Pitch, float Fov, bool Sea);
 
     private readonly Camera3D _eye = new() { Near = .05f, Far = 10000 };
     private readonly Queue<View> _views = new();
@@ -98,7 +98,9 @@ internal sealed partial class LandReview : Node3D
             if (a.Length == 0 || a[0].StartsWith('#')) continue;
             if (a[0] == "quit") { _quit = true; continue; }
             double F(int i, double d) => a.Length > i ? double.Parse(a[i], CultureInfo.InvariantCulture) : d;
-            _views.Enqueue(new View(a[0], F(1, 0), F(2, 0), F(3, 1.7), F(4, 0), F(5, 0), (float)F(6, 70)));
+            bool sea = a.Length > 3 && a[3].StartsWith('@');
+            if (sea) a[3] = a[3][1..];
+            _views.Enqueue(new View(a[0], F(1, 0), F(2, 0), F(3, 1.7), F(4, 0), F(5, 0), (float)F(6, 70), sea));
         }
     }
 
@@ -142,7 +144,7 @@ internal sealed partial class LandReview : Node3D
     private void Place(View v)
     {
         Vec3 up = WorldPack.Dir(v.Lon, v.Lat);
-        double ground = Math.Max(_pack.Ground.Sample(up), _pack.Ground.WaterAt(up));
+        double ground = v.Sea ? _pack.Ground.Datum : Math.Max(_pack.Ground.Sample(up), _pack.Ground.WaterAt(up));
         Deck.Tangent(up, out Vec3 east, out _, out Vec3 north);
         double c = v.Course * Math.PI / 180, p = v.Pitch * Math.PI / 180;
         Vec3 way = (north * Math.Cos(c) + east * Math.Sin(c)) * Math.Cos(p) + up * Math.Sin(p);
