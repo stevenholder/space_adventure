@@ -1,5 +1,11 @@
 # Roadmap
 
+**Demand and trade history.** Funded whole-lot requests, seller delivery,
+refunds and buyer pickup join the local market. The Demand view shows
+seven days of real sales and compares production costs against bids.
+Playtest time to first fulfillment, grade availability and the usefulness
+of the margin estimate. See [Player marketplace](GDD.md#player-marketplace).
+
 **Player market.** Local shopkeepers support persistent whole-lot offers,
 offline sales, cancellations and proceeds collection. Compare asking
 prices by quality and unit cost. Playtest listing volume, price dispersion

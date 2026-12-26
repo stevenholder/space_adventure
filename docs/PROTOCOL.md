@@ -55,6 +55,23 @@ and `action`. The server determines the character and place instance.
   `lot_unavailable`. The buyer receives the goods and the seller collects
   from a sold row. Each transition shares the wallet and vehicle transaction.
 
+- `browse` with `bids:true` reads open buy orders, highest unit price first.
+  `mine:true` includes both sides and completed rows. `bid` identifies an
+  order. For bids, `sold` indicates a delivery ready for pickup. A pending
+  bid uses a stack without a UID with minimum `grade`, `quality` and
+  `dur` where applicable.
+- `order` takes `item,qty,price` and optional `quality` or `grade`.
+  `fill` supplies `id,price,item,qty` and the chosen `uid,grade` or
+  `vehicle`. `refund` and `collect` take `id,price`. Wallet, escrow,
+  inventory, vehicle ownership and execution log commit together.
+- Browse replies include `stats` keyed by product with `wanted, funded,
+  bid, ask, volume, value, days`. The first four reflect open orders and
+  listings. The last three cover seven UTC dates including today.
+  `days` holds seven volume-weighted prices oldest first, zero for a gap.
+  `history` with `product` returns up to 12 `sales` with unit `price`,
+  `units`, `time` in Unix milliseconds and `rating` (quality, grade × 20
+  or hull percent). No character identifiers appear in price history.
+
 ## Message types
 
 | id | name | dir | payload |

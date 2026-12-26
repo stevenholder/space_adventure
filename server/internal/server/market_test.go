@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
@@ -40,7 +41,16 @@ func TestMarketTrade(t *testing.T) {
 		t.Helper()
 		standAt(s, c, pos, f, look)
 		seq++
-		return w.cmd(t, seq, protocol.OpMarket, fmt.Sprintf(`{"npc":%d,%s}`, npc, body))
+		msg := fmt.Sprintf(`{"npc":%d,%s}`, npc, body)
+		result := w.cmd(t, seq, protocol.OpMarket, msg)
+		// The integration test can send a full trading session in one tick.
+		if result.Status == protocol.StatusRateLimited {
+			time.Sleep(250 * time.Millisecond)
+			standAt(s, c, pos, f, look)
+			seq++
+			result = w.cmd(t, seq, protocol.OpMarket, msg)
+		}
+		return result
 	}
 	good := func(w *pClient, c *client, body string) []byte {
 		t.Helper()
@@ -119,6 +129,72 @@ func TestMarketTrade(t *testing.T) {
 	if count(ca, "mat.ore.iron") != 20 {
 		t.Fatal("lost materials")
 	}
+	// Fund, refuse a mismatched grade, settle, collect exactly once.
+	good(b, cb, `"action":"order","item":"mat.ore.iron","grade":5,"qty":5,"price":3`)
+	bid := list(`"bids":true`)
+	active, err := st.Demand(context.Background(), s.Place(), time.Now())
+	if err != nil || active["mat.ore.iron"].Wanted != 5 || active["mat.ore.iron"].Funded != 15 || active["mat.ore.iron"].Bid != 3 || active["mat.ore.iron"].Volume != 0 {
+		t.Fatalf("open bids %+v, %v", active, err)
+	}
+	if !bid.Bid || cb.ident.Snapshot().Credits != 10 {
+		t.Fatal("credits not reserved")
+	}
+	fill := trade("fill", bid) + `,"item":"mat.ore.iron","qty":5,"grade":4`
+	if refusal(t, call(a, ca, fill)) != "wrong_goods" || count(ca, "mat.ore.iron") != 20 {
+		t.Fatal("lower grade accepted")
+	}
+	good(b, cb, trade("refund", bid))
+	if cb.ident.Snapshot().Credits != 25 {
+		t.Fatal("refund")
+	}
+	good(b, cb, `"action":"order","item":"mat.ore.iron","grade":3,"qty":5,"price":3`)
+	bid = list(`"bids":true`)
+	fill = trade("fill", bid) + `,"item":"mat.ore.iron","qty":5,"grade":4`
+	if refusal(t, call(b, cb, fill)) != "lot_unavailable" {
+		t.Fatal("self fill")
+	}
+	good(a, ca, fill)
+	if ca.ident.Snapshot().Credits != start+90 || count(ca, "mat.ore.iron") != 15 {
+		t.Fatal("payment")
+	}
+	good(b, cb, trade("collect", bid))
+	if count(cb, "mat.ore.iron") != 5 || refusal(t, call(b, cb, trade("collect", bid))) != "lot_unavailable" {
+		t.Fatal("delivery")
+	}
+	stats, err := st.Demand(context.Background(), s.Place(), time.Now())
+	if err != nil || stats["mat.ore.iron"].Volume != 5 || stats["mat.ore.iron"].Value != 15 || stats["mat.ore.iron"].Wanted != 0 || stats[gun.Item].Volume != 1 {
+		t.Fatalf("history: %v %v", stats, err)
+	}
+	// Order criteria must survive both the escrow JSON and the public page.
+	good(b, cb, `"action":"order","item":"weapon.smg.field","qty":1,"price":7,"quality":70`)
+	gear := list(`"bids":true`)
+	if gear.Stack.Quality != 70 || gear.Stack.Dur <= 0 {
+		t.Fatalf("lost bid criteria: %+v", gear)
+	}
+	weak, _ := sim.NewInstance(s.reg, gear.Stack.Item, "", "Kade", 60)
+	worn, _ := sim.NewInstance(s.reg, gear.Stack.Item, "", "Kade", 80)
+	worn.Dur = 1
+	fine, _ := sim.NewInstance(s.reg, gear.Stack.Item, "", "Kade", 82)
+	give(ca, weak, worn, fine)
+	deliver := func(uid int64) string {
+		return trade("fill", gear) + fmt.Sprintf(`,"item":"weapon.smg.field","qty":1,"uid":%d`, uid)
+	}
+	for _, st := range []store.Stack{weak, worn} {
+		if refusal(t, call(a, ca, deliver(st.UID))) != "wrong_goods" {
+			t.Fatal("invalid quality or condition accepted")
+		}
+	}
+	good(a, ca, deliver(fine.UID))
+	good(b, cb, trade("collect", gear))
+	persisted := cb.ident.Snapshot()
+	if got, ok := sim.FindUID(&persisted, fine.UID); !ok || got.Quality != 82 {
+		t.Fatal("buyer lost unique item")
+	}
+	var history struct{ Sales []store.Execution }
+	if err := json.Unmarshal(good(a, ca, `"action":"history","product":"weapon.smg.field"`), &history); err != nil || len(history.Sales) != 1 || history.Sales[0].Rating != 82 {
+		t.Fatalf("history %+v %v", history, err)
+	}
+	cb.ident.Mutate(func(p *store.Player) { p.Credits = 25 })
 	s.mu.Lock()
 	v := s.giveVehicle(ca, s.reg.Vehicles["ship.heavy"])
 	s.mu.Unlock()

@@ -17,6 +17,7 @@ var ErrLotGone = errors.New("lot_unavailable")
 // The escrow holds the whole instance, including mods, or an empty stored
 // vehicle. Only the public projection of a lot goes over the wire.
 type Lot struct {
+	Bid                            int
 	ID, Place, Seller, Label, Kind string
 	Price                          int64
 	Rating                         int
@@ -46,20 +47,26 @@ func (m *MarketChange) Apply(ctx context.Context, tx *sql.Tx) error {
 	var res sql.Result
 	var err error
 	switch m.Action {
-	case "list":
+	case "list", "order":
 		raw, e := json.Marshal(l.Asset)
 		if e != nil {
 			return e
 		}
-		res, err = tx.ExecContext(ctx, `INSERT INTO market_lot(id,place,seller,price,rating,label,kind,created,asset,total,product) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, l.ID, l.Place, m.Actor, l.Price, l.Rating, l.Label, l.Kind, time.Now().UnixMilli(), string(raw), l.Price*int64(l.Asset.Stack.Qty), l.Asset.Stack.Item)
+		res, err = tx.ExecContext(ctx, `INSERT INTO market_lot(id,place,seller,price,rating,label,kind,created,asset,total,product,bid) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, l.ID, l.Place, m.Actor, l.Price, l.Rating, l.Label, l.Kind, time.Now().UnixMilli(), string(raw), l.Price*int64(l.Asset.Stack.Qty), l.Asset.Stack.Item, l.Bid)
+	case "fill":
+		raw, e := json.Marshal(l.Asset)
+		if e != nil {
+			return e
+		}
+		res, err = tx.ExecContext(ctx, `UPDATE market_lot SET sold=1,asset=$5,rating=$6 WHERE id=$1 AND place=$2 AND seller<>$3 AND sold=0 AND price=$4 AND bid=1`, l.ID, l.Place, m.Actor, l.Price, string(raw), l.Rating)
 	case "buy":
-		res, err = tx.ExecContext(ctx, `UPDATE market_lot SET sold=1 WHERE id=$1 AND place=$2 AND seller<>$3 AND sold=0 AND price=$4`, l.ID, l.Place, m.Actor, l.Price)
+		res, err = tx.ExecContext(ctx, `UPDATE market_lot SET sold=1 WHERE id=$1 AND place=$2 AND seller<>$3 AND sold=0 AND price=$4 AND bid=0`, l.ID, l.Place, m.Actor, l.Price)
 	case "cancel", "claim":
 		sold := 0
 		if m.Action == "claim" {
 			sold = 1
 		}
-		res, err = tx.ExecContext(ctx, `DELETE FROM market_lot WHERE id=$1 AND place=$2 AND seller=$3 AND sold=$4`, l.ID, l.Place, m.Actor, sold)
+		res, err = tx.ExecContext(ctx, `DELETE FROM market_lot WHERE id=$1 AND place=$2 AND seller=$3 AND sold=$4 AND bid=$5`, l.ID, l.Place, m.Actor, sold, l.Bid)
 	default:
 		return ErrLotGone
 	}
@@ -73,10 +80,15 @@ func (m *MarketChange) Apply(ctx context.Context, tx *sql.Tx) error {
 	if n != 1 {
 		return ErrLotGone
 	}
+	if m.Action == "buy" || m.Action == "fill" {
+		_, err = tx.ExecContext(ctx, `INSERT INTO market_trade(id,place,product,price,units,rating,traded) VALUES($1,$2,$3,$4,$5,$6,$7)`, l.ID, l.Place, l.Asset.Stack.Item, l.Price, l.Asset.Stack.Qty, l.Rating, time.Now().UnixMilli())
+		return err
+	}
 	return nil
 }
 
 type MarketQuery struct {
+	Bids                                          bool
 	Place, Actor, ID, Search, Sort, Kind, Product string
 	Mine                                          bool
 	Page                                          int
@@ -97,6 +109,11 @@ func (s *Store) Lots(ctx context.Context, q MarketQuery) ([]Lot, error) {
 			add("seller=", q.Actor)
 		} else {
 			where += " AND sold=0"
+			if q.Bids {
+				where += " AND bid=1"
+			} else {
+				where += " AND bid=0"
+			}
 		}
 		if q.Product != "" {
 			add("product=", q.Product)
@@ -122,10 +139,21 @@ func (s *Store) Lots(ctx context.Context, q MarketQuery) ([]Lot, error) {
 	case "latest":
 		order = "created DESC"
 	}
+	if q.Bids {
+		switch q.Sort {
+		case "total":
+			order = "total DESC"
+		case "quality":
+			order = "rating ASC,price DESC"
+		case "latest":
+		default:
+			order = "price DESC,rating ASC"
+		}
+	}
 	if q.Mine {
 		order = "sold DESC," + order
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT id,seller,price,rating,label,kind,sold,asset FROM market_lot WHERE `+where+" ORDER BY "+order+fmt.Sprintf(",id LIMIT %d OFFSET %d", MarketPage+1, q.Page*MarketPage), args...)
+	rows, err := s.DB.QueryContext(ctx, `SELECT id,seller,price,rating,label,kind,sold,asset,bid FROM market_lot WHERE `+where+" ORDER BY "+order+fmt.Sprintf(",id LIMIT %d OFFSET %d", MarketPage+1, q.Page*MarketPage), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +162,7 @@ func (s *Store) Lots(ctx context.Context, q MarketQuery) ([]Lot, error) {
 	for rows.Next() {
 		l := Lot{Place: q.Place}
 		var raw string
-		if err := rows.Scan(&l.ID, &l.Seller, &l.Price, &l.Rating, &l.Label, &l.Kind, &l.Sold, &raw); err != nil {
+		if err := rows.Scan(&l.ID, &l.Seller, &l.Price, &l.Rating, &l.Label, &l.Kind, &l.Sold, &raw, &l.Bid); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(raw), &l.Asset); err != nil {

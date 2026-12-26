@@ -1084,6 +1084,8 @@ namespace SpaceAdventure.Game
                 ToggleLocker(false);
                 _locker.Handbook();
             };
+            _marketView.Skills = _skills;
+            _marketView.Plan = _skillsView.OpenRecipe;
             _skillsFeed = new SkillsFeed(_ui.Root);
             Phase31Init(); // Boot.Phase31.cs: the downed screen, security tag, plates, the cone's downed prompt
             Phase33Init(); // Boot.Phase33.cs: the machine panel, the recipe tree
@@ -2396,6 +2398,7 @@ namespace SpaceAdventure.Game
                 case "journal": OpenJournal(); break;
                 case "party": _partyView.Show(true); break;
                 case "skills": ToggleSkills(); break;
+                case "demand": _marketView.DemandDemo(); break;
                 case "market": _marketView.Demo(); break;
                 case "market-sell": _marketView.Demo(true); break;
                 case "industry": _skillsView.ShowBranch("gunsmith"); ToggleSkills(); break;

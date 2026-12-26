@@ -18,6 +18,8 @@ import (
 )
 
 type marketRequest struct {
+	Bids                                                   bool
+	Quality                                                int
 	NPC                                                    uint32
 	Action, ID, Item, Vehicle, Search, Sort, Kind, Product string
 	Price, UID                                             int64
@@ -26,6 +28,7 @@ type marketRequest struct {
 }
 
 type marketRow struct {
+	Bid    bool        `json:"bid"`
 	ID     string      `json:"id"`
 	Seller string      `json:"seller"`
 	Price  int64       `json:"price"`
@@ -55,7 +58,15 @@ func (s *Server) marketCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
 	q := store.MarketQuery{Actor: c.char, Place: place, Budget: -1}
+	if b.Action == "history" {
+		sales, err := c.ident.st.History(ctx, place, b.Product)
+		if err != nil {
+			return marketFailure(req, err)
+		}
+		return replyTo(req, protocol.StatusOK, encodeJSON(map[string]any{"sales": sales}))
+	}
 	if b.Action == "browse" {
+		q.Bids = b.Bids
 		q.Product = b.Product
 		q.Search, q.Kind, q.Sort, q.Mine, q.Page = strings.TrimSpace(b.Search), b.Kind, b.Sort, b.Mine, b.Page
 		if b.Affordable {
@@ -67,7 +78,7 @@ func (s *Server) marketCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		}
 		rows := []marketRow{}
 		for _, l := range lots[:min(len(lots), store.MarketPage)] {
-			row := marketRow{ID: l.ID, Seller: l.Asset.SellerName, Price: l.Price, Stack: l.Asset.Stack, Mine: l.Seller == c.char, Sold: l.Sold != 0}
+			row := marketRow{Bid: l.Bid == 1, ID: l.ID, Seller: l.Asset.SellerName, Price: l.Price, Stack: l.Asset.Stack, Mine: l.Seller == c.char, Sold: l.Sold != 0}
 			if v := l.Asset.Vehicle; v != nil {
 				row.Port = v.Port
 			}
@@ -81,11 +92,15 @@ func (s *Server) marketCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			}
 		}
 		s.mu.Unlock()
-		return replyTo(req, protocol.StatusOK, encodeJSON(map[string]any{"lots": rows, "more": len(lots) > store.MarketPage, "fleet": fleet}))
+		stats, err := c.ident.st.Demand(ctx, place, time.Now())
+		if err != nil {
+			return marketFailure(req, err)
+		}
+		return replyTo(req, protocol.StatusOK, encodeJSON(map[string]any{"stats": stats, "lots": rows, "more": len(lots) > store.MarketPage, "fleet": fleet}))
 	}
 	change := store.MarketChange{Action: b.Action, Actor: c.char}
 	switch b.Action {
-	case "list":
+	case "list", "order":
 		if b.Grade < 0 || b.Grade > 5 {
 			return refuseTo(req, "bad_grade")
 		}
@@ -93,7 +108,7 @@ func (s *Server) marketCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			return refuseTo(req, "bad_price")
 		}
 		change.Lot = store.Lot{ID: store.NewCharacterID(), Place: place, Seller: c.char, Price: b.Price}
-	case "buy", "claim", "cancel":
+	case "buy", "claim", "cancel", "fill", "refund", "collect":
 		if len(b.ID) != 32 {
 			return refuseTo(req, "lot_unavailable")
 		}
@@ -106,7 +121,10 @@ func (s *Server) marketCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			return refuseTo(req, "lot_unavailable")
 		}
 		l := lots[0]
-		if (b.Action == "buy") == (l.Seller == c.char) || (b.Action == "claim") != (l.Sold == 1) || b.Price != l.Price {
+		taking := b.Action == "buy" || b.Action == "fill"
+		bid := b.Action == "fill" || b.Action == "refund" || b.Action == "collect"
+		closed := b.Action == "claim" || b.Action == "collect"
+		if taking == (l.Seller == c.char) || bid != (l.Bid == 1) || closed != (l.Sold == 1) || b.Price != l.Price {
 			return refuseTo(req, "lot_unavailable")
 		}
 		change.Lot = l
@@ -186,6 +204,50 @@ func (s *Server) takeLot(p *store.Player, b marketRequest, l *store.Lot) string 
 	return "not_owned"
 }
 
+// Buy orders specify one stack, one instance or one stored vehicle.
+// Condition is measured against original durability, not a repaired cap.
+func (s *Server) prepareOrder(p *store.Player, b marketRequest, l *store.Lot) string {
+	st := store.Stack{Item: b.Item, Qty: b.Qty}
+	var name string
+	if v := s.reg.Vehicles[b.Item]; v != nil {
+		if v.Crew != 0 || b.Qty != 1 {
+			return "bad_qty"
+		}
+		st.DurMax = v.Health
+		l.Kind, name = "vehicle", v.Name
+	} else {
+		it, ok := s.reg.Items[b.Item]
+		if !ok || it.ID == sim.StandardUndersuit || it.ID == "bag.body" || strings.HasPrefix(it.ID, "freight.") {
+			return "not_tradeable"
+		}
+		if b.Qty > it.StackMax || it.Unique && b.Qty != 1 {
+			return "bad_qty"
+		}
+		l.Kind, name = it.Kind, it.Name
+		if it.Unique {
+			if b.Quality < 0 || b.Quality > 100 {
+				return "wrong_goods"
+			}
+			st.Quality = b.Quality
+			l.Rating = b.Quality
+			st.DurMax = sim.ScaleByQuality(it.MaxDur(), max(1, b.Quality))
+		} else if it.Graded() {
+			st.Grade = max(1, b.Grade)
+			l.Rating = st.Grade * 20
+		}
+	}
+	st.Dur = (st.DurMax*9 + 9) / 10
+	total := b.Price * int64(b.Qty)
+	if p.Credits < total {
+		return "not_enough_credits"
+	}
+	p.Credits -= total
+	l.Bid = 1
+	l.Asset = store.MarketAsset{Stack: st, SellerName: p.Name}
+	l.Label = strings.ToLower(name + " " + l.Kind + " " + b.Item + " " + p.Name)
+	return ""
+}
+
 // Under the identity lock. Only publish the proposed bag and fleet after
 // the conditional lot write, wallet and vehicle changes commit together.
 func (s *Server) settleLot(c *client, live *store.Player, b marketRequest, m *store.MarketChange) string {
@@ -208,7 +270,20 @@ func (s *Server) settleLot(c *client, live *store.Player, b marketRequest, m *st
 	var makeRows, drop []store.Vehicle
 	total := l.Price * int64(l.Asset.Stack.Qty)
 	switch b.Action {
-	case "list":
+	case "order":
+		if reason := s.prepareOrder(p, b, l); reason != "" {
+			return reason
+		}
+	case "list", "fill":
+		wanted := l.Asset.Stack
+		if b.Action == "fill" {
+			if b.Item != wanted.Item || b.Qty != wanted.Qty {
+				return "wrong_goods"
+			}
+			if p.Credits > math.MaxInt32-total {
+				return "credit_limit"
+			}
+		}
 		l.Asset.SellerName = p.Name
 		if b.Vehicle == "" {
 			if reason := s.takeLot(p, b, l); reason != "" {
@@ -236,12 +311,25 @@ func (s *Server) settleLot(c *client, live *store.Player, b marketRequest, m *st
 			l.Rating = 100 * copy.Health / def.Health
 		}
 		l.Label = strings.ToLower(l.Label + " " + p.Name)
-	case "claim":
+		if b.Action == "fill" {
+			st := l.Asset.Stack
+			if st.Item != wanted.Item || st.Qty != wanted.Qty || st.Quality < wanted.Quality || sim.GradeOf(st) < sim.GradeOf(wanted) || st.Dur < wanted.Dur {
+				return "wrong_goods"
+			}
+			p.Credits += total
+		}
+	case "refund", "claim":
+		if b.Action == "refund" {
+			m.Action = "cancel"
+		}
 		if p.Credits > math.MaxInt32-total {
 			return "credit_limit"
 		}
 		p.Credits += total
-	case "buy", "cancel":
+	case "buy", "cancel", "collect":
+		if b.Action == "collect" {
+			m.Action = "claim"
+		}
 		if b.Action == "buy" {
 			if p.Credits < total {
 				return "not_enough_credits"

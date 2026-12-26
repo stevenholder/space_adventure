@@ -3035,6 +3035,28 @@ stays available while the seller is offline. There is no expiry or fee.
 All prices use whole credits, from 1 to 1,000,000,000 per unit. The whole
 lot and the wallet after collection must each fit 2,147,483,647 credits.
 
+- **Demand** ranks the local catalog by credits reserved in open orders,
+  units wanted, seven-day sales volume, highest bid or estimated margin.
+  Skill ready checks the core and specialist gates for the base recipe.
+  Select a product to see its recipe, batch count, available inputs,
+  highest bid and lowest ask. The price chart covers seven UTC dates
+  including today. Each point is credits traded divided by units sold.
+  Gaps mean no sales. Recent trades lists up to twelve actual executions.
+  History starts when migration 022 goes live. Aggregates combine all
+  grades, skins and conditions for one base item.
+- **Estimated margin** is per output unit. Take the average funded bid
+  weighted by units and subtract the direct inputs at their lowest asking
+  prices divided by the recipe yield. Missing bids or input quotes leave
+  it blank. Check available quantities, whole lots and required quality
+  before making a batch. This estimate excludes labor and freight.
+- **Buy orders** hold the buyer's credits upfront. From Demand choose a
+  product, quantity, unit price and minimum grade or quality if relevant.
+  A request is for one stack, one instance or one stored vehicle, any
+  skin. Gear must have at least 90% of new durability at the requested
+  quality. Vehicles must have at least 90% hull. A seller selects the
+  exact goods and confirms the whole delivery for immediate payment.
+  Fitted parts go with the item. Matching is manual. The buyer can cancel
+  an open order for a full refund or collect a filled delivery later.
 - **Browse** searches for the item, seller, maker or fitted attachment.
   Filter by category or affordability and sort by unit price, total,
   quality or recency. Compare this item shows the same base item across
@@ -3045,7 +3067,7 @@ lot and the wallet after collection must each fit 2,147,483,647 credits.
   unit. Up to three current low asks help price the listing. Confirming
   moves the goods into escrow. Issued undersuits, body bags, faction
   freight, loans and deployed assets cannot be listed.
-- **My sales** shows payments first. Collect each sale once or cancel an
+- **My trades** shows completed trades first. Collect each sale once or cancel an
   open offer to reclaim the goods. Inventory and fleet limits apply.
   A purchased vehicle stays at its storage port and is locked to the new
   owner. Equipment retains its identity, attachments, grade, quality and

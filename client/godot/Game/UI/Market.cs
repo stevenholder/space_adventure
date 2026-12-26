@@ -9,13 +9,13 @@ namespace SpaceAdventure.Game.UI;
 
 // One outstanding request per view. A confirmation always names the immutable
 // lot the player reviewed, never a row number from a changing order book.
-internal sealed class MarketView : ModalView
+internal sealed partial class MarketView : ModalView
 {
     internal sealed class Lot
     {
         public string id = "", seller = "", port = "";
         public long price = 0;
-        public bool mine = false, sold = false;
+        public bool mine = false, sold = false, bid = false;
         public ItemStack stack = new();
         public long Total => price * stack.qty;
     }
@@ -25,6 +25,8 @@ internal sealed class MarketView : ModalView
         public Lot[] lots = Array.Empty<Lot>(), fleet = Array.Empty<Lot>();
         public bool more = false;
         public string reason = "";
+        public Dictionary<string,Stats> stats = new();
+        public Sale[] sales = Array.Empty<Sale>();
     }
 
     private readonly Character player;
@@ -64,12 +66,15 @@ internal sealed class MarketView : ModalView
         pending = "";
         data = new();
         Show(true);
-        Change("Browse");
+        Change("Demand");
     }
 
     private void Change(string mode)
     {
         tab = mode;
+        focusItem = "";
+        craftable = false;
+        sort = 0;
         product = term = filter = status = "";
         selected = null;
         affordable = false;
@@ -89,10 +94,12 @@ internal sealed class MarketView : ModalView
     private void Reload()
     {
         selected = null;
+        delivery = null;
+        composing = showSales = false;
         confirm = "";
         if (Preview) { Rebuild(); return; }
         Request("browse",new { npc = interaction.ShopNpc, action = "browse", search = term.Trim(), kind = filter,
-            mine = tab == "My sales", product, affordable, page, sort = keys[sort] });
+            mine = tab == "My trades", bids = tab == "Buy orders", product, affordable, page = tab == "Demand" ? 0 : page, sort = keys[sort] });
     }
 
     internal void Result(CmdResult r)
@@ -106,6 +113,9 @@ internal sealed class MarketView : ModalView
         if (!r.Ok)
         {
             status = reply.reason switch {
+                "wrong_goods" => "Check the requested quality, grade and condition.",
+                "bad_qty" => "Request one stack or one instance per order.",
+                "bad_price" => "Check the unit price and total.",
                 "lot_unavailable" => "This listing changed. Refresh to see current offers.",
                 "no_space" => "Make room in your bag first.",
                 "not_enough_credits" => "You need enough credits for the whole lot.",
@@ -123,8 +133,16 @@ internal sealed class MarketView : ModalView
             Rebuild();
             return;
         }
+        if (action == "history")
+        {
+            data.sales = reply.sales;
+            showSales = true;
+            Rebuild();
+            return;
+        }
         if (action == "compare")
         {
+            data.stats = reply.stats;
             comparisons = reply.lots;
             Rebuild();
             return;
@@ -136,8 +154,12 @@ internal sealed class MarketView : ModalView
             Rebuild();
             return;
         }
-        if (action == "list") { tab = "My sales"; product = filter = term = ""; affordable = false; }
+        if (action is "list" or "order") { tab = "My trades"; product = filter = term = ""; affordable = false; }
         status = action switch {
+            "order" => "Buy order funded. Collect your delivery here when it arrives.",
+            "refund" => "Order cancelled. Your credits were returned.",
+            "fill" => "Delivered. Payment added to your wallet.",
+            "collect" => "Order collected. Check your bag or storage port.",
             "list" => "Listed. Collect your credits here once it sells.",
             "claim" => "Payment added to your wallet.",
             "cancel" => "Listing removed. Your property was returned.",
@@ -158,6 +180,9 @@ internal sealed class MarketView : ModalView
             Request(action,new { npc = interaction.ShopNpc, action, item = st.item, st.uid, st.grade,
                 vehicle = selected.id, qty, price });
         }
+        else if (action == "fill" && delivery != null)
+            Request(action,new { npc = interaction.ShopNpc, action, selected.id, selected.price, st.item, st.qty,
+                delivery.stack.uid, delivery.stack.grade, vehicle = delivery.id });
         else Request(action,new { npc = interaction.ShopNpc, action, selected.id, selected.price });
     }
 
@@ -208,12 +233,18 @@ internal sealed class MarketView : ModalView
         bool wait = pending != "", selling = tab == "Sell";
         var nav = Styles.Row(8);
         body.AddChild(nav);
-        foreach (var mode in new[]{"Browse","Sell","My sales"})
+        foreach (var mode in new[]{"Demand","Buy orders","Browse","Sell","My trades"})
             Button(nav,mode,mode == tab,() => Change(mode),wait);
         nav.AddChild(Styles.Grow(new Control()));
         Text(nav,$"{Math.Max(0,player.Credits):N0} CR",Styles.Amber,21);
         Button(nav,"Refresh",false,() => { status = ""; Reload(); },wait);
         Button(nav,"Back to shop",false,() => Show(false));
+        if (tab == "Demand")
+        {
+            if (wait) Note(body,"Loading local market…",Ice);
+            else DrawDemand(body);
+            return;
+        }
         var find = Styles.Row(8);
         body.AddChild(find);
         var search = new LineEdit { Text = term, PlaceholderText = selling ? "Search your bag and stored fleet" : "Search item, maker, seller or attachment", MaxLength = 48, Editable = !wait };
@@ -225,12 +256,13 @@ internal sealed class MarketView : ModalView
         if (!selling)
         {
             var order = new OptionButton { CustomMinimumSize = new(172,0), Disabled = wait };
-            foreach (var label in sorts) order.AddItem(label);
+            foreach (var label in tab == "Buy orders" ? new[]{"Highest bid","Largest payout","Lowest minimum","Newest"} : sorts) order.AddItem(label);
             order.Selected = sort;
             order.ItemSelected += i => { sort = (int)i; Search(); };
             find.AddChild(order);
             if (tab == "Browse") Button(find,"Affordable only",affordable,() => { affordable = !affordable; Search(); },wait);
         }
+        if (tab == "Buy orders") Button(find,"New order",true,() => Change("Demand"),wait);
         Button(find,"Reset",false,() => { sort = 0; Change(tab); },wait);
         if (!selling)
         {
@@ -255,7 +287,7 @@ internal sealed class MarketView : ModalView
         var head = Styles.Row(8);
         list.AddChild(head);
         Text(head,selling ? "AVAILABLE TO LIST" : "ITEM",Ice,15,319);
-        Text(head,"QUALITY",Ice,15,149);
+        Text(head,tab == "Buy orders" ? "MINIMUM" : "QUALITY",Ice,15,149);
         Text(head,"QTY",Ice,15,59);
         Text(head,selling ? "CONDITION" : "CR EACH",Ice,15,122);
         if (!selling) Text(head,"LOT TOTAL",Ice,15,124);
@@ -266,9 +298,9 @@ internal sealed class MarketView : ModalView
             list.AddChild(row);
             var slot = new ItemSlot { Defs = Data, Icons = icons, Static = true, Locker = true, CellSize = 46, Item = st.Display, Qty = st.qty, Inst = st.IsInstance ? st : null };
             row.AddChild(slot);
-            string name = Name(lot) + (!selling && lot.mine && !lot.sold ? "   •   Yours" : "");
+            string name = (tab == "My trades" ? (lot.bid ? "Buy   /   " : "Sell   /   ") : "") + Name(lot) + (tab != "My trades" && !selling && lot.mine && !lot.sold ? "   •   Yours" : "");
             var pick = Button(row,name,selected == lot,() => {
-                selected = lot; confirm = status = "";
+                selected = lot; delivery = null; confirm = status = "";
                 quantity = st.qty.ToString();
                 asking = "";
                 comparisons = Array.Empty<Lot>();
@@ -280,14 +312,14 @@ internal sealed class MarketView : ModalView
             pick.CustomMinimumSize = new(265,46);
             pick.Alignment = HorizontalAlignment.Left;
             pick.TooltipText = name + (selling ? "" : "  /  " + lot.seller);
-            Text(row,Quality(st),Styles.Cream,16,149);
+            Text(row,lot.bid && !lot.sold ? Minimum(st) : Quality(st),Styles.Cream,16,149);
             Text(row,$"{st.qty:N0}",Styles.Dust,16,59);
             Text(row,selling ? (st.dur_max > 0 ? $"{st.dur}/{st.dur_max}" : "—") : $"{lot.price:N0}",Ice,17,122);
-            if (!selling) Text(row,lot.sold ? "Sold" : $"{lot.Total:N0}",Styles.Amber,17,124);
+            if (!selling) Text(row,lot.sold ? (lot.bid ? "Ready" : "Sold") : $"{lot.Total:N0}",Styles.Amber,17,124);
         }
         if (stock.Count == 0)
-            Note(list,selling ? "No matching goods. Unequip gear first. Store empty vehicles at a port." :
-                tab == "My sales" ? "No matching sales. Choose Sell to post your first listing." :
+            Note(list,tab == "Buy orders" ? "No matching requests. Open Demand to place a buy order." : selling ? "No matching goods. Unequip gear first. Store empty vehicles at a port." :
+                tab == "My trades" ? "No matching trades. Place a buy order from Demand or list goods under Sell." :
                 "No offers match. Reset filters or choose Sell to list your own goods.",Styles.Dust);
         var pager = Styles.Row(8);
         list.AddChild(pager);
@@ -309,6 +341,7 @@ internal sealed class MarketView : ModalView
         var lot = selected;
         var st = lot.stack;
         var vehicle = Data.Vehicle(st.item);
+        if (lot.bid) { DrawBid(panel,lot); return; }
         Note(panel,Name(lot) + "   /   " + Quality(st),Ice);
         if (vehicle != null) Note(panel,$"{vehicle.Cargo:N0} kg hold   •   Stored at {(lot.port == "" ? "main port" : lot.port)}",Styles.Cream);
         if (st.IsInstance)
@@ -318,6 +351,9 @@ internal sealed class MarketView : ModalView
         }
         if (selling)
         {
+            var market = Summary(st.item);
+            Note(panel,$"Best bid  {Money(market.bid)}    •    7d average  {Average(market)}",Ice);
+            if (market.bid > 0) Button(panel,"View buyers",false,() => Offers(st.item,true));
             if (comparisons.Length == 0) Note(panel,"No active offers for this item.",Styles.Dust);
             else
             {
@@ -346,7 +382,7 @@ internal sealed class MarketView : ModalView
             amount.TextChanged += v => { quantity = v; Update(true); };
             price.TextChanged += v => { asking = v; Update(true); };
             Update(false);
-            Note(panel,"Goods leave your bag or hangar while listed. Collect payment or cancel under My sales.",Styles.Dust);
+            Note(panel,"Goods leave your bag or hangar while listed. Collect payment or cancel under My trades.",Styles.Dust);
         }
         else
         {
@@ -361,6 +397,7 @@ internal sealed class MarketView : ModalView
             if (shortfall) Note(panel,$"Need {lot.Total-player.Credits:N0} more credits.",Styles.Dust);
         }
         if (confirm != "") Button(panel,"Back",false,() => { confirm = ""; Rebuild(); });
+        Button(panel,"Demand & price history",false,() => Inspect(st.item));
         Button(panel,"Compare this item",false,() => {
             tab = "Browse"; product = lot.stack.item; term = Data.ItemName(product); filter = status = ""; sort = page = 0; affordable = false; Reload();
         });
