@@ -1,9 +1,15 @@
 # Roadmap
 
 **Personal tabs (defaults chosen, open to review).** B opens Backpack.
-Seven labeled icon tabs on the right switch the main view. Search, sorting
+Eight labeled icon tabs on the right switch the main view. Inventory search, sorting
 and comparison pins last until the panel closes. Playtest finding worn
 gear and comparing two copies of the same weapon at different qualities.
+
+**Workshop interface (defaults chosen, open to review).** Craft ranks
+available recipes first. Handbook tracks a total output goal, and Queues
+shows personal workbench and forge orders. Playtest the first workbench,
+finding raw inputs for a two-batch order, and collecting finished items
+while another order runs.
 
 **Demand and trade history.** Funded whole-lot requests, seller delivery,
 refunds and buyer pickup join the local market. The Demand view shows
