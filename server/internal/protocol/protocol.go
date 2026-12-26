@@ -160,6 +160,7 @@ const (
 	OpGrab          uint16 = 0x0027 // {"target"}: take hold of a downed player (docs/MOVES.md)
 	OpLetGo         uint16 = 0x0028 // {}
 	OpEmote         uint16 = 0x0029 // {"id"}: a gesture everybody sees (docs/MOVES.md)
+	OpPledge        uint16 = 0x0030 // {"npc","join"}: join or leave a faction at its recruiter (docs/FRONTIER-WAR.md)
 	OpAmmo          uint16 = 0x0023 // Phase 32 {weapon,type}: the ammo type a weapon loads
 )
 

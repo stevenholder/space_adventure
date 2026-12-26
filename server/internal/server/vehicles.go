@@ -29,6 +29,8 @@ const (
 	vehicleAlone = 10 * time.Second   // empty in open space: saved as away
 	vehicleAway  = 24 * time.Hour     // away: towed
 	vehicleIdle  = 7 * 24 * time.Hour // nobody sat in it or opened it: towed
+	loanStay     = 10 * time.Minute   // one drawn on the frontier, empty and out of sight: removed
+	loanFull     = time.Hour          // and with something in its hold
 	loanerStay   = time.Minute        // a loaner off its pad and empty: removed; and until the next one stands there
 )
 
@@ -74,6 +76,9 @@ type vehicle struct {
 	// crew is a copy of everybody's row who arrived in it, until the first
 	// save, which is one for all (mesh.go). Under structWriteMu.
 	crew []*rowCopy
+
+	convoy  *convoy // a faction's truck or escort on its way (convoy.go)
+	fromWar bool    // its hold was filled by the war, whose row was not written since
 }
 
 func (v *vehicle) def(reg *defs.Registry) *defs.Vehicle { return reg.Vehicles[v.Def] }
@@ -191,7 +196,7 @@ func (s *Server) startVehicles(char, name string, session bool) {
 func (s *Server) ownsMany(c *client) bool {
 	n := len(s.rowsElsewhere(c))
 	for _, v := range s.vehicles {
-		if v.Owner == c.char && !v.gone {
+		if v.Owner == c.char && !v.gone && !v.Loan {
 			n++
 		}
 	}
@@ -231,6 +236,8 @@ func (s *Server) clientOf(char string) *client {
 func (s *Server) shut(char string, v *vehicle) string {
 	c := s.clientOf(char)
 	switch {
+	case v.convoy != nil:
+		return sim.ReasonLocked
 	case v.Owner == "" || v.Owner == char || s.together(c, v.Owner):
 		return ""
 	case s.locked(v) && !(c != nil && c.seat != 0 && c.seatVehicle == v.ent.ID):
@@ -245,6 +252,8 @@ func (s *Server) shut(char string, v *vehicle) string {
 // theirs. inside: from another of its seats.
 func (s *Server) controls(c *client, v *vehicle, inside bool) (ok, theirs bool) {
 	switch {
+	case v.convoy != nil:
+		return false, false
 	case v.public || s.together(c, v.Owner):
 		return true, false
 	case v.Owner == "" || !s.safeAt(v.ent.Pos):
@@ -498,7 +507,7 @@ func (s *Server) sweepVehicles(tick uint32) {
 		if v.gone && v.dirty && !v.handed && now.Sub(v.saved) >= vehicleRetry {
 			s.saveSoon(v) // its row could not be dropped
 		}
-		if v.gone || v.handed || v.held() || s.ferryOf(v) != nil {
+		if v.gone || v.handed || v.held() || v.convoy != nil || s.ferryOf(v) != nil {
 			continue
 		}
 		v.look()
@@ -525,6 +534,17 @@ func (s *Server) sweepVehicles(tick uint32) {
 			if now.Sub(v.empty) >= vehicleAlone {
 				s.leaveWorld(v, store.VehicleAway)
 			}
+		case v.Loan:
+			stay := loanStay
+			if len(v.Stacks) > 0 {
+				stay = loanFull
+			}
+			if now.Sub(v.empty) >= stay && !s.playerNear(v.ent.Pos, wreckSeen) {
+				s.removeVehicle(v)
+				continue
+			}
+		case v.Owner == "" && s.war != nil && used >= wreckStay && !s.playerNear(v.ent.Pos, wreckSeen):
+			s.leaveWorld(v, store.VehicleTowed)
 		case used >= vehicleIdle:
 			s.leaveWorld(v, store.VehicleTowed)
 		}

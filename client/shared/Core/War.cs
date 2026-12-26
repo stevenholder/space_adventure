@@ -188,6 +188,7 @@ namespace SpaceAdventure.Game
                 foreach (KeyValuePair<string, WarPlaceRow> row in m.Places)
                 {
                     if (row.Value == null || !Places.TryGetValue(row.Key, out WarPlace p)) continue;
+                    row.Value.Here ??= m.Full ? null : p.Now?.Here; // told only when it changes, {} when they are gone
                     p.Now = row.Value;
                     p.Known = true;
                     if (row.Value.Marks == null) continue;

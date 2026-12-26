@@ -38,7 +38,10 @@ type Ent struct {
 	Data   any    // kind-specific state
 
 	Asleep bool // nobody is near enough to see it: it neither thinks nor moves (server, sight.go)
-	Shown  bool // every player is told of it, wherever they are
+	// In and Seat: an NPC that rides, as a seated player does; 0 on foot.
+	In    uint32
+	Seat  uint16
+	Shown bool // every player is told of it, wherever they are
 }
 
 // StepCtx is passed to every per-Kind step function. It is intentionally
@@ -82,6 +85,8 @@ type StepCtx struct {
 	// Protect is a world ent's armor (Phase 30, an NPC's worn or natural);
 	// nil, or a nil result, is none.
 	Protect func(id uint32) *Protection
+	// Spares is whether a round of owner's flies past victim. Nil: none does.
+	Spares func(owner uint32, victim *Ent) bool
 	// Burst sets off a thrown charge (ProjectileState.Burst, the item id)
 	// at a point; the server owns the area damage. Nil: it fizzles.
 	Burst func(at Vec, owner uint32, item string)

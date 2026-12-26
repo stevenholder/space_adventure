@@ -16,8 +16,9 @@
   "home": { "every": 900, "keep": 100, "most": 40 },
   "capture": { "radius": 12, "seconds": 60, "back": 0.5, "stock": 0.5, "standing": 5, "credits": 100, "near": 60 },
   "attack": { "every": 1800, "quiet": 3600, "people": 6, "speed": 4 },
+  "draw": ["vehicle.rover", "vehicle.truck.neutral"],
   "store": [
-    { "item": "ammo.cell", "each": 100, "cases": 1, "target": 1000, "rank": 0 },
+    { "item": "ammo.cell", "price": 2, "each": 100, "cases": 1, "target": 1000, "rank": 0 },
     { "item": "consumable.medkit", "each": 2, "cases": 1, "target": 30, "rank": 0 },
     { "item": "throw.frag", "each": 2, "cases": 1, "target": 20, "rank": 25 },
     { "item": "weapon.pulse", "each": 1, "cases": 4, "target": 6, "rank": 0 },

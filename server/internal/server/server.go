@@ -166,6 +166,8 @@ type Server struct {
 	structWriteMu sync.Mutex
 	// space: this is the open space round the planets (NewSpace), not a planet.
 	space bool
+	// sided: factions fight here, on a planet with a world file (factions.go).
+	sided bool
 	// mesh is this process as one host of several (mesh.go); nil without
 	// SA_MESH=1.
 	mesh *meshState
@@ -357,6 +359,7 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	var allColliders []protocol.Collider
 	var allProps []protocol.Prop
 	marks := map[string][]defs.Mark{} // of each place with a site
+	placeOf := map[uint32]string{}    // of each NPC of one
 	// World entity ids are drawn from a separate range above where player
 	// ids (Server.nextID, starting at 1) will ever reach in a single run, so
 	// the two id spaces never collide and player ids keep starting at 1
@@ -379,6 +382,7 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 			kind := sim.EntityKind(protocol.EntityTypeTarget)
 			var data any
 			if p.Type == "npc" {
+				placeOf[worldID] = z.Place
 				kind = sim.EntityKind(protocol.EntityTypeNPC)
 				// sim.NPCState carries the post and respawn timer the sim
 				// owns; the AI runner's own state lives separately in
@@ -550,6 +554,9 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 			n.wander = wanderOf[e.ID] // 0 for every zone NPC
 			n.herd = herdOf[e.ID]
 			s.npcAI = append(s.npcAI, n)
+			if s.war != nil {
+				s.war.addPost(placeOf[e.ID], n)
+			}
 		}
 	}
 	// The terrain frame is pre-encoded once, AFTER flattening above: it is
@@ -571,7 +578,7 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		if err != nil {
 			return nil, err
 		}
-		s.pack = p
+		s.pack, s.sided = p, true
 		s.solid = append(s.solid, p.solids...)
 	} else if q, err := terrain.Decode(t.Encode()); err == nil {
 		for _, r := range sim.RockScatter(q, uint32(s.seed)) {
@@ -695,6 +702,7 @@ func (s *Server) Run(ctx context.Context) {
 				s.scoutSweep()
 				s.bountyTick()
 				s.skillsTick()
+				s.sweepStanding()
 			}
 		}
 	}()
@@ -886,6 +894,7 @@ func (s *Server) tick() {
 	}
 	s.stepDrags(tick)
 	s.stepNPCs(tick)
+	s.stepConvoys(tick)
 	s.stepResidents()
 	s.stepPlayerVitals()
 	revives := s.stepDownChannels()
@@ -919,6 +928,7 @@ func (s *Server) tick() {
 		Bodies:       s.bodies,
 		HitBody:      func(id, attacker uint32, st sim.Strike, z sim.Zone) { s.damagePlayer(id, st, z, attacker) },
 		Protect:      s.protectEnt,
+		Spares:       s.spares,
 		Burst:        s.burstLocked,
 		Rests:        s.rests,
 	})
@@ -1030,6 +1040,11 @@ func (s *Server) tick() {
 	gearDue := s.gearDueLocked(tick)
 	s.sendVehicleNews()
 	saveWar := s.stepWar(tick)
+	var takers []*client
+	if s.war != nil {
+		s.stepCapture(tick)
+		takers, s.war.pay = s.war.pay, nil
+	}
 	vehiclesDue := s.vehiclesDue
 	s.vehiclesDue = nil
 	s.mu.Unlock()
@@ -1046,6 +1061,7 @@ func (s *Server) tick() {
 	if len(machineKeys) > 0 {
 		go s.persistKeys(machineKeys)
 	}
+	s.payCapture(takers)
 	if saveWar {
 		go s.persistKeys([]string{s.warKey()})
 	}
@@ -1206,8 +1222,8 @@ const (
 )
 
 // lookFrames are the `worn` events for e's looks, in order hair, skin,
-// suit; none for a guest, no hair frame for a bald (hair.none) character.
-// Skin and suit go out even at their defaults: a character always has
+// suit, faction; none for a guest but its faction, no hair frame for a bald
+// (hair.none) character. Skin and suit go out even at their defaults: a character always has
 // both. Sent right after every spawn row of e, the way an NPC's worn
 // pieces follow its spawn.
 func lookFrames(e *entity) [][]byte {
@@ -1220,6 +1236,9 @@ func lookFrames(e *entity) [][]byte {
 	}
 	if e.Suit != "" {
 		out = append(out, wornFrame(e.ID, slotSuit, e.Suit))
+	}
+	if e.Faction != "" {
+		out = append(out, wornFrame(e.ID, slotFaction, e.Faction))
 	}
 	return out
 }
@@ -1439,6 +1458,7 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 		s.startVehicles(c.char, name, c.sessionOnly())
 	}
 	s.meshAttach(c, c.ident)
+	c.loadAllegiance()
 	if s.seated == nil {
 		s.seated = map[*client]struct{}{}
 	}
@@ -1503,6 +1523,7 @@ func (s *Server) settleIn(c *client) {
 	// What was towed is waiting for its owner (GDD "Vehicles").
 	s.mu.Lock()
 	if s.clients[c.id] == c {
+		c.send(msg{data: s.standingFrame(c)})
 		s.deliverTowed(c)
 		s.hearAlarms(c)
 	}
@@ -1758,6 +1779,7 @@ func (c *client) credit(p pending) {
 		})
 	}
 	c.creditXP(func() map[string]int64 { return p.xp })
+	c.srv.saveStanding(c, true)
 }
 
 // poseOf copies the requester's position, look and eye height under s.mu: the tick
@@ -1800,6 +1822,10 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		return s.skillsCmd(c, req)
 	case protocol.OpWield:
 		return s.wieldCmd(c, req)
+	case protocol.OpDraw, protocol.OpRespawnAt:
+		return s.warPlaceCmd(c, req)
+	case protocol.OpPledge:
+		return s.pledgeCmd(c, req)
 	case protocol.OpChat:
 		return s.chatCmd(c, req)
 	case protocol.OpRevive, protocol.OpExecute, protocol.OpGiveUp:
@@ -1983,8 +2009,9 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				defer s.mu.Unlock()
 				return s.dailyLeftLocked(c.ownerKey(), item, limit, time.Now())
 			},
-			PickUp:  func(id uint32) string { return s.startPickUp(c, id) },
-			Freight: func(req freightReq) (*freightAnswer, error) { return s.freight(c, p, req) },
+			PickUp:       func(id uint32) string { return s.startPickUp(c, id) },
+			Freight:      func(req freightReq) (*freightAnswer, error) { return s.freight(c, p, req) },
+			FactionStore: func(req storeReq) (*storeAnswer, error) { return s.factionStore(c, p, req) },
 			Deliver: func(id uint32, item string, qty int, take func(string, int) ([]store.Stack, error)) (deliverResult, error) {
 				return s.deliver(c, id, item, qty, take)
 			},
@@ -2343,6 +2370,7 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 	if found {
 		dist = rayOrigin.Sub(hit.Point).Len()
 	}
+	s.shotAt(c, rayOrigin, sim.Vec(ray.Dir), dist)
 	shotData := make([]byte, 0, 28)
 	for i := 0; i < 3; i++ {
 		shotData = appendF32(shotData, float32(ray.Origin[i]))
@@ -2383,9 +2411,7 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 			oc.send(msg{data: hitFrame})
 		}
 		c.awardLocked("marksmanship", int64(hit.Damage)*s.reg.Awards.DamageXPPerPoint)
-		if n := s.npcOf(hit.Victim); n != nil && n.arch.Guard {
-			s.markAggressor(c) // shooting a guard makes you its business
-		}
+		s.provoked(c, s.npcOf(hit.Victim))
 		if hit.HealthAfter == 0 {
 			// Phase 31: a humanoid goes down first; the kill (and its XP,
 			// loot and credit) lands at death, here or later.

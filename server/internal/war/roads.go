@@ -25,11 +25,14 @@ func (w *War) Between(a, b int) int {
 }
 
 // Road is the link a job is on now.
-func (w *War) Road(j *Job) int {
-	if j.Leg+1 >= len(j.Way) {
+func (w *War) Road(j *Job) int { return w.RoadOf(j, j.Leg) }
+
+// RoadOf is the link of that leg of a job's way, -1 past the end.
+func (w *War) RoadOf(j *Job, leg int) int {
+	if leg < 0 || leg+1 >= len(j.Way) {
 		return -1
 	}
-	return w.link(j.Way[j.Leg], j.Way[j.Leg+1], !j.Squad)
+	return w.link(j.Way[leg], j.Way[leg+1], !j.Squad)
 }
 
 // ways is how far it is from p to everywhere, over roads through places of
@@ -222,6 +225,8 @@ func (w *War) Move(j *Job, m float64) {
 		}
 		m -= left
 		if !j.Seen && !j.Squad && w.risky(j) && w.rng.Float64() < w.Rules.Truck.Risk {
+			j.At = w.Links[road].Length * (.3 + .4*w.rng.Float64()) // somewhere on the way here
+			w.Wrecks = append(w.Wrecks, j)
 			w.Lose(j)
 			return
 		}

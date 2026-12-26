@@ -89,6 +89,9 @@ func (s *Server) addSolid(id uint32, cs []protocol.Collider, balls []ball) {
 // rests is whether e is a vehicle that this tick would do nothing to.
 func (s *Server) rests(e *sim.Ent) bool {
 	v := s.vehicleOf(e)
+	if v != nil && v.convoy != nil {
+		return true // stepConvoys moves it
+	}
 	if v == nil || v.ent != e || v.rest.still < restTicks || v.bank().Seats[1] != 0 || (s.tickNo+e.ID*2654435761>>16)%uint32(restTicks) == 0 { // the ids of ships are not evenly spread
 		return false
 	}
