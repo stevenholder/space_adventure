@@ -1,6 +1,8 @@
 # Sunward Divide / Contested Frontier
 ## World design • 5 km radius
 
+For orbital hubs, open the [station interiors handoff](interiors/README.md) and [shift gallery](interiors/index.html). Three existing hangars lead to proposed shops, exchanges, canteens and crew quarters. Keep the rear wall closed until the annex has collision and walk support.
+
 [Orbital passenger maps and timetable](stations/index.html) · [Station operations handoff](stations/README.md)
 
 [Faction clothing, armor and equipment](kits/index.html) · [Field kit handoff](kits/README.md)
