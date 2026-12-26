@@ -15871,6 +15871,522 @@
       ]
     },
     {
+      "id": "struct.wild.to_c0",
+      "file": "structs/wild_to_c0.glb",
+      "tris": 338,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_c1",
+      "file": "structs/wild_to_c1.glb",
+      "tris": 284,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_c2",
+      "file": "structs/wild_to_c2.glb",
+      "tris": 330,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_c3",
+      "file": "structs/wild_to_c3.glb",
+      "tris": 332,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_c4",
+      "file": "structs/wild_to_c4.glb",
+      "tris": 384,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_c5",
+      "file": "structs/wild_to_c5.glb",
+      "tris": 152,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_c6",
+      "file": "structs/wild_to_c6.glb",
+      "tris": 288,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_c7",
+      "file": "structs/wild_to_c7.glb",
+      "tris": 146,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_c8",
+      "file": "structs/wild_to_c8.glb",
+      "tris": 272,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_c9",
+      "file": "structs/wild_to_c9.glb",
+      "tris": 422,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_c10",
+      "file": "structs/wild_to_c10.glb",
+      "tris": 188,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_x0",
+      "file": "structs/wild_to_x0.glb",
+      "tris": 292,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.to_x1",
+      "file": "structs/wild_to_x1.glb",
+      "tris": 370,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.to_x2",
+      "file": "structs/wild_to_x2.glb",
+      "tris": 448,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.to_l0",
+      "file": "structs/wild_to_l0.glb",
+      "tris": 428,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_l1",
+      "file": "structs/wild_to_l1.glb",
+      "tris": 278,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_l2",
+      "file": "structs/wild_to_l2.glb",
+      "tris": 370,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_l3",
+      "file": "structs/wild_to_l3.glb",
+      "tris": 264,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_l4",
+      "file": "structs/wild_to_l4.glb",
+      "tris": 438,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_l5",
+      "file": "structs/wild_to_l5.glb",
+      "tris": 250,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_l6",
+      "file": "structs/wild_to_l6.glb",
+      "tris": 134,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_l7",
+      "file": "structs/wild_to_l7.glb",
+      "tris": 314,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_l8",
+      "file": "structs/wild_to_l8.glb",
+      "tris": 348,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_l9",
+      "file": "structs/wild_to_l9.glb",
+      "tris": 244,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_l10",
+      "file": "structs/wild_to_l10.glb",
+      "tris": 256,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_y0",
+      "file": "structs/wild_to_y0.glb",
+      "tris": 446,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.to_y1",
+      "file": "structs/wild_to_y1.glb",
+      "tris": 272,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.to_y2",
+      "file": "structs/wild_to_y2.glb",
+      "tris": 370,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.to_a0",
+      "file": "structs/wild_to_a0.glb",
+      "tris": 268,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_a1",
+      "file": "structs/wild_to_a1.glb",
+      "tris": 350,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_a2",
+      "file": "structs/wild_to_a2.glb",
+      "tris": 316,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_a3",
+      "file": "structs/wild_to_a3.glb",
+      "tris": 314,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_a4",
+      "file": "structs/wild_to_a4.glb",
+      "tris": 360,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_a5",
+      "file": "structs/wild_to_a5.glb",
+      "tris": 194,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_a6",
+      "file": "structs/wild_to_a6.glb",
+      "tris": 280,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_a7",
+      "file": "structs/wild_to_a7.glb",
+      "tris": 264,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_a8",
+      "file": "structs/wild_to_a8.glb",
+      "tris": 206,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_a9",
+      "file": "structs/wild_to_a9.glb",
+      "tris": 204,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_a10",
+      "file": "structs/wild_to_a10.glb",
+      "tris": 210,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.wild.to_z0",
+      "file": "structs/wild_to_z0.glb",
+      "tris": 370,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.to_z1",
+      "file": "structs/wild_to_z1.glb",
+      "tris": 350,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.to_z2",
+      "file": "structs/wild_to_z2.glb",
+      "tris": 428,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Finger of a signpost: it points to the front, at the place it names",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.signpost",
+      "file": "structs/wild_signpost.glb",
+      "tris": 24,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Post of a signpost, 3 m; its fingers hang at 2.8, 2.4 and 2.0",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.marker",
+      "file": "structs/wild_marker.glb",
+      "tris": 24,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Marker post at the edge of a road: a stake with a band that shines",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.drain",
+      "file": "structs/wild_drain.glb",
+      "tris": 120,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Head of a drain under a road: a wall, its wings and a grate",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
       "id": "struct.orbital.hull",
       "file": "structs/orbital_hull.glb",
       "tris": 2384,
