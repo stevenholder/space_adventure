@@ -1,5 +1,7 @@
 # What happens between the towns
 
+[Trace the 466 approaches and bearings](routes/index.html) · [Roadside activity, bridges and playtest distances](routes/README.md)
+
 [Build order and coordinates](START-HERE.md) · [Location studies](FIELD-GUIDE.md)
 
 ![Contested Frontier with local sites and southern destinations](Field.webp)

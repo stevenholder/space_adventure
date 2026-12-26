@@ -369,7 +369,7 @@ public partial class Boot
         var assets = new AssetRegistry(new StandardMaterial3D());
         string dir = System.IO.Path.Combine(assets.Root ?? "", "structs");
         string[] bare = !System.IO.Directory.Exists(dir) ? ["no structs"] : System.IO.Directory.GetFiles(dir, "*.glb")
-            .Where(f => System.IO.Path.GetFileName(f).Split('_') is { Length: > 1 } n && (n[1].StartsWith("flag") || n[1].StartsWith("banner")))
+            .Where(f => System.IO.Path.GetFileName(f).Split('_', 2) is { Length: 2 } n && KitFlags.Is($"struct.{n[0]}.{n[1]}"))
             .Where(f => KitFlags.ClothOf(KitTown.Header(System.IO.File.ReadAllBytes(f), out _)).Sheet == null).ToArray();
         check($"war: every kit's flags and banners have a cloth{(bare.Length == 0 ? "" : ": not " + string.Join(", ", bare))}", bare.Length == 0);
 

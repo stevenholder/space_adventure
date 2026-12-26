@@ -2,6 +2,8 @@
 
 We are continuing development of Sunward Divide.
 
+For travel between sites, read the [route handoff](routes/README.md) and open the [searchable atlas](routes/index.html). Check the [Buoy approach](routes/sheets/C10-X1.webp) against the current server plan before dressing Stillwater. Treat gold markers and painted scenes as proposals. Preserve the generated turnoffs and keep the deck clear.
+
 The initial Contested Frontier design landed in PR #520. The site packages below extend that design. Check the current code, open issues and any work already underway before editing. Continue from the first unfinished milestone and preserve existing implementation work.
 
 Follow the [current implementation contract](../../FRONTIER.md) for build order, ownership and runtime formats. Ground and capital work precede the first crossing, Stillwater. Resume the assigned workstream without duplicating parallel work.

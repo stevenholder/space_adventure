@@ -2315,12 +2315,17 @@ def roadlamp():
     solid(0, 0, .6, .2, .2, 1.3)
 
 
-names = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
-if wrong := [n for n in names if n not in PIECES]:
-    raise SystemExit(f'no such piece: {wrong}')
-for key, (build, text, more) in PIECES.items():
-    if not names or key in names:
-        build()
-        fk.export(key, text, **more)
+def build(pieces):
+    """Export those of the pieces that the command line names, or all; other scripts bring their own (crossings.py)."""
+    names = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+    if wrong := [n for n in names if n not in pieces]:
+        raise SystemExit(f'no such piece: {wrong}')
+    for key, (make, text, more) in pieces.items():
+        if not names or key in names:
+            make()
+            fk.export(key, text, **more)
+    fk.done()
 
-fk.done()
+
+if __name__ == '__main__':
+    build(PIECES)

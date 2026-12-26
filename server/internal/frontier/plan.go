@@ -58,6 +58,7 @@ type Layout struct {
 	Bridge  []float64              `json:"bridge"` // where on its east-west axis the road is a bridge
 	Apron   [][2]float64           `json:"apron"`
 	Bank    [][2]float64           `json:"bank"`
+	Fall    [2]float64             `json:"fall"` // the slope it lies on, metres of rise to a metre east and north
 }
 
 // Site is what somebody laid out by hand, sites/<ID>.json; it goes before the layout.

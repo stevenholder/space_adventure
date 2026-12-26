@@ -1,0 +1,7 @@
+{
+ "id": "struct.compact.snowcat",
+ "solids": [
+  {"kind": "box", "center": [0.0, 1.2, 0.0], "half": [1.35, 1.2, 2.7], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

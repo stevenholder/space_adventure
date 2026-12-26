@@ -18,7 +18,8 @@ internal sealed class KitFlags
     private const double Reach = 420;   // metres from a place's middle: past that a piece is nobody's
     private const float Changes = 2.6f; // seconds from one flag to the next
 
-    internal static bool Is(string asset) => asset.Contains(".flag") || asset.Contains(".banner");
+    // The small places (struct.wild) are nobody's: the string of flags there is only a string of flags.
+    internal static bool Is(string asset) => (asset.Contains(".flag") || asset.Contains(".banner")) && !asset.Contains(".wild.");
 
     // ---- the shader ------------------------------------------------------------
 

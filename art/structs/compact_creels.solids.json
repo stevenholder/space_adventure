@@ -1,0 +1,7 @@
+{
+ "id": "struct.compact.creels",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.84, 0.0], "half": [1.71, 0.84, 0.76], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

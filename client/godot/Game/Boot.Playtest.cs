@@ -612,7 +612,7 @@ namespace SpaceAdventure.Game
                 case "mapstop": _map.PressStop(rest); await Wait(.3); break;
                 case "press": // the visible button that says so
                 {
-                    Button b = AssetRegistry.Descendants<Button>(_ui.Root).FirstOrDefault(x => x.Text == rest && x.IsVisibleInTree() && !x.Disabled);
+                    Button b = AssetRegistry.Descendants<Button>(_ui.Root.GetParent()).FirstOrDefault(x => x.Text == rest && x.IsVisibleInTree() && !x.Disabled);
                     b?.EmitSignal(BaseButton.SignalName.Pressed);
                     await Wait(.4);
                     GD.Print($"pt: press '{rest}': {(b == null ? "NO SUCH BUTTON" : "pressed")}");

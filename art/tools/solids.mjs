@@ -19,7 +19,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const art = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const KIT = /^struct\.(compact|league|assembly|common)\./;
+const KIT = /^struct\.(compact|league|assembly|common|wild)\./;
 const POINT = /^((door|bay|stock|post|work)(\.\d+)?|capture|spawn|roof)$/;
 const DOOR = [1.4, 2.4], BAY = [5.0, 4.6], TRUCK = [2.8, 8], STEEP = 35.2;
 const CELL = 0.25, STEP = 0.3, R = 0.33, SMALL = 3000;

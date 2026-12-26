@@ -70,12 +70,14 @@ const BUDGETS = [
   [/^struct\.(tidemark|cinderbank|ilex)\.station$/, 13000],
   [/^struct\.ilex\.(capitol|tower)$/, 3500], // one capitol, and a skyline of round decks
   [/^struct\.lift\./, 13000], // a shaft one looks into, its hatch and its platform (docs/HANGARS.md)
+  [/^struct\.wild\..*\.lod1$/, 7500], // the kit of the frontier's small places
+  [/^struct\.wild\./, 14000],
   [/^struct\.field\.kiosk$/, 3000], // stood at and read from 1.5 m
   [/^struct\.orbital\./, 13000], // largest module is the 12,160-triangle hull skin
   // The frontier's kits (docs/FRONTIER.md "The building kit"); tools/solids.mjs holds small props to
   // 3,000 and a lod1 to a quarter. Landmarks are named, one line for each faction.
   [/^struct\.(compact|league|assembly|common)\..*\.lod1$/, 7500],
-  [/^struct\.compact\.(gate|market|lock|citadel|hall|desal|coldstore|coldhall|rescuehall|loom)$/, 30000],
+  [/^struct\.compact\.(gate|market|lock|citadel|hall|desal|coldstore|coldhall|rescuehall|bargeshed|boathouse|loom)$/, 30000],
   [/^struct\.assembly\.(observatory|bridge|bridge_tall|seedvault|calyx|weir|turbines)$/, 30000],
   [/^struct\.league\.(foundry|lift|viaduct|mill)$/, 30000],
   [/^struct\.(compact|league|assembly|common)\./, 14000],

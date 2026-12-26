@@ -4401,6 +4401,11 @@ to pick it up.
   it. In a fight is anybody a creature or a player hurt in the last 10 s, and
   anybody who hurt a player. A fall is no fight. (10 s and 10 s: defaults
   chosen, open to review.)
+- **The game says so first.** In a fight, "Quit game", "Return to character
+  select" and closing the window open a page that says what stays behind and
+  counts down until leaving is free; the player stays or leaves anyway. Who
+  is down in contested space is told that leaving is dying there. Closing the
+  window a second time closes it. (Default chosen, open to review.)
 - **The bank**: a Bank Terminal (`npc.bank`) stands in every safe zone. 60
   stacks, one bank per character (every terminal opens it), never dropped,
   kept through death and restart. Guests' banks last the session.

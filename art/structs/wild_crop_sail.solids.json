@@ -1,0 +1,7 @@
+{
+ "id": "struct.wild.crop_sail",
+ "solids": [
+  {"kind": "box", "center": [0.0, -0.45, 0.0], "half": [4.0, 0.1, 2.5], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

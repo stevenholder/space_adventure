@@ -1,0 +1,55 @@
+package frontier
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+
+	"space-adventure/server/data"
+)
+
+func TestRouteSurvey(t *testing.T) {
+	dir := os.Getenv("SA_TILES")
+	if dir == "" {
+		t.Skip()
+	}
+	p, err := Load(data.Frontier())
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := newGen(p)
+	write := func(file string, b []byte) {
+		if err := os.WriteFile(filepath.Join(dir, file), b, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	buf, err := json.Marshal(map[string]any{"ways": g.ways, "bridges": g.Bridges})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write("ways.json", buf)
+	t.Log(g.roads, len(g.ways), len(g.Bridges))
+	const n = 6000
+	b := make([]byte, n*n/2*3)
+	var wg sync.WaitGroup
+	for j := range 8 {
+		wg.Go(func() {
+			for y := j; y < n/2; y += 8 {
+				for x := range n {
+					d := Dir(float64(x)*360/n-180, 90-float64(y)*360/n)
+					h, w, wet, _ := g.ground(d)
+					i := (y*n + x) * 3
+					binary.LittleEndian.PutUint16(b[i:], uint16(int16(h*10)))
+					if wet && w > h {
+						b[i+2] = 1
+					}
+				}
+			}
+		})
+	}
+	wg.Wait()
+	write("land.bin", b)
+}
