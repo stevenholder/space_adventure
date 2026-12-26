@@ -1,5 +1,7 @@
 # Claude Opus — Home-world manufacturing and equipment issue
 
+Follow the [home station handoff](../homes/stations/README.md) and [offline station gallery](../homes/stations/index.html) from the capital lifts through Tidemark, Cinderbank and Ilex to their outbound freighters.
+
 Use the [home-world industrial atlas](../homes/README.md) and [offline map viewer](../homes/index.html) for Tidemark, Cinderbank and Ilex. Start visual blockout at Lantern Reach and keep the 60-cell economy pilot at Hearthfall. Survey proposed routes before enabling deliveries.
 
 Build a reproducible path from a gathered resource to one legitimately issued item. Start on **Cinderbank** with one local sulfur, one local carbon and six traceable scrap. Make 60 Energy Cells, ship them to Red Trestle and simulate a single authorized issue. Repeat on Tidemark and Ilex. Prove conservation before adding a factory district or modifying the economy.
