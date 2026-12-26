@@ -1485,6 +1485,7 @@ namespace SpaceAdventure.Game
             else _fps.PlaceCamera(_predictor.Smooth.Pos);
             EmoteFrame();
             FerryFrame((float)delta);
+            CargoFrame((float)delta);
             _views.PlaceSeated();   // after the vehicle you drive has moved
             _views.TurnWheels();
             ScoutFrame((float)delta); // Scout.cs
@@ -2230,6 +2231,9 @@ namespace SpaceAdventure.Game
                 }
                 case Msg.War:
                     OnWar(WarMsg.Read(frame.Reader));
+                    break;
+                case Msg.Freight:
+                    _lots.Apply(LotsMsg.Read(frame.Reader));
                     break;
                 case Msg.SeatResult:
                 {

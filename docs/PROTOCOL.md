@@ -161,7 +161,9 @@ Constants:
   the bare def; a public one, which stays nobody's whoever drives it,
   says which kind after a second NUL: `vehicle.rover\0\0shared` (the world rover)
   or `ship.v1\0\0loaner` (the station's, without a hold) or
-  `ship.shuttle\0\0ferry` (the scheduled shuttle, which nobody flies but its crew). The public rover has a
+  `ship.shuttle\0\0ferry` (the scheduled shuttle, which nobody flies but its crew) or
+  `ship.lift.rivet\0\0freight` (a cargo ship of [INTERPLANETARY](INTERPLANETARY.md), which nobody boards; it stands
+  at its berth, open, while the row's engines-off flag is set, and closes for 3 s before it leaves). The public rover has a
   shared cargo hold anyone may `chest_put` / `chest_take` (not persisted).
 - `action_mask` bits: `0x0001` sprint, `0x0002` jump (mode 0); `0x0004`
   boost (mode 1, Phase 5); `0x0008` aim (mode 0, Phase 28): aiming down
