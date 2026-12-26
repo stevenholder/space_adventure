@@ -28,7 +28,7 @@ func newYardTour(t *testing.T, planet, yard string) *yardTour {
 		t.Fatal(err)
 	}
 	t.Cleanup(s.CloseAll)
-	y := &yardTour{planetTour: &planetTour{s, sim.NewSolids(s.solid)}}
+	y := &yardTour{planetTour: &planetTour{Server: s, solids: sim.NewSolids(s.solid)}}
 	zone := s.reg.Zones["capital"]
 	i := slices.IndexFunc(zone.Yards, func(d defs.Yard) bool { return d.ID == yard })
 	if i < 0 {
@@ -329,7 +329,7 @@ func TestOuterQuayDrive(t *testing.T) {
 		for i := range 4 {
 			solid.Quat[i] = float32(stood.Quat[i])
 		}
-		past := &yardTour{planetTour: &planetTour{y.Server, sim.NewSolids(append(slices.Clone(y.solid), solid))}, origin: y.origin, x: y.x, up: y.up, z: y.z}
+		past := &yardTour{planetTour: &planetTour{Server: y.Server, solids: sim.NewSolids(append(slices.Clone(y.solid), solid))}, origin: y.origin, x: y.x, up: y.up, z: y.z}
 		if _, _, wrong := past.drive("vehicle.utility.rivet", r, c.lane, 3, r.length()-8, upTo(5)); wrong != "" {
 			t.Errorf("past a cart that stands %s: %s", name, wrong)
 		}
