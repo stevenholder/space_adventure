@@ -39,6 +39,7 @@ namespace SpaceAdventure.Game
             _interact.Kiosks = KiosksHere;
             _interact.Busy = _lifted.Contains;
             _views.Mine = _owned.Mine;
+            _views.Side = SideOf;
         }
 
         private void GarageReady()

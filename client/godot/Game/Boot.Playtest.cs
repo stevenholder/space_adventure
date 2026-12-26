@@ -60,6 +60,9 @@
 //   lootstack <index>           take one zero-based row from the open container
 //   lootall                     take the remaining contents
 //   track <mission>             toggle tracking for an active mission
+//   war place <id> | me | far | zoom <m>   the frontier's map: a place, us, the other side, metres a pixel
+//   war count <n> | lend        at a counter: so many cases, the vehicles' page
+//   war dead                    the screen that asks where to come back, without dying
 //   note <text>                 a log line (the storyboard caption source)
 //   quit                        end the session
 
@@ -186,6 +189,7 @@ namespace SpaceAdventure.Game
                 if (who.StartsWith("own:")) return _owned.Of(v.Id)?.Def.Contains(who[4..]) == true; // our own ship or rover
                 if (who.StartsWith("of:")) return v.IsVehicle && v.Owner == who[3..];               // somebody's, by name
                 if (who == "player") return v.Type == EntityType.Player;
+                if (who.StartsWith("player:")) return v.Type == EntityType.Player && v.Label == who[7..];
                 return Match(v, who, KindOf(who)) && !v.Dead;
             }
             // "<who>@far": the farthest match instead (two chests of mine: the one across the base).
@@ -605,6 +609,7 @@ namespace SpaceAdventure.Game
                     break;
                 }
                 case "panel": OpenUiPanel(a[1]); await Wait(1.0); break;
+                case "war": PtWar(a); await Wait(1); break; // Boot.War.cs
                 case "mapstop": _map.PressStop(rest); await Wait(.3); break;
                 case "press": // the visible button that says so
                 {

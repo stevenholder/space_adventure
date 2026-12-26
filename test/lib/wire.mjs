@@ -31,6 +31,7 @@ export const MSG = {
   QUEUE: 0x0018,
   WAR: 0x001b,
   SNAPSHOT_DELTA: 0x0019, // instead of SNAPSHOT, with ?delta=1
+  WAR: 0x001b, // JSON, with ?war=1 (docs/FRONTIER-WAR.md)
 }
 
 // seat_result codes (docs/PROTOCOL.md "Constants").

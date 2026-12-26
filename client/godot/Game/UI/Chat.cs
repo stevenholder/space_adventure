@@ -69,9 +69,7 @@ namespace SpaceAdventure.Game.UI
             _panel = Styles.Panel(Styles.SkewLeft);
             _panel.MouseFilter = Control.MouseFilterEnum.Ignore;
             Styles.SetPadding(_panel, 12, 8, 12, 8);
-            // Above the vitals panel (bottom-left, 24 px in), clear of the
-            // hotbar, which sits bottom-centre.
-            Styles.Pin(_panel, Control.LayoutPreset.BottomLeft, 24, 112, Width);
+            Above(FrontierHud.VitalsTop);
             var body = Styles.Body(_panel);
             body.AddThemeConstantOverride("separation", 2);
             _log = Styles.Column(2);
@@ -111,6 +109,16 @@ namespace SpaceAdventure.Game.UI
         }
 
         public bool IsOpen => _input.Visible;
+
+        private float _above = -1;
+
+        /// <summary>Its foot this far from the bottom of the screen: over the vitals and what stands on them.</summary>
+        internal void Above(float px)
+        {
+            if (px == _above) return;
+            _above = px;
+            Styles.Pin(_panel, Control.LayoutPreset.BottomLeft, 40, px + 8, Width);
+        }
 
         public void SetOpen(bool open)
         {
