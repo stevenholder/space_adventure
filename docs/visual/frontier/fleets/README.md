@@ -1,5 +1,7 @@
 # Frontier fleet register
 
+Compare [crew clothing and carrying layers](../kits/README.md) seated, boarding and unloading. Manufacturer, operator and wearer can differ.
+
 [Open the offline register](index.html) · [Service concepts](fleet.json) · [Model measurements](references.json) · [Vehicle contract](../../../VEHICLES.md) · [Frontier contract](../../../FRONTIER.md)
 
 Filter by role to compare the three factions. Each plate pairs an outdoor view with side and rear studies. The adjacent plan and profile come from the existing GLB. Expand the patrol and truck entries for the separate overhead body proposals. Follow the location link to see the working route, crossing or station.

@@ -1,6 +1,8 @@
 # Sunward Divide / Contested Frontier
 ## World design • 5 km radius
 
+[Faction clothing, armor and equipment](kits/index.html) · [Field kit handoff](kits/README.md)
+
 [Fleet register](fleets/index.html) · [Vehicle identity, dimensions and deployment notes](fleets/README.md)
 
 [Civilian shifts, patrols and supply runs](routines/index.html) · [Empty-region simulation handoff](routines/README.md)

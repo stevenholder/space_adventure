@@ -1,0 +1,131 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frontier field kit</title><style>
+*{box-sizing:border-box}body{font:18px/1.5 system-ui;color:#fff3db;background:#091a25;margin:auto;max-width:1560px;padding:3vw}
+h1,h2,h3,p{margin:0 0 .6em}h1,h2,h3{letter-spacing:-.03em;line-height:1.1}h1{font-size:clamp(42px,6vw,84px);margin:.3em 0}h2{font-size:43px}h3{font-size:28px}
+b,small{color:#8ce3e7}a,summary,output{color:#ffd075}article{border-top:8px solid var(--tone);padding:26px 0 40px}
+section{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin:24px 0}img{display:block;width:100%;height:auto;margin-bottom:12px}details img{max-width:900px}
+select,button{font:inherit;color:inherit;background:#143546;max-width:100%;border:1px solid #4f7988;padding:8px}button,summary{cursor:pointer}
+nav{background:#091a25;position:sticky;top:0;padding:14px 0;z-index:2}aside{background:#112e3c;padding:22px;margin:18px 0}
+#test{display:block;margin:16px auto;max-width:700px;max-height:500px;object-fit:contain}output{display:block;margin-top:10px}
+.grey img{filter:grayscale(1)}.dusk img{filter:saturate(.4) brightness(.48) contrast(1.12)}
+@media(max-width:820px){section{grid-template-columns:1fr}nav{position:static}}
+</style><small>SUNWARD DIVIDE &nbsp; / &nbsp; VISUAL DEVELOPMENT</small><h1>Frontier field kit</h1>
+<p>Compare civilian and military silhouettes, service marks and personal equipment. The paintings explore appearance. Catalog references preserve existing item slots. Select an image for full size.</p>
+<nav><select id="team" aria-label="Faction"><option value="">All factions</option><option value="C">Breakwater Compact</option><option value="L">Kiln League</option><option value="A">Canopy Assembly</option></select>
+<select id="role" aria-label="Kit"><option value="">All studies</option><option value="civil">Civilian clothing</option><option value="uniform">Duty uniform</option><option value="scout">Scout armor</option><option value="heavy">Bulwark armor</option><option value="arms">Weapon finishes</option><option value="gear">Equipment</option></select>
+<select id="view" aria-label="Preview"><option value="">Colour</option><option value="grey">Grayscale</option><option value="dusk">Dim light</option></select>
+</nav>
+<aside><details id="quiz"><summary>Recognition test · identify a crew without labels</summary>
+<p>Try grayscale first. Look at the collar, shoulder and pack. Dim light is a visibility preview only.</p><img id="test" alt="Unlabelled costume study">
+<button data-team="C">Breakwater Compact</button> <button data-team="L">Kiln League</button> <button data-team="A">Canopy Assembly</button> <button id="next">Next study</button><output id="answer" aria-live="polite"></output></details></aside>
+<article id="C" style="--tone:#2458B8"><small>LINTEL OVER ARCH &nbsp; / &nbsp; #2458B8</small>
+<h2>Breakwater Compact</h2><p>Broad horizontal collar · Amber visor · Paired square tabs</p>
+<details><summary>Recognition card and colour samples</summary><a href="identity-C.webp"><img src="identity-C.webp" loading="lazy" alt="Lintel over arch"></a></details>
+<section><div class="card" data-role="civil">
+<h3>Civilian clothing</h3><a href="kit-C-civil.webp"><img src="kit-C-civil.webp" loading="lazy" alt="Breakwater Compact Civilian clothing"></a>
+<p>Give the dock crew dry cuffs and mended oilcloth. A flat pocket flap and paired pulls echo the floodgate. Leave the full unit badge to personnel on duty.</p><details><summary>Catalog references</summary>
+<p><b>Standard Undersuit</b> · under<br><code>undersuit.standard</code></p></details>
+</div><div class="card" data-role="uniform">
+<h3>Duty uniform</h3><a href="kit-C-uniform.webp"><img src="kit-C-uniform.webp" loading="lazy" alt="Breakwater Compact Duty uniform"></a>
+<p>The harbour watch wears a high storm collar and two level pockets. Repeat the lintel across the back yoke so an unhelmeted officer reads from behind.</p><details><summary>Catalog references</summary>
+<p><b>Compact Digital Undersuit</b> · under<br><code>undersuit.camo.compact</code></p></details>
+</div><div class="card" data-role="scout">
+<h3>Scout armor</h3><a href="kit-C-scout.webp"><img src="kit-C-scout.webp" loading="lazy" alt="Breakwater Compact Scout armor"></a>
+<p>Keep fabric visible through the elbow and knee bends. Put the cobalt tab above the upper arm and the two pale blocks on the pack cover.</p><details><summary>Catalog references</summary>
+<p><b>Compact Digital Undersuit</b> · under<br><code>undersuit.camo.compact</code></p><p><b>Scout Helmet</b> · head<br><code>armor.helmet.scout</code></p><p><b>Scout Suit</b> · chest<br><code>armor.suit.scout</code></p><p><b>Scout Leggings</b> · legs<br><code>armor.legs.scout</code></p><p><b>Scout Gloves</b> · hands<br><code>armor.gloves.scout</code></p><p><b>Scout Boots</b> · feet<br><code>armor.boots.scout</code></p><p><b>Scout Pack</b> · back<br><code>pack.scout</code></p></details>
+</div><div class="card" data-role="heavy">
+<h3>Bulwark armor</h3><a href="kit-C-heavy.webp"><img src="kit-C-heavy.webp" loading="lazy" alt="Breakwater Compact Bulwark armor"></a>
+<p>Carry the broad brow into a padded rescue collar. Frame the existing plate with a flat removable bib. Leave the visor edge and arm joints clear.</p><details><summary>Catalog references</summary>
+<p><b>Compact Digital Undersuit</b> · under<br><code>undersuit.camo.compact</code></p><p><b>Bulwark Helm</b> · head<br><code>armor.helmet.bulwark</code></p><p><b>Bulwark Plate</b> · chest<br><code>armor.suit.bulwark</code></p><p><b>Bulwark Greaves</b> · legs<br><code>armor.legs.bulwark</code></p><p><b>Bulwark Gauntlets</b> · hands<br><code>armor.gloves.bulwark</code></p><p><b>Bulwark Sabatons</b> · feet<br><code>armor.boots.bulwark</code></p><p><b>Scout Pack</b> · back<br><code>pack.scout</code></p></details>
+</div><div class="card" data-role="arms">
+<h3>Weapon finishes</h3><a href="kit-C-arms.webp"><img src="kit-C-arms.webp" loading="lazy" alt="Breakwater Compact Weapon finishes"></a>
+<p>Use two short pale blocks on a removable cobalt inventory band. Leave ochre manufacturer panels and the individual weapon profiles visible.</p><details><summary>Select one primary</summary>
+<p><b>Pulse Rifle</b> · primary<br><code>weapon.pulse</code></p><p><b>Longshot DMR</b> · primary<br><code>weapon.dmr</code></p><p><b>Scrap SMG</b> · primary<br><code>weapon.smg</code></p><p><b>Pocket Pulser</b> · primary<br><code>weapon.sidearm</code></p></details>
+</div><div class="card" data-role="gear">
+<h3>Equipment</h3><a href="kit-C-gear.webp"><img src="kit-C-gear.webp" loading="lazy" alt="Breakwater Compact Equipment"></a>
+<p>Pair glove-sized yellow pulls on sealed cases. Route the coil inside the bag outline. Use the same paired tabs at the shoulder and on the rear flap.</p><details><summary>Catalog references</summary>
+<p><b>Scout Pack</b> · back<br><code>pack.scout</code></p><p><b>Ore Scanner</b> · gadget<br><code>gadget.scanner</code></p><p><b>Hand Drill</b> · tool<br><code>tool.drill</code></p><p><b>Medkit</b> · consumable<br><code>consumable.medkit</code></p></details>
+</div></section>
+<p>See these crews at <a href="../routines/maps/C2.webp">work</a>, <a href="../routines/maps/C10.webp">on watch</a> and <a href="../capitals/CS-deck.webp">on the station deck</a>.</p>
+</article>
+<article id="L" style="--tone:#BC442B"><small>TWIN RISING SLASHES &nbsp; / &nbsp; #BC442B</small>
+<h2>Kiln League</h2><p>Sloped shoulder line · Wedge brow · Diagonal canvas strap</p>
+<details><summary>Recognition card and colour samples</summary><a href="identity-L.webp"><img src="identity-L.webp" loading="lazy" alt="Twin rising slashes"></a></details>
+<section><div class="card" data-role="civil">
+<h3>Civilian clothing</h3><a href="kit-L-civil.webp"><img src="kit-L-civil.webp" loading="lazy" alt="Kiln League Civilian clothing"></a>
+<p>Repeat an angled pocket on aprons, work jackets and driving coats. Put heat wear at the cuff and canvas patches at the knees. Keep market clothing dusty and varied.</p><details><summary>Catalog references</summary>
+<p><b>Standard Undersuit</b> · under<br><code>undersuit.standard</code></p></details>
+</div><div class="card" data-role="uniform">
+<h3>Duty uniform</h3><a href="kit-L-uniform.webp"><img src="kit-L-uniform.webp" loading="lazy" alt="Kiln League Duty uniform"></a>
+<p>The shift marshal closes a diagonal overshirt over the base suit. Keep the twin rising marks together on a visible shoulder tab.</p><details><summary>Catalog references</summary>
+<p><b>League Digital Undersuit</b> · under<br><code>undersuit.camo.league</code></p></details>
+</div><div class="card" data-role="scout">
+<h3>Scout armor</h3><a href="kit-L-scout.webp"><img src="kit-L-scout.webp" loading="lazy" alt="Kiln League Scout armor"></a>
+<p>Let a single slanted webbing line cross the fabric between plates. Add a narrow roll high on the pack, clear of the hip and tool slot.</p><details><summary>Catalog references</summary>
+<p><b>League Digital Undersuit</b> · under<br><code>undersuit.camo.league</code></p><p><b>Scout Helmet</b> · head<br><code>armor.helmet.scout</code></p><p><b>Scout Suit</b> · chest<br><code>armor.suit.scout</code></p><p><b>Scout Leggings</b> · legs<br><code>armor.legs.scout</code></p><p><b>Scout Gloves</b> · hands<br><code>armor.gloves.scout</code></p><p><b>Scout Boots</b> · feet<br><code>armor.boots.scout</code></p><p><b>Scout Pack</b> · back<br><code>pack.scout</code></p></details>
+</div><div class="card" data-role="heavy">
+<h3>Bulwark armor</h3><a href="kit-L-heavy.webp"><img src="kit-L-heavy.webp" loading="lazy" alt="Kiln League Bulwark armor"></a>
+<p>Use replaceable rim covers to emphasize the sloped shoulder. Repeat two diagonal tabs at the rear. Keep the existing rigid armor coverage.</p><details><summary>Catalog references</summary>
+<p><b>League Digital Undersuit</b> · under<br><code>undersuit.camo.league</code></p><p><b>Bulwark Helm</b> · head<br><code>armor.helmet.bulwark</code></p><p><b>Bulwark Plate</b> · chest<br><code>armor.suit.bulwark</code></p><p><b>Bulwark Greaves</b> · legs<br><code>armor.legs.bulwark</code></p><p><b>Bulwark Gauntlets</b> · hands<br><code>armor.gloves.bulwark</code></p><p><b>Bulwark Sabatons</b> · feet<br><code>armor.boots.bulwark</code></p><p><b>Scout Pack</b> · back<br><code>pack.scout</code></p></details>
+</div><div class="card" data-role="arms">
+<h3>Weapon finishes</h3><a href="kit-L-arms.webp"><img src="kit-L-arms.webp" loading="lazy" alt="Kiln League Weapon finishes"></a>
+<p>Put paired rising slashes on a removable service tag. Let worn steel edges read through red panels. Keep the maker’s exposed bracing distinct.</p><details><summary>Select one primary</summary>
+<p><b>Pulse Rifle</b> · primary<br><code>weapon.pulse</code></p><p><b>Longshot DMR</b> · primary<br><code>weapon.dmr</code></p><p><b>Scrap SMG</b> · primary<br><code>weapon.smg</code></p><p><b>Pocket Pulser</b> · primary<br><code>weapon.sidearm</code></p></details>
+</div><div class="card" data-role="gear">
+<h3>Equipment</h3><a href="kit-L-gear.webp"><img src="kit-L-gear.webp" loading="lazy" alt="Kiln League Equipment"></a>
+<p>Use a triangular canvas flap and two parallel strap ends. A compact repair roll and a marked metal case connect the wearer to the vehicle yard.</p><details><summary>Catalog references</summary>
+<p><b>Scout Pack</b> · back<br><code>pack.scout</code></p><p><b>Ore Scanner</b> · gadget<br><code>gadget.scanner</code></p><p><b>Hand Drill</b> · tool<br><code>tool.drill</code></p><p><b>Medkit</b> · consumable<br><code>consumable.medkit</code></p></details>
+</div></section>
+<p>See these crews at <a href="../routines/maps/L2.webp">work</a>, <a href="../routines/maps/L10.webp">on watch</a> and <a href="../capitals/LS-deck.webp">on the station deck</a>.</p>
+</article>
+<article id="A" style="--tone:#17664F"><small>CLOSED RING AND DOT &nbsp; / &nbsp; #17664F</small>
+<h2>Canopy Assembly</h2><p>Rounded rain yoke · Plum visor · Curved ceramic flap</p>
+<details><summary>Recognition card and colour samples</summary><a href="identity-A.webp"><img src="identity-A.webp" loading="lazy" alt="Closed ring and dot"></a></details>
+<section><div class="card" data-role="civil">
+<h3>Civilian clothing</h3><a href="kit-A-civil.webp"><img src="kit-A-civil.webp" loading="lazy" alt="Canopy Assembly Civilian clothing"></a>
+<p>Scalloped cuffs and overlapping rain capes link sellers to greenhouse staff. Use small ceramic fasteners and varied woven aprons. Save the full ring badge for official duty.</p><details><summary>Catalog references</summary>
+<p><b>Standard Undersuit</b> · under<br><code>undersuit.standard</code></p></details>
+</div><div class="card" data-role="uniform">
+<h3>Duty uniform</h3><a href="kit-A-uniform.webp"><img src="kit-A-uniform.webp" loading="lazy" alt="Canopy Assembly Duty uniform"></a>
+<p>The field officer wears an overlapping yoke. Repeat the closed ring on the back and leave the centre dot isolated against a clean patch.</p><details><summary>Catalog references</summary>
+<p><b>Assembly Digital Undersuit</b> · under<br><code>undersuit.camo.assembly</code></p></details>
+</div><div class="card" data-role="scout">
+<h3>Scout armor</h3><a href="kit-A-scout.webp"><img src="kit-A-scout.webp" loading="lazy" alt="Canopy Assembly Scout armor"></a>
+<p>Keep the scout nimble in shape with a close rounded cover. Place a small jade disc above the elbow and repeat it on the pack.</p><details><summary>Catalog references</summary>
+<p><b>Assembly Digital Undersuit</b> · under<br><code>undersuit.camo.assembly</code></p><p><b>Scout Helmet</b> · head<br><code>armor.helmet.scout</code></p><p><b>Scout Suit</b> · chest<br><code>armor.suit.scout</code></p><p><b>Scout Leggings</b> · legs<br><code>armor.legs.scout</code></p><p><b>Scout Gloves</b> · hands<br><code>armor.gloves.scout</code></p><p><b>Scout Boots</b> · feet<br><code>armor.boots.scout</code></p><p><b>Scout Pack</b> · back<br><code>pack.scout</code></p></details>
+</div><div class="card" data-role="heavy">
+<h3>Bulwark armor</h3><a href="kit-A-heavy.webp"><img src="kit-A-heavy.webp" loading="lazy" alt="Canopy Assembly Bulwark armor"></a>
+<p>Nest curved edge covers over the existing shoulders. Keep the dome outline uninterrupted. Use a single prominent ring on the outer cover.</p><details><summary>Catalog references</summary>
+<p><b>Assembly Digital Undersuit</b> · under<br><code>undersuit.camo.assembly</code></p><p><b>Bulwark Helm</b> · head<br><code>armor.helmet.bulwark</code></p><p><b>Bulwark Plate</b> · chest<br><code>armor.suit.bulwark</code></p><p><b>Bulwark Greaves</b> · legs<br><code>armor.legs.bulwark</code></p><p><b>Bulwark Gauntlets</b> · hands<br><code>armor.gloves.bulwark</code></p><p><b>Bulwark Sabatons</b> · feet<br><code>armor.boots.bulwark</code></p><p><b>Scout Pack</b> · back<br><code>pack.scout</code></p></details>
+</div><div class="card" data-role="arms">
+<h3>Weapon finishes</h3><a href="kit-A-arms.webp"><img src="kit-A-arms.webp" loading="lazy" alt="Canopy Assembly Weapon finishes"></a>
+<p>A closed jade ring and dot sits on a removable tag. Retain pearl panels and teal seams where present. Avoid the broken ring used by the game identity.</p><details><summary>Select one primary</summary>
+<p><b>Pulse Rifle</b> · primary<br><code>weapon.pulse</code></p><p><b>Longshot DMR</b> · primary<br><code>weapon.dmr</code></p><p><b>Scrap SMG</b> · primary<br><code>weapon.smg</code></p><p><b>Pocket Pulser</b> · primary<br><code>weapon.sidearm</code></p></details>
+</div><div class="card" data-role="gear">
+<h3>Equipment</h3><a href="kit-A-gear.webp"><img src="kit-A-gear.webp" loading="lazy" alt="Canopy Assembly Equipment"></a>
+<p>Group sealed sample pods close to the pack. A round catch and pale woven gasket distinguish a field kit from a courier bag. Keep the belt clear of steps.</p><details><summary>Catalog references</summary>
+<p><b>Scout Pack</b> · back<br><code>pack.scout</code></p><p><b>Ore Scanner</b> · gadget<br><code>gadget.scanner</code></p><p><b>Hand Drill</b> · tool<br><code>tool.drill</code></p><p><b>Medkit</b> · consumable<br><code>consumable.medkit</code></p></details>
+</div></section>
+<p>See these crews at <a href="../routines/maps/A2.webp">work</a>, <a href="../routines/maps/A10.webp">on watch</a> and <a href="../capitals/AS-deck.webp">on the station deck</a>.</p>
+</article>
+<script>
+const teams=[{"code":"C","name":"Breakwater Compact","shape":"Broad horizontal collar","detail":"Paired square tabs"},{"code":"L","name":"Kiln League","shape":"Sloped shoulder line","detail":"Diagonal canvas strap"},{"code":"A","name":"Canopy Assembly","shape":"Rounded rain yoke","detail":"Curved ceramic flap"}],el=id=>document.getElementById(id)
+function filter(){
+ const f=el('team').value,r=el('role').value
+ for(let a of document.querySelectorAll('article'))a.hidden=!!f&&f!==a.id
+ for(let c of document.querySelectorAll('.card'))c.hidden=!!r&&r!==c.dataset.role
+ document.body.className=el('view').value
+}
+for(let id of ['team','role','view'])el(id).onchange=filter
+let bag=[],current
+function next(){
+ if(!bag.length)bag=teams.flatMap(f=>['civil','uniform','scout','heavy'].map(k=>({f,k})))
+ current=bag.splice(Math.floor(Math.random()*bag.length),1)[0]
+ el('test').src='kit-'+current.f.code+'-'+current.k+'.webp'
+ el('answer').value=''
+}
+for(const btn of document.querySelectorAll('button[data-team]'))btn.onclick=()=>{
+ let f=current.f;el('answer').value=(btn.dataset.team===f.code?'Correct. ':'Look again. ')+f.name+' · '+f.shape+' · '+f.detail
+}
+el('next').onclick=next;next()
+</script></html>

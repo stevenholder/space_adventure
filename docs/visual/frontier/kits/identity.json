@@ -1,0 +1,80 @@
+[
+  {
+    "code": "C",
+    "name": "Breakwater Compact",
+    "id": "compact",
+    "palette": [
+      "#2458B8",
+      "#273F56",
+      "#EAEADF",
+      "#F6C348"
+    ],
+    "mark": "Lintel over arch",
+    "shape": "Broad horizontal collar",
+    "detail": "Paired square tabs",
+    "visor": "Amber visor",
+    "town": "C2",
+    "post": "C10",
+    "station": "CS",
+    "notes": {
+      "civil": "Give the dock crew dry cuffs and mended oilcloth. A flat pocket flap and paired pulls echo the floodgate. Leave the full unit badge to personnel on duty.",
+      "uniform": "The harbour watch wears a high storm collar and two level pockets. Repeat the lintel across the back yoke so an unhelmeted officer reads from behind.",
+      "scout": "Keep fabric visible through the elbow and knee bends. Put the cobalt tab above the upper arm and the two pale blocks on the pack cover.",
+      "heavy": "Carry the broad brow into a padded rescue collar. Frame the existing plate with a flat removable bib. Leave the visor edge and arm joints clear.",
+      "arms": "Use two short pale blocks on a removable cobalt inventory band. Leave ochre manufacturer panels and the individual weapon profiles visible.",
+      "gear": "Pair glove-sized yellow pulls on sealed cases. Route the coil inside the bag outline. Use the same paired tabs at the shoulder and on the rear flap."
+    }
+  },
+  {
+    "code": "L",
+    "name": "Kiln League",
+    "id": "league",
+    "palette": [
+      "#BC442B",
+      "#343335",
+      "#C59866",
+      "#BDB7AC"
+    ],
+    "mark": "Twin rising slashes",
+    "shape": "Sloped shoulder line",
+    "detail": "Diagonal canvas strap",
+    "visor": "Wedge brow",
+    "town": "L2",
+    "post": "L10",
+    "station": "LS",
+    "notes": {
+      "civil": "Repeat an angled pocket on aprons, work jackets and driving coats. Put heat wear at the cuff and canvas patches at the knees. Keep market clothing dusty and varied.",
+      "uniform": "The shift marshal closes a diagonal overshirt over the base suit. Keep the twin rising marks together on a visible shoulder tab.",
+      "scout": "Let a single slanted webbing line cross the fabric between plates. Add a narrow roll high on the pack, clear of the hip and tool slot.",
+      "heavy": "Use replaceable rim covers to emphasize the sloped shoulder. Repeat two diagonal tabs at the rear. Keep the existing rigid armor coverage.",
+      "arms": "Put paired rising slashes on a removable service tag. Let worn steel edges read through red panels. Keep the maker’s exposed bracing distinct.",
+      "gear": "Use a triangular canvas flap and two parallel strap ends. A compact repair roll and a marked metal case connect the wearer to the vehicle yard."
+    }
+  },
+  {
+    "code": "A",
+    "name": "Canopy Assembly",
+    "id": "assembly",
+    "palette": [
+      "#17664F",
+      "#DFE8DC",
+      "#4F6670",
+      "#794D71"
+    ],
+    "mark": "Closed ring and dot",
+    "shape": "Rounded rain yoke",
+    "detail": "Curved ceramic flap",
+    "visor": "Plum visor",
+    "town": "A2",
+    "post": "A10",
+    "station": "AS",
+    "notes": {
+      "civil": "Scalloped cuffs and overlapping rain capes link sellers to greenhouse staff. Use small ceramic fasteners and varied woven aprons. Save the full ring badge for official duty.",
+      "uniform": "The field officer wears an overlapping yoke. Repeat the closed ring on the back and leave the centre dot isolated against a clean patch.",
+      "scout": "Keep the scout nimble in shape with a close rounded cover. Place a small jade disc above the elbow and repeat it on the pack.",
+      "heavy": "Nest curved edge covers over the existing shoulders. Keep the dome outline uninterrupted. Use a single prominent ring on the outer cover.",
+      "arms": "A closed jade ring and dot sits on a removable tag. Retain pearl panels and teal seams where present. Avoid the broken ring used by the game identity.",
+      "gear": "Group sealed sample pods close to the pack. A round catch and pale woven gasket distinguish a field kit from a courier bag. Keep the belt clear of steps."
+    }
+  }
+]
