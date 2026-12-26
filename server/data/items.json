@@ -2000,6 +2000,32 @@
       "weight": 0.02
     },
     {
+      "id": "structure.fieldbench",
+      "name": "Field Workbench",
+      "kind": "structure",
+      "rarity": "common",
+      "asset": "prop.bench",
+      "stack_max": 5,
+      "value": 16,
+      "station": "bench",
+      "verb": "Use",
+      "desc": "Build a Kiln here. Use level 1 recipes to make a Frame and Panel for a full Workbench.",
+      "weight": 8
+    },
+    {
+      "id": "structure.kiln",
+      "name": "Kiln",
+      "kind": "structure",
+      "rarity": "common",
+      "asset": "prop.forge",
+      "stack_max": 5,
+      "value": 20,
+      "station": "forge",
+      "verb": "Use",
+      "desc": "Make Cell Powder from Sulfur and Carbon. Upgrade to a Forge for copper, wiring and focus crystals.",
+      "weight": 12
+    },
+    {
       "id": "structure.bench",
       "name": "Workbench",
       "kind": "structure",

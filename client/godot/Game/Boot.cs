@@ -2389,6 +2389,7 @@ namespace SpaceAdventure.Game
                     if (_locker == null) ToggleLocker(false);
                     break;
 
+                case "handbook": if (_locker == null) ToggleLocker(false); _locker.Handbook?.Invoke(); break;
                 case "craft": if (_locker==null) ToggleLocker(false); _locker.Craft?.Invoke(); break;
                 case "stats": if (_locker==null) ToggleLocker(false); _locker.Stats?.Invoke(); break;
                 case "vehicles": if (_locker==null) ToggleLocker(false); _locker.Vehicles(); break;
@@ -2529,7 +2530,7 @@ namespace SpaceAdventure.Game
 
             double now = Clock.Now;
             string payout = null;
-            _hudView.SetGoal(HavenHint());
+            _hudView.SetGoal(WorkshopGoal() ?? HavenHint());
             if (ServerNoticeUp)
                 _hudView.SetBanner(_serverNotice, true);
             else if (BerthBanner() is { } berth)
@@ -2732,6 +2733,8 @@ namespace SpaceAdventure.Game
         /// <summary>Everything on the map: the live entities and the sites.</summary>
         private IEnumerable<MapMarker> MapMarkers()
         {
+            if (WorkshopSource() is { } source)
+                yield return new MapMarker(Frame.Site(source.Root), EntityType.Target, "Craft  /  " + _character.Defs.Node(source.Label)?.Name, "craft");
             foreach (MapMarker m in OwnMapMarkers()) yield return m;
             foreach (var m in _views.Markers())
                 yield return m.Type is EntityType.Npc or EntityType.Node ? new MapMarker(m.Pos,m.Type,"",m.Icon,m.Dim) : m;
@@ -3050,7 +3053,7 @@ namespace SpaceAdventure.Game
             if (OpenBag(v)) return; // Phase 31: a dropped bag, take only
             if (OpenMachine(v)) return; // Phase 33: a production machine
             string station = UI.CraftRules.StationOfStructure(_character.Defs, v.Def);
-            if (station != "") { OpenStation(v.Id, station); return; }
+            if (station != "") { OpenStation(v.Id, station, v.Def); return; }
             _chestView.OpenOn(v.Id);
             _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
         }
@@ -3088,6 +3091,7 @@ namespace SpaceAdventure.Game
                 case Op.Place:
                     try { _lastPlaced = (uint?)Newtonsoft.Json.Linq.JObject.Parse(r.Body)["structure"] ?? 0; }
                     catch (Newtonsoft.Json.JsonException) { }
+                    _handbook?.Placed(StructureRules.LastPlaceItem);
                     _interact.Notice = "placed";
                     _noticeUntil = Clock.Now + 2;
                     if (_bagsView.Open) _bagsView.Rebuild();
@@ -3153,8 +3157,9 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>Phase 22: opens the station panel on a bench or forge NPC and refreshes what it counts against.</summary>
-        private void OpenStation(uint npc, string station)
+        private void OpenStation(uint npc, string station, string structure = "")
         {
+            _benchView.List.Starter = structure is "structure.fieldbench" or "structure.kiln";
             _benchView.Bench = npc;
             _benchView.Station = station;
             _benchView.Status = "";
@@ -3390,6 +3395,10 @@ namespace SpaceAdventure.Game
                         _bagsView.Craft.Fill(body,"hand",0,()=>_locker?.Refresh());
                     });
                     _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
+                },
+                Handbook = () => {
+                    _locker.ShowSection("Crafting handbook", _handbook.Fill);
+                    _net.Send(Encode.Cmd(NextCmdSeq(), Op.Skills, "{}"));
                 },
                 Vehicles = () => _locker.ShowSection("Your vehicles", _garage.Fill)
             };

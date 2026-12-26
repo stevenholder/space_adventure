@@ -118,3 +118,18 @@ func takeTray(reg *defs.Registry, p *store.Player, slot **store.BenchOrder, now 
 	p.Inventory, *slot = bag.Inventory, store.Requeue(left)
 	return taken, nil
 }
+
+// Starter stations share the player's normal trays. Only new orders are limited.
+func starterAllows(id string, r defs.Recipe) bool {
+	if id != "structure.fieldbench" && id != "structure.kiln" {
+		return true
+	}
+	if r.Level > 1 {
+		return false
+	}
+	switch r.Output.Item {
+	case "mat.ingot.copper", "mat.wiring", "mat.focus":
+		return id != "structure.kiln"
+	}
+	return true
+}

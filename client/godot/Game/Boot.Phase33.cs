@@ -32,6 +32,36 @@ namespace SpaceAdventure.Game
 {
     public partial class Boot
     {
+        private CraftingHandbook _handbook;
+        private double _nextWorkshopUpdate;
+        private FrontierHud.SurfaceGoal _workshopGoal;
+
+        private FrontierHud.SurfaceGoal? WorkshopGoal()
+        {
+            if (_handbook?.Tracking != true || ModalOpen || _map.Open || _hud.Dead || _selfDowned || _seat != 0)
+                return null;
+            if (Clock.Now >= _nextWorkshopUpdate)
+            {
+                _workshopGoal = _handbook.Goal();
+                _nextWorkshopUpdate = Clock.Now + .4;
+            }
+            return _workshopGoal;
+        }
+
+        private EntityView WorkshopSource()
+        {
+            if (!_map.Open || _handbook?.Tracking != true || string.IsNullOrEmpty(_handbook.NodeId)) return null;
+            EntityView best = null;
+            float distance = float.PositiveInfinity;
+            foreach (var v in _views.All)
+            {
+                if (v.Type != EntityType.Node || v.Label != _handbook.NodeId || v.Depleted || v.Root == null) continue;
+                float d = v.Root.GlobalPosition.DistanceSquaredTo(_camera.GlobalPosition);
+                if (d < distance) { best = v; distance = d; }
+            }
+            return best;
+        }
+
         private MachineView _machineView;
         private RecipeTreeView _treeView;
         private double _machinePollAt;
@@ -42,6 +72,12 @@ namespace SpaceAdventure.Game
 
         private void Phase33Init()
         {
+            _handbook = new CraftingHandbook(_character, _skills, s => _views.OrderAt(s),
+                (recipe, runs) => {
+                    _bagsView.Craft.SelectHand(recipe.Id);
+                    _bagsView.Craft.SetQty(recipe.Id,runs);
+                    _locker?.Craft?.Invoke();
+                }, () => _missionLog.State.TryGetValue("mission.first_scrap", out var job) && job.active);
             _treeView = new RecipeTreeView(_ui.Root, _character, _skills);
             _machineView = new MachineView(_ui.Root, _character, _skills, _icons, NextCmdSeq, b => _net.Send(b), () => Clock.Now)
             {
@@ -371,6 +407,40 @@ namespace SpaceAdventure.Game
 
             // The tree: the real data when the checkout has it, else a cut-down chain.
             Defs real = LoadServerDefs(out string from);
+            if (from == "server/data")
+            {
+                var cells = RecipeTree.RecipeFor(real,"ammo.cell");
+                var plan = new WorkshopPlan(real,"ammo.cell",cells,60,_ => 0);
+                Check("handbook: 60 cells from six scrap and one each sulfur and carbon",
+                    plan.Gather.Count == 3 && plan.Gather["mat.scrap"] == 6 &&
+                    plan.Gather["mat.sulfur"] == 1 && plan.Gather["mat.carbon"] == 1);
+                var queued = new WorkshopPlan(real,"ammo.cell",cells,60,id => id == "mat.parts" ? 2 : 0,
+                    station => station == "forge" ? new BenchOrder { Recipe = "recipe.mat.powder", Units = 1 } : null);
+                Check("handbook: take queued powder instead of mining again",
+                    queued.Gather.Count == 0 && queued.Collect != null);
+                var gun = new WorkshopPlan(real,"weapon.sidearm",RecipeTree.RecipeFor(real,"weapon.sidearm"),1,_ => 0);
+                Check("handbook: three springs share two batches",gun.Steps.FindAll(s => s.recipe.Output.Item == "mat.spring").Count == 2);
+                var book = new CraftingHandbook(new Character { Defs = real },new SkillSheet(),s => null,(r,n) => {},() => false);
+                var page = new VBoxContainer();
+                book.Fill(page);
+                Check("handbook: starter page and search",page.GetChildCount() == 3);
+                bool Tap(string text)
+                {
+                    foreach (var b in AssetRegistry.Descendants<Button>(page))
+                        if (b.Text == text) { b.EmitSignal(BaseButton.SignalName.Pressed); return true; }
+                    return false;
+                }
+                Check("handbook: pin and follow through placement",Tap("Pin to HUD") && book.Goal().Title == "Field Workbench" && book.NodeId == "node.wreck");
+                book.Placed("structure.fieldbench");
+                Check("handbook: the next goal is a kiln",book.Goal().Title == "Kiln");
+                book.Placed("structure.kiln");
+                Check("handbook: kiln leads to a batch of cells",book.Goal().Total == 30 && book.NodeId == "node.sulfur");
+                Check("handbook: navigate materials and machines",Tap("Materials") && Tap("Scrap") && Tap("Stations") && Tap("Assembler"));
+                var search = page.GetChild<HBoxContainer>(0).GetChild<LineEdit>(0);
+                search.EmitSignal(LineEdit.SignalName.TextChanged, "pulse rifle");
+                Check("handbook: search finds the rifle",Tap("Pulse Rifle"));
+                page.Free();
+            }
             RecipeDef pulse = real.Recipes.Find(x => x.Id == "recipe.weapon.pulse");
             RecipeTree.Node tree = pulse == null ? null : RecipeTree.Build(real, pulse, 1, _ => 0);
             List<RecipeTree.Node> leaves = tree == null ? new List<RecipeTree.Node>() : RecipeTree.Leaves(tree);

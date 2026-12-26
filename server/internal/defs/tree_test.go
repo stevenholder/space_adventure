@@ -44,7 +44,8 @@ func TestTreeTiersAndCounts(t *testing.T) {
 		if r.Tier != want {
 			t.Errorf("%s: recipe tier %q, item tier %q", r.ID, r.Tier, want)
 		}
-		basic := r.Output.Item == "tool.drill.crude" || out.Kind == "consumable" || out.Kind == "ammo"
+		basic := r.Output.Item == "structure.fieldbench" || r.Output.Item == "structure.kiln" ||
+			r.Output.Item == "tool.drill.crude" || out.Kind == "consumable" || out.Kind == "ammo"
 		for _, in := range r.Inputs {
 			it := reg.Items[in.Item]
 			ok := false

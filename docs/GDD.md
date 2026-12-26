@@ -2552,10 +2552,26 @@ Vehicles are then **crafted at the dock** and leave the shop.
 
 ### The production chain — tiers, grades, machines (Phase 33)
 
-Phase 22 made every item craftable; Phase 33 makes it a **chain**. Every
-weapon, armour piece, tool, vehicle, station and structure is built from
-**components**; nothing final is made straight from materials, and the
-quartermaster stops selling what the chain makes. The full generated tree
+**Starter workshop.** An account can gather Scrap from wrecks by hand.
+Six Scrap make a Field Workbench by hand in five seconds. Place it, then
+queue a Kiln there for eight Scrap and eight seconds. Both recipes require
+Construction 1. Each station uses the existing bench or forge queue and
+collection rules. The Field Workbench takes level 1 bench orders. The Kiln
+takes level 1 forge orders except Copper Ingot, Wiring and Focus Crystal.
+Public stations remain available. The full Workbench opens higher-level
+orders, including the Forge at Construction 3.
+
+**Backpack → Handbook.** The Start list leads from salvage to a personal
+workshop. Pinning one Field Workbench advances the tracked goal to a Kiln
+on successful placement and then to 30 Energy Cells when the Kiln is placed.
+The session pin takes priority over mission hints until removed. The planner
+counts bag stock across grades, tray orders and reusable batch surplus. It
+does not assume bonus rolls, remote storage or unattended machine output.
+A tracked raw highlights the nearest available matching node in view on
+the local chart. Location tips describe Haven. The ten Scrap needed for
+First Scrap should be delivered before spending them on the workshop.
+
+Most finished goods are built from **components**. The full generated tree
 (every recipe by tier, and the raw bill of every final) is
 `docs/RECIPE-TREE.md`, written by `tools/gen_recipes.py` beside
 `recipes.json` and checked by `--check`. Defaults chosen 2026-12-20, open
@@ -2564,8 +2580,8 @@ to review.
 **Tiers (items.json `tier`).** raw → refined → part → component → final
 (untiered). A refined recipe takes raws or refined; a part takes refined;
 a component takes parts; a final takes components — except consumables,
-ammo and the crude drill (the `basic` list: bootstrap gear stays
-hand-made from scraps) and a unique extra (the mk2 drill eats a drill).
+ammo, the crude drill, the Field Workbench, the Kiln and a unique extra
+(the mk2 drill eats a drill).
 Built today: 10 raws (iron ore, copper ore, crystal, scrap, hide + carbon,
 silica, sulfur, resin, ice), 11 refined (iron ingot, copper ingot, steel,
 glass, polymer, wiring, leather, salvaged parts, powder, coolant, focus
@@ -2573,8 +2589,7 @@ crystal), 12 parts (plate, rod, gear, spring, tube, lens, circuit, power
 cell, casing, strap, blade blank, weave), 22 components (receiver, barrel,
 stock, grip frame, emitter, magazine body, edge, plating, padding,
 harness, visor, drill head, motor, chassis, hull section, engine, reactor
-= the Power Core, avionics, wheel set, frame, panel, machine core); 98
-recipes. A rifle is receiver + barrel + stock + grip + emitter; a pistol
+= the Power Core, avionics, wheel set, frame, panel, machine core), and 131 recipes. A rifle is receiver + barrel + stock + grip + emitter; a pistol
 receiver + barrel + grip + magazine. Rarity scales component counts
 (epic ×2), channel seconds (×1/2/3/4) and the level gate (common 1,
 uncommon 3, rare 5, epic 10 — was 1/5/10/15, which put the first rifle

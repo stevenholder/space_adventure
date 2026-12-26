@@ -2653,6 +2653,46 @@
       "xp": 10
     },
     {
+      "id": "recipe.structure.fieldbench",
+      "name": "Field Workbench",
+      "level": 1,
+      "skill": "construction",
+      "station": "hand",
+      "seconds": 5,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "mat.scrap",
+          "qty": 6
+        }
+      ],
+      "output": {
+        "item": "structure.fieldbench",
+        "qty": 1
+      },
+      "xp": 8
+    },
+    {
+      "id": "recipe.structure.kiln",
+      "name": "Kiln",
+      "level": 1,
+      "skill": "construction",
+      "station": "bench",
+      "seconds": 8,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "mat.scrap",
+          "qty": 8
+        }
+      ],
+      "output": {
+        "item": "structure.kiln",
+        "qty": 1
+      },
+      "xp": 10
+    },
+    {
       "id": "recipe.structure.bench",
       "name": "Workbench",
       "level": 1,

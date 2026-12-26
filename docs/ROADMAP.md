@@ -1,5 +1,12 @@
 # Roadmap
 
+**Starter workshop and crafting handbook — defaults chosen, open to review.**
+The Field Workbench costs six Scrap and the Kiln eight. Both use existing
+station art and personal trays. The first project leads to 30 Energy Cells.
+One session pin tracks a bag target and the local map highlights a source.
+See the production chain in [GDD](GDD.md). Balance the first session with
+First Scrap active as well as without the mission.
+
 **#128 • Contested Frontier expansion.** Steven selected a 5,000 m radius
 for the next layout of `conflict`. The current implementation still uses
 2,500 m. Keep Haven, faction homes and system distances unchanged.

@@ -62,7 +62,7 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Panel (`comp.panel`) | 1 | bench | engineering | 1 | 5 | Steel Plate ×2, Casing ×1 |
 | Machine Core (`comp.machinecore`) | 1 | bench | engineering | 3 | 8 | Gear ×2, Circuit ×1 |
 
-## Final (84)
+## Final (86)
 
 | Output | Qty | Station | Skill | Lvl | s | Inputs |
 |---|---|---|---|---|---|---|
@@ -129,6 +129,8 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Quick Magazine (`att.mag.quick`) | 1 | bench | engineering | 3 | 12 | Magazine Body ×1, Grip Frame ×1 |
 | AP Cell (`ammo.cell.ap`) | 20 | hand | chemistry | 3 | 4 | Power Cell ×1, Steel ×1 |
 | Hollow Cell (`ammo.cell.hp`) | 20 | hand | chemistry | 3 | 4 | Power Cell ×1, Polymer ×1 |
+| Field Workbench (`structure.fieldbench`) | 1 | hand | construction | 1 | 5 | Scrap ×6 |
+| Kiln (`structure.kiln`) | 1 | bench | construction | 1 | 8 | Scrap ×8 |
 | Workbench (`structure.bench`) | 1 | hand | construction | 1 | 10 | Frame ×1, Panel ×1 |
 | Forge (`structure.forge`) | 1 | bench | construction | 3 | 15 | Frame ×1, Panel ×2 |
 | Chest (`structure.chest`) | 1 | bench | construction | 1 | 8 | Panel ×2 |
@@ -216,6 +218,8 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Quick Magazine | Iron Ore 4, Scrap 3, Carbon 1, Resin 1, Sulfur 0.5 |
 | AP Cell | Carbon 2, Copper Ore 2, Iron Ore 2, Sulfur 1 |
 | Hollow Cell | Copper Ore 2, Sulfur 1.5, Carbon 1, Resin 1 |
+| Field Workbench | Scrap 6 |
+| Kiln | Scrap 8 |
 | Workbench | Iron Ore 10, Carbon 3, Scrap 3, Resin 1, Sulfur 0.5 |
 | Forge | Iron Ore 14, Scrap 6, Carbon 5, Resin 2, Sulfur 1 |
 | Chest | Iron Ore 8, Scrap 6, Carbon 4, Resin 2, Sulfur 1 |

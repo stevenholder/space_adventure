@@ -256,7 +256,7 @@ internal partial class HavenAtlas : Control
             DrawCircle(p,3,Ink);
             index++;
         }
-        OwnVehicles();
+        VehiclesAndCraftSource();
         DrawGarage();
         Vector2 player=At(here);
         if (here.Length()>radius+300) Type(55,142,"ORBIT    /    SURFACE PROJECTION",18,Cyan,true);
@@ -292,18 +292,19 @@ internal partial class HavenAtlas : Control
     }
 
     /// <summary>Ours on the chart: a rover is a box and a ship a chevron, as on the other map.</summary>
-    private void OwnVehicles()
+    private void VehiclesAndCraftSource()
     {
         var tags=new List<Rect2>();
         foreach(var m in entities)
         {
-            if(m.Label=="" || m.Icon is not ("rover" or "ship")) continue;
+            if(m.Label=="" || m.Icon is not ("rover" or "ship" or "craft")) continue;
             var p=At(m.Pos);
             if(!Chart.Grow(-10).HasPoint(p)) continue;
             if(region && Arc(m.Pos).Length()<150) continue; // in the port: its own sheet shows them apart
             DrawCircle(p,12,Ink);
             DrawArc(p,12,0,Mathf.Tau,32,Cyan,2,true);
-            if(m.Icon=="ship") DrawColoredPolygon([p+new Vector2(0,-8),p+new Vector2(6,6),p+new Vector2(0,3),p+new Vector2(-6,6)],Paper);
+            if(m.Icon=="craft") DrawCircle(p,6,Gold);
+            else if(m.Icon=="ship") DrawColoredPolygon([p+new Vector2(0,-8),p+new Vector2(6,6),p+new Vector2(0,3),p+new Vector2(-6,6)],Paper);
             else { DrawRect(new Rect2(p-new Vector2(6,2),new(12,7)),Paper); DrawRect(new Rect2(p-new Vector2(4,6),new(8,4)),Paper); }
             string name=m.Label.ToUpperInvariant();
             var tag=new Rect2(p+new Vector2(17,-12),new(GetThemeDefaultFont().GetStringSize(name,fontSize:14).X+14,24));
@@ -311,7 +312,7 @@ internal partial class HavenAtlas : Control
             for(int i=0;i<5 && tags.Exists(t=>t.Intersects(tag));i++) tag.Position+=new Vector2(0,26);
             tags.Add(tag);
             DrawRect(tag,Ink);
-            Type(tag.Position.X+7,tag.Position.Y+17,name,14,Cyan);
+            Type(tag.Position.X+7,tag.Position.Y+17,name,14,m.Icon=="craft" ? Gold : Cyan);
         }
     }
 

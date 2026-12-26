@@ -441,6 +441,15 @@ namespace SpaceAdventure.Game.UI
         /// <summary>Set by a station with a queue strip above the recipes, which needs the height.</summary>
         internal bool Short;
         private bool _readyOnly;
+        public bool Starter;
+        public void SelectHand(string id)
+        {
+            _station = "hand";
+            _selection = id;
+            _readyOnly = ShowAll = false;
+            _scroll = 0;
+        }
+
         private string _selection;
         private string _station;
         private int _scroll;
@@ -469,6 +478,7 @@ namespace SpaceAdventure.Game.UI
             body.AddChild(opts);
 
             var rows = ShowAll && station == "hand" ? new List<RecipeDef>(defs.Recipes ?? new()) : CraftRules.For(defs.Recipes, station);
+            if (Starter) rows.RemoveAll(r => !WorkshopPlan.StarterRecipe(r));
             bool Ready(RecipeDef r) => CraftRules.StationOf(r) == station && Verdict(r).Ok;
             rows = CraftRules.Ranked(rows, Ready, r => _skills.Level(CraftRules.SkillOf(r)) >= r.Level);
             if (_readyOnly) rows.RemoveAll(r => !Ready(r));

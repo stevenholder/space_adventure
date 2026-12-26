@@ -26,6 +26,8 @@
   "epic_core": 1,
   "xp_divisor": 2,
   "basic": [
+    "structure.fieldbench",
+    "structure.kiln",
     "tool.drill.crude"
   ],
   "materials": [
@@ -556,6 +558,28 @@
       "inputs": {
         "mat.gear": 2,
         "mat.circuit": 1
+      }
+    },
+    {
+      "output": "structure.fieldbench",
+      "qty": 1,
+      "station": "hand",
+      "skill": "construction",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.scrap": 6
+      }
+    },
+    {
+      "output": "structure.kiln",
+      "qty": 1,
+      "station": "bench",
+      "skill": "construction",
+      "level": 1,
+      "seconds": 8,
+      "inputs": {
+        "mat.scrap": 8
       }
     },
     {

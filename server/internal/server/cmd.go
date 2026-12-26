@@ -522,6 +522,9 @@ func handleCmd(now time.Time, req protocol.Cmd, w cmdWorld) protocol.CmdResult {
 					return refuse("out_of_range")
 				}
 				station = st.Item.Station
+				if !body.Collect && known && !starterAllows(st.Item.ID, r) {
+					return refuse("wrong_station")
+				}
 				if station == "" {
 					station = "chest"
 				}

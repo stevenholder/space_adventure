@@ -154,7 +154,7 @@ namespace SpaceAdventure.Game.UI
 
         protected override void Fill(VBoxContainer body)
         {
-            SetTitle(TitleOf(Station));
+            SetTitle(List.Starter ? (Station == "forge" ? "Kiln   /   Basic refining" : "Field Workbench   /   Level 1") : TitleOf(Station));
             if (Focus != null) { FillFocus(body); return; }
             if (Station == "bench")
             {
