@@ -134,6 +134,7 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
 - **Ids:** `struct.<compact|league|assembly>.<piece>`; what all share is `struct.common.<piece>`,
   and what the small places need `struct.wild.<piece>`.
 - **Frame:** 1 unit is 1 m; origin on the ground in the middle of the footprint; the front is +Z in the game.
+  A piece is flat and the ground is round: 120 m from its origin it hangs 1.5 m over it.
 - **Solids come from the model.** The Blender script marks them as it builds, and the export writes
   `art/structs/<file>.solids.json` beside the model: `solids` (`kind` box or tread, `center`, `half`,
   `quat`) and `points` (`name`, `pos`, `yaw` in degrees, as in a zone file). Nobody types a collider. A doorway is a gap, never a box.

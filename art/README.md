@@ -647,6 +647,9 @@ stops if one has. With `work=True` they turn only while the place works, and wha
 ([docs/FRONTIER-WAR.md](../docs/FRONTIER-WAR.md) "A yard shows its store"). `tools/sites/yards.mjs` puts
 stillages into a site.
 
+Nobody may stand in a wall or a crate: `go test -run TestPeopleStandFree ./internal/defs` in `server/` looks at every
+spot of everybody in every place. In a small place `tools/sites/places.mjs --people` moves them out.
+
 - `tools/sites/A0.py` writes the Assembly's capital (`server/data/frontier/sites/A0.json`) and
   `python3 tools/sites/layout.py A0` checks a layout: nothing overlaps, no door, bay, road or route is
   shut off, and a truck (8 x 2.8 m, turning in 10 m) gets from every bay to a gate.
