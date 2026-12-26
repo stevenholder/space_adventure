@@ -214,8 +214,11 @@ if (!process.argv.includes("--selftest")) {
       if (doc.id !== row.id) found.push(`its solids file says ${doc.id}`);
       found.push(...problems(doc, floor && +floor));
       const r = (v) => +v.toFixed(3);
+      // Of length 1 to a ten millionth: the step asks whether feet are over a top to a millionth of a metre, and with
+      // 0.70711 for a quarter turn they were not. One then sank 0.55 m into every such floor (#546).
+      const unit = (q) => q.map((v) => +(v / Math.hypot(...q)).toFixed(8));
       (kits[row.id.split(".")[1]] ??= []).push(` ${JSON.stringify(row.id)}: ${JSON.stringify({
-        solids: doc.solids.map((s) => [+(s.kind === "tread"), ...s.center.map(r), ...s.half.map(r), ...s.quat.map((v) => +v.toFixed(5))]),
+        solids: doc.solids.map((s) => [+(s.kind === "tread"), ...s.center.map(r), ...s.half.map(r), ...unit(s.quat)]),
         points: doc.points.map((p) => ({ name: p.name, pos: p.pos.map(r), yaw: r(p.yaw) })) })}`);
       total += doc.solids.length;
       const flat = doc.solids.map(prepare), wide = Math.max(...[0, 2].map((i) => Math.max(...flat.map((s) => s.hi[i])) - Math.min(...flat.map((s) => s.lo[i]))));
