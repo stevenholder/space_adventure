@@ -1366,9 +1366,9 @@ def write():
 
 
 def edges():
-    """Where the slabs end: gravel, kerbs and rims, by the rule all of the League's places have (league.mjs), on the ground as it is."""
+    """Where the slabs end: gravel, kerbs and rims, by the rule all of the League's places have (edges.mjs), on the ground as it is."""
     with tempfile.TemporaryDirectory(dir=ROOT) as d:
-        for args in (('heights.mjs', 'L0', f'{d}/g'), ('league.mjs', 'L0', f'--ground={d}/g.h')):
+        for args in (('heights.mjs', 'L0', f'{d}/g'), ('edges.mjs', 'L0', f'--ground={d}/g.h', '--most=3400')):
             subprocess.run(['node', ROOT/'art/tools/sites'/args[0], *args[1:]], check=True, cwd=ROOT)
 
 

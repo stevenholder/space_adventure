@@ -52,6 +52,7 @@ const CELL = 4.0;
 const CELL_MARGIN = 0.45;
 
 const BUDGETS = [
+  [/^freight\./, 9000],                                    // a case of the supply war (docs/visual/ITEM_SET.md)
   [/^char\.player(\.f)?$/, 15000],
   [/^char\./, 9000],
   [/^npc\./, 9000],

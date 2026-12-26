@@ -35,6 +35,11 @@ type flightScriptLine struct {
 		Vel  [3]float64 `json:"vel"`
 		Quat [4]float64 `json:"quat"`
 	} `json:"state"`
+	Boxes []struct { // what is solid from here on
+		Center [3]float32 `json:"center"`
+		Half   [3]float32 `json:"half"`
+		Quat   [4]float32 `json:"quat"`
+	} `json:"boxes"`
 	Input *struct {
 		Thrust    float64 `json:"thrust"`
 		Roll      float64 `json:"roll"`
@@ -98,6 +103,7 @@ func runFlight(args []string) error {
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	tick := 0
+	ctx := sim.StepCtx{Terrain: field, Zones: zones}
 	for sc.Scan() {
 		raw := bytes.TrimSpace(sc.Bytes())
 		if len(raw) == 0 {
@@ -111,6 +117,13 @@ func runFlight(args []string) error {
 			e.Pos, e.Vel, e.Quat = l.State.Pos, l.State.Vel, l.State.Quat
 			st.Space, st.Grounded = true, false
 		}
+		if l.Boxes != nil {
+			boxes := []protocol.Collider{}
+			for _, b := range l.Boxes {
+				boxes = append(boxes, protocol.Collider{Kind: protocol.ColliderBox, Center: b.Center, Half: b.Half, Quat: b.Quat})
+			}
+			ctx.CollidersFor = func(uint32, sim.Vec) []protocol.Collider { return boxes }
+		}
 		if l.Input == nil {
 			continue
 		}
@@ -119,7 +132,7 @@ func runFlight(args []string) error {
 		st.Boost, st.Cruise = l.Input.Boost, l.Input.Cruise
 		st.Lift, st.Power = l.Input.Lift, !l.Input.Off
 		st.EffMult = l.Input.EffMult
-		sim.StepShip(e, sim.DT, sim.StepCtx{Terrain: field, Zones: zones})
+		sim.StepShip(e, sim.DT, ctx)
 		if err := enc.Encode(flightDumpLine{
 			Tick: tick, Pos: e.Pos, Vel: e.Vel, Quat: e.Quat,
 			Omega: [3]float64(st.Omega), Grounded: st.Grounded, Space: st.Space, Cruising: st.Cruising, Charge: st.Charge,

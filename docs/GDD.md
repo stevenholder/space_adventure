@@ -1290,6 +1290,12 @@ At origin-point contact (step 4) with inward radial speed `vr`:
 - **A landed ship stands on its gear** (#458; default chosen, open to review).
   On a planet it turns upright by the same rule once it is grounded, thrust and
   lift are 0 and nobody turns it. Before, it stayed as it came down, on its nose or its side.
+- **Solid decks carry a ship as the ground does** (#678): the pads of a base, a roof, a
+  bridge. The highest top (no steeper than `max_slope`) under the ship's middle counts as the
+  terrain there. One that was more than `ground_snap` over the middle when the tick began does
+  not: it is a wall or a roof. A ship whose hull lies on something, with thrust and lift 0,
+  slides to a stop by `land_grip` and turns upright until it stands. Both sims have it
+  (`shipFloor` in `floors.go`, `Floors.cs`). Before, such a ship was never `grounded` and crept.
 
 ### Vehicles are things in the world
 

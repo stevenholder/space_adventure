@@ -662,6 +662,11 @@ stops if one has.
 - `tools/bpy/frontier_league_places.py [-- piece ...]` has what the League's ten other places need besides
   that kit: each one's landmark and works (slant hoist, stone crane, keep, saw sheds, pump hall and ponds, repair bays, a camp's tents and truck stand). `terracecut`,
   `terracenose` and `terracesteps` face a bench of 4 m; the walls of a place are `rampart*`.
+- `tools/sites/edges.mjs` closes the bare strips between slabs and the roads as the generator runs them (up to
+  8 m off the straight `links`): shoulders with a kerb, lanes, patches, rims. In a layout: `edges(town, { most: 900 })`
+  last of all, before the check. On a file another tool writes: `node tools/sites/edges.mjs L0 --ground=<out>.h
+  --most=3400`; with `--look` instead of `--most` it only says how much bare edge there is and where. A kit needs an
+  entry in its `KITS` and the flat pieces named there; those must count as floor in the layout checks.
 - `node tools/sites/league.mjs L5 --ground=<out of heights.mjs>.h` lays such a place out, checks it and
   writes it when nothing is wrong (`--force`: also when something is). `--look=e,n,width,depth` prints the
   heights one can walk on, `#` where something stands.

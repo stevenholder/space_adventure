@@ -106,6 +106,22 @@ namespace SpaceAdventure.Sim
             return Reaches(was, r - pos.Length - Lift(pos, u));
         }
 
+        /// <summary>How far from the planet's centre the highest top is under a ship that came from from to pos (floors.go shipFloor).</summary>
+        public static bool ShipFloor(Vec3 from, Vec3 pos, Collider[] cs, out double r)
+        {
+            Vec3 up = pos.Normalized();
+            r = 0;
+            bool ok = false;
+            for (int i = 0; i < cs.Length; i++)
+            {
+                if (!Carries(cs[i], pos, up, out Vec3 n, out Vec3 top) || Above(n, top, from, up) > Rules.GroundSnap) continue;
+                Vec3 at = pos + up * Above(n, top, pos, up);
+                if (at.Length <= r || !Collide.OverTop(cs[i], at, FloorJoint)) continue;
+                r = at.Length; ok = true;
+            }
+            return ok;
+        }
+
         public bool FloorUnder(Vec3 pos, Vec3 u, double r, Collider[] cs, out Vec3 on, out Vec3 n)
         {
             on = pos; n = u;
