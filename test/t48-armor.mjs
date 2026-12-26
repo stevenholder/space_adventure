@@ -403,8 +403,8 @@ try {
     `median ${over.median.toFixed(3)} m/s over ${over.n} samples`)
 
   // ---- 5 C231 cargo hold
-  // ship.v1: the scheduled shuttle on the landing field is a ship too.
-  const shipIds = () => [...A.spawns].filter(([, v]) => v.type === TYPE_SHIP && v.data.startsWith('ship.v1\0')).map(([id]) => id)
+  // Somebody's: the public ships of the port and of its station have no owner.
+  const shipIds = () => [...A.spawns].filter(([, v]) => v.type === TYPE_SHIP && v.data.split('\0')[1]).map(([id]) => id)
   const shipId = await wait(() => shipIds().length ? Math.max(...shipIds()) : 0, 3000)
   check('the owned ship (SA_START ship.v1=1) is in the world', !!shipId, `id ${shipId}`)
   const shipDist = await walkTo(A, () => A.ents.get(shipId).pos, 5, 60000)
