@@ -28,6 +28,20 @@ for (let s of sites) {
   s.geo = geo(v);
   s.en = local(v);
 }
+const freehold = require("./freehold/geography.cjs");
+for (const [name, lon, lat] of freehold.newSites) {
+  const x = sin(lon * D) * cos(lat * D),
+    y = sin(lat * D),
+    z = cos(lon * D) * cos(lat * D);
+  const factor = 560 / sqrt(2 * (1 + z));
+  sites.push({
+    name,
+    x: 600 + x * factor,
+    y: 600 - y * factor,
+    geo: [lon, lat],
+    t: 6,
+  });
+}
 const sharp = require("sharp");
 const palette = [
     "#fff5d6",
@@ -333,7 +347,7 @@ async function planet() {
       "8 8",
     );
   for (let [i, l] of lines.entries()) {
-    if (i === 10 || i === 7 || i === 8) continue;
+    if (i === 14 || i === 10 || i === 7 || i === 8) continue;
     if (i === 3) {
       lines.push([l[7], l[8]]);
       l = l.slice(0, 6);
@@ -378,6 +392,26 @@ async function planet() {
   path(river.map(world).map(P), blue, 5);
   routes.forEach(([name, ...l], i) => route(l.map(world).map(P), i));
   path([P(world(routes[6].at(-1))), P(globe(653, 958))], red, 3, "11 6");
+  for (const road of freehold.roads) {
+    const draw = (segment) =>
+      path(
+        segment,
+        road[0] === "haul" ? red : road[0] === "boat" ? blue : gold,
+        3,
+        road[0] === "haul" ? "11 6" : "3 7",
+      );
+    let segment = [];
+    for (const pt of freehold.sample(road)) {
+      const [lon, lat] = freehold.inverse(pt);
+      const p = [940 + (lon < -150 ? lon + 360 : lon) * 6, 640 - lat * 6];
+      if (segment.length && Math.abs(segment.at(-1)[0] - p[0]) > 1080) {
+        draw(segment);
+        segment = [];
+      }
+      segment.push(p);
+    }
+    draw(segment);
+  }
   const skin = await sharp(Buffer.from(a + "</svg>"))
     .extract({ left: 40, top: 100, width: 2160, height: 1080 })
     .resize(1440, 720)
@@ -412,6 +446,15 @@ async function planet() {
     [15, -12],
     [17, -8],
     [0, 40],
+    [0, 32],
+    [15, -12],
+    [0, -17],
+    [14, -12],
+    [15, -12],
+    [0, -18],
+    [14, -14],
+    [-15, -8],
+    [0, -18],
   ];
   for (let [i, s] of sites.entries()) {
     let [x, y] = P(globe(s.x, s.y)),
@@ -431,8 +474,8 @@ async function planet() {
   for (let [x, y, t] of [
     [350, 348, "N O R T H   S O U N D"],
     [427, 1038, "C I N D E R   R I M"],
-    [1760, 448, "O U T E R   R A N G E"],
-    [1690, 879, "S A L T   C A L D E R A"],
+    [1720, 365, "O U T E R   R A N G E"],
+    [1580, 934, "S A L T   C A L D E R A"],
     [1430, 746, "M I S T W O O D"],
   ])
     txt(x, y, t, 19, "#c7ccc0");
