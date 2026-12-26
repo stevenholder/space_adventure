@@ -20,9 +20,9 @@ import (
 
 const cellSize = .45
 
-// A walker goes everywhere in a place that a player's own steps lead to, from cell
+// A placeWalker goes everywhere in a place that a player's own steps lead to, from cell
 // to cell with the game's step, and notes from where there is no way back.
-type walker struct {
+type placeWalker struct {
 	s      *Server
 	solids *sim.Solids
 	frame  frontier.Frame
@@ -41,13 +41,13 @@ type stand struct {
 	home bool // from here one gets back to where one came in
 }
 
-func (w *walker) key(pos sim.Vec) [3]int {
+func (w *placeWalker) key(pos sim.Vec) [3]int {
 	e, n := w.frame.Local(terrain.Normalize(pos))
 	return [3]int{int(math.Round(e / cellSize)), int(math.Round(n / cellSize)), int(math.Round((pos.Len() - w.frame.R) / .5))}
 }
 
 // step walks from pos toward the middle of the cell (x, y) and says where that ends.
-func (w *walker) step(from sim.Vec, x, y int, mask uint16) (sim.Vec, bool) {
+func (w *placeWalker) step(from sim.Vec, x, y int, mask uint16) (sim.Vec, bool) {
 	goal := w.frame.At(float64(x)*cellSize, float64(y)*cellSize)
 	st := sim.State{Pos: from, Grounded: true}
 	up := terrain.Normalize(from)
@@ -80,7 +80,7 @@ func (w *walker) step(from sim.Vec, x, y int, mask uint16) (sim.Vec, bool) {
 
 // sunk is whether the feet at pos are in a floor or a stair: the body leans on it with
 // its chest, 0.55 m too low. That comes of stairs whose foot is over the ground.
-func (w *walker) sunk(pos sim.Vec) bool {
+func (w *placeWalker) sunk(pos sim.Vec) bool {
 	up := terrain.Normalize(pos)
 	if pos.Len()-w.s.terrain.SampleRadius(up) < .05 {
 		return false
@@ -99,7 +99,7 @@ func (w *walker) sunk(pos sim.Vec) bool {
 	return false
 }
 
-func (w *walker) at(pos sim.Vec) *stand {
+func (w *placeWalker) at(pos sim.Vec) *stand {
 	k := w.key(pos)
 	for _, dz := range []int{0, 1, -1} {
 		if c := w.cells[[3]int{k[0], k[1], k[2] + dz}]; c != nil && math.Abs(c.pos.Len()-pos.Len()) < .45 {
@@ -109,14 +109,14 @@ func (w *walker) at(pos sim.Vec) *stand {
 	return nil
 }
 
-func (w *walker) add(pos sim.Vec, came *stand) *stand {
+func (w *placeWalker) add(pos sim.Vec, came *stand) *stand {
 	c := &stand{key: w.key(pos), pos: pos, came: came}
 	w.cells[c.key] = c
 	w.order = append(w.order, c)
 	return c
 }
 
-func (w *walker) flood(start sim.Vec) {
+func (w *placeWalker) flood(start sim.Vec) {
 	w.cells = map[[3]int]*stand{}
 	w.add(start, nil)
 	for i := 0; i < len(w.order); i++ {
@@ -141,7 +141,7 @@ func (w *walker) flood(start sim.Vec) {
 }
 
 // back marks from where one gets home, on foot or with a jump.
-func (w *walker) back() {
+func (w *placeWalker) back() {
 	mark := func(c *stand) {
 		c.home = true
 		for all := []*stand{c}; len(all) > 0; all = all[1:] {
@@ -167,7 +167,7 @@ func (w *walker) back() {
 }
 
 // way is the shortest one from c to goal.
-func (w *walker) way(c, goal *stand, not map[*stand]bool) (way []*stand) {
+func (w *placeWalker) way(c, goal *stand, not map[*stand]bool) (way []*stand) {
 	via := map[*stand]*stand{c: nil}
 	for q := []*stand{c}; len(q) > 0; q = q[1:] {
 		if q[0] == goal {
@@ -189,7 +189,7 @@ func (w *walker) way(c, goal *stand, not map[*stand]bool) (way []*stand) {
 
 // travel walks along way in one go, and gives where it is stuck. Who brushes a corner
 // tries another way from where it stands, as a player does.
-func (w *walker) travel(pos sim.Vec, way []*stand) (sim.Vec, *stand) {
+func (w *placeWalker) travel(pos sim.Vec, way []*stand) (sim.Vec, *stand) {
 	st := sim.State{Pos: pos, Grounded: true, Facing: w.frame.East}
 	look, not := w.frame.East, map[*stand]bool{}
 	for i := 0; i < len(way); i++ {
@@ -237,7 +237,7 @@ func marksOf(t *testing.T, id string) (marks []mark) {
 }
 
 // aside steps or jumps from st to a stand near by from which one gets home.
-func (w *walker) aside(st *sim.State) *stand {
+func (w *placeWalker) aside(st *sim.State) *stand {
 	k := w.key(st.Pos)
 	for _, mask := range []uint16{0, sim.ActionJump} {
 		for far := 1; far <= 3; far++ {
@@ -330,7 +330,7 @@ func TestSmallPlacesAreWalked(t *testing.T) {
 func walkPlace(t *testing.T, s *Server, solids *sim.Solids, id string, put []placedPiece) {
 	middle := terrain.Normalize(sim.Vec(s.reg.Zones[id].OriginDir))
 	f := frontier.FrameAt(middle, s.terrain.SampleRadius(middle)-s.reg.Planet.Radius)
-	w := &walker{s: s, solids: solids, frame: f, reach: 48}
+	w := &placeWalker{s: s, solids: solids, frame: f, reach: 48}
 	// from the first free spot near the middle
 	var start sim.Vec
 	for k := 0; k < 400 && start == (sim.Vec{}); k++ {
