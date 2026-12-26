@@ -2,15 +2,14 @@
 /**
  * Two friends fly from Haven to open space and back, each in their own ship
  * and in one party, while the party's third member stays at Haven and watches
- * (docs/SERVER-MESH.md "A party"). A player's ship has one seat (docs/SCOUT.md);
- * several people crossing in one hull is t60's shuttle.
+ * (docs/SERVER-MESH.md "A party"). A player's ship has one seat (docs/SCOUT.md).
  *
  *   make harness-mesh ARGS="--gateway t56"
  *   make mesh-up; make mesh-forward &  SA_PORT=18300 node test/t56-crew.mjs
  */
 import { writeFileSync } from 'node:fs'
 import { OP, len3 } from './lib/wire.mjs'
-import { play, until, flyAlong, flyAt, boardShip, shipsOf, sleep, sub } from './lib/pilot.mjs'
+import { play, until, flyAlong, flyAt, boardShip, shipsOf, sleep, sub, skyward } from './lib/pilot.mjs'
 
 const checks = []
 const check = (name, ok, detail = '') => {
@@ -47,20 +46,19 @@ const both = (f) => Object.entries(pilots).every(([name, c]) => f(c, name))
 const aboard = (c, name) => c.ents.get(idOf(c, name))?.parentId === shipsOf(c, name)[0] && c.ents.get(idOf(c, name))?.seat === 1
 const over = (n, ms) => until(() => both((c) => c.phases.filter((p) => p.phase === 'arrive').length >= n), ms)
 const pad = ada.ship().pos
-ada.steer = flyAlong(ada, () => ada.ship().pos)
+ada.steer = skyward(ada)
 await until(() => len3(sub(ada.ship().pos, pad)) > 100, 30000) // hers stands in the way to his
 ada.steer = flyAt(ada, () => [0, 0, 0], pad) // and waits up there: far behind her he would cross when cy sees her no more
 await sits(bo, 'bo')
 if (checks.some((c) => !c.ok)) { console.log('\nOVERALL: FAIL'); process.exit(1) }
-bo.steer = flyAlong(bo, () => bo.ship().pos)
+bo.steer = skyward(bo)
 await until(() => len3(sub(bo.ship().pos, pad)) > 40, 30000)
-ada.steer = flyAlong(ada, () => ada.ship().pos)
+ada.steer = skyward(ada)
 await over(1, 90000)
 await sleep(700)
 check('both ships cross', both((c) => phases(c) === 'approach,hold,arrive' && c.ship()), `${phases(ada)} / ${phases(bo)}`)
 check('out there each sees the other in their seat', both((c) => aboard(c, 'ada') && aboard(c, 'bo')))
-const told = [...ada.spawns.values()].filter((s) => !s.data.startsWith('ship.shuttle'))
-check('nobody else is out there, only the station\'s loaner', told.length === 5 && told.some((s) => s.data === 'ship.v1\0\0loaner'), `${ada.spawns.size} entities told`)
+check('nobody else is out there', ada.spawns.size === 4, `${ada.spawns.size} entities told`)
 check('the party is still one', party(ada) === 'ada,bo,cy?>haven' && party(bo) === 'ada,bo,cy?>haven', `${party(ada)} / ${party(bo)}`)
 check('cy sees them fly on, both in their seats', aboard(cy, 'ada') && aboard(cy, 'bo') && Object.values(ships).every((id) => cy.spawns.has(id) && len3(cy.ents.get(id).pos) > 2850), party(cy))
 check('and knows where they are', await until(() => party(cy) === 'ada>space,bo>space,cy', 3000), party(cy))

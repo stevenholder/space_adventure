@@ -4,7 +4,6 @@ import (
 	"math"
 	"slices"
 	"testing"
-	"time"
 
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
@@ -14,20 +13,13 @@ import (
 
 // The scheduled shuttle (docs/SHUTTLE.md).
 
-// ferryHosts are both ends without a database: enough for all but a crossing.
-func ferryHosts(t *testing.T) (haven, space *Server) {
+func ferryHost(t *testing.T) *Server {
 	t.Helper()
-	haven, err := NewHaven()
+	s, err := NewHaven()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if space, err = NewSpace(); err != nil {
-		t.Fatal(err)
-	}
-	for id, s := range map[string]*Server{"haven": haven, "space": space} {
-		s.mesh = &meshState{place: mesh.Place{ID: id}, here: s.reg.PlaceByID(id), secret: testSecret, trips: map[uint32]*trip{}}
-	}
-	return haven, space
+	return s
 }
 
 // ferryStep takes it to sec seconds after it left the port.
@@ -38,7 +30,21 @@ func ferryStep(s *Server, sec float64) *vehicle {
 	s.tickNo++
 	s.stepFerries(s.tickNo)
 	s.syncWorldEnts()
-	return s.vehicles[ferryID]
+	return s.vehicles[s.stationFerry().id]
+}
+
+// One that is taken in from another host (arriveIn) stays the shuttle.
+func TestFerryComesInAsOne(t *testing.T) {
+	s := ferryHost(t)
+	s.mesh = &meshState{place: mesh.Place{ID: "haven"}, here: s.reg.PlaceByID("haven"), secret: testSecret, trips: map[uint32]*trip{}}
+	row := ferryStep(s, 5).Vehicle
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v := s.arriveIn(&shipSnapshot{Vehicle: row, Loaner: true})
+	b := s.stand(v, 0, sim.Vec{0, 3000, 0}, sim.Quat{0, 0, 0, 1}).Data.(*sim.ShipState)
+	if v.rail != sim.PublicFerry || !b.Rail || b.Public != sim.PublicFerry {
+		t.Errorf("rail %q, state %+v", v.rail, b)
+	}
 }
 
 // Raised pads: whoever is put down stands on the deck, each in a place of their own.
@@ -51,7 +57,7 @@ func TestFerryDeck(t *testing.T) {
 	f.Far.Height = 3
 	pos, q := s.ferryStands(f, 1)
 	for i := range 4 {
-		c := ferryRider(s, sim.Vec{})
+		c := ferryRider(s, 0, sim.Vec{})
 		s.setDown(f, 1, c)
 		if p := inFerry(c.entity.State.Pos, pos, q); math.Abs(p[1]) > .2 || p[2] > -12 || math.Abs(p[0]) > 3.4 {
 			t.Errorf("put down at %v", p)
@@ -66,34 +72,20 @@ func TestFerryDeck(t *testing.T) {
 
 func (s *Server) stationFerry() *ferry { return s.ferries.lines[0] }
 
-// ferryPad is the station line's own pad on this host.
-func (s *Server) ferryPad() (sim.Vec, sim.Quat) {
-	return s.ferryStands(s.stationFerry(), s.ferryHere())
-}
+// ferryPad is the station line's pad at an end.
+func (s *Server) ferryPad(end int) (sim.Vec, sim.Quat) { return s.ferryStands(s.stationFerry(), end) }
 
 func TestFerryRound(t *testing.T) {
-	haven, space := ferryHosts(t)
+	s := ferryHost(t)
 	var last, lastV sim.Vec
 	top := 0.0
-	solids := map[*Server][]protocol.Collider{haven: haven.solid, space: space.solid}
 	for i := 0; i < 240*sim.TickHz; i++ {
 		sec := float64(i) / sim.TickHz
-		a, b := ferryStep(haven, sec), ferryStep(space, sec)
-		// It is always somewhere, and in two places at once only between the
-		// two borders.
-		if a == nil && b == nil {
+		v := ferryStep(s, sec)
+		if v == nil {
 			t.Fatalf("at %.1f s it is nowhere", sec)
 		}
-		v, s := a, haven
-		if a == nil {
-			v, s = b, space
-		}
 		pos := sim.Vec(v.ent.Pos)
-		if a != nil && b != nil {
-			if d := pos.Sub(sim.Vec(b.ent.Pos)).Len(); d > .01 || pos.Len() < 2740 || pos.Len() > 2860 {
-				t.Fatalf("at %.1f s both have it, %.2f m apart at %.0f m", sec, d, pos.Len())
-			}
-		}
 		if i > 0 {
 			vel := pos.Sub(last).Scale(sim.TickHz)
 			if top = max(top, vel.Len()); i > 1 && vel.Sub(lastV).Len()*sim.TickHz > 25 {
@@ -109,7 +101,7 @@ func TestFerryRound(t *testing.T) {
 		for x := -4.0; x <= 4; x += 4 {
 			for z := -7.0; z <= 7; z += 3.5 {
 				at := pos.Add(sim.Rotate(sim.Quat(v.ent.Quat), sim.Vec{x, 3.6, z}))
-				for _, c := range solids[s] {
+				for _, c := range s.solid {
 					if sim.ColliderWithin(at, 2.5, c) {
 						t.Fatalf("at %.1f s, %v is in %+v", sec, at, c)
 					}
@@ -118,58 +110,48 @@ func TestFerryRound(t *testing.T) {
 		}
 	}
 	t.Logf("top speed %.0f m/s", top)
-	if top > 200 {
+	if top > 60 {
 		t.Errorf("too fast: %.0f m/s", top)
 	}
 }
 
 func TestFerryTimetable(t *testing.T) {
-	haven, space := ferryHosts(t)
+	s := ferryHost(t)
+	f := s.stationFerry()
 	for _, c := range []struct {
-		sec           float64
-		haven, space  string
-		hTick, sTick  float64 // seconds from then
-		hHere, sHere  bool
-		hOpen, sOpen_ bool
+		sec        float64
+		state      string
+		end        int
+		tick, next float64 // seconds from then
+		open       bool
 	}{
-		{0, ferryAway, ferryAway, 180, 60, true, false, false, false},
-		{70, ferryAway, ferryBoarding, 110, 50, false, true, false, true},
-		{117, ferryAway, ferryBoarding, 63, 3, false, true, false, false},
-		{175, ferryAway, ferryAway, 5, 125, true, false, false, false},
-		{181, ferryBoarding, ferryAway, 59, 119, true, false, true, false},
-		{237, ferryBoarding, ferryAway, 3, 63, true, false, false, false},
+		{0, ferryAway, 1, 60, 180, false},
+		{70, ferryBoarding, 1, 50, 110, true},
+		{117, ferryBoarding, 1, 3, 63, false},
+		{175, ferryAway, 0, 5, 125, false},
+		{181, ferryBoarding, 0, 59, 119, true},
+		{237, ferryBoarding, 0, 3, 63, false},
 	} {
-		h, s := ferryStep(haven, c.sec), ferryStep(space, c.sec)
-		if haven.stationFerry().note.State != c.haven || space.stationFerry().note.State != c.space {
-			t.Errorf("at %v s: %s and %s", c.sec, haven.stationFerry().note.State, space.stationFerry().note.State)
+		ferryStep(s, c.sec)
+		if f.note.State != c.state || f.note.End != c.end || f.open != c.open {
+			t.Errorf("at %v s: %s at %d, open %v", c.sec, f.note.State, f.note.End, f.open)
 		}
-		if haven.stationFerry().note.Cases != space.stationFerry().note.Cases {
-			t.Errorf("at %v s: %d and %d cases", c.sec, haven.stationFerry().note.Cases, space.stationFerry().note.Cases)
-		}
-		for _, x := range []struct {
-			s    *Server
-			want float64
-		}{{haven, c.hTick}, {space, c.sTick}} {
-			if got := float64(x.s.stationFerry().note.Tick-x.s.tickNo) / sim.TickHz; math.Abs(got-x.want) > .6 {
-				t.Errorf("at %v s: in %.1f s, want %v", c.sec, got, x.want)
+		for tick, want := range map[uint32]float64{f.note.Tick: c.tick, f.note.Next: c.next} {
+			if got := float64(tick-s.tickNo) / sim.TickHz; math.Abs(got-want) > .6 {
+				t.Errorf("at %v s: in %.1f s, want %v", c.sec, got, want)
 			}
-		}
-		if (h != nil) != c.hHere || (s != nil) != c.sHere {
-			t.Errorf("at %v s: here %v, there %v", c.sec, h != nil, s != nil)
-		}
-		if haven.stationFerry().open != c.hOpen || space.stationFerry().open != c.sOpen_ {
-			t.Errorf("at %v s: open %v and %v", c.sec, haven.stationFerry().open, space.stationFerry().open)
 		}
 	}
 }
 
-// rider is somebody with a stream, on foot at a place of the shuttle's frame.
-func ferryRider(s *Server, at sim.Vec) *client {
+// ferryRider is somebody with a stream, on foot at a place in the frame of the shuttle
+// on its pad at an end.
+func ferryRider(s *Server, end int, at sim.Vec) *client {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.nextID++
 	c := &client{srv: s, id: s.nextID, char: "c", done: make(chan struct{}), ident: &identity{mesh: &meshSession{}}}
-	pos, q := s.ferryPad()
+	pos, q := s.ferryPad(end)
 	st := sim.SpawnState(s.terrain)
 	st.Pos = pos.Add(sim.Rotate(q, at))
 	c.entity = &entity{ID: c.id, State: st, PrevLook: st.Facing, Health: 100}
@@ -178,20 +160,17 @@ func ferryRider(s *Server, at sim.Vec) *client {
 	return c
 }
 
-func (s *Server) ferryPart(c *client) sim.Vec {
-	pos, q := s.ferryPad()
+func (s *Server) ferryPart(end int, c *client) sim.Vec {
+	pos, q := s.ferryPad(end)
 	return inFerry(c.entity.State.Pos, pos, q)
 }
 
 // One walks in over the ramp, sits down, gets up, and walks out again.
 func TestFerryWalkIn(t *testing.T) {
-	for _, s := range func() []*Server { a, b := ferryHosts(t); return []*Server{a, b} }() {
-		sec := 200.0
-		if s.inSpace() {
-			sec = 80
-		}
+	s := ferryHost(t)
+	for end, sec := range []float64{200, 80} {
 		v := ferryStep(s, sec)
-		c := ferryRider(s, sim.Vec{0, 0, -14})
+		c := ferryRider(s, end, sim.Vec{0, 0, -14})
 		walk := func(z, secs float64) {
 			t.Helper()
 			for range int(secs * sim.TickHz) {
@@ -209,8 +188,8 @@ func TestFerryWalkIn(t *testing.T) {
 			}
 		}
 		walk(1, 6)
-		if p := s.ferryPart(c); math.Abs(p[1]-1.4) > .1 || p[2] < 1.5 || p[2] > 3 {
-			t.Fatalf("%s: walked in to %v", s.Place(), p)
+		if p := s.ferryPart(end, c); math.Abs(p[1]-1.4) > .1 || p[2] < 1.5 || p[2] > 3 {
+			t.Fatalf("end %d: walked in to %v", end, p)
 		}
 		if s.board(c, protocol.Board{VehicleID: v.ent.ID, Seat: 1}); c.seat != 0 {
 			t.Fatal("took the pilot's seat")
@@ -218,36 +197,32 @@ func TestFerryWalkIn(t *testing.T) {
 		if s.board(c, protocol.Board{VehicleID: v.ent.ID, Seat: 5}); c.seat != 5 {
 			t.Fatalf("no seat on the bench: %d", c.seat)
 		}
-		if s.disembark(c); c.seat != 0 || math.Abs(s.ferryPart(c)[1]-1.4) > .1 {
-			t.Fatalf("got up into seat %d at %v", c.seat, s.ferryPart(c))
+		if s.disembark(c); c.seat != 0 || math.Abs(s.ferryPart(end, c)[1]-1.4) > .1 {
+			t.Fatalf("got up into seat %d at %v", c.seat, s.ferryPart(end, c))
 		}
 		walk(-1, 6)
-		if p := s.ferryPart(c); math.Abs(p[1]) > .3 || p[2] > -12 {
-			t.Fatalf("%s: walked out to %v", s.Place(), p)
+		if p := s.ferryPart(end, c); math.Abs(p[1]) > .3 || p[2] > -12 {
+			t.Fatalf("end %d: walked out to %v", end, p)
 		}
 	}
 }
 
 // When the ramp shuts, those inside get seats while there are any; nobody gets
-// in or out after that. Those who cannot come are set down, and it flies.
+// in or out after that. Who has no seat is set down, and it flies.
 func TestFerryLeavesRegardless(t *testing.T) {
-	s, _ := ferryHosts(t)
-	s.mesh.noTravel = false
+	s := ferryHost(t)
 	v := ferryStep(s, 230)
 	var in []*client
 	for i := range 8 {
-		in = append(in, ferryRider(s, sim.Vec{0, 1.4, -6 + float64(i)}))
+		in = append(in, ferryRider(s, 0, sim.Vec{0, 1.4, -6 + float64(i)}))
 	}
-	outside := ferryRider(s, sim.Vec{0, 0, -13})
-	s.mu.Lock()
-	s.closing = true // so that the crossing is refused without a database
-	s.mu.Unlock()
+	outside := ferryRider(s, 0, sim.Vec{0, 0, -13})
 	ferryStep(s, 236.5)
 	sat := 0
 	for _, c := range in {
 		if c.seat > 2 {
 			sat++
-		} else if p := s.ferryPart(c); p[2] > -11 {
+		} else if p := s.ferryPart(0, c); p[2] > -11 {
 			t.Errorf("without a seat, at %v", p)
 		}
 	}
@@ -261,123 +236,34 @@ func TestFerryLeavesRegardless(t *testing.T) {
 	if s.board(outside, protocol.Board{VehicleID: v.ent.ID, Seat: 3}); outside.seat != 0 {
 		t.Fatal("got in with the ramp shut")
 	}
-	v = ferryStep(s, 240.1)
-	for _, c := range in {
-		if p := c.entity.State.Pos; c.seat != 0 || s.terrain.SampleRadius(terrain.Normalize(p))-p.Len() > .1 {
-			t.Errorf("left in seat %d at %v", c.seat, p)
-		}
-	}
-	if v == nil || v.ent.Flags&protocol.FlagGrounded != 0 {
-		t.Fatal("it did not leave")
-	}
-	if v = ferryStep(s, 240+45); v != nil {
-		t.Fatal("it is still here")
+	if v = ferryStep(s, 240.1); v.ent.Flags&protocol.FlagGrounded != 0 || first.seat == 0 {
+		t.Fatal("it did not leave with them")
 	}
 }
 
 // What stands on its pad is moved when it comes in.
 func TestFerryPadIsKept(t *testing.T) {
-	for _, s := range func() []*Server { a, b := ferryHosts(t); return []*Server{a, b} }() {
-		sec := 173.0
-		if s.inSpace() {
-			sec = 53
-		}
+	for end, sec := range []float64{173, 53} {
+		s := ferryHost(t)
 		s.mu.Lock()
-		pos, q := s.ferryPad()
+		pos, q := s.ferryPad(end)
 		parked := owned(s, sim.ShipID, "kade", "Kade")
 		s.stand(parked, 0, pos.Add(sim.Vec{1, 0, -6}), q)
-		if s.inSpace() {
+		if end == 1 {
 			if at, _, ok := s.freePad(s.stations[0]); !ok || at.Sub(pos).Len() < 5 {
 				t.Fatalf("a ship may park on its pad: %v", at)
 			}
 		}
 		s.mu.Unlock()
-		c := ferryRider(s, sim.Vec{0, 0, 2})
+		c := ferryRider(s, end, sim.Vec{0, 0, 2})
 		ferryStep(s, sec)
 		if d := sim.Vec(parked.ent.Pos).Sub(pos).Len(); d < 9.9 || d > 60 {
-			t.Errorf("%s: the ship is %.1f m from the pad", s.Place(), d)
+			t.Errorf("end %d: the ship is %.1f m from the pad", end, d)
 		}
 		ferryStep(s, sec+6)
-		if p := s.ferryPart(c); p[2] > -11 {
-			t.Errorf("%s: somebody stands under it at %v", s.Place(), p)
+		if p := s.ferryPart(end, c); p[2] > -11 {
+			t.Errorf("end %d: somebody stands under it at %v", end, p)
 		}
-	}
-}
-
-// Somebody rides up and down, with everything they carry.
-func TestFerryRide(t *testing.T) {
-	r := newTravelRig(t, MeshOptions{})
-	t0 := time.Now()
-	start := 235.0
-	for _, s := range []*sector{r.haven, r.space} {
-		s.mu.Lock()
-		s.reg.PlaceByID("space").Stations = r.space.stations
-		s.ferries.lines = newFerries(s.reg).lines
-		s.ferries.clock = func() float64 { return 240000 + start + time.Since(t0).Seconds() }
-		s.mu.Unlock()
-	}
-	f := fly(t, r.url, "?mesh=1")
-	board := func(s *sector) {
-		t.Helper()
-		eventually(t, "a seat", func() bool {
-			c := s.pilot()
-			s.mu.Lock()
-			v := s.vehicles[ferryID]
-			if v == nil || v.ent == nil || c == nil {
-				s.mu.Unlock()
-				return false
-			}
-			if c.seat == 0 {
-				c.entity.State = s.ferryFoot(s.stationFerry(), s.ferryHere(), c)
-			}
-			c.entity.State.Pos = sim.Vec(v.ent.Pos).Add(sim.Vec{0, 1.4, -3})
-			s.mu.Unlock()
-			s.board(c, protocol.Board{VehicleID: v.ent.ID, Seat: 4})
-			return c.seat == 4
-		})
-	}
-	board(r.haven)
-	f.await(protocol.PhaseApproach, 1)
-	// The way to the border and from it is only time.
-	skip := func(to float64) {
-		for _, s := range []*sector{r.haven, r.space} {
-			s.mu.Lock()
-		}
-		start = to - time.Since(t0).Seconds()
-		r.haven.mu.Unlock()
-		r.space.mu.Unlock()
-	}
-	eventually(t, "it takes off", func() bool { return time.Since(t0).Seconds()+start > 241 })
-	skip(240 + 19)
-	f.await(protocol.PhaseArrive, 1)
-	c := r.space.pilot()
-	r.space.mu.Lock()
-	v := r.space.vehicles[ferryID]
-	want, _, _ := r.space.ferryAt(r.space.stationFerry(), r.space.stationFerry().at)
-	if v == nil || c.seat != 4 || c.seatVehicle != v.ent.ID || !v.ent.Data.(*sim.ShipState).Rail || sim.Vec(v.ent.Pos).Sub(want).Len() > 400 {
-		t.Fatalf("in space: seat %d of %+v, want it near %v", c.seat, v, want)
-	}
-	r.space.mu.Unlock()
-	skip(240 + 59.5)
-	eventually(t, "it lands", func() bool {
-		r.space.mu.Lock()
-		defer r.space.mu.Unlock()
-		return r.space.stationFerry().open && r.space.vehicles[ferryID].ent.Flags&protocol.FlagGrounded != 0
-	})
-	f.send(protocol.EncodeDisembark())
-	eventually(t, "on the deck", func() bool {
-		r.space.mu.Lock()
-		defer r.space.mu.Unlock()
-		return c.seat == 0 && r.space.terrain.At(c.entity.State.Pos).Deck != nil
-	})
-	board(r.space)
-	skip(240 + 115.5)
-	f.await(protocol.PhaseApproach, 2)
-	eventually(t, "it takes off again", func() bool { return time.Since(t0).Seconds()+start > 361 })
-	skip(240 + 120 + 36)
-	f.await(protocol.PhaseArrive, 2)
-	if p := r.place(); p != "haven" {
-		t.Errorf("home is %s", p)
 	}
 }
 
@@ -438,7 +324,7 @@ func TestFerryLines(t *testing.T) {
 					t.Fatalf("at %.1f s %s and %s are %.0f m apart", sec, f.ID, o.ID, d)
 				}
 			}
-			if d := pos.Sub(sim.Vec(s.vehicles[ferryID].ent.Pos)).Len(); d < 23 {
+			if d := pos.Sub(sim.Vec(s.vehicles[s.stationFerry().id].ent.Pos)).Len(); d < 23 {
 				t.Fatalf("at %.1f s %s is %.0f m from the station's", sec, f.ID, d)
 			}
 			grounded := e.Flags&protocol.FlagGrounded != 0
@@ -503,7 +389,7 @@ func TestFerryLineRide(t *testing.T) {
 	f := s.ferries.lines[1]
 	ferryStep(s, 20)
 	v := s.vehicles[f.id]
-	c := ferryRider(s, sim.Vec{})
+	c := ferryRider(s, 0, sim.Vec{})
 	pad, q := s.ferryStands(f, 0)
 	c.entity.State.Pos = pad.Add(sim.Rotate(q, sim.Vec{0, 1.4, -3}))
 	ferryStep(s, 37)

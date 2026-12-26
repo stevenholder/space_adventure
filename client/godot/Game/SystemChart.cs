@@ -52,7 +52,7 @@ internal partial class HavenAtlas
             foreach (PlaceDef p in planets)
                 if (p != sun) Ring(Put(at[sun]), at[p].DistanceTo(at[sun]) * k, new Color(SkyBody.Of(p.Id).Ink, .2f));
 
-        StationDef dock = places.Find(p => p.Space)?.Stations.FirstOrDefault();
+        StationDef dock = home?.Stations.FirstOrDefault();
         var rows = new List<(string id, string name, string owner, string state, Color ink, Vector3 pos, double radius)>();
         foreach (PlaceDef p in planets.OrderBy(p => sun == null ? 0 : (SolarSystem.At(p.Origin) - SolarSystem.At(sun.Origin)).Length))
         {

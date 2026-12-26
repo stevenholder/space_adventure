@@ -16,7 +16,7 @@ review.**
 |---|---|---|
 | Game | 200 | every character in the world or in private training, those who lost their connection and still stand there included |
 | Place: a planet | 96, of which 12 in reserve | characters in the place, and those on their way with a reservation. Private training does not count here |
-| Place: `space`, its station included | 128, of which 32 in reserve | the same |
+| Place: `space` | 128, of which 32 in reserve | the same |
 
 - The numbers come from the load test: see "What the nodes take". The line of the
   production site (1 Gbit/s up) is not what limits it: see "What a player costs".
@@ -69,7 +69,7 @@ need the line in the database; until then there is one gateway, as in
 
 **Idle players make room** (*default*). Only while somebody waits, and only if it
 helps the first who waits (when they wait for a full place, that means somebody in
-that place): who has sent no change of input, no `fire` and no `cmd` for 15 minutes is
+that place): who has sent no change of input (a look that moved by under 0.0001 is no change), no `fire` and no `cmd` for 15 minutes is
 warned in the chat, and one minute later closed with `4002`. The one who has been idle longest goes
 first, one for each who waits. Pilots and passengers in a moving vehicle are not idle.
 

@@ -5,6 +5,12 @@ two alternate team palettes and shape recognition against bright terrain
 and dark interiors. Compare the sight preview with the practice range.
 Test reduced motion and muted alerts with identical PvP loadouts.
 
+**Haven H1 (defaults chosen, open to review).** [Placement and checklist](visual/haven/IMPLEMENTATION.md).
+Follow existing live origins. The two approaches share a west turnout and a
+12 m deck. Keep the inspection walk 7 m below the deck. Give Reedmarket
+six roaming workers and use the Port shop stock for Nera. Begin H2 with
+the sample desk and an explicit choice about joining.
+
 **Accessibility and HUD (defaults chosen, open to review).** Expanded
 preserves the familiar readouts. Compare Compact in combat, test the
 left-hand objective with chat open and check text at maximum size in
@@ -3061,7 +3067,7 @@ Built behind the mesh, which production runs since #455.
 | Topic | Default | Alternative not taken |
 |---|---|---|
 | Names | Lantern Reach, Hearthfall, Ringwood; Breakwater, Kiln and Canopy Landing; Breakwater Watch, Kiln Crossing, Canopy Vigil | the planet's name for all |
-| Where a station hangs | 1,000 m over its city | higher, as Haven's (3,850 m), which takes the shuttle longer |
+| Where a station hangs | 1,000 m over its city; Haven's too since #742 | higher, as Haven's was (3,850 m), which takes the shuttle longer |
 | Who may enter | everybody, whatever their faction | capitals closed to the other two |
 | Safety | homes safe everywhere; an outpost 110 m around, the rest of the contested planet open PvP | no safe ground there |
 | Inside a station | Haven Station's hangar in each faction's own hull | an inside for each |
@@ -3125,7 +3131,8 @@ any balance number changes. The new planet takes the place of `conflict` after t
 passed, and then with the owner's approval. The three [capital freight yards](visual/frontier/aprons/README.md) are
 built after the three supply corridors work.
 The [freight from the home worlds](INTERPLANETARY.md) follows the ground baseline, the Compact's route first; Haven
-Lock's yard is built with its fourth slice. What it does to the economy is not decided.
+Lock's yard is built with its fourth slice. What it does to the economy was decided on 2026-12-26: lots are made of the
+raw freight that comes home, and stock small stores of the faction at the depots (INTERPLANETARY, "What makes it one economy").
 
 ## Moves, shown actions and dragging (#496, decided 2026-12-25; defaults open to review)
 

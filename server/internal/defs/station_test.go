@@ -14,10 +14,11 @@ func TestHavenStation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := reg.PlaceByID("space").Stations[0]
-	if st == nil || reg.PlaceByID("haven").Stations != nil {
-		t.Fatal("the station is space's")
+	haven := reg.PlaceByID("haven")
+	if len(haven.Stations) != 1 || reg.PlaceByID("space").Stations != nil {
+		t.Fatal("the station turns with Haven, so it is Haven's (docs/SOLAR-SYSTEM.md)")
 	}
+	st := haven.Stations[0]
 	if d := terrain.Normalize(st.Pos).Dot(terrain.SpawnDir); d < 0.99 {
 		t.Errorf("the station is not over the port: cos %.2f", d)
 	}
@@ -33,8 +34,7 @@ func TestHavenStation(t *testing.T) {
 			}
 		}
 	}
-	haven := reg.PlaceByID("haven")
-	if haven.Radius != reg.Planet.Radius || st.Pos[1]-haven.Radius != 3850 || haven.Leave-haven.Radius != 1350 || haven.Enter-haven.Radius != 1250 {
+	if haven.Radius != reg.Planet.Radius || st.Pos[1]-haven.Radius != 1000 || haven.Leave-haven.Radius != 1350 || haven.Enter-haven.Radius != 1250 {
 		t.Fatal("Haven surface, crossing bands and station must move together")
 	}
 	d := st.Deck()

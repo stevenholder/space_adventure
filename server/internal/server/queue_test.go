@@ -280,3 +280,35 @@ func TestIdleOnTheWay(t *testing.T) {
 		}
 	}
 }
+
+func TestIdleLook(t *testing.T) {
+	var c client
+	stirs := func(in protocol.Input) bool {
+		c.active.Store(0)
+		c.noteInput(in)
+		return c.active.Load() != 0
+	}
+	look := func(y float32) protocol.Input { return protocol.Input{LookDir: [3]float32{1, y, 3.4e-8}} }
+	if !stirs(look(0)) {
+		t.Error("the first look is not noted")
+	}
+	for _, y := range []float32{-3.392e-7, -3.308e-7, 0} {
+		in := look(y)
+		in.Seq = 7
+		if stirs(in) {
+			t.Errorf("the rounding of a look (%v) counts as doing something", y)
+		}
+	}
+	turned := false
+	for i := range 10 { // slowly, but it adds up
+		turned = stirs(look(float32(i)*3e-5)) || turned
+	}
+	if !turned {
+		t.Error("a slow turn is not noted")
+	}
+	in := c.lastInput
+	in.MoveY = 1
+	if !stirs(in) {
+		t.Error("a step is not noted")
+	}
+}

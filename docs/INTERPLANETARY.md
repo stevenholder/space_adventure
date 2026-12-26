@@ -15,7 +15,7 @@ depot. The server knows at every moment who has it. What one sees is drawn from 
   ([FRONTIER-WAR](FRONTIER-WAR.md) "Home"). Exports at 99, 100, 101, 140 and 156 raw stay 0, 0, 1, 40 and 40.
 - Supply, raw, prices, ranks, loans, respawns, the 6 trucks of a faction, the public shuttles and their pads.
 - A lot gives nobody anything. At a depot it is sealed: one can read what it is, not take it. What it becomes is
-  under "Not decided".
+  under "What makes it one economy".
 
 ## The route
 
@@ -151,6 +151,9 @@ The passengers' round of 240 s knows nothing of them, and they nothing of it.
 - **Where the freighter lies:** at a home station at (X, 0, −152), at the Frontier's (X, 0, −126), its keel along the station's X and
   the nose away from the station. So the hatch is on its left where X is positive and on its right where it is negative.
   It comes along its keel behind the station, slides to the pier, and leaves along its keel: it never turns.
+- **Whoever is in or under one** when it leaves or lands is put aside: at the yard on the ring road before the hall, at a
+  station where passengers arrive. What is parked there is moved to the nearest free place.
+- A ship is flown once its vehicle is in `vehicles.json`; until then the lots go on without being seen.
 - **When:** it stands at the stop before it until `runs` says `out`; the last lots are aboard then. It is at the next stop at
   `due`, and `back` begins there: it stands for the first fifth of that time and is back at its end. The freighter is seen for the first and the
   last 40 s of a trip; between them it is nowhere.
@@ -213,9 +216,10 @@ maps of the home worlds.
   freight by number, and a loss for whoever would make them.
 - The Heavy Rover takes two parts that only a vehicle specialist of rank 10 can make.
 
-## Not decided (the owner's)
+## What makes it one economy (the owner's decisions)
 
-What makes it one economy with the war. Until then the only lots are those a test puts there.
+The owner accepted the proposals on 2026-12-26, and wants the economy in balance, where a small deviation is fine: 1 and 2 as they stand below, and a store price is about what the piece costs to make, changed only once the factories make
+them. Still open: 3. Until they are built the only lots are those a test puts there.
 
 1. **Where lots come from.** Proposed: from the raw freight that arrives home. It would stock the home world's works, which
    make lots of it, so that what the Frontier digs comes back as equipment. It would also close the gaps in the table above.

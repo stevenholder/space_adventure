@@ -128,15 +128,15 @@ func TestCruiseZones(t *testing.T) {
 		}
 		n++
 	}
-	if len(zones) != n+1 {
-		t.Errorf("%d zones for %d places and a station", len(zones), n)
+	if len(zones) != n {
+		t.Errorf("%d zones for %d places", len(zones), n)
 	}
 	for i, a := range zones {
 		if d := a.At.Len() + a.R; d > CruiseEdge {
 			t.Errorf("zone %d reaches past the edge, %.0f m", i, d)
 		}
 		for j, b := range zones[:i] {
-			if gap := a.At.Sub(b.At).Len() - a.R - b.R; gap < 0 && i != n { // the station's may meet its planet's
+			if gap := a.At.Sub(b.At).Len() - a.R - b.R; gap < 0 {
 				t.Errorf("zones %d and %d overlap by %.0f m", j, i, -gap)
 			}
 		}

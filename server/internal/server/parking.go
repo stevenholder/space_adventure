@@ -64,15 +64,11 @@ func (s *Server) isDock(e *sim.Ent) bool {
 	return structureOf(e) != nil && s.reg.Items[e.Def].Station == "dock"
 }
 
-// park stands v in front of dock, or at the port for nil. At a station with no
-// pad free it stays towed. Under s.mu.
+// park stands v in front of dock, or at the port for nil. Under s.mu.
 func (s *Server) park(v *vehicle, dock *sim.Ent) {
 	def := v.def(s.reg)
 	if s.inSpace() {
-		if at, q, ok := s.freePad(s.spaceport()); ok && def.Moves == defs.MovesAir {
-			s.stand(v, 0, at, q)
-		}
-		return
+		return // it goes to a station (stowStranded)
 	}
 	var all, ships []sim.Vec
 	for _, o := range s.vehicles {
@@ -164,9 +160,6 @@ func padAxes(st *defs.Station) sim.Quat {
 // freePad is a pad of st with no ship and nobody on it, and how a ship stands
 // there. Under s.mu.
 func (s *Server) freePad(st *defs.Station) (sim.Vec, sim.Quat, bool) {
-	if st == nil {
-		return sim.Vec{}, sim.Quat{}, false
-	}
 	q := padAxes(st)
 next:
 	for i, pad := range st.Pads {
@@ -208,7 +201,7 @@ func (s *Server) keepLoaner(now time.Time) {
 func (s *Server) keepLoanerAt(st *defs.Station, now time.Time) {
 	there := false
 	for _, v := range s.byMade() {
-		if !v.public || s.ferryOf(v) != nil || v.ent == nil || !v.bank().Empty() || !s.onPad(st, v) {
+		if !v.public || v.rail != "" || v.ent == nil || !v.bank().Empty() || !s.onPad(st, v) {
 			continue
 		}
 		if there && !v.empty.IsZero() && now.Sub(v.empty) >= loanerStay {

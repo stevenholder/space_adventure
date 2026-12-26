@@ -29,6 +29,8 @@ type freightState struct {
 	places []string // those this host writes for
 	demo   bool
 
+	ships []*cargoShip // cargo.go; under s.mu
+
 	roads atomic.Pointer[map[string]freightRoad] // by depot, as the war has it
 	told  map[string]*freightSent                // by faction; under s.mu
 
@@ -108,6 +110,7 @@ func (s *Server) SetFreight(mode string) error {
 	if len(f.ways) == 0 {
 		return nil
 	}
+	f.ships = s.newCargo(f)
 	s.lots = f
 	log.Printf("freight: on (SA_FREIGHT=%s — not for production), for %s", mode, strings.Join(f.places, ", "))
 	return nil

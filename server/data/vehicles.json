@@ -352,6 +352,52 @@
     { "id": "ship.shuttle.lumen", "like": "ship.shuttle", "name": "Canopy Shuttle", "asset": "ship.shuttle.lumen", "desc": "The Assembly's flight between Haven Port and Canopy, built by Lumen Instruments." },
     { "id": "ship.scout.rivet", "like": "ship.v1", "name": "Rivet Scout", "asset": "ship.scout.rivet" },
     { "id": "ship.scout.lumen", "like": "ship.v1", "name": "Lumen Scout", "asset": "ship.scout.lumen" },
-    { "id": "ship.scout.switchback", "like": "ship.v1", "name": "Switchback Scout", "asset": "ship.scout.switchback" }
+    { "id": "ship.scout.switchback", "like": "ship.v1", "name": "Switchback Scout", "asset": "ship.scout.switchback" },
+    {
+      "id": "ship.lift.rivet",
+      "name": "Breakwater Cargo Lift",
+      "desc": "Carries sealed freight from the Compact's yard to its home station, with a crew of its own.",
+      "asset": "ship.lift.rivet",
+      "moves": "air",
+      "crew": 2,
+      "seats": [
+        { "pos": [0.85, 13.50, 10.50], "eye": [0.85, 14.30, 10.50] },
+        { "pos": [-0.85, 13.50, 10.50], "eye": [-0.85, 14.30, 10.50] }
+      ],
+      "exit": [0.0, 0.0, -10.0],
+      "hull": {
+        "box": { "center": [0, 7, 0], "half": [18, 9, 22] },
+        "spheres": [
+          { "at": [0, 6, 11], "r": 8 },
+          { "at": [0, 6, 0], "r": 9 },
+          { "at": [0, 6, -12], "r": 9 }
+        ],
+        "rooms": [
+          { "center": [0, -0.6, -4.7], "half": [8.6, 0.6, 17.3] },
+          { "center": [10.1, 5.2, -4.7], "half": [2.0, 6.4, 17.3] },
+          { "center": [-10.1, 5.2, -4.7], "half": [2.0, 6.4, 17.3] },
+          { "center": [0, 11.5, -4.7], "half": [8.6, 1.45, 17.3] },
+          { "center": [0, 5.7, 13.1], "half": [9.3, 6.8, 1.0] },
+          { "center": [0, 4.1, 16.0], "half": [7.5, 4.5, 1.9] },
+          { "center": [0, 3.2, 19.8], "half": [5.2, 2.4, 2.0] },
+          { "center": [0, 14.2, 10.3], "half": [2.7, 1.4, 3.9] },
+          { "center": [14.9, 8.3, -8.2], "half": [2.8, 4.4, 12.4] },
+          { "center": [-14.9, 8.3, -8.2], "half": [2.8, 4.4, 12.4] },
+          { "center": [14.55, -1.8, 9.0], "half": [1.45, 0.2, 1.7] },
+          { "center": [-14.55, -1.8, 9.0], "half": [1.45, 0.2, 1.7] },
+          { "center": [14.55, -1.8, -12.2], "half": [1.45, 0.2, 1.7] },
+          { "center": [-14.55, -1.8, -12.2], "half": [1.45, 0.2, 1.7] },
+          { "center": [13.4, 1.1, 9.0], "half": [1.3, 2.7, 1.3] },
+          { "center": [-13.4, 1.1, 9.0], "half": [1.3, 2.7, 1.3] },
+          { "center": [13.4, 1.1, -12.2], "half": [1.3, 2.7, 1.3] },
+          { "center": [-13.4, 1.1, -12.2], "half": [1.3, 2.7, 1.3] }
+        ]
+      },
+      "hitbox": { "radius": 12, "height": 15 },
+      "health": 12000,
+      "cargo": 0,
+      "lock": 0,
+      "clear": 24
+    }
   ]
 }

@@ -919,7 +919,9 @@ namespace SpaceAdventure.Game
                 SetProcessInput(false);
                 SetProcessUnhandledInput(false);
                 string craft = Arg("-shuttle") ?? "ship.shuttle";
-                AddChild(craft.StartsWith("ship.scout") ? new ScoutReview { Folder = shots, Asset = craft } : new ShuttleReview { Folder = shots, Asset = craft });
+                AddChild(craft.StartsWith("ship.scout") ? new ScoutReview { Folder = shots, Asset = craft }
+                    : craft.StartsWith("ship.lift") || craft.StartsWith("ship.carrier") ? new FreighterReview { Folder = shots, Asset = craft }
+                    : new ShuttleReview { Folder = shots, Asset = craft });
                 return;
             }
 
@@ -974,7 +976,7 @@ namespace SpaceAdventure.Game
             };
 
             // Far enough that the whole planet reads as a planet from any
-            // altitude a flight reaches, including Haven Station at 5,350 m.
+            // altitude a flight reaches, up to the border at 2,850 m.
             _camera = new Camera3D { Name = "Eye", Near = 0.05f, Far = 10000f, Fov = 60f };
             AddChild(_camera);
             _camera.Current = true;
@@ -1483,6 +1485,7 @@ namespace SpaceAdventure.Game
             else _fps.PlaceCamera(_predictor.Smooth.Pos);
             EmoteFrame();
             FerryFrame((float)delta);
+            CargoFrame((float)delta);
             _views.PlaceSeated();   // after the vehicle you drive has moved
             _views.TurnWheels();
             ScoutFrame((float)delta); // Scout.cs
@@ -2228,6 +2231,9 @@ namespace SpaceAdventure.Game
                 }
                 case Msg.War:
                     OnWar(WarMsg.Read(frame.Reader));
+                    break;
+                case Msg.Freight:
+                    _lots.Apply(LotsMsg.Read(frame.Reader));
                     break;
                 case Msg.SeatResult:
                 {

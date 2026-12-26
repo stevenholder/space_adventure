@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"io"
+	"math"
 	"net/http"
 	"slices"
 	"time"
@@ -26,11 +27,21 @@ const (
 // stir notes that the player did something.
 func (c *client) stir() { c.active.Store(time.Now().UnixMilli()) }
 
-// noteInput is stir, if in asks for anything else than the input before it.
+// sameLook: a look that moved by less, in each part, did not move. The client
+// works it out every tick from where it stands, and it flickers by 1e-7.
+const sameLook = 1e-4
+
+// noteInput is stir, if in asks for anything else than the last input that did.
 // Reader only.
 func (c *client) noteInput(in protocol.Input) {
+	was := c.lastInput
 	in.Seq = 0
-	if in != c.lastInput {
+	same := true
+	for i, v := range in.LookDir {
+		same = same && math.Abs(float64(v-was.LookDir[i])) < sameLook
+	}
+	was.LookDir = in.LookDir
+	if !same || in != was {
 		c.lastInput = in
 		c.stir()
 	}

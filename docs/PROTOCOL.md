@@ -161,7 +161,9 @@ Constants:
   the bare def; a public one, which stays nobody's whoever drives it,
   says which kind after a second NUL: `vehicle.rover\0\0shared` (the world rover)
   or `ship.v1\0\0loaner` (the station's, without a hold) or
-  `ship.shuttle\0\0ferry` (the scheduled shuttle, which nobody flies but its crew). The public rover has a
+  `ship.shuttle\0\0ferry` (the scheduled shuttle, which nobody flies but its crew) or
+  `ship.lift.rivet\0\0freight` (a cargo ship of [INTERPLANETARY](INTERPLANETARY.md), which nobody boards; it stands
+  at its berth, open, while the row's engines-off flag is set, and closes for 3 s before it leaves). The public rover has a
   shared cargo hold anyone may `chest_put` / `chest_take` (not persisted).
 - `action_mask` bits: `0x0001` sprint, `0x0002` jump (mode 0); `0x0004`
   boost (mode 1, Phase 5); `0x0008` aim (mode 0, Phase 28): aiming down
@@ -1266,11 +1268,11 @@ one. When the owner changes, `despawn` and
   `{"line","vehicle","state","tick","cases","leg","end","next","name","stops"}`. `line` is its id,
   `vehicle` the row it flies, which no other line does. `boarding`:
   the shuttle stands here and leaves at `tick`, its ramp shuts 4 s earlier;
-  `away`: it lands here at `tick`; `none`: no service, `tick` 0. Ticks are the
+  `away`: it lands at `tick`. Ticks are the
   snapshot's. `cases` is how much freight it shows (0 to 6), `leg` the seconds
   from one landing to the next one at the other end.
-  A line with both ends on this host also says `end`, where it stands or lands at
-  `tick` (absent: 0, the port; 1: the base), and `next`, the tick it lands at the other one.
+  `end` is where it stands or lands at `tick` (absent: 0, the port; 1: the far end), `next` the
+  tick it lands at the other one. Both ends are always on this host (#742).
   `name` is the far end's, `stops` where the shuttle stands at the port and there,
   `[[x,y,z],[x,y,z]]` in this host's coordinates: its instruments point at them.
 - `board` on the shuttle: the crew's seats answer `occupied`, any seat `locked`
