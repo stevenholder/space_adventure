@@ -694,4 +694,36 @@ box(0,.34,5.2,1.1,.36,.06,warm)
 box(0,.02,2.5,.62,.05,.62,ivory)
 slashes(0,.06,2.5,.44,bright)
 save('buttress','Triangular wall buttress with a yard lamp',104,36)
+
+# ---- The floor of the annex with the vehicle lift (docs/HANGARS.md): six rows of
+# triangles. The origin is the middle of the lift, +Y the nose of a ship on it, +X the outer
+# wall. It lies lower than the landing's plates, for the lift's own rim is only 4 cm high.
+dice=random.Random(518)
+W,D,X0,Y0=2.65,2.5,-6.9,-7.5
+for j in range(6):
+    y=Y0+D*j
+    for i in range(-1,11):
+        # Every second one stands on its tip; the row's ends are halves.
+        a,b=X0+W*(i/2),X0+W*(i/2+1)
+        up=(i+j)%2==0
+        tri=[(a,y),(b,y),((a+b)/2,y+D)] if up else [(a,y+D),((a+b)/2,y),(b,y+D)]
+        tri=[(min(max(x,X0),X0+5*W),q) for x,q in tri]
+        if len(set(tri))<3 or abs((tri[1][0]-tri[0][0])*(tri[2][1]-tri[0][1])-(tri[2][0]-tri[0][0])*(tri[1][1]-tri[0][1]))<.1: continue
+        cx,cy=[sum(p[k] for p in tri)/3 for k in (0,1)]
+        near=max(abs(cx)/4.2,abs(cy)/4.7)
+        c=scorched if near<1.25 else dice.choice([scorched,blued,blued,burnt])
+        plate([(cx+(x-cx)*.965,cy+(q-cy)*.965) for x,q in tri],.02,c)
+        plate(tri,.008,coal)
+for y in (Y0-.09,Y0+6*D+.09): box(X0+2.5*W,y,0,5*W+.36,.18,.07,bright)
+box(X0+5*W+.09,0,0,.18,6*D,.07,bright)
+for s in (-1,1):
+    strip((s*5.0,-5.4),(s*5.0,5.4),.18,.03,red_paint,1.1,.7)
+    strip((-5.0,s*5.4),(5.0,s*5.4),.18,.03,red_paint,1.1,.7)
+    for y in (-5.4,5.4):
+        plate([(s*5.0+.3*a,y+.3*b) for a,b in ((-1,-.7),(1,-.7),(0,1))],.034,bone_paint)
+        box(s*5.0,y,.034,.2,.2,.04,amber)
+stencil('LIFT  01',0,-6.4,.95,.03,bone_paint)
+painted(-6.05,0,1.5,.03,red_paint)
+for y in (-3.2,3.2): painted(-6.05,y,.8,.03,bone_paint)
+save('liftyard','Floor of the annex with the vehicle lift',60,68)
 finish_kit()

@@ -1,5 +1,7 @@
 # Sunward Divide • Between the settlements
 
+Use the [operations atlas](../routines/index.html) for the crews and work areas at each end of a route. The [simulation notes](../routines/README.md) cover cargo, escort handoffs and recovery when the region is empty.
+
 [Open the searchable atlas](index.html) · [Activity and distances](guide.json) · [Build contract](../../../FRONTIER.md) · [Local plans](../minor/README.md)
 
 Open the HTML locally in the checkout. Search for a place or ID, choose **bridge** for all spans, or select a shared painting. Each numbered link opens the matching approach. From there, **Destination plan** opens the local blockout. For a first pass, compare [Buoy to Stillwater](sheets/C10-X1.webp), [the lake outlet](scene-lake.webp) and [the path to the habitat](sheets/habitat-12.webp).

@@ -1,6 +1,10 @@
 # Sunward Divide / Contested Frontier
 ## World design • 5 km radius
 
+[Civilian shifts, patrols and supply runs](routines/index.html) · [Empty-region simulation handoff](routines/README.md)
+
+[Weather and solar clock](weather/index.html) · [Atmosphere implementation handoff](weather/README.md)
+
 [Wildlife and vegetation guide](ecology/index.html) · [Planet habitat map](ecology/planet.webp) · [Ecology handoff](ecology/README.md)
 
 [Travel atlas and field studies](routes/index.html) · [Route measurements and implementation notes](routes/README.md)

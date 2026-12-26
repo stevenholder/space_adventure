@@ -1,0 +1,7 @@
+{
+ "id": "struct.league.yardstrip",
+ "solids": [
+  {"kind": "box", "center": [0.0, -0.11, 0.0], "half": [12.0, 0.15, 3.0], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

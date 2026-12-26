@@ -668,4 +668,87 @@ for y in (-1.6,.6):
     plate([(.1*cos(tau*k/6),y+.1*sin(tau*k/6)) for k in range(6)],.012,jade_paint)
     plate([(-.28,y+.62),(0,y+.96),(.28,y+.62),(.28,y+.75),(0,y+1.09),(-.28,y+.75)],.012,honey_paint)
 save('inlay','Lit inlay that leads to the landing')
+
+# ---- The vehicle lift's deck (docs/HANGARS.md): the landing's, smaller. The origin is the
+# middle of the lift, +Y points away from the landing, the boardwalk comes in at -Y.
+grow=random.Random(518)
+Q=9.0             # its edge; the parapet of tubs stands on the last 0.9 m
+TUBS=14           # one of them is the way in
+for r,q,N in [(0,3,8),(3,6,16),(6,Q,28)]:
+    for i in range(N): sector(r,q,360*i/N,360*(i+1)/N,0,grow.choice([bleached,bleached,birch,shell]),.05)
+for i in range(28): sector(0,Q,360*i/28,360*(i+1)/28,-.03,wood)
+for q in (6,): circle(0,0,q,.07,.004,bronze,28)
+band(Q,-.03,Q+.12,-.03,28,ivory); band(Q+.12,-.03,Q+.12,-.3,28,ivory)
+band(Q+.12,-.3,Q-.02,-.3,28,jade); band(Q-.02,-.3,Q-.02,-.55,28,jade)
+band(Q-.02,-.55,.01,-.55,28,ink)
+circle(0,0,7.35,.1,.012,jade_paint,40,.7)
+for i in range(12):
+    a=30*i+15
+    if 150<a<210: continue
+    leaf(6.75,a,.95,.42,.013,jade_paint)
+    leaf(6.9,a,.5,.12,.016,honey_paint)
+for x,y in ((-4.85,-5.3),(4.85,-5.3),(4.85,5.3),(-4.85,5.3)):
+    plate([(x+.2*cos(tau*k/8),y+.2*sin(tau*k/8)) for k in range(8)],.016,bronze)
+    box(x,y,.02,.18,.18,.04,lamp)
+stencil('LIFT  01',0,-6.6,.8,.014,jade_paint)
+# The boardwalk, 2.2 m, over the lip of either deck.
+for i in range(9):
+    y=-Q-2.0+.245*(i+.5)
+    box(0,y,-.036,3.44,.228,.08,[wood,oak,wood,birch][i%4])
+for s in (-1,1):
+    box(s*1.74,-Q-.92,-.17,.16,1.84,.34,ivory)
+    box(s*1.74,-Q-.92,-.4,.12,1.84,.14,jade)
+    for z in (.35,.68,1.04): rod((s*1.78,-Q-2.05,z),(s*1.78,-Q+.1,z),.045 if z>1 else .02,bronze,5)
+    for y in (-Q-2.0,-Q-.95,-Q+.05): post(s*1.78,y,0,1.06,.05,steel,6)
+    box(s*1.4,-Q-.9,.012,.08,1.2,.02,warm)
+settle()
+save('liftdeck','Round deck of the vehicle lift with a short boardwalk')
+
+# Under it: a woven basket round the lift's shaft, and forked trunks round that.
+N=16; B=6.95
+band(B,-.5,B,-2.6,N,oak)
+for i in range(N):
+    a=360*i/N
+    rod(at(B+.05,a,-2.6),at(B+.05,a,-.5),.09,bark,4)
+    for z in (-.75,-1.45,-2.15):
+        rod(at(B+.08 if i%2 else B+.02,a,z),at(B+.02 if i%2 else B+.08,a+360/N,z),.05,wood if z==-1.45 else bronze,3)
+for k in range(9):
+    a=40*k+20
+    x,y=at(8.1,a)
+    post(x,y,-2.6,1.55,.36,bark,7)
+    for t in (-1,1):
+        c,s=cos(rad(a)),-sin(rad(a))
+        rod((x,y,-1.3),(x+1.1*t*c,y+1.1*t*s,-.5),.17,bark,5)
+    rod((x,y,-1.3),at(7.1,a,-.5),.17,bark,5)
+settle()
+save('liftwell','Woven basket round the shaft of the vehicle lift, on forked trunks')
+
+# The planted parapet for the smaller ring, +Y inwards: one of TUBS.
+def tub(y0,y1,z0,z1,m,trim=0):
+    w=lambda y:(Q-.47-y)*math.tan(math.pi/TUBS)-trim
+    pts=[(x*w(y),y,z) for z in (z0,z1) for x,y in [(-1,y0),(1,y0),(1,y1),(-1,y1)]]
+    shape(pts,[(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],m)
+tub(-.41,.36,0,.6,ivory,.02)
+tub(-.44,.4,.6,.7,jade)
+tub(-.43,.41,0,.1,steel)
+tub(-.3,.27,.7,.72,soil,.12)
+box(0,.385,.32,2.7,.03,.05,brass)
+for x in (-1.1,1.1):box(x,.39,.17,.5,.04,.05,warm)
+for x in (-1.8,-.6,.6,1.8):post(x,-.36,.6,.56,.03,bronze,5)
+rod((-1.98,-.36,1.16),(1.98,-.36,1.16),.045,bronze,6)
+for i in range(8):
+    x,y=-1.55+.44*i,grow.uniform(-.16,.1)
+    for k in range(7):
+        a=2.4*k+i
+        l,h=grow.uniform(.24,.42),grow.uniform(.24,.62)
+        c,s=cos(a),.7*sin(a)
+        shape([(x,y,.71),(x+l*.55*c-.07*s,y+l*.55*s+.07*c,.71+h),(x+l*.55*c+.07*s,y+l*.55*s-.07*c,.71+h),(x+l*c,y+l*s,.71+h*.86)],
+              [(0,1,2),(1,3,2)],greens[(i+k)%5])
+    if i%2:
+        post(x,y,.7,.62,.014,greens[0],4)
+        for k in range(5):
+            a=tau*k/5
+            shape([(x,y,1.3),(x+.1*cos(a-.4),y+.1*sin(a-.4),1.37),(x+.15*cos(a),y+.15*sin(a),1.4),(x+.1*cos(a+.4),y+.1*sin(a+.4),1.37)],
+                  [(0,1,2),(0,2,3)],pink)
+save('tub','Planted parapet of the smaller deck, with fern and fire orchid')
 finish_kit()

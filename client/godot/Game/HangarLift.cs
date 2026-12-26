@@ -169,6 +169,18 @@ internal sealed class HangarLift
             under &= LiftPose.Shut(t) is var p && (p.Leaf >= 1 || (1 - p.Plate) * Way > Sink + .16f);
         check("lift: an empty plate is covered from level to shut, and the leaves pass over it", left is { Leaf: 1, Plate: 1 } && over is { Leaf: 0, Plate: 0 } && under);
         check("lift: the holes go into a shader once", FloorCut.WithHoles(FloorCut.Plain).Split("discard").Length == 1 + FloorCut.Most && FloorCut.WithHoles("shader_type sky;") == "shader_type sky;");
+        // A second port looks at the same floor while the first has a lift open.
+        var floor = new MeshInstance3D { Mesh = new Godot.BoxMesh { Size = new(40, .1f, 40), Material = new StandardMaterial3D() } };
+        ((SceneTree)Engine.GetMainLoop()).Root.AddChild(floor);
+        var shared = new FloorCut();
+        var far = new Transform3D(Basis.Identity, new(14, 0, 0));
+        foreach (int _ in shared.Find(floor, new[] { Transform3D.Identity }, floor)) { }
+        shared.Open(new() { Transform3D.Identity }, default);
+        foreach (int _ in shared.Find(floor, new[] { far }, floor)) { }
+        shared.Open(new() { Transform3D.Identity, far }, default);
+        check("lift: two ports share the holes in one floor", shared is { Surfaces: 1, Materials: 1 }
+            && floor.GetActiveMaterial(0) is ShaderMaterial cut && cut.GetShaderParameter("lifts").AsInt32() == 2 && cut.Shader.Code.Split("uniform int lifts").Length == 2);
+        floor.Free();
         var stage = new Node3D();
         Node3D model = null;
         new AssetRegistry(null).Attach(Asset, stage, m => model = m);

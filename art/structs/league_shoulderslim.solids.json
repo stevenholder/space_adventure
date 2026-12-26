@@ -1,0 +1,7 @@
+{
+ "id": "struct.league.shoulderslim",
+ "solids": [
+  {"kind": "box", "center": [0.0, -0.13, 1.25], "half": [3.0, 0.15, 1.25], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

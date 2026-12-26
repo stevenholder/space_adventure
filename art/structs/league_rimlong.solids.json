@@ -1,0 +1,7 @@
+{
+ "id": "struct.league.rimlong",
+ "solids": [
+  {"kind": "box", "center": [0.0, -0.13, 0.9], "half": [12.0, 0.15, 1.1], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

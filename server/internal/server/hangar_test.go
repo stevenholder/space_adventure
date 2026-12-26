@@ -186,6 +186,48 @@ func TestHangarRound(t *testing.T) {
 	}
 }
 
+// The ports in the factions' bases on Haven, two of them on a deck: into each
+// at its kiosk and out of it, and it stands on the floor at that height.
+func TestHangarBases(t *testing.T) {
+	for _, id := range []string{"haven.breakwater", "haven.kiln", "haven.canopy"} {
+		t.Run(id, func(t *testing.T) {
+			r, _ := atPort(t, "ship.scout.lumen")
+			p := r.s.ports[slices.IndexFunc(r.s.ports, func(p *port) bool { return p.ID == id })]
+			d, k := p.pads[0], p.Kiosks[0]
+			r.s.mu.Lock()
+			if r.v.ent == nil {
+				r.s.stand(r.v, 0, d.pos, d.quat)
+				r.s.syncWorldEnts()
+			}
+			r.v.ent.Pos, r.v.ent.Quat, r.v.ent.Vel = d.pos, d.quat, [3]float64{}
+			r.s.mu.Unlock()
+			at, front := r.s.ferryEnd(defs.FerryEnd{Zone: p.Zone, At: k.At, Height: k.Height, Yaw: k.Yaw})
+			standAt(r.s, r.kade, at.Add(front.Scale(1.2)), front.Scale(-1), sim.Vec{})
+			r.settle()
+			r.want(r.order(r.a, protocol.OpVehicleStore, r.v.ID), protocol.StatusOK, `{"pad":1}`)
+			r.hurry(d)
+			eventually(t, "stored there", func() bool {
+				v := firstRow(t, r.st)
+				return v.State == store.VehicleTowed && v.Port == id
+			})
+			r.want(r.order(r.a, protocol.OpVehicleFetch, r.v.ID), protocol.StatusOK, `{"pad":1}`)
+			r.hurry(d)
+			r.settle()
+			r.s.mu.Lock()
+			defer r.s.mu.Unlock()
+			if off := d.in(sim.Vec(r.v.ent.Pos)); off.Len() > .3 {
+				t.Errorf("it came up %v from the pad", off)
+			}
+			if h := d.pos.Len() - terrain.HavenRadius - p.Pads[0].Height; math.Abs(h) > .1 {
+				t.Errorf("the pad is %.2f m off its floor", h)
+			}
+			if at := r.kade.entity.State.Pos; !p.within(at, 3) {
+				t.Error("who called it does not stand at the kiosk any more")
+			}
+		})
+	}
+}
+
 // C285: the line is served in turn, and who goes away loses only their own place.
 func TestHangarLine(t *testing.T) {
 	r, p := atPort(t, sim.ShipID)
@@ -430,14 +472,15 @@ func TestHangarPorts(t *testing.T) {
 			if p.Place != place {
 				t.Errorf("%s has the port %s", place, p.ID)
 			}
-			for _, d := range p.pads {
+			for i, d := range p.pads {
+				deck := p.Pads[i].Height
 				if s.taken(d, nil) {
 					t.Errorf("%s, %s: something stands on pad %d", place, p.ID, d.no)
 				}
 				for x := -defs.LiftHalfX; x <= defs.LiftHalfX; x += .7 {
 					for z := -defs.LiftHalfZ; z <= defs.LiftHalfZ; z += .7 {
 						at := d.pos.Add(sim.Rotate(d.quat, sim.Vec{x, 1, z}))
-						if ground := s.terrain.At(at); math.Abs(ground.SampleRadius(terrain.Normalize(at))+1-at.Len()) > .1 {
+						if ground := s.terrain.At(at); math.Abs(ground.SampleRadius(terrain.Normalize(at))+deck+1-at.Len()) > .1 {
 							t.Fatalf("%s: pad %d is not level at %.1f, %.1f", p.ID, d.no, x, z)
 						}
 						for _, c := range s.solid {
@@ -451,7 +494,7 @@ func TestHangarPorts(t *testing.T) {
 		}
 		s.CloseAll()
 	}
-	if ports != len(made) {
-		t.Errorf("%d ports", ports)
+	if want := len(made) + 3; ports != want { // Haven has one in each faction's base too
+		t.Errorf("%d ports, want %d", ports, want)
 	}
 }

@@ -1,0 +1,834 @@
+{
+  "factions": [
+    {
+      "id": "C",
+      "name": "Breakwater Compact",
+      "color": "#79c7fd",
+      "main": [
+        "C2",
+        "C6",
+        "C10",
+        "X1"
+      ],
+      "input": "Clinic wraps",
+      "cargo": "Medical cases",
+      "alternate": [
+        "C6",
+        "C2",
+        "X0"
+      ],
+      "secondary": [
+        "C0",
+        "C5",
+        "C9",
+        "Z1"
+      ],
+      "local": [
+        "C7",
+        "C3",
+        "X2"
+      ],
+      "foot": [
+        "C6",
+        "C7"
+      ],
+      "station": "CS",
+      "lead": "Rescue dispatcher",
+      "task": "Count returned packs before releasing fresh cases.",
+      "look": "Cobalt lintels and paired lamps. Dock workers favour insulated layers and visible tow straps.",
+      "shortage": "A shuttered cold room and a single tow lamp replace the loading queue."
+    },
+    {
+      "id": "L",
+      "name": "Kiln League",
+      "color": "#ff9974",
+      "main": [
+        "L2",
+        "L6",
+        "L10",
+        "Y1"
+      ],
+      "input": "Sorted ore",
+      "cargo": "Spare axles",
+      "alternate": [
+        "L6",
+        "L2",
+        "Y0"
+      ],
+      "secondary": [
+        "L0",
+        "L5",
+        "L9",
+        "X1"
+      ],
+      "local": [
+        "L7",
+        "L3",
+        "Y2"
+      ],
+      "foot": [
+        "L5",
+        "L8"
+      ],
+      "station": "LS",
+      "lead": "Shift foreman",
+      "task": "Match stamped bearings to the repair order before loading.",
+      "look": "Vermilion braces and hanging steel. Dust goggles, leather gloves and segmented shoulders identify the shift.",
+      "shortage": "The wheel hoist waits empty while mechanics strip a returned hub."
+    },
+    {
+      "id": "A",
+      "name": "Canopy Assembly",
+      "color": "#7ddfc0",
+      "main": [
+        "A2",
+        "A6",
+        "A10",
+        "Z1"
+      ],
+      "input": "Filter cartridges",
+      "cargo": "Sealed cultures",
+      "alternate": [
+        "A6",
+        "A2",
+        "Z0"
+      ],
+      "secondary": [
+        "A0",
+        "A5",
+        "A9",
+        "Y1"
+      ],
+      "local": [
+        "A7",
+        "A3",
+        "Z2"
+      ],
+      "foot": [
+        "A0",
+        "A8"
+      ],
+      "station": "AS",
+      "lead": "Field coordinator",
+      "task": "Check cold seals and send empty insulated carriers back for reuse.",
+      "look": "Jade ribs and stepped gardens. Waterproof shoulder yokes and sealed pouches mark field teams.",
+      "shortage": "A nurse transfers the remaining cases into a backup chiller."
+    }
+  ],
+  "activity": {
+    "C0": [
+      {
+        "role": "civilian",
+        "padIndex": 0,
+        "action": "Dock families share breakfast on the terrace"
+      },
+      {
+        "role": "work",
+        "padIndex": 3,
+        "action": "Port clerks check incoming rescue manifests"
+      },
+      {
+        "role": "watch",
+        "padIndex": 8,
+        "action": "Gate watch tests the paired lamps"
+      }
+    ],
+    "C1": [
+      {
+        "role": "civilian",
+        "padIndex": 4,
+        "action": "Residents collect cold boxes before work"
+      },
+      {
+        "role": "work",
+        "padIndex": 0,
+        "action": "Cold hall staff release sealed ice loads"
+      },
+      {
+        "role": "watch",
+        "padIndex": 3,
+        "action": "A guard checks the outgoing dispatch queue"
+      }
+    ],
+    "C2": [
+      {
+        "role": "civilian",
+        "padIndex": 2,
+        "action": "Traders open cloth stalls after the mill bell"
+      },
+      {
+        "role": "work",
+        "padIndex": 0,
+        "action": "Weavers bundle violet fibre for clinic wraps"
+      },
+      {
+        "role": "watch",
+        "padIndex": 3,
+        "action": "A gate orderly stamps outgoing loads"
+      }
+    ],
+    "C3": [
+      {
+        "role": "civilian",
+        "padIndex": 6,
+        "action": "Fish sellers ice the morning catch"
+      },
+      {
+        "role": "work",
+        "padIndex": 1,
+        "action": "Porters wheel nets to the freight doors"
+      },
+      {
+        "role": "watch",
+        "padIndex": 4,
+        "action": "A watch officer records the last barge"
+      }
+    ],
+    "C4": [
+      {
+        "role": "civilian",
+        "padIndex": 3,
+        "action": "Families collect storm notices at home"
+      },
+      {
+        "role": "work",
+        "padIndex": 2,
+        "action": "Weather staff pack sensor batteries"
+      },
+      {
+        "role": "watch",
+        "padIndex": 0,
+        "action": "The watch sounds a brief siren test"
+      }
+    ],
+    "C5": [
+      {
+        "role": "civilian",
+        "padIndex": 0,
+        "action": "Rescue crews share a shift meal"
+      },
+      {
+        "role": "work",
+        "padIndex": 6,
+        "action": "Loaders secure spare winches for Breakers"
+      },
+      {
+        "role": "watch",
+        "padIndex": 1,
+        "action": "A duty officer clears the hoist apron"
+      }
+    ],
+    "C6": [
+      {
+        "role": "civilian",
+        "padIndex": 0,
+        "action": "Cold room staff count returned packs"
+      },
+      {
+        "role": "work",
+        "padIndex": 1,
+        "action": "Drivers stage medical cases in the west bay"
+      },
+      {
+        "role": "watch",
+        "padIndex": 2,
+        "action": "East bay sentries verify departing trucks"
+      }
+    ],
+    "C7": [
+      {
+        "role": "civilian",
+        "padIndex": 5,
+        "action": "Off-duty scouts dry their gear"
+      },
+      {
+        "role": "work",
+        "padIndex": 2,
+        "action": "Workers bind kelp for the boat shed"
+      },
+      {
+        "role": "watch",
+        "padIndex": 1,
+        "action": "A lookout checks weather over the inlet"
+      }
+    ],
+    "C8": [
+      {
+        "role": "civilian",
+        "padIndex": 3,
+        "action": "Camp cooks call the next shift"
+      },
+      {
+        "role": "work",
+        "padIndex": 1,
+        "action": "Fitters replace sled runners"
+      },
+      {
+        "role": "watch",
+        "padIndex": 2,
+        "action": "Scouts report ridge visibility"
+      }
+    ],
+    "C9": [
+      {
+        "role": "civilian",
+        "padIndex": 4,
+        "action": "Residents wait under cover for passage"
+      },
+      {
+        "role": "work",
+        "padIndex": 6,
+        "action": "Clerks release sealed ration packs"
+      },
+      {
+        "role": "watch",
+        "padIndex": 3,
+        "action": "Gate relief takes the control desk"
+      }
+    ],
+    "C10": [
+      {
+        "role": "civilian",
+        "padIndex": 4,
+        "action": "Travellers wait for the all-clear"
+      },
+      {
+        "role": "work",
+        "padIndex": 3,
+        "action": "Porters check Buoy transfer seals"
+      },
+      {
+        "role": "watch",
+        "padIndex": 0,
+        "action": "The duty patrol reports to operations"
+      }
+    ],
+    "L0": [
+      {
+        "role": "civilian",
+        "padIndex": 1,
+        "action": "Canteen vendors serve the outgoing shift"
+      },
+      {
+        "role": "work",
+        "padIndex": 3,
+        "action": "Lift crews tag returning ore skips"
+      },
+      {
+        "role": "watch",
+        "padIndex": 8,
+        "action": "Gate staff reconcile the weigh queue"
+      }
+    ],
+    "L1": [
+      {
+        "role": "civilian",
+        "padIndex": 4,
+        "action": "Workers swap shifts outside row houses"
+      },
+      {
+        "role": "work",
+        "padIndex": 2,
+        "action": "Riggers strap cut slabs to a flatbed"
+      },
+      {
+        "role": "watch",
+        "padIndex": 6,
+        "action": "Weigh staff hold the lane during clearance"
+      }
+    ],
+    "L2": [
+      {
+        "role": "civilian",
+        "padIndex": 3,
+        "action": "A food cart serves the crusher shift"
+      },
+      {
+        "role": "work",
+        "padIndex": 6,
+        "action": "Sorters grade ore for the Anvil feed"
+      },
+      {
+        "role": "watch",
+        "padIndex": 4,
+        "action": "Gate staff flag overloaded axles"
+      }
+    ],
+    "L3": [
+      {
+        "role": "civilian",
+        "padIndex": 5,
+        "action": "Mechanics trade used tools after shift"
+      },
+      {
+        "role": "work",
+        "padIndex": 4,
+        "action": "Hoist crews lower a repaired wheel"
+      },
+      {
+        "role": "watch",
+        "padIndex": 2,
+        "action": "An inspector checks issued spares"
+      }
+    ],
+    "L4": [
+      {
+        "role": "civilian",
+        "padIndex": 5,
+        "action": "Families collect filtered water"
+      },
+      {
+        "role": "work",
+        "padIndex": 2,
+        "action": "Loaders stack sealed salt bins"
+      },
+      {
+        "role": "watch",
+        "padIndex": 7,
+        "action": "Survey guards sign off the lab samples"
+      }
+    ],
+    "L5": [
+      {
+        "role": "civilian",
+        "padIndex": 4,
+        "action": "Mechanics open a repair bench"
+      },
+      {
+        "role": "work",
+        "padIndex": 5,
+        "action": "Rig crews marshal slab returns"
+      },
+      {
+        "role": "watch",
+        "padIndex": 2,
+        "action": "The weigh officer compares load tickets"
+      }
+    ],
+    "L6": [
+      {
+        "role": "civilian",
+        "padIndex": 0,
+        "action": "Engine crews hand over work cards"
+      },
+      {
+        "role": "work",
+        "padIndex": 3,
+        "action": "Fitters assemble spare axles"
+      },
+      {
+        "role": "watch",
+        "padIndex": 5,
+        "action": "The duty team releases the repair convoy"
+      }
+    ],
+    "L7": [
+      {
+        "role": "civilian",
+        "padIndex": 3,
+        "action": "Scouts warm up by the bunks"
+      },
+      {
+        "role": "work",
+        "padIndex": 4,
+        "action": "Handlers inventory sealed fuel cans"
+      },
+      {
+        "role": "watch",
+        "padIndex": 0,
+        "action": "A mechanic and guard check returning vehicles"
+      }
+    ],
+    "L8": [
+      {
+        "role": "civilian",
+        "padIndex": 4,
+        "action": "Saw crews change out dusty filters"
+      },
+      {
+        "role": "work",
+        "padIndex": 2,
+        "action": "Riggers set cut slabs on chocks"
+      },
+      {
+        "role": "watch",
+        "padIndex": 0,
+        "action": "The lookout reports the road condition"
+      }
+    ],
+    "L9": [
+      {
+        "role": "civilian",
+        "padIndex": 2,
+        "action": "Reclaimers sort abandoned couplings"
+      },
+      {
+        "role": "work",
+        "padIndex": 4,
+        "action": "Fitters patch a recovery truck"
+      },
+      {
+        "role": "watch",
+        "padIndex": 5,
+        "action": "The watch checks tools back into stores"
+      }
+    ],
+    "L10": [
+      {
+        "role": "civilian",
+        "padIndex": 4,
+        "action": "Workers rest in the shade"
+      },
+      {
+        "role": "work",
+        "padIndex": 6,
+        "action": "Supply clerks stage replacement bearings"
+      },
+      {
+        "role": "watch",
+        "padIndex": 5,
+        "action": "Control receives the bridge report"
+      }
+    ],
+    "A0": [
+      {
+        "role": "civilian",
+        "padIndex": 4,
+        "action": "Families share fruit by the canopy homes"
+      },
+      {
+        "role": "work",
+        "padIndex": 7,
+        "action": "Gardeners collect filter samples"
+      },
+      {
+        "role": "watch",
+        "padIndex": 0,
+        "action": "Field officers check returning survey teams"
+      }
+    ],
+    "A1": [
+      {
+        "role": "civilian",
+        "padIndex": 5,
+        "action": "Growers arrange the fern market"
+      },
+      {
+        "role": "work",
+        "padIndex": 0,
+        "action": "Nursery crews label rooted cuttings"
+      },
+      {
+        "role": "watch",
+        "padIndex": 1,
+        "action": "An inspector signs off the glasshouse"
+      }
+    ],
+    "A2": [
+      {
+        "role": "civilian",
+        "padIndex": 3,
+        "action": "Water crews share the morning reading"
+      },
+      {
+        "role": "work",
+        "padIndex": 0,
+        "action": "Turbine workers pack service cartridges"
+      },
+      {
+        "role": "watch",
+        "padIndex": 4,
+        "action": "Workshop staff check the maintenance roster"
+      }
+    ],
+    "A3": [
+      {
+        "role": "civilian",
+        "padIndex": 3,
+        "action": "Residents return borrowed river tools"
+      },
+      {
+        "role": "work",
+        "padIndex": 2,
+        "action": "Riggers lash timber to short trailers"
+      },
+      {
+        "role": "watch",
+        "padIndex": 0,
+        "action": "Yard watch checks the hall doors"
+      }
+    ],
+    "A4": [
+      {
+        "role": "civilian",
+        "padIndex": 0,
+        "action": "Press workers trade breakfast fruit"
+      },
+      {
+        "role": "work",
+        "padIndex": 4,
+        "action": "Packers sort chilled orchard crates"
+      },
+      {
+        "role": "watch",
+        "padIndex": 6,
+        "action": "Dispatch checks the returning empties"
+      }
+    ],
+    "A5": [
+      {
+        "role": "civilian",
+        "padIndex": 0,
+        "action": "A mobile clinic opens under the canopy"
+      },
+      {
+        "role": "work",
+        "padIndex": 3,
+        "action": "Seed keepers seal field samples"
+      },
+      {
+        "role": "watch",
+        "padIndex": 5,
+        "action": "Watch staff count the outgoing freight"
+      }
+    ],
+    "A6": [
+      {
+        "role": "civilian",
+        "padIndex": 3,
+        "action": "Lab staff exchange cultures at shift change"
+      },
+      {
+        "role": "work",
+        "padIndex": 1,
+        "action": "A courier collects a chilled carrier"
+      },
+      {
+        "role": "watch",
+        "padIndex": 2,
+        "action": "Dispatch verifies the cold-chain seal"
+      }
+    ],
+    "A7": [
+      {
+        "role": "civilian",
+        "padIndex": 2,
+        "action": "Scouts hang wet gear to dry"
+      },
+      {
+        "role": "work",
+        "padIndex": 3,
+        "action": "Keepers refill portable filters"
+      },
+      {
+        "role": "watch",
+        "padIndex": 0,
+        "action": "The tree watch reports foot traffic"
+      }
+    ],
+    "A8": [
+      {
+        "role": "civilian",
+        "padIndex": 3,
+        "action": "Surveyors return their field notes"
+      },
+      {
+        "role": "work",
+        "padIndex": 4,
+        "action": "Technicians check sample cases"
+      },
+      {
+        "role": "watch",
+        "padIndex": 1,
+        "action": "A guard inspects the tent after the storm"
+      }
+    ],
+    "A9": [
+      {
+        "role": "civilian",
+        "padIndex": 4,
+        "action": "Travellers queue under the canopy"
+      },
+      {
+        "role": "work",
+        "padIndex": 5,
+        "action": "Filter crews replace a cartridge"
+      },
+      {
+        "role": "watch",
+        "padIndex": 3,
+        "action": "Control hands over the gate log"
+      }
+    ],
+    "A10": [
+      {
+        "role": "civilian",
+        "padIndex": 5,
+        "action": "Workers shelter beside the crossing road"
+      },
+      {
+        "role": "work",
+        "padIndex": 2,
+        "action": "Seed keepers move sealed emergency stock"
+      },
+      {
+        "role": "watch",
+        "padIndex": 4,
+        "action": "The watch confirms the causeway is clear"
+      }
+    ],
+    "X0": [
+      {
+        "role": "civilian",
+        "padIndex": 1,
+        "action": "Plough operators warm their gloves"
+      },
+      {
+        "role": "work",
+        "padIndex": 0,
+        "action": "Technicians exchange radar batteries"
+      },
+      {
+        "role": "watch",
+        "padIndex": 5,
+        "action": "Scouts mark the edge of the ice cut"
+      }
+    ],
+    "X1": [
+      {
+        "role": "civilian",
+        "padIndex": 5,
+        "action": "Workshop crews dry their equipment"
+      },
+      {
+        "role": "work",
+        "padIndex": 0,
+        "action": "A medic checks the relay delivery"
+      },
+      {
+        "role": "watch",
+        "padIndex": 4,
+        "action": "Watch officers exchange access reports"
+      }
+    ],
+    "X2": [
+      {
+        "role": "civilian",
+        "padIndex": 4,
+        "action": "Travellers wait out a rockfall"
+      },
+      {
+        "role": "work",
+        "padIndex": 0,
+        "action": "Operators recover a stranded cart"
+      },
+      {
+        "role": "watch",
+        "padIndex": 1,
+        "action": "Lookouts report loose stone"
+      }
+    ],
+    "Y0": [
+      {
+        "role": "civilian",
+        "padIndex": 4,
+        "action": "Scale crews rest off the road"
+      },
+      {
+        "role": "work",
+        "padIndex": 2,
+        "action": "Fitters collect lift tools"
+      },
+      {
+        "role": "watch",
+        "padIndex": 6,
+        "action": "The relay passes on a weight restriction"
+      }
+    ],
+    "Y1": [
+      {
+        "role": "civilian",
+        "padIndex": 0,
+        "action": "Salvagers trade shift notes"
+      },
+      {
+        "role": "work",
+        "padIndex": 2,
+        "action": "Riggers lift parts from the lower yard"
+      },
+      {
+        "role": "watch",
+        "padIndex": 6,
+        "action": "The watch checks the relay above the cut"
+      }
+    ],
+    "Y2": [
+      {
+        "role": "civilian",
+        "padIndex": 5,
+        "action": "Water crews take a shade break"
+      },
+      {
+        "role": "work",
+        "padIndex": 1,
+        "action": "Surveyors replace a gauge"
+      },
+      {
+        "role": "watch",
+        "padIndex": 6,
+        "action": "The relay reports wash conditions"
+      }
+    ],
+    "Z0": [
+      {
+        "role": "civilian",
+        "padIndex": 4,
+        "action": "Hikers wait for a safe passage"
+      },
+      {
+        "role": "work",
+        "padIndex": 2,
+        "action": "Sawyers repair a timber brace"
+      },
+      {
+        "role": "watch",
+        "padIndex": 1,
+        "action": "Crews count returned lumber at the stack"
+      }
+    ],
+    "Z1": [
+      {
+        "role": "civilian",
+        "padIndex": 0,
+        "action": "Freight workers open the river desk"
+      },
+      {
+        "role": "work",
+        "padIndex": 2,
+        "action": "Porters move pallets under cover"
+      },
+      {
+        "role": "watch",
+        "padIndex": 3,
+        "action": "The relay reports a delayed barge"
+      }
+    ],
+    "Z2": [
+      {
+        "role": "civilian",
+        "padIndex": 4,
+        "action": "Fishers sort the crab pots"
+      },
+      {
+        "role": "work",
+        "padIndex": 1,
+        "action": "Keepers wind the sluice gear"
+      },
+      {
+        "role": "watch",
+        "padIndex": 5,
+        "action": "Watch staff report the tide"
+      }
+    ]
+  }
+}

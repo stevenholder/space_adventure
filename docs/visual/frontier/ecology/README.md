@@ -1,5 +1,7 @@
 # Living Frontier • Wildlife and vegetation
 
+[Daylight and weather studies](../weather/index.html) share the twelve community IDs. Use the [regional cues](../weather/conditions.json) for shelter, sound and recovery after a weather front.
+
 [Offline field guide](index.html) · [Planet map](planet.webp) · [Community records](communities.json) · [Site survey](survey.json) · [Build contract](../../../FRONTIER.md)
 
 Open the HTML locally. Select a community for a landscape, animal portrait, botanical detail and north-up survey. The site browser includes every mapped wildlife clearing and all six southern expedition sites. Filter by any community present, including minority patches. Site cards link to the original plan and route.
