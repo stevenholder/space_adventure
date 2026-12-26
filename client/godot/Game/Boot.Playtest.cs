@@ -1071,6 +1071,11 @@ namespace SpaceAdventure.Game
                     && JournalView.BoardSub(killRow, null) == "cull 4  ·  200 cr  ·  paid on the spot, no hand-in"
                     && JournalView.BoardSub(fetchRow, new MissionStateRow()) == "30 cr"
                     && Refusals.Text("not_a_fetch").Contains("pay the moment"));
+                var again = new MissionStateRow { ready_ms = 1_000_000 };
+                var waits = new MissionRow { cooldown_minutes = 10 };
+                Check("journal board: a job on cooldown says how long, rounded up, and no longer than its own wait",
+                    again.WaitMinutes(waits, 1_000_000) == 0 && again.WaitMinutes(waits, 999_999) == 1 && again.WaitMinutes(waits, 1_000_000 - 120_001) == 3
+                    && again.WaitMinutes(waits, 0) == 10 && again.WaitMinutes(new MissionRow(), 0) == 0);
                 Check("character sheet: the server's name for us, then the chosen row, never the host name",
                     CharacterView.SheetName("Nova", "") == "Nova" && CharacterView.SheetName("", "Kade") == "Kade"
                     && CharacterView.SheetName("", "") == "you" && CharacterView.SheetName(null, null) != System.Environment.MachineName);

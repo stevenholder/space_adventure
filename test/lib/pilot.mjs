@@ -52,6 +52,7 @@ export function play (name, token, query = '?mesh=1&delta=1') {
     }
     if (typ === MSG.EVENT) {
       const e = decodeEvent(p)
+      c.onEvent?.(e)
       if (e.eventId === 0x0009) c.party = JSON.parse(Buffer.from(e.data).toString()).members
       if (e.eventId === EVENT.VEHICLES) c.vehicles = JSON.parse(Buffer.from(e.data).toString())
       if (e.eventId === EVENT.VEHICLE_ALARM) c.alarms.push(JSON.parse(Buffer.from(e.data).toString()))

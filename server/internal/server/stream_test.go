@@ -167,6 +167,69 @@ func TestStreamQuit(t *testing.T) {
 	}
 }
 
+// Quitting is no way out of a fight: the body of who was just hurt, or hurt
+// somebody, stays as after a lost connection. It can still be hit, and its
+// player may come back to it.
+func TestStreamQuitInAFight(t *testing.T) {
+	_, s, url, kade := gatedRig(t)
+	s.streamStay = 1500 * time.Millisecond
+	a, ca := joinToken(t, s, url, kade)
+	b, cb := joinToken(t, s, url, "tok-ana")
+	hurt := func(victim, by uint32, damage int) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.hurtPlayer(victim, sim.Strike{Damage: damage, Type: "kinetic", Pen: 1}, sim.ZoneTorso, by, false, false)
+	}
+	quit := func(c *pClient) {
+		c.ws.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, "bye"), time.Now().Add(time.Second))
+	}
+	hurt(a.id, 0, 10) // a fall is no fight
+	s.mu.Lock()
+	if s.inFight(ca) {
+		t.Error("a fall is a fight")
+	}
+	s.mu.Unlock()
+
+	hurt(a.id, b.id, 10)
+	quit(a)
+	eventually(t, "the body has no connection", func() bool { return ca.link.Load() == nil })
+	hurt(a.id, b.id, 10)
+	if v := vitalsOf(s, ca); !inWorld(s, a.id) || v.Health > 80 {
+		t.Fatalf("the hurt one got away with %d health", v.Health)
+	}
+	back, c2 := joinToken(t, s, url, kade)
+	if c2 != ca || back.id != a.id {
+		t.Fatal("came back to another body")
+	}
+
+	quit(b) // who hurt a player stays too, and is gone after the wait
+	eventually(t, "the attacker has no connection", func() bool { return cb.link.Load() == nil })
+	if !inWorld(s, b.id) {
+		t.Fatal("the attacker got away")
+	}
+	eventually(t, "the attacker is gone", func() bool { return !inWorld(s, b.id) })
+
+	s.mu.Lock()
+	ca.fightUntil = s.tickNo // the fight is over
+	s.mu.Unlock()
+	quit(back)
+	eventually(t, "gone at once", func() bool { return !inWorld(s, a.id) })
+	if ca.link.Load() == nil {
+		t.Error("a quit after the fight still left the body waiting")
+	}
+}
+
+// The same through a gateway, which looks the key up for the host.
+func TestStreamAfterNewPassword(t *testing.T) {
+	for _, guests := range []bool{false, true} {
+		st, s, url, kade := gatedRig(t)
+		s.SetGuests(guests)
+		a, c := joinToken(t, s, url, kade)
+		c.ident.Mutate(func(p *store.Player) { p.Credits = 77 })
+		wantOldKeyDead(t, st, s, url, kade, a)
+	}
+}
+
 // The attach rules for a second login: refused while the first one plays,
 // let in once the first has said nothing for three seconds.
 func TestStreamSecondLogin(t *testing.T) {

@@ -1882,14 +1882,18 @@ CREATE ACCOUNT calls it, then `game-login` with the same fields. `POST
 stored on disk — it is fetched per PLAY from the character list. A
 password change on the site kills the session as it kills every other
 (C57): the next PLAY on a remembered launcher is a 401, which is
-`SIGNED OUT · sign in again`. `X-Requested-With` required on every
-mutating route, as before.
+`SIGNED OUT · sign in again`. It also gives every character of the account
+a new token for its credential, in the character list from then on, and ends
+the session of whoever plays one, after a save: a token copied before opens
+nothing. `X-Requested-With` required on every mutating route, as before.
 
 #### Characters
 
 A character is a `player` row owned by an account (`account_id` set),
 with a **body** beside the name. Up to five per account. The row's token
-is the character's credential on the wire — `hello` carries it unchanged
+is the character's credential on the wire until the account's password is
+changed, and `login_key` is from then on; the row keeps its token, which
+structures and trainings name their owner by — `hello` carries it unchanged
 — and the server seats a token only when it owns such a row; any other
 hello is closed `1008` (policy violation) before a spawn. A character
 is in the world at most once: a hello for a character that is already
@@ -2911,7 +2915,11 @@ progress and rewards; it asserts none of them.
 Templates live in `server/data/haven/missions.json` (id, type, params, credit
 reward) — data, like items and npcs. Personal missions are repeatable
 after completion (the board re-offers them); a cooldown is a template
-field, default none.
+field (`cooldown_minutes`), default none. It runs per player from the
+completion: until it is over the player can neither accept the mission nor
+be handed it by a party member. `mission.scout.camp` has 10 minutes (default
+chosen, open to review): its board and its place can be worked by two
+players at once.
 
 **Sharing**: a member may push any held, active, non-bounty mission to
 party members who lack it — from anywhere, no board needed; being in
@@ -4371,6 +4379,11 @@ to pick it up.
   over the border and give up, and you keep your bag.
 - Quitting while downed in contested space drops the bag (no logging out
   of a loss).
+- **Quitting in a fight** leaves your body where it is for 10 s, as a lost
+  connection does: it can be hit, downed and looted, and you may come back to
+  it. In a fight is anybody a creature or a player hurt in the last 10 s, and
+  anybody who hurt a player. A fall is no fight. (10 s and 10 s: defaults
+  chosen, open to review.)
 - **The bank**: a Bank Terminal (`npc.bank`) stands in every safe zone. 60
   stacks, one bank per character (every terminal opens it), never dropped,
   kept through death and restart. Guests' banks last the session.
@@ -4394,6 +4407,38 @@ to pick it up.
   who are INSIDE it; they ignore everyone else. Flee the zone and they let
   you go. Guards are humanoids: they go down and die like anyone.
 - PvP earns no XP.
+
+#### Factions and standing (#547)
+
+On the Contested Frontier (a planet with a world file), and nowhere else:
+
+- `compact`, `league` and `assembly`. A character has one of them or none, and a
+  **standing** of −100 to +100 with each. A guest account's character too.
+- **Joining** is free at a recruiter of the faction (`npc.<faction>.recruiter`,
+  within 3 m), with a standing of 0 or more there, for who has no faction.
+  **Leaving** is at one's own recruiter, costs 30 standing with it, and nobody
+  takes one for 24 h. Who leaves at a standing below 5 is therefore hunted by
+  its guards and has to win the standing back before joining it again.
+- **Rank** follows the standing with one's own faction: Recruit, Trooper from
+  25, Veteran from 50, Officer from 75.
+- **Standing changes**: +1 with one's own faction for each guard or gunner of
+  another, or raider, killed outside the safe zones, at most 20 a UTC day; −5 for
+  bringing down one of one's own, a member or an NPC; −10 for executing a member,
+  or finishing them where they lie. Hauling (at most 10 a day) and capture add to
+  it (docs/FRONTIER-WAR.md).
+- **Whose an NPC is** says its archetype: `npc.<faction>.…`, or `npc.raider.…`.
+  All others belong to nobody and are as everywhere.
+- **Guards attack** members of the other two factions, and who has a standing
+  below −25 with theirs, on sight. Everybody else they leave alone until that
+  one hurts one of theirs, or a member with a guard within 60 m: then for 60 s.
+  **Raiders attack everybody.**
+- **Never in a safe zone**, which are the three capitals; only who hurt a
+  guard or a member is hunted into one, for those 60 s.
+- **Guards of different factions, and raiders, fight each other.** Each looks
+  twice a second for the nearest rival it sees within its aggro radius. An NPC
+  killed by an NPC is dead at once and pays nobody.
+- A guard's round or blade does nothing to a player who is no foe of it, and flies past
+  other NPCs who are none. A player's hurts whom it hits.
 
 ### Loot
 

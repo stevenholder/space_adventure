@@ -80,6 +80,10 @@ func (s *Server) StreamHandler(secret []byte) http.Handler {
 			http.Error(w, "no guests", http.StatusForbidden)
 			return
 		}
+		if token, err := s.store.TokenOf(r.Context(), g.Token); err == nil && token == "" {
+			http.Error(w, "an old key", http.StatusForbidden)
+			return
+		}
 		if err := s.createGuest(r.Context(), g.Token, g.Name); err != nil {
 			log.Printf("mesh: a guest's row: %v", err)
 			http.Error(w, "try again", http.StatusServiceUnavailable)
@@ -202,7 +206,7 @@ func (s *Server) takeOverLocked(c *client, l *link) {
 	} else {
 		close(c.hand)
 	}
-	c.send(msg{replay: append(s.joinFrames(c), lookFrames(c.entity)...)})
+	c.send(msg{replay: append(append(s.joinFrames(c), lookFrames(c.entity)...), s.standingFrame(c))})
 	c.partyTold = nil
 	s.tellParty(c)
 }
@@ -222,7 +226,8 @@ func (c *client) forgetConnection() {
 
 // outlive is called when connection l of a gateway has ended, by its reader.
 // True: the body ends too, now. It is false when another connection has the
-// body, at once or within streamStay.
+// body, at once or within streamStay. Who quits takes the body along, except
+// out of a fight.
 func (c *client) outlive(l *link, quit bool) bool {
 	s := c.srv
 	c.awaitCrossing()
@@ -236,7 +241,7 @@ func (c *client) outlive(l *link, quit bool) bool {
 		l.close()
 		return false
 	}
-	if quit || ended(c) || c.entity == nil || c.training != nil || s.closing {
+	if quit && !s.inFight(c) || ended(c) || c.entity == nil || c.training != nil || s.closing {
 		s.mu.Unlock()
 		return true
 	}
