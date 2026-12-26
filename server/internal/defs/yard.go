@@ -20,6 +20,8 @@ type Yard struct {
 	Pos [3]float64  `json:"pos"`
 	Yaw float64     `json:"yaw"`
 	Put []YardPiece `json:"put"`
+	// People are its npcs, their places in the yard's frame. They walk on the plane they stand on: one height each.
+	People []ZoneEntity `json:"people,omitempty"`
 }
 
 type YardPiece struct {
@@ -38,6 +40,13 @@ func readYards(root fs.FS, kit Kit, z *Zone) error {
 		for _, v := range [...]float64{y.Pos[0], y.Pos[1], y.Pos[2], y.Yaw} {
 			if !isFinite(v) {
 				return fmt.Errorf("yard %s: a number that is none", y.ID)
+			}
+		}
+		for _, e := range y.People {
+			for _, r := range e.Route {
+				if r[1] != e.Pos[1] {
+					return fmt.Errorf("yard %s: %s walks from %g to %g m: no stairs", y.ID, e.Def, e.Pos[1], r[1])
+				}
 			}
 		}
 		for j := range y.Put {
