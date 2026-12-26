@@ -129,6 +129,31 @@ check(`the side deck: both sims agree within ${LIMIT}`, gs.length === 280 && cs2
 check('the side deck: a ship lands on it, upright, and stays', gs[149].grounded && speed(gs[149]) < 0.001 &&
   dist3(quatRotate(gs[149].quat, [0, 1, 0]), quatRotate(turn, [0, 1, 0])) < 0.03 && dist3(gs[149].pos, quatRotate(turn, [down.pos[0], down.pos[1] - 4000, down.pos[2]]).map((v, i) => v + sideAt[i])) < 0.05, JSON.stringify(gs[149].pos))
 
+// A deck made of boxes, 40 m over the ground (GDD "Landing"): two that meet
+// under the ship, one of them leaning. It falls on them crooked and adrift,
+// comes to a stop, stands for 40 s, and lifts off; then it flies against the side.
+const boxes = path.join(tmpdir(), `sa-t25-boxes-${process.pid}.jsonl`)
+const low = Math.sin(0.02), flat = Math.cos(0.02), top0 = 1560
+const idle = (n) => Array(n).fill({ input: { thrust: 0, roll: 0, yaw_rate: 0, pitch_rate: 0, boost: false, off: true } })
+const go2 = (n, o) => Array(n).fill({ input: { thrust: 0, roll: 0, yaw_rate: 0, pitch_rate: 0, boost: false, off: false, ...o } })
+writeFileSync(boxes, [
+  { boxes: [{ center: [0, top0 - 1, 6.5], half: [8, 1, 6], quat: [0, 0, 0, 1] }, { center: [0, top0 - 1, -5.5], half: [8, 1, 6], quat: [0, 0, low, flat] }] },
+  { state: { pos: [0.5, top0 + 4, 1], vel: [0.5, -2, 0.8], quat: [Math.sin(0.2), 0, 0, Math.cos(0.2)] } },
+  ...idle(960), ...go2(60, { lift: 1 }),
+  { state: { pos: [0, top0 - 1.5, 30], vel: [0, 0, -10], quat: [0, 1, 0, 0] } }, ...go2(100, { thrust: 1 }),
+].map((l) => JSON.stringify(l)).join('\n') + '\n')
+const gb = parse(execFileSync(path.join(root, 'test/out/server-dump'), ['flight', '-inputs', boxes, '-world', WORLD_DIR], { cwd: root, maxBuffer: 64 << 20 }))
+const cb = parse(execFileSync('dotnet', ['run', '--project', 'client/simdump', '--nologo', '--', '--flight', boxes, '--world', WORLD, '--system', SYSTEM],
+  { cwd: root, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'inherit'] }))
+rmSync(boxes, { force: true })
+const apart = Math.max(...gb.map((g, i) => cb[i] ? Math.max(dist3(g.pos, cb[i].pos), dist3(g.vel, cb[i].vel), dist4(g.quat, cb[i].quat), g.grounded === cb[i].grounded ? 0 : 9) : Infinity))
+check(`on boxes: both sims agree within ${LIMIT}`, gb.length === 1120 && cb.length === 1120 && apart <= LIMIT, `max ${apart.toExponential(3)}`)
+const stood = gb.findLastIndex((g, i) => i < 960 && !(g.grounded && speed(g) < 1e-9)) + 1
+check('on boxes: a ship comes to rest within 8 s, upright', stood < 160 && lean(gb[160]) > 0.999, `tick ${stood}, ${lean(gb[160]).toFixed(4)}`)
+check('on boxes: and stays where it is', dist3(gb[959].pos, gb[160].pos) < 1e-9 && Math.abs(gb[959].pos[1] - top0) < 0.3, JSON.stringify(gb[959].pos))
+check('on boxes: it lifts off', !gb[1019].grounded && gb[1019].pos[1] > top0 + 10)
+check('on boxes: the side of one is a wall, not a step', gb.slice(1020).every((g) => g.pos[2] > 12.5 && g.pos[1] < top0 && !g.grounded), JSON.stringify(gb[1119].pos))
+
 // The cruise drive (GDD "Cruise drive"), in Haven's open space: charge, cruise
 // and turn, out by key; a charge broken by reverse; out by reverse; into the
 // zone of a world and on through it; and at the edge of the chart.

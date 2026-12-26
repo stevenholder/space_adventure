@@ -1,5 +1,9 @@
 # Contested Frontier • Supply depots, camps and outposts
 
+For resource nodes, handling, storage and loading, open the [camp operations handoff](../camps/README.md) and [raw freight gallery](../camps/index.html).
+
+See the [frontline issue plans](../outposts/README.md) and [outpost gallery](../outposts/index.html) for arrival routes, counters and vehicle bays.
+
 For the receiving bays, warehouse shifts and outpost dispatch routes, open the [depot operations handoff](../depots/README.md) or [offline gallery](../depots/index.html).
 
 [Offline gallery](index.html) · [World plan](../START-HERE.md) · [Town atlas](../towns/README.md) · [Capital atlas](../capitals/README.md)

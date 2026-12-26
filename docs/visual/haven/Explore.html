@@ -157,6 +157,8 @@
     }
   </style>
   <nav>
+    <a href="#starter">Starter areas</a> <a href="#neutral">Settlements</a>
+    <a href="#training">Training</a> <a href="#station">Station</a>
     <a href="#freehold">Freehold</a> <a href="#bases">Faction bases</a>
     <a href="#port">Haven Port</a> <a href="#haven">Haven</a
     ><a href="#sluice">Sluice Nine</a> <a href="#world">Globe</a
@@ -179,7 +181,9 @@
     </p>
     <p>
       <a href="#port"><small>Explore Haven Port • 10 stops ↓</small></a> &nbsp;
-      <a href="#bases"><small>Visit the three bases ↓</small></a>
+      <a href="#starter"><small>First excursions ↓</small></a> &nbsp;
+      <a href="#bases"><small>Visit the three bases ↓</small></a> &nbsp;
+      <a href="#neutral"><small>Visit the neutral settlements ↓</small></a>
     </p>
     <div class="fronts">
       <a href="#sluice"
@@ -580,7 +584,7 @@
         ><img loading="lazy" src="orbit.webp" alt="Haven Station"
       /></a>
       <div>
-        <h3>Haven Station</h3>
+        <h3><a href="#station">Haven Station ↗</a></h3>
         <p>
           Follow the amber lights through the double comb. The transfer lounge
           looks out over the estuary. Listen for the same place names on the
@@ -721,7 +725,1563 @@
   <div id="base-tours"></div>
   <script src="bases/views.js"></script>
   <script src="bases/tour.js"></script>
+  <section id="training">
+    <small>Private session / Before Haven Port</small>
+    <h2>Orbital training station</h2>
+    <a href="training/hull.webp"
+      ><img
+        loading="lazy"
+        src="training/hull.webp"
+        alt="Proposed training habitat with the range extension and side-docked colony shuttle"
+    /></a>
+    <p>
+      This is the first place a new colonist sees. The long windows face
+      sunrise. A short orange path leads through the workshops and range. A mint
+      shortcut goes straight to departures after confirmation. The exterior and
+      lower hangars are proposed designs.
+    </p>
+    <div class="cityplan" id="ot-map">
+      <img
+        loading="lazy"
+        src="training/route-plan.webp"
+        alt="Qualification route and direct gate to the dock"
+      /><a
+        href="#ot-arrival"
+        aria-label="01 Arrivals"
+        title="01 Arrivals"
+        style="left: 14.909%; top: 79.2%"
+      ></a
+      ><a
+        href="#ot-motor"
+        aria-label="02 Salvage"
+        title="02 Salvage"
+        style="left: 14.909%; top: 58.4%"
+      ></a
+      ><a
+        href="#ot-bench"
+        aria-label="03 Fabrication"
+        title="03 Fabrication"
+        style="left: 29.091%; top: 58.4%"
+      ></a
+      ><a
+        href="#ot-range"
+        aria-label="04 Range"
+        title="04 Range"
+        style="left: 43.273%; top: 48.867%"
+      ></a
+      ><a
+        href="#ot-dock"
+        aria-label="05 Boarding"
+        title="05 Boarding"
+        style="left: 51.545%; top: 79.2%"
+      ></a
+      ><a
+        href="#ot-gate"
+        aria-label="Skip gate"
+        title="Skip gate"
+        style="left: 29.091%; top: 79.2%"
+      ></a>
+    </div>
+    <div class="portindex">
+      <a href="#ot-arrival">01 Arrivals</a><a href="#ot-motor">02 Salvage</a
+      ><a href="#ot-bench">03 Fabrication</a><a href="#ot-range">04 Range</a
+      ><a href="#ot-dock">05 Boarding</a><a href="#ot-gate">Skip gate</a
+      ><a href="#ot-plan-hangars">B1 Hangars</a>
+    </div>
+    <a href="training/route-plan.webp">Full deck map</a> ·
+    <a href="training/README.md">Field notes</a> ·
+    <a href="#station">Public Haven Station</a>
+  </section>
+  <section id="ot-plan-dock">
+    <a href="#ot-map"><small>↑ Training deck / 01 + 05</small></a>
+    <h2>Arrivals and departures</h2>
+    <p>
+      The south windows connect the first view of Haven with the last one before
+      boarding. The clear strip between the seats and the baggage cart keeps the
+      two routes easy to follow.
+    </p>
+    <a href="training/dock-plan.webp"
+      ><img
+        loading="lazy"
+        src="training/dock-plan.webp"
+        alt="Arrivals and departures plan"
+    /></a>
+    <article id="ot-arrival">
+      <a href="training/arrival.webp"
+        ><img loading="lazy" src="training/arrival.webp" alt="Sunrise lounge"
+      /></a>
+      <div>
+        <small>01 / Training station</small>
+        <h3>Sunrise lounge</h3>
+        <p>
+          The colonist starts at the glass. A low bench keeps the horizon
+          visible. Turn toward the orange doorway for the workshop walk.
+        </p>
+        <a href="#ot-plan-dock"><small>↑ Detail sheet</small></a> ·
+        <a href="#ot-map"><small>All stops</small></a>
+      </div>
+    </article>
+    <article id="ot-gate">
+      <a href="training/gate.webp"
+        ><img loading="lazy" src="training/gate.webp" alt="The direct route"
+      /></a>
+      <div>
+        <small>Gate / Training station</small>
+        <h3>The direct route</h3>
+        <p>
+          Follow the broken mint line east. The gate asks for confirmation
+          before skipping training. Dismissing a caption leaves the gate shut.
+        </p>
+        <a href="#ot-plan-dock"><small>↑ Detail sheet</small></a> ·
+        <a href="#ot-map"><small>All stops</small></a>
+      </div>
+    </article>
+    <article id="ot-dock">
+      <a href="training/dock.webp"
+        ><img loading="lazy" src="training/dock.webp" alt="Colony 01 airlock"
+      /></a>
+      <div>
+        <small>05 / Training station</small>
+        <h3>Colony 01 airlock</h3>
+        <p>
+          The shuttle docks broadside on the east wall. Two readers frame the
+          four-metre passage. Review the manifest at the dock and confirm
+          separately to board.
+        </p>
+        <a href="#ot-plan-dock"><small>↑ Detail sheet</small></a> ·
+        <a href="#ot-map"><small>All stops</small></a>
+      </div>
+    </article>
+    <article id="ot-model">
+      <a href="training/model.webp"
+        ><img loading="lazy" src="training/model.webp" alt="Find the relay"
+      /></a>
+      <div>
+        <small>Preview / Training station</small>
+        <h3>Find the relay</h3>
+        <p>
+          The optional preview shows the tall dish and amber landing ring. This
+          painting imagines a physical version of the navigation model.
+          Previewing the route returns you to the dock.
+        </p>
+        <a href="#ot-plan-dock"><small>↑ Detail sheet</small></a> ·
+        <a href="#ot-map"><small>All stops</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="ot-plan-work">
+    <a href="#ot-map"><small>↑ Training deck / 02 + 03</small></a>
+    <h2>The workshop walk</h2>
+    <p>
+      The motor faces the arrival doorway. The bench faces the same way in the
+      next room. Each time the player finishes a task, the next orange doorway
+      is to the east.
+    </p>
+    <a href="training/work-plan.webp"
+      ><img
+        loading="lazy"
+        src="training/work-plan.webp"
+        alt="The workshop walk plan"
+    /></a>
+    <article id="ot-motor">
+      <a href="training/motor.webp"
+        ><img loading="lazy" src="training/motor.webp" alt="Salvage bay"
+      /></a>
+      <div>
+        <small>02 / Training station</small>
+        <h3>Salvage bay</h3>
+        <p>
+          Strip the suspended motor, the satellite on R 01 and the regulator on
+          R 02. Take the loose magazine from R 02. The short turns around the
+          cradle give the player a reason to look behind it.
+        </p>
+        <a href="#ot-plan-work"><small>↑ Detail sheet</small></a> ·
+        <a href="#ot-map"><small>All stops</small></a>
+      </div>
+    </article>
+    <article id="ot-bench">
+      <a href="training/bench.webp"
+        ><img loading="lazy" src="training/bench.webp" alt="Fabrication bay"
+      /></a>
+      <div>
+        <small>03 / Training station</small>
+        <h3>Fabrication bay</h3>
+        <p>
+          Refine scrap into parts, collect each order from the tray and assemble
+          the Pocket Pulser. The green tray shows when an order is ready. Equip
+          it from the backpack.
+        </p>
+        <a href="#ot-plan-work"><small>↑ Detail sheet</small></a> ·
+        <a href="#ot-map"><small>All stops</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="ot-plan-range">
+    <a href="#ot-map"><small>↑ Training deck / 04</small></a>
+    <h2>Practice range</h2>
+    <p>
+      The three lanes project north from the habitat. The rail spans the full
+      width, keeping the target carriers separate from the walk.
+    </p>
+    <a href="training/range-plan.webp"
+      ><img
+        loading="lazy"
+        src="training/range-plan.webp"
+        alt="Practice range plan"
+    /></a>
+    <article id="ot-range">
+      <a href="training/range.webp"
+        ><img loading="lazy" src="training/range.webp" alt="Three targets"
+      /></a>
+      <div>
+        <small>04 / Training station</small>
+        <h3>Three targets</h3>
+        <p>
+          Stand at the line. Hit each face once and complete a reload. After
+          clearance, follow the orange turn to the right and the 05 signs south
+          into departures.
+        </p>
+        <a href="#ot-plan-range"><small>↑ Detail sheet</small></a> ·
+        <a href="#ot-map"><small>All stops</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="ot-plan-hangars">
+    <a href="#ot-map"><small>↑ Training deck / B1</small></a>
+    <h2>Below the habitat</h2>
+    <p>
+      Proposed crew deck. The shuttle used for boarding stays outside on the
+      upper east collar. The two lower bays give maintenance and recovery craft
+      somewhere to work without adding a detour to training.
+    </p>
+    <a href="training/hangars-plan.webp"
+      ><img
+        loading="lazy"
+        src="training/hangars-plan.webp"
+        alt="Below the habitat plan"
+    /></a>
+    <article id="ot-berth">
+      <a href="training/berth.webp"
+        ><img
+          loading="lazy"
+          src="training/berth.webp"
+          alt="Shuttle maintenance"
+      /></a>
+      <div>
+        <small>A / Training station</small>
+        <h3>Shuttle maintenance</h3>
+        <p>
+          A spare shuttle sits on the central cradle between crane rails. The
+          east service walk leads to the crew lift and across to the recovery
+          bay.
+        </p>
+        <a href="#ot-plan-hangars"><small>↑ Detail sheet</small></a> ·
+        <a href="#ot-map"><small>All stops</small></a>
+      </div>
+    </article>
+    <article id="ot-drone">
+      <a href="training/drone.webp"
+        ><img loading="lazy" src="training/drone.webp" alt="Recovery tug"
+      /></a>
+      <div>
+        <small>B / Training station</small>
+        <h3>Recovery tug</h3>
+        <p>
+          A compact tug drops retired equipment on the motor cart. Crews sort
+          usable parts into the north store for the next salvage lesson.
+        </p>
+        <a href="#ot-plan-hangars"><small>↑ Detail sheet</small></a> ·
+        <a href="#ot-map"><small>All stops</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="station">
+    <small>Haven orbit / 3,850 m above the port</small>
+    <h2>Haven Station</h2>
+    <a href="station/approach.webp"
+      ><img
+        loading="lazy"
+        src="station/approach.webp"
+        alt="A shuttle approaches the amber brackets between two solar combs"
+    /></a>
+    <p>
+      Look for the wide H above Haven Port. The shuttle takes one minute to
+      reach the station and waits one minute at Pad 02. The flight deck follows
+      the game layout. The routes beyond the sealed Arrivals door are proposed
+      additions.
+    </p>
+    <div class="cityplan" id="hs-guide">
+      <img
+        loading="lazy"
+        src="station/guide-plan.webp"
+        alt="Passenger lifts and staff routes between levels"
+      /><a
+        href="#hs-flight"
+        title="Flight deck"
+        aria-label="Flight deck"
+        style="
+          left: 50%;
+          top: 60.266666666666666%;
+          width: 17.818181818181817%;
+          height: 15.2%;
+          border-radius: 6px;
+        "
+      ></a
+      ><a
+        href="#hs-west"
+        title="Estuary Market"
+        aria-label="Estuary Market"
+        style="
+          left: 25.772727272727273%;
+          top: 42.333333333333336%;
+          width: 19.545454545454547%;
+          height: 13.333333333333334%;
+          border-radius: 6px;
+        "
+      ></a
+      ><a
+        href="#hs-east"
+        title="Window Row"
+        aria-label="Window Row"
+        style="
+          left: 74.22727272727273%;
+          top: 42.333333333333336%;
+          width: 19.545454545454547%;
+          height: 13.333333333333334%;
+          border-radius: 6px;
+        "
+      ></a
+      ><a
+        href="#hs-lower"
+        title="Freight and cooling"
+        aria-label="Freight and cooling"
+        style="
+          left: 52.34090909090909%;
+          top: 80.83333333333333%;
+          width: 21.59090909090909%;
+          height: 12.333333333333334%;
+          border-radius: 6px;
+        "
+      ></a
+      ><a
+        href="#hs-tower"
+        title="Control lantern"
+        aria-label="Control lantern"
+        style="
+          left: 50%;
+          top: 23.333333333333332%;
+          width: 20%;
+          height: 12.133333333333333%;
+          border-radius: 6px;
+        "
+      ></a>
+    </div>
+    <div class="portindex">
+      <a href="#hs-flight">00 / Flight deck</a
+      ><a href="#hs-west">01 W / Estuary Market</a
+      ><a href="#hs-east">01 E / Window Row</a
+      ><a href="#hs-lower">B1 / Freight and cooling</a
+      ><a href="#hs-tower">02 / Control lantern</a>
+    </div>
+    <a href="station/guide-plan.webp">Full deck guide</a> ·
+    <a href="station/README.md">Station notes</a>
+  </section>
+  <section id="hs-flight">
+    <a href="#hs-guide"><small>↑ Station guide / 00</small></a>
+    <h2>Flight deck</h2>
+    <p>
+      From the mouth, three pads sit across the near row. Beyond them, pads 04
+      and 05 leave a clear walk to Arrivals.
+    </p>
+    <a href="station/flight-plan.webp"
+      ><img
+        loading="lazy"
+        src="station/flight-plan.webp"
+        alt="Flight deck plan"
+    /></a>
+    <article id="hs-bay">
+      <a href="station/bay.webp"
+        ><img loading="lazy" src="station/bay.webp" alt="Five berths"
+      /></a>
+      <div>
+        <h3>Five berths</h3>
+        <p>
+          Look back from Arrivals. The blue threshold is visible from the centre
+          aisle, even when both rear lifts are occupied.
+        </p>
+        <a href="#hs-flight"><small>↑ Deck plan</small></a>
+      </div>
+    </article>
+    <article id="hs-ramp">
+      <a href="station/ramp.webp"
+        ><img loading="lazy" src="station/ramp.webp" alt="The Port shuttle"
+      /></a>
+      <div>
+        <h3>The Port shuttle</h3>
+        <p>
+          A minute to board. The ramp faces the central walk, so passengers
+          never need to cross a lift. Listen for the closing chime.
+        </p>
+        <a href="#hs-flight"><small>↑ Deck plan</small></a>
+      </div>
+    </article>
+    <article id="hs-service">
+      <a href="station/service.webp"
+        ><img loading="lazy" src="station/service.webp" alt="Under the wing"
+      /></a>
+      <div>
+        <h3>Under the wing</h3>
+        <p>
+          The hose reels stay against the wall. Mechanics roll tools to the ship
+          and return them before the lift moves.
+        </p>
+        <a href="#hs-flight"><small>↑ Deck plan</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="hs-west">
+    <a href="#hs-guide"><small>↑ Station guide / 01 W</small></a>
+    <h2>Estuary Market</h2>
+    <p>
+      The west lift opens beside triage. Follow the smell of fried noodles past
+      the tool vendors to the departure board and the view home.
+    </p>
+    <a href="station/west-plan.webp"
+      ><img
+        loading="lazy"
+        src="station/west-plan.webp"
+        alt="Estuary Market plan"
+    /></a>
+    <article id="hs-market">
+      <a href="station/market.webp"
+        ><img loading="lazy" src="station/market.webp" alt="Breakfast aisle"
+      /></a>
+      <div>
+        <h3>Breakfast aisle</h3>
+        <p>
+          The produce stall opens with the first crates from Haven Port. The
+          noodle counter has separate order and pickup windows to keep the queue
+          out of the aisle.
+        </p>
+        <a href="#hs-west"><small>↑ Deck plan</small></a>
+      </div>
+    </article>
+    <article id="hs-lounge">
+      <a href="station/lounge.webp"
+        ><img loading="lazy" src="station/lounge.webp" alt="Estuary lounge"
+      /></a>
+      <div>
+        <h3>Estuary lounge</h3>
+        <p>
+          A family watches the river through the glass. Across the aisle, the
+          next departure flips into view just as the inbound shuttle passes the
+          windows.
+        </p>
+        <a href="#hs-west"><small>↑ Deck plan</small></a>
+      </div>
+    </article>
+    <article id="hs-clinic">
+      <a href="station/clinic.webp"
+        ><img loading="lazy" src="station/clinic.webp" alt="Dockside clinic"
+      /></a>
+      <div>
+        <h3>Dockside clinic</h3>
+        <p>
+          A medic can reach the lift without crossing the market. Curtains
+          shield the recovery beds from the bright stall lights.
+        </p>
+        <a href="#hs-west"><small>↑ Deck plan</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="hs-east">
+    <a href="#hs-guide"><small>↑ Station guide / 01 E</small></a>
+    <h2>Window Row</h2>
+    <p>
+      Take the east lift for twelve homes, shared laundry and the long table at
+      the end of the spar. A visitor can wait by the windows without entering a
+      cabin.
+    </p>
+    <a href="station/east-plan.webp"
+      ><img loading="lazy" src="station/east-plan.webp" alt="Window Row plan"
+    /></a>
+    <article id="hs-homes">
+      <a href="station/homes.webp"
+        ><img loading="lazy" src="station/homes.webp" alt="After shift"
+      /></a>
+      <div>
+        <h3>After shift</h3>
+        <p>
+          A toy shuttle follows the mint stripe from the mail lockers to the
+          family room. At shift change, the neighbours set an extra place for
+          the returning crew.
+        </p>
+        <a href="#hs-east"><small>↑ Deck plan</small></a>
+      </div>
+    </article>
+    <article id="hs-cabin">
+      <a href="station/cabin.webp"
+        ><img loading="lazy" src="station/cabin.webp" alt="Five metres by four"
+      /></a>
+      <div>
+        <h3>Five metres by four</h3>
+        <p>
+          A window desk doubles as the family table. Stacked bunks leave room
+          for a wash pod and lockers by the entry.
+        </p>
+        <a href="#hs-east"><small>↑ Deck plan</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="hs-lower">
+    <a href="#hs-guide"><small>↑ Station guide / B1</small></a>
+    <h2>Freight and cooling</h2>
+    <p>
+      The aft freight lift feeds a clockwise tug loop. A sealed consignment can
+      wait for inspection while chilled produce travels to the market.
+    </p>
+    <a href="station/lower-plan.webp"
+      ><img
+        loading="lazy"
+        src="station/lower-plan.webp"
+        alt="Freight and cooling plan"
+    /></a>
+    <article id="hs-cargo">
+      <a href="station/cargo.webp"
+        ><img loading="lazy" src="station/cargo.webp" alt="Seal desk"
+      /></a>
+      <div>
+        <h3>Seal desk</h3>
+        <p>
+          Match the pod to its manifest before the tug leaves inbound. Cold
+          trays take the short path back to the lift.
+        </p>
+        <a href="#hs-lower"><small>↑ Deck plan</small></a>
+      </div>
+    </article>
+    <article id="hs-plant">
+      <a href="station/plant.webp"
+        ><img loading="lazy" src="station/plant.webp" alt="Coolant watch"
+      /></a>
+      <div>
+        <h3>Coolant watch</h3>
+        <p>
+          A change in the pump rhythm is the first clue to a stuck valve. Follow
+          the braided lines to the exchanger beneath the landing deck.
+        </p>
+        <a href="#hs-lower"><small>↑ Deck plan</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="hs-tower">
+    <a href="#hs-guide"><small>↑ Station guide / 02</small></a>
+    <h2>Control lantern</h2>
+    <p>
+      The aft staff stair leads to a passage above the hangar roof. A short lift
+      in the lantern neck brings the crew up behind the watch floor.
+    </p>
+    <a href="station/tower-plan.webp"
+      ><img
+        loading="lazy"
+        src="station/tower-plan.webp"
+        alt="Control lantern plan"
+    /></a>
+    <article id="hs-control">
+      <a href="station/control.webp"
+        ><img loading="lazy" src="station/control.webp" alt="On approach"
+      /></a>
+      <div>
+        <h3>On approach</h3>
+        <p>
+          Three seats face the mouth. Inbound calls the ship, the centre
+          operator checks its pad and the third watches outbound traffic against
+          the bright limb of Haven.
+        </p>
+        <a href="#hs-tower"><small>↑ Deck plan</small></a>
+      </div>
+    </article>
+  </section>
   <main></main>
+  <section id="starter">
+    <small>Haven Port / First excursions</small>
+    <h2>Beyond the gates</h2>
+    <p>
+      Two yards, two jobs. First Scrap begins just outside the east gate. Lost
+      Freight sends you beyond it into the valley. Take the west gate for ore,
+      the herd and Silent Relay.
+    </p>
+    <div class="cityplan" id="st-map">
+      <img
+        loading="lazy"
+        src="starter/roads-plan.webp"
+        alt="Trails from Haven Port to the Old Scrapyard and Silent Relay"
+      /><a
+        href="#st-yard"
+        aria-label="East Salvage Yard"
+        title="East Salvage Yard"
+        style="left: 56.091%; top: 72.667%"
+      ></a
+      ><a
+        href="#st-mine"
+        aria-label="West mine"
+        title="West mine"
+        style="left: 51.273%; top: 72.667%"
+      ></a
+      ><a
+        href="#st-scrap"
+        aria-label="Old Scrapyard"
+        title="Old Scrapyard"
+        style="left: 86.703%; top: 44.667%"
+      ></a
+      ><a
+        href="#st-camp"
+        aria-label="Silent Relay"
+        title="Silent Relay"
+        style="left: 13.547%; top: 35.926%"
+      ></a
+      ><a
+        href="#st-meadow"
+        aria-label="Western herd"
+        title="Western herd"
+        style="left: 46.364%; top: 72.667%"
+      ></a>
+    </div>
+    <div class="portindex">
+      <a href="#st-yard">01 / East Salvage Yard</a
+      ><a href="#st-mine">02 / West mine</a
+      ><a href="#st-scrap">03 / Old Scrapyard</a
+      ><a href="#st-camp">04 / Silent Relay</a><a href="#st-wild">Wilderness</a
+      ><a href="#st-rooms">Interiors</a>
+    </div>
+    <a href="starter/roads-plan.webp">Full route map</a> ·
+    <a href="starter/README.md">Field notes</a> · <a href="#port">Haven Port</a>
+    <h3>The first 80 metres</h3>
+    <a href="starter/gates-plan.webp"
+      ><img
+        loading="lazy"
+        src="starter/gates-plan.webp"
+        alt="West mine, starter services and east wrecks"
+    /></a>
+    <p class="status">
+      The marked resources and zone centres follow the playable world. The
+      trails, room studies and environmental details show proposed changes.
+    </p>
+  </section>
+  <section id="st-yard">
+    <a href="#st-map"><small>↑ Routes / 01 / First Scrap</small></a>
+    <h2>East Salvage Yard</h2>
+    <p>
+      Leave Haven Port through the east gate. The yellow crane frames three
+      red-striped engines. Recover ten scrap and return to a board for 180
+      credits. Set aside another ten if you want to make a drill from scratch.
+    </p>
+    <a href="starter/yard-plan.webp"
+      ><img
+        loading="lazy"
+        src="starter/yard-plan.webp"
+        alt="East Salvage Yard resource map"
+    /></a>
+    <article id="st-view-yard">
+      <a href="starter/yard.webp"
+        ><img loading="lazy" src="starter/yard.webp" alt="The three engines"
+      /></a>
+      <div>
+        <h3>The three engines</h3>
+        <p>
+          Start beside the north lockups and work south past the plate stacks.
+          The red bands distinguish usable wrecks from the loose metal piled
+          under the bridge.
+        </p>
+        <a href="#st-yard"><small>↑ Site map</small></a> ·
+        <a href="#st-rooms"><small>Interiors</small></a>
+      </div>
+    </article>
+    <article id="st-view-cab">
+      <a href="starter/cab.webp"
+        ><img loading="lazy" src="starter/cab.webp" alt="Above the hoppers"
+      /></a>
+      <div>
+        <h3>Above the hoppers</h3>
+        <p>
+          Look north from the proposed cab. The plate bundle moves between the
+          bins every 40 seconds. Only the wrecks on the ground yield scrap.
+        </p>
+        <a href="#st-yard"><small>↑ Site map</small></a> ·
+        <a href="#st-rooms"><small>Interiors</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="st-mine">
+    <a href="#st-map"><small>↑ Routes / 02 / Ore for the foundry</small></a>
+    <h2>West mine</h2>
+    <p>
+      Take the west gate to the open cut. Two iron deposits sit north of the
+      path. Copper, carbon and crystal form a sweep to the south. The proposed
+      assay shelter gives miners a landmark for the return walk.
+    </p>
+    <a href="starter/mine-plan.webp"
+      ><img
+        loading="lazy"
+        src="starter/mine-plan.webp"
+        alt="West mine resource map"
+    /></a>
+    <article id="st-view-mine">
+      <a href="starter/mine.webp"
+        ><img loading="lazy" src="starter/mine.webp" alt="The first cut"
+      /></a>
+      <div>
+        <h3>The first cut</h3>
+        <p>
+          Look back toward the port wall from the rock shelf. A short loop lets
+          two players split the north and south seams and meet again at the
+          gate.
+        </p>
+        <a href="#st-mine"><small>↑ Site map</small></a> ·
+        <a href="#st-rooms"><small>Interiors</small></a>
+      </div>
+    </article>
+    <article id="st-view-assay">
+      <a href="starter/assay.webp"
+        ><img
+          loading="lazy"
+          src="starter/assay.webp"
+          alt="Under the assay awning"
+      /></a>
+      <div>
+        <h3>Under the assay awning</h3>
+        <p>
+          A portable drill cradle faces a drawer of mineral samples. The open
+          sides keep the meadow and the way home visible from the bench.
+        </p>
+        <a href="#st-mine"><small>↑ Site map</small></a> ·
+        <a href="#st-rooms"><small>Interiors</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="st-scrap">
+    <a href="#st-map"><small>↑ Routes / 03 / Lost Freight</small></a>
+    <h2>Old Scrapyard</h2>
+    <p>
+      The old yard lies 420 m northeast of the port mast. Take the east fork
+      beyond the working gantry and look for a torn orange pennant. Bring ten
+      scrap to Vex or Oru for 200 credits.
+    </p>
+    <a href="starter/scrap-plan.webp"
+      ><img
+        loading="lazy"
+        src="starter/scrap-plan.webp"
+        alt="Old Scrapyard resource map"
+    /></a>
+    <article id="st-view-scrap">
+      <a href="starter/scrap.webp"
+        ><img loading="lazy" src="starter/scrap.webp" alt="The salvage tower"
+      /></a>
+      <div>
+        <h3>The salvage tower</h3>
+        <p>
+          The valley narrows just before the yard. A tall rust-red frame breaks
+          the skyline above the freight spill. Look for a low shack west of the
+          central mast.
+        </p>
+        <a href="#st-scrap"><small>↑ Site map</small></a> ·
+        <a href="#st-rooms"><small>Interiors</small></a>
+      </div>
+    </article>
+    <article id="st-view-freight">
+      <a href="starter/freight.webp"
+        ><img
+          loading="lazy"
+          src="starter/freight.webp"
+          alt="The broken consignment"
+      /></a>
+      <div>
+        <h3>The broken consignment</h3>
+        <p>
+          A blue tie-down runs from a split yellow case to the first wreck.
+          Follow the mast around to the second engine. Copper and crystal lie
+          beyond the cover on the north side.
+        </p>
+        <a href="#st-scrap"><small>↑ Site map</small></a> ·
+        <a href="#st-rooms"><small>Interiors</small></a>
+      </div>
+    </article>
+    <article id="st-view-weigh">
+      <a href="starter/weigh.webp"
+        ><img
+          loading="lazy"
+          src="starter/weigh.webp"
+          alt="A load left on the scale"
+      /></a>
+      <div>
+        <h3>A load left on the scale</h3>
+        <p>
+          A dented case still occupies the platform. In this proposed interior,
+          a torn waybill and the empty dispatcher’s seat are the only signs of
+          the last delivery.
+        </p>
+        <a href="#st-scrap"><small>↑ Site map</small></a> ·
+        <a href="#st-rooms"><small>Interiors</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="st-camp">
+    <a href="#st-map"><small>↑ Routes / 04 / Abandoned camp</small></a>
+    <h2>Silent Relay</h2>
+    <p>
+      From the western cut, turn northwest before the herd. The camp is 520 m
+      from the port mast. Scout with Silent Relay active for 75 credits. The
+      base discovery radius is 84 m and recon skill can extend it.
+    </p>
+    <a href="starter/camp-plan.webp"
+      ><img
+        loading="lazy"
+        src="starter/camp-plan.webp"
+        alt="Silent Relay resource map"
+    /></a>
+    <article id="st-view-camp">
+      <a href="starter/camp.webp"
+        ><img loading="lazy" src="starter/camp.webp" alt="The dead aerial"
+      /></a>
+      <div>
+        <h3>The dead aerial</h3>
+        <p>
+          A tilted dish above the trees tells this camp apart from the freight
+          yard. Enter from the southeast and follow the unlit mast to the
+          central clearing.
+        </p>
+        <a href="#st-camp"><small>↑ Site map</small></a> ·
+        <a href="#st-rooms"><small>Interiors</small></a>
+      </div>
+    </article>
+    <article id="st-view-signal">
+      <a href="starter/signal.webp"
+        ><img loading="lazy" src="starter/signal.webp" alt="The loose cable"
+      /></a>
+      <div>
+        <h3>The loose cable</h3>
+        <p>
+          Trace the cable back to the generator north of the mast. The unplugged
+          end suggests why the camp fell silent. No repair is required for
+          scouting credit.
+        </p>
+        <a href="#st-camp"><small>↑ Site map</small></a> ·
+        <a href="#st-rooms"><small>Interiors</small></a>
+      </div>
+    </article>
+    <article id="st-view-bunk">
+      <a href="starter/bunk.webp"
+        ><img loading="lazy" src="starter/bunk.webp" alt="A room left ready"
+      /></a>
+      <div>
+        <h3>A room left ready</h3>
+        <p>
+          The proposed sleeping quarters keep the desk against the north wall
+          facing the mast. The radio is dark and the bunks are still made.
+        </p>
+        <a href="#st-camp"><small>↑ Site map</small></a> ·
+        <a href="#st-rooms"><small>Interiors</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="st-rooms">
+    <small>Design studies / Four interiors</small>
+    <h2>Inside the work sites</h2>
+    <p>
+      The crane cab and assay bench overlook working yards. The two remote
+      shacks share a footprint. Their furnishings tell different stories. The
+      live shacks are solid.
+    </p>
+    <a href="starter/rooms-plan.webp"
+      ><img
+        loading="lazy"
+        src="starter/rooms-plan.webp"
+        alt="Cab, assay shelter, weigh shack and bunk room floor plans"
+    /></a>
+    <div class="portindex">
+      <a href="#st-view-cab">East Salvage Yard</a
+      ><a href="#st-view-assay">West mine</a
+      ><a href="#st-view-weigh">Old Scrapyard</a
+      ><a href="#st-view-bunk">Silent Relay</a>
+    </div>
+  </section>
+  <section id="st-wild">
+    <small>Field guide / Three approaches</small>
+    <h2>Out in the wild</h2>
+    <a href="starter/wild-plan.webp"
+      ><img
+        loading="lazy"
+        src="starter/wild-plan.webp"
+        alt="Meadow, freight stream and ridge approach maps"
+    /></a>
+    <article id="st-meadow">
+      <a href="starter/meadow.webp"
+        ><img loading="lazy" src="starter/meadow.webp" alt="Western meadow"
+      /></a>
+      <div>
+        <h3>Western meadow</h3>
+        <p>
+          Take Pest Control before hunting. The Green Blob herd wanders around a
+          point 80 m west of the port mast. Four qualifying kills pay 200
+          credits. The ridge trail turns north before the meadow.
+        </p>
+        <a href="#st-map"><small>↑ Routes</small></a>
+      </div>
+    </article>
+    <article id="st-valley">
+      <a href="starter/valley.webp"
+        ><img loading="lazy" src="starter/valley.webp" alt="Freight valley"
+      /></a>
+      <div>
+        <h3>Freight valley</h3>
+        <p>
+          Cross the shallow stream, then look for a yellow freight strap caught
+          in the roots. The tower comes into view at the next bend.
+        </p>
+        <a href="#st-map"><small>↑ Routes</small></a>
+      </div>
+    </article>
+    <article id="st-ridge">
+      <a href="starter/ridge.webp"
+        ><img loading="lazy" src="starter/ridge.webp" alt="Insulator ridge"
+      /></a>
+      <div>
+        <h3>Insulator ridge</h3>
+        <p>
+          A line of broken poles skirts the falls. Follow the last intact
+          insulator toward the dish. The scouting job can complete well before
+          the clearing.
+        </p>
+        <a href="#st-map"><small>↑ Routes</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="neutral">
+    <small>Haven basin / Civilian roads</small>
+    <h2>Neutral settlements and camps</h2>
+    <p>
+      Take a bus to the fishing quay, ride with a potter or follow the herd
+      across the southern grasslands. Each community works with its neighbours.
+      Visitors can trade, help out or keep walking without joining a faction.
+    </p>
+    <div class="cityplan">
+      <img
+        loading="lazy"
+        src="neutral/basin.webp"
+        alt="Four communities on the roads around Haven Port"
+      /><a
+        href="#nc-net"
+        aria-label="Net End"
+        title="Net End"
+        style="left: 20.925%; top: 36.515%"
+      ></a
+      ><a
+        href="#nc-clay"
+        aria-label="Clay Camp"
+        title="Clay Camp"
+        style="left: 24.375%; top: 59.4%"
+      ></a
+      ><a
+        href="#nc-reed"
+        aria-label="Reedmarket"
+        title="Reedmarket"
+        style="left: 46.225%; top: 38.24%"
+      ></a
+      ><a
+        href="#nc-herd"
+        aria-label="Herd Rest"
+        title="Herd Rest"
+        style="left: 32.7317%; top: 78.145%"
+      ></a>
+    </div>
+    <div class="portindex">
+      <a href="#nc-net">Net End</a><a href="#nc-clay">Clay Camp</a
+      ><a href="#nc-reed">Reedmarket</a><a href="#nc-herd">Herd Rest</a
+      ><a href="#nc-trails">Wilderness walks</a>
+    </div>
+    <a href="neutral/basin.webp">Full road map</a> ·
+    <a href="neutral/README.md">Field notes</a>
+  </section>
+  <section id="nc-net">
+    <a href="#neutral"><small>↑ Neutral settlements / 01</small></a>
+    <h2>Net End</h2>
+    <a href="net.webp"
+      ><img loading="lazy" src="net.webp" alt="Net End overview"
+    /></a>
+    <h3>Cold boxes on the quay</h3>
+    <p>
+      At dawn the launches tie up below the cliff road. Fishers carry the catch
+      to the scales while the first bus brings empty insulated boxes back from
+      Lifeline.
+    </p>
+    <a href="#world" data-site="10" onclick="focusSite(10)">Locate on globe</a>
+    · <a href="#narrows">The Narrows</a>
+    <h3 id="nc-map-net">Choose a building or stop</h3>
+    <div class="cityplan">
+      <img
+        loading="lazy"
+        src="neutral/net-plan.webp"
+        alt="Net End buildings and paths"
+      /><a
+        href="#nc-net-hall"
+        aria-label="Fish hall"
+        title="Fish hall"
+        style="left: 25.55%; top: 41.35%"
+      ></a
+      ><a
+        href="#nc-net"
+        aria-label="Pier"
+        title="Pier"
+        style="left: 42.2%; top: 31.9%"
+      ></a
+      ><a
+        href="#nc-net-homes"
+        aria-label="Stilt homes"
+        title="Stilt homes"
+        style="left: 24.2%; top: 68.35%"
+      ></a
+      ><a
+        href="#nc-net-room"
+        aria-label="Drying racks"
+        title="Drying racks"
+        style="left: 52.1%; top: 40.675%"
+      ></a
+      ><a
+        href="#nc-net"
+        aria-label="Coast bus"
+        title="Coast bus"
+        style="left: 48.05%; top: 69.7%"
+      ></a>
+    </div>
+    <div class="portindex">
+      <a href="#nc-net-hall">01 / Fish hall</a><a href="#nc-net">02 / Pier</a
+      ><a href="#nc-net-homes">03 / Stilt homes</a
+      ><a href="#nc-net-room">04 / Drying racks</a
+      ><a href="#nc-net">05 / Coast bus</a><a href="#nc-net-wild">Arch pools</a>
+    </div>
+    <a href="neutral/net-plan.webp">Full site map</a> ·
+    <a href="#nc-net-rooms">Interior plans</a>
+    <p class="status">
+      Borrow an empty cold box at the bus stop, take it to the fish hall and
+      carry the sealed return to the next bus. If the clinic is short, use the
+      same box to move medicine before bringing it home.
+    </p>
+    <article id="nc-net-hall">
+      <a href="neutral/net-hall.webp"
+        ><img loading="lazy" src="neutral/net-hall.webp" alt="Fish hall"
+      /></a>
+      <div>
+        <small>Net End / Study 01</small>
+        <h3>Fish hall</h3>
+        <p>
+          The east hatch takes the catch from the pier. Fishers weigh it behind
+          the customer aisle. A second stall opens when the clinic returns
+          enough cold boxes.
+        </p>
+        <a href="#nc-map-net"><small>↑ Site map</small></a>
+      </div>
+    </article>
+    <article id="nc-net-homes">
+      <a href="neutral/net-homes.webp"
+        ><img loading="lazy" src="neutral/net-homes.webp" alt="Stilt row"
+      /></a>
+      <div>
+        <small>Net End / Study 02</small>
+        <h3>Stilt row</h3>
+        <p>
+          The homes share a sheltered stair on the landward side. Keep the
+          salt-stained rails and hanging laundry visible from the bus.
+        </p>
+        <a href="#nc-map-net"><small>↑ Site map</small></a>
+      </div>
+    </article>
+    <h3 id="nc-net-rooms">Inside Net End</h3>
+    <a href="neutral/net-rooms.webp"
+      ><img
+        loading="lazy"
+        src="neutral/net-rooms.webp"
+        alt="Net End interior floor plans"
+    /></a>
+    <article id="nc-net-room">
+      <a href="neutral/net-room.webp"
+        ><img
+          loading="lazy"
+          src="neutral/net-room.webp"
+          alt="The mending table"
+      /></a>
+      <div>
+        <small>Net End / Study 03</small>
+        <h3>The mending table</h3>
+        <p>
+          A wet entry and shared wash room keep salt out of the sleeping bays.
+          Nets hang near the window where a torn mesh is easy to spot.
+        </p>
+        <a href="#nc-map-net"><small>↑ Site map</small></a>
+      </div>
+    </article>
+    <article id="nc-net-wild">
+      <a href="neutral/net-wild.webp"
+        ><img loading="lazy" src="neutral/net-wild.webp" alt="Arch pools"
+      /></a>
+      <div>
+        <small>Net End / 357 m loop</small>
+        <h3>Arch pools</h3>
+        <p>
+          Follow the kelp ledge out at low water. Watch for shore grazers in the
+          pools under the arch. Return by the higher path if the surf comes in.
+        </p>
+        <a href="#nc-map-net"><small>↑ Site map</small></a> ·
+        <a href="#nc-trails"><small>All walks</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="nc-clay">
+    <a href="#neutral"><small>↑ Neutral settlements / 02</small></a>
+    <h2>Clay Camp</h2>
+    <a href="clay.webp"
+      ><img loading="lazy" src="clay.webp" alt="Clay Camp overview"
+    /></a>
+    <h3>A village built around two kilns</h3>
+    <p>
+      The firing road divides the hot workshop apron from the shaded market. New
+      clay comes in from the cut. Finished liners leave by the south loop for
+      the Kiln League.
+    </p>
+    <a href="#world" data-site="11" onclick="focusSite(11)">Locate on globe</a>
+    · <a href="#iron">Iron Pass</a>
+    <h3 id="nc-map-clay">Choose a building or stop</h3>
+    <div class="cityplan">
+      <img
+        loading="lazy"
+        src="neutral/clay-plan.webp"
+        alt="Clay Camp buildings and paths"
+      /><a
+        href="#nc-clay-shop"
+        aria-label="Pottery"
+        title="Pottery"
+        style="left: 22.4%; top: 38.65%"
+      ></a
+      ><a
+        href="#nc-clay-domes"
+        aria-label="Kiln A"
+        title="Kiln A"
+        style="left: 35.9%; top: 38.65%"
+      ></a
+      ><a
+        href="#nc-clay-domes"
+        aria-label="Kiln B"
+        title="Kiln B"
+        style="left: 44.9%; top: 38.65%"
+      ></a
+      ><a
+        href="#nc-clay-market"
+        aria-label="Market"
+        title="Market"
+        style="left: 26.9%; top: 69.7%"
+      ></a
+      ><a
+        href="#nc-clay"
+        aria-label="Clay yard"
+        title="Clay yard"
+        style="left: 48.05%; top: 73.075%"
+      ></a>
+    </div>
+    <div class="portindex">
+      <a href="#nc-clay-shop">01 / Pottery</a
+      ><a href="#nc-clay-domes">02 / Kiln A</a
+      ><a href="#nc-clay-domes">03 / Kiln B</a
+      ><a href="#nc-clay-market">04 / Market</a
+      ><a href="#nc-clay">05 / Clay yard</a
+      ><a href="#nc-clay-wild">Slipwater Cut</a>
+    </div>
+    <a href="neutral/clay-plan.webp">Full site map</a> ·
+    <a href="#nc-clay-rooms">Interior plans</a>
+    <p class="status">
+      Carry a sample to the workshop, compare the fired test piece with an older
+      one and mark a batch for pickup. When Iron Pass closes, a driver can still
+      take the Kiln bypass.
+    </p>
+    <article id="nc-clay-domes">
+      <a href="neutral/clay-domes.webp"
+        ><img
+          loading="lazy"
+          src="neutral/clay-domes.webp"
+          alt="Twin firing domes"
+      /></a>
+      <div>
+        <small>Clay Camp / Study 01</small>
+        <h3>Twin firing domes</h3>
+        <p>
+          Watch the potter break a test tile at Kiln A. Fired rings cool beside
+          Kiln B before a cart carries them over the road.
+        </p>
+        <a href="#nc-map-clay"><small>↑ Site map</small></a>
+      </div>
+    </article>
+    <article id="nc-clay-shop">
+      <a href="neutral/clay-shop.webp"
+        ><img loading="lazy" src="neutral/clay-shop.webp" alt="The wheel floor"
+      /></a>
+      <div>
+        <small>Clay Camp / Study 02</small>
+        <h3>The wheel floor</h3>
+        <p>
+          Clay rests in the slip tank beside the moulds. A short hoist moves
+          each heavy section to a cart at the east door. The road stays open
+          while the wheels turn.
+        </p>
+        <a href="#nc-map-clay"><small>↑ Site map</small></a>
+      </div>
+    </article>
+    <h3 id="nc-clay-rooms">Inside Clay Camp</h3>
+    <a href="neutral/clay-rooms.webp"
+      ><img
+        loading="lazy"
+        src="neutral/clay-rooms.webp"
+        alt="Clay Camp interior floor plans"
+    /></a>
+    <article id="nc-clay-market">
+      <a href="neutral/clay-market.webp"
+        ><img loading="lazy" src="neutral/clay-market.webp" alt="Tea counter"
+      /></a>
+      <div>
+        <small>Clay Camp / Study 03</small>
+        <h3>Tea counter</h3>
+        <p>
+          Drivers can see the freight clerk from the north door. During a delay,
+          unclaimed rings fill the covered racks and potters trade small wares
+          over tea.
+        </p>
+        <a href="#nc-map-clay"><small>↑ Site map</small></a>
+      </div>
+    </article>
+    <article id="nc-clay-wild">
+      <a href="neutral/clay-wild.webp"
+        ><img loading="lazy" src="neutral/clay-wild.webp" alt="Slipwater Cut"
+      /></a>
+      <div>
+        <small>Clay Camp / 373 m loop</small>
+        <h3>Slipwater Cut</h3>
+        <p>
+          Look for the milky stream beneath the black columns. Take a sample at
+          the test pit and return on the high bench above the wet clay.
+        </p>
+        <a href="#nc-map-clay"><small>↑ Site map</small></a> ·
+        <a href="#nc-trails"><small>All walks</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="nc-reed">
+    <a href="#neutral"><small>↑ Neutral settlements / 03</small></a>
+    <h2>Reedmarket</h2>
+    <a href="reedmarket.webp"
+      ><img loading="lazy" src="reedmarket.webp" alt="Reedmarket overview"
+    /></a>
+    <h3>The market under a hull</h3>
+    <p>
+      An upturned hull shelters the produce stalls between the flatboat landing
+      and the filter workshop. The truck loop stays on the dry east bank.
+    </p>
+    <a href="#world" data-site="12" onclick="focusSite(12)">Locate on globe</a>
+    · <a href="#sluice">Sluice Nine</a>
+    <h3 id="nc-map-reed">Choose a building or stop</h3>
+    <div class="cityplan">
+      <img
+        loading="lazy"
+        src="neutral/reed-plan.webp"
+        alt="Reedmarket buildings and paths"
+      /><a
+        href="#nc-reed-inside"
+        aria-label="Hull market"
+        title="Hull market"
+        style="left: 25.1%; top: 48.1%"
+      ></a
+      ><a
+        href="#nc-reed-pump"
+        aria-label="Pump shop"
+        title="Pump shop"
+        style="left: 47.15%; top: 43.375%"
+      ></a
+      ><a
+        href="#nc-reed"
+        aria-label="Stilt homes"
+        title="Stilt homes"
+        style="left: 17.9%; top: 30.55%"
+      ></a
+      ><a
+        href="#nc-commons"
+        aria-label="Landing"
+        title="Landing"
+        style="left: 23.3%; top: 68.35%"
+      ></a>
+    </div>
+    <div class="portindex">
+      <a href="#nc-reed-inside">01 / Hull market</a
+      ><a href="#nc-reed-pump">02 / Pump shop</a
+      ><a href="#nc-reed">03 / Stilt homes</a
+      ><a href="#nc-commons">04 / Landing</a
+      ><a href="#nc-reed-wild">Lantern Fen</a>
+    </div>
+    <a href="neutral/reed-plan.webp">Full site map</a> ·
+    <a href="#nc-reed-rooms">Interior plans</a>
+    <p class="status">
+      Meet the morning flatboat, bring a used filter to the pump shop and carry
+      a clean one out to the truck. The noon boat takes the remaining filters
+      back to the growers.
+    </p>
+    <article id="nc-reed-inside">
+      <a href="neutral/reed-inside.webp"
+        ><img
+          loading="lazy"
+          src="neutral/reed-inside.webp"
+          alt="Under the keel"
+      /></a>
+      <div>
+        <small>Reedmarket / Study 01</small>
+        <h3>Under the keel</h3>
+        <p>
+          Boats deliver fresh baskets at first light. A runner takes each load
+          past the scales to the greens stall. Steam from the tea urn catches
+          the light under the old ribs.
+        </p>
+        <a href="#nc-map-reed"><small>↑ Site map</small></a>
+      </div>
+    </article>
+    <article id="nc-reed-shop">
+      <a href="neutral/reed-shop.webp"
+        ><img
+          loading="lazy"
+          src="neutral/reed-shop.webp"
+          alt="Pump shop approach"
+      /></a>
+      <div>
+        <small>Reedmarket / Study 02</small>
+        <h3>Pump shop approach</h3>
+        <p>
+          The boardwalk reaches the south shutter. Across the building, a yellow
+          door identifies the truck bound for High Leaf.
+        </p>
+        <a href="#nc-map-reed"><small>↑ Site map</small></a>
+      </div>
+    </article>
+    <h3 id="nc-reed-rooms">Inside Reedmarket</h3>
+    <a href="neutral/reed-rooms.webp"
+      ><img
+        loading="lazy"
+        src="neutral/reed-rooms.webp"
+        alt="Reedmarket interior floor plans"
+    /></a>
+    <article id="nc-reed-pump">
+      <a href="neutral/reed-pump.webp"
+        ><img loading="lazy" src="neutral/reed-pump.webp" alt="Filter exchange"
+      /></a>
+      <div>
+        <small>Reedmarket / Study 03</small>
+        <h3>Filter exchange</h3>
+        <p>
+          Spent cartridges enter beside the soak tank. A technician rinses them,
+          tests the seals and passes a clean set out to the truck.
+        </p>
+        <a href="#nc-map-reed"><small>↑ Site map</small></a>
+      </div>
+    </article>
+    <article id="nc-reed-wild">
+      <a href="neutral/reed-wild.webp"
+        ><img loading="lazy" src="neutral/reed-wild.webp" alt="Lantern Fen"
+      /></a>
+      <div>
+        <small>Reedmarket / 395 m loop</small>
+        <h3>Lantern Fen</h3>
+        <p>
+          At the reed blind, look below the seed heads for translucent grazers.
+          The raised path crosses the flooded channels before turning toward the
+          falls.
+        </p>
+        <a href="#nc-map-reed"><small>↑ Site map</small></a> ·
+        <a href="#nc-trails"><small>All walks</small></a>
+      </div>
+    </article>
+    <article id="nc-commons">
+      <a href="commons.webp"
+        ><img
+          loading="lazy"
+          src="commons.webp"
+          alt="Flatboat at Reedmarket landing"
+      /></a>
+      <div>
+        <h3>The landing at low tide</h3>
+        <p>
+          Keep a boarding gap at the end of the pier. Draw the flatboat
+          alongside and lift baskets straight onto the walk.
+        </p>
+        <a href="#nc-map-reed">↑ Site map</a>
+      </div>
+    </article>
+  </section>
+  <section id="nc-herd">
+    <a href="#neutral"><small>↑ Neutral settlements / 04</small></a>
+    <h2>Herd Rest</h2>
+    <a href="neutral/herd-camp.webp"
+      ><img
+        loading="lazy"
+        src="neutral/herd-camp.webp"
+        alt="Herd Rest overview"
+    /></a>
+    <h3>A camp that travels</h3>
+    <p>
+      The orange windsock marks the camp on the southern grasslands. Three
+      sleeping tents stand on the high shelf. The cook tent and nursery face the
+      walk below the portable pen.
+    </p>
+    <a href="#world" data-site="13" onclick="focusSite(13)"
+      >Locate the southern grasslands on the globe</a
+    >
+    <h3 id="nc-map-herd">Choose a building or stop</h3>
+    <div class="cityplan">
+      <img
+        loading="lazy"
+        src="neutral/herd-plan.webp"
+        alt="Herd Rest buildings and paths"
+      /><a
+        href="#nc-herd-mess"
+        aria-label="Cook tent"
+        title="Cook tent"
+        style="left: 24.2%; top: 64.975%"
+      ></a
+      ><a
+        href="#nc-herd-care"
+        aria-label="Care tent"
+        title="Care tent"
+        style="left: 44%; top: 63.625%"
+      ></a
+      ><a
+        href="#nc-herd-wild"
+        aria-label="Portable pen"
+        title="Portable pen"
+        style="left: 44%; top: 37.975%"
+      ></a
+      ><a
+        href="#nc-herd-yard"
+        aria-label="Sleeping tents"
+        title="Sleeping tents"
+        style="left: 20.15%; top: 41.35%"
+      ></a
+      ><a
+        href="#nc-herd"
+        aria-label="Water bowser"
+        title="Water bowser"
+        style="left: 53.9%; top: 61.6%"
+      ></a>
+    </div>
+    <div class="portindex">
+      <a href="#nc-herd-mess">01 / Cook tent</a
+      ><a href="#nc-herd-care">02 / Care tent</a
+      ><a href="#nc-herd-wild">03 / Portable pen</a
+      ><a href="#nc-herd-yard">04 / Sleeping tents</a
+      ><a href="#nc-herd">05 / Water bowser</a
+      ><a href="#nc-herd-wild">Browshield Ford</a>
+    </div>
+    <a href="neutral/herd-plan.webp">Full site map</a> ·
+    <a href="#nc-herd-rooms">Interior plans</a>
+    <p class="status">
+      At departure, count the grazers, guide the last calf through the east gate
+      and help pack the kitchen. Move the fence panels after the herd clears the
+      ford. The bowser leaves last. Keep the map marker at the seasonal meeting
+      ground and leave a route board for late visitors.
+    </p>
+    <article id="nc-herd-yard">
+      <a href="neutral/herd-yard.webp"
+        ><img
+          loading="lazy"
+          src="neutral/herd-yard.webp"
+          alt="Pitching the camp"
+      /></a>
+      <div>
+        <small>Herd Rest / Study 01</small>
+        <h3>Pitching the camp</h3>
+        <p>
+          Set the bowser beside the approach and unroll the canvas on the dry
+          shelf. The shelters use folding frames that fit on a single trailer.
+        </p>
+        <a href="#nc-map-herd"><small>↑ Site map</small></a>
+      </div>
+    </article>
+    <article id="nc-herd-mess">
+      <a href="neutral/herd-mess.webp"
+        ><img
+          loading="lazy"
+          src="neutral/herd-mess.webp"
+          alt="Supper under canvas"
+      /></a>
+      <div>
+        <small>Herd Rest / Study 02</small>
+        <h3>Supper under canvas</h3>
+        <p>
+          Before night watch, the drovers share stew around the long table. At
+          first light the table folds into two cases and the hob travels in its
+          own crate.
+        </p>
+        <a href="#nc-map-herd"><small>↑ Site map</small></a>
+      </div>
+    </article>
+    <h3 id="nc-herd-rooms">Inside Herd Rest</h3>
+    <a href="neutral/herd-rooms.webp"
+      ><img
+        loading="lazy"
+        src="neutral/herd-rooms.webp"
+        alt="Herd Rest interior floor plans"
+    /></a>
+    <article id="nc-herd-care">
+      <a href="neutral/herd-care.webp"
+        ><img loading="lazy" src="neutral/herd-care.webp" alt="Calf nursery"
+      /></a>
+      <div>
+        <small>Herd Rest / Study 03</small>
+        <h3>Calf nursery</h3>
+        <p>
+          A straight walk links the south rail of the pen to the care tent. The
+          folded exam mat leaves room for a calf to turn back toward its herd.
+        </p>
+        <a href="#nc-map-herd"><small>↑ Site map</small></a>
+      </div>
+    </article>
+    <article id="nc-herd-wild">
+      <a href="neutral/herd-wild.webp"
+        ><img loading="lazy" src="neutral/herd-wild.webp" alt="Browshield Ford"
+      /></a>
+      <div>
+        <small>Herd Rest / 389 m loop</small>
+        <h3>Browshield Ford</h3>
+        <p>
+          Cross the little footbridge to the salt lick. Wait above the ford
+          until the last calf crosses, then count brow shields from the ridge
+          blind.
+        </p>
+        <a href="#nc-map-herd"><small>↑ Site map</small></a> ·
+        <a href="#nc-trails"><small>All walks</small></a>
+      </div>
+    </article>
+  </section>
+  <section id="nc-trails">
+    <small>Field guide / Outside the settlements</small>
+    <h2>Four wilderness walks</h2>
+    <p>
+      Start at the mint dot on each site plan. The loop lengths begin and end
+      there. Open a landscape below to see what to look for on the way.
+    </p>
+    <a href="neutral/trails.webp"
+      ><img
+        loading="lazy"
+        src="neutral/trails.webp"
+        alt="Four wilderness walks with field stops"
+    /></a>
+    <div class="portindex">
+      <a href="#nc-net-wild">Arch pools / 357 m</a
+      ><a href="#nc-clay-wild">Slipwater Cut / 373 m</a
+      ><a href="#nc-reed-wild">Lantern Fen / 395 m</a
+      ><a href="#nc-herd-wild">Browshield Ford / 389 m</a>
+    </div>
+    <a href="#neutral">↑ Basin roads</a>
+  </section>
   <section id="freehold">
     <small>Far side / 64% of Haven including water</small>
     <h2>Freehold territory</h2>

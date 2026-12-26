@@ -213,7 +213,7 @@ public partial class Boot
     /// <summary>What a member who has said nothing gets on top of the usual delay (docs/FRONTIER-WAR.md), s.</summary>
     private const double ChooseMore = 10;
 
-    /// <summary>place "": the nearest safe one.</summary>
+    /// <summary>place "": the capital of one's faction.</summary>
     private void AskRespawn(string place)
     {
         _respawnAsked = place;

@@ -2,6 +2,14 @@
 
 We are continuing development of Sunward Divide.
 
+For the supply loop, start with the [five-site implementation and playtest plan](STILLWATER-CORRIDOR-OPUS.md). It covers the controlled relay, live routing and four-player crossing test.
+
+For town production, start with the [Sailbank loom hall](processing/README.md). Follow the Moraine receipt through processing to Beacon, then repeat the checks on the Cuttings to Flint Row to Auger route.
+
+For the raw freight pass, follow [Moraine to Sailbank](camps/README.md). Keep the loading area clear of through traffic and preserve town receiving access and the independent supply runs to the front.
+
+At Buoy, use the [outpost handoff](outposts/README.md) to stage the covered dismount, bunker store and single vehicle bay. Test blocked vehicle access before repeating the pass at Hearth.
+
 For the supply pass use the [depot operations handoff](depots/README.md). Start with Beacon to Buoy and preserve the existing counter, capture access and pedestrian routes.
 
 For later orbital work, see the [station interiors](interiors/README.md). The annexes and NPC schedules are design references outside the Stillwater slice. Preserve the existing passenger route.

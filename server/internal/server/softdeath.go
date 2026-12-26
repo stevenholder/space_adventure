@@ -88,6 +88,19 @@ func (s *Server) safeAt(pos [3]float64) bool {
 	return false
 }
 
+// homeOrigin is where c comes back: in the supply war its faction's capital, as the
+// nearest safe ground may be an enemy's, and otherwise that ground.
+func (s *Server) homeOrigin(c *client) terrain.Vec {
+	if f := s.factionOf(c); s.war != nil && f != "" {
+		for i := range s.war.Places {
+			if p := &s.war.Places[i]; p.Kind == "capital" && p.Owner == f {
+				return s.nearestSafeOrigin([3]float64(s.war.middle(i)))
+			}
+		}
+	}
+	return s.nearestSafeOrigin([3]float64(c.entity.State.Pos))
+}
+
 // nearestSafeOrigin is the origin of the safe zone nearest pos by arc (the
 // pad, spawn_dir, when there is none): where a dead player respawns. Zone
 // ids break an exact tie, so it is the same every run.
@@ -271,7 +284,7 @@ func clampU16(v int) uint16 {
 
 // stepPlayerVitals advances every player's bleed, death timer and
 // regeneration, and returns them to the spawn point on the tick they
-// respawn: at the safe zone nearest where the body lies. Caller holds s.mu.
+// respawn: at the safe zone nearest where the body lies, or in the faction's capital. Caller holds s.mu.
 func (s *Server) stepPlayerVitals() {
 	for _, c := range s.clients {
 		if s.chooses(c) {
@@ -282,7 +295,7 @@ func (s *Server) stepPlayerVitals() {
 			s.onPlayerDeath(c, 0)
 		}
 		if respawned {
-			at := sim.SpawnStateAt(s.terrain, s.nearestSafeOrigin([3]float64(c.entity.State.Pos)))
+			at := sim.SpawnStateAt(s.terrain, s.homeOrigin(c))
 			if st := s.spaceport(); st != nil {
 				at = s.onDeck(st, st.Arrive)
 			}

@@ -642,8 +642,12 @@ def juicemill():
         s.box(a, 0, .4, .12, .8, .8, metal)
     for k in sides:
         s.box(0, k*.47, .98, 6.4, .06, .2, jade)
-    for i in range(15):
-        fruit(-9.5+.42*i, 2.4+rng.uniform(-.28, .28), 1.04, .13)
+    fruit_ = [rng.uniform(-.28, .28) for _ in range(15)]          # five in a row that comes again, so that it never jumps
+    with fk.moving('step', 'x', 2.1, 0, 0, 25):
+        for i in range(10):
+            fruit(-9.6+.42*i, 2.4+fruit_[i % 5], 1.04, .13)
+    for k in (-9.7, -3.5):                                         # hoods where the fruit comes from and goes
+        s.box(k+6.6, 0, 1.2, .5, 1.0, .5, jade, .06)
     x, y = -1.6, 2.4
     lathe(x, y, [(1.0, FLOOR), (1.0, .9), (1.15, 1.0), (1.15, 1.2)], metal, 16)
     with fine():
@@ -653,8 +657,9 @@ def juicemill():
         for k in sides:
             bar((x+k*1.25, y, FLOOR), (x+k*1.25, y, 3.6), .11, jade, 6)
         box(x, y, 3.6, 2.9, .5, .4, jade, bevel=.06)
-        bar((x, y, 2.3), (x, y, 4.4), .12, metal, 8)
         lathe(x, y, [(.85, 2.2), (.85, 2.4), (.1, 2.45)], metal, 14)
+    with fk.moving('turn', 'z', x, y, 0, 35), fine():               # the screw and its bar
+        bar((x, y, 2.3), (x, y, 4.4), .12, metal, 8)
         bar((x-1.0, y, 4.4), (x+1.0, y, 4.4), .05, ochre, 5)
     solid(x, y, 1.8, 2.7, 2.1, 3.6)
     counter(6.4, 2.6, FLOOR, 5.4, 180)

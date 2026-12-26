@@ -86,35 +86,52 @@ func (r *road) point(s float64) sim.Vec {
 	return r.at[i-1].Scale(1 - k).Add(r.at[i].Scale(k))
 }
 
-// spot is m metres from where j's leg begins, along its way, over junctions too.
+// spot is where j's At would be m, along its way, through places and over junctions too.
 func (w *warState) spot(j *war.Job, m float64) sim.Vec {
 	leg := min(j.Leg, len(j.Way)-2)
 	if j.Leg > leg { // it is there
 		m += w.Links[w.RoadOf(j, leg)].Length
 	}
-	for m < 0 && leg > 0 {
+	for leg > 0 {
+		end, through, next := w.Leg(j, leg-1)
+		if m >= next {
+			break
+		}
 		leg--
-		m += w.Links[w.RoadOf(j, leg)].Length
+		m += end + through - next
 	}
-	for m > w.Links[w.RoadOf(j, leg)].Length && leg+2 < len(j.Way) {
-		m -= w.Links[w.RoadOf(j, leg)].Length
+	end, through, next := w.Leg(j, leg)
+	for leg+2 < len(j.Way) && m > end+through {
 		leg++
+		m -= end + through - next
+		end, through, next = w.Leg(j, leg)
 	}
 	l := w.RoadOf(j, leg)
+	if m > end && leg+2 < len(j.Way) {
+		if t, ok := w.turns[[3]int{j.Way[leg+1], l, w.RoadOf(j, leg+1)}]; ok {
+			return t.point(m - end)
+		}
+	}
 	if w.Links[l].A != j.Way[leg] {
 		m = w.Links[l].Length - m
 	}
 	return w.roads[l].point(m)
 }
 
-// ends are where j's whole way begins and stops, in metres from where its leg begins.
+// ends are where j's whole way begins and stops, as spot counts from its leg.
 func (w *warState) ends(j *war.Job) (first, last float64) {
+	starts := 0.0 // where on the leg's road it began
 	for leg := range j.Way[1:] {
-		if l := w.Links[w.RoadOf(j, leg)].Length; leg < j.Leg {
-			first -= l
+		end, through, next := w.Leg(j, leg)
+		if leg < j.Leg {
+			first -= end + through - starts
 		} else {
-			last += l
+			last += end + through - starts
 		}
+		if leg == j.Leg {
+			first, last = first+starts, last+starts
+		}
+		starts = next
 	}
 	return first, last
 }
@@ -130,14 +147,18 @@ func (s *Server) pose(j *war.Job, m, lane float64) (pos, fwd sim.Vec) {
 	mid := a.Add(b.Scale(2)).Add(c).Scale(.25)
 	fwd = terrain.Normalize(c.Sub(a))
 	up := terrain.Normalize(mid)
-	dir := terrain.Normalize(mid.Add(terrain.Cross(up, fwd).Scale(lane)))
+	dir := terrain.Normalize(mid.Add(rightOf(up, fwd).Scale(lane)))
 	return dir.Scale(max(s.terrain.SampleRadius(dir), mid.Len())), fwd
 }
 
+// rightOf is the right hand of who looks along fwd. The world is right-handed: a body's own
+// x axis, Cross(up, fwd), is its left.
+func rightOf(up, fwd sim.Vec) sim.Vec { return terrain.Cross(fwd, up) }
+
 // poseQuat stands something on up, its nose along fwd.
 func poseQuat(pos, fwd sim.Vec) sim.Quat {
-	right := terrain.Normalize(terrain.Cross(terrain.Normalize(pos), fwd))
-	return sim.QuatFromBasis(right, terrain.Cross(fwd, right), fwd)
+	x := terrain.Normalize(terrain.Cross(terrain.Normalize(pos), fwd))
+	return sim.QuatFromBasis(x, terrain.Cross(fwd, x), fwd)
 }
 
 // left is how far j still has to go on its last leg, or a lot.
@@ -459,7 +480,7 @@ func (s *Server) carAt(c *convoy, i int) (pos, fwd sim.Vec) {
 func (s *Server) placeCars(c *convoy) {
 	for i, v := range c.cars {
 		pos, fwd := s.carAt(c, i)
-		fwd = terrain.Normalize(fwd.Add(terrain.Cross(terrain.Normalize(pos), fwd).Scale(c.slip))) // the nose to where it goes over
+		fwd = terrain.Normalize(fwd.Add(rightOf(terrain.Normalize(pos), fwd).Scale(c.slip))) // the nose to where it goes over
 		v.ent.Pos, v.ent.Quat, v.ent.Vel = [3]float64(pos), [4]float64(poseQuat(pos, fwd)), [3]float64(fwd.Scale(c.speed))
 		v.ent.Flags |= protocol.FlagGrounded
 	}
@@ -515,7 +536,7 @@ func (s *Server) inLane(c *convoy, lane, room float64, people bool) bool {
 	for i, v := range c.cars {
 		half := v.def(s.reg).Hull.Box.Half
 		pos, fwd := s.carAt(c, i)
-		right := terrain.Cross(terrain.Normalize(pos), fwd)
+		right := rightOf(terrain.Normalize(pos), fwd)
 		gap := half[2] + room + c.speed*c.speed/convoyStops
 		hits := func(at [3]float64, long, wide float64) bool {
 			d := sim.Vec(at).Sub(pos)
@@ -525,7 +546,7 @@ func (s *Server) inLane(c *convoy, lane, room float64, people bool) bool {
 			}
 			if along > half[2] { // the road bends: which lane that is there, not straight on
 				there, on := s.pose(c.job, c.job.At+float64(i)*convoyLead+along, c.lane)
-				side = sim.Vec(at).Sub(there).Dot(terrain.Cross(terrain.Normalize(there), on))
+				side = sim.Vec(at).Sub(there).Dot(rightOf(terrain.Normalize(there), on))
 			}
 			return math.Abs(side-(lane-c.lane)) < half[0]+.4+wide
 		}
@@ -685,7 +706,7 @@ func (s *Server) stepSquad(c *convoy, tick uint32) {
 			n.ent.Pos = n.brain.Post // it was held up somewhere
 		case far > .7:
 			n.steer.Speed, n.steer.DeckOffset = w.Speed(j)*1.15, s.deckAt(slot)
-			n.stepSteer([3]float64(slot), s.terrain, s.collidersNear(n.ent.ID, sim.Vec(n.ent.Pos)))
+			n.stepSteer(s, [3]float64(slot))
 		default:
 			n.ent.Vel = [3]float64{}
 		}

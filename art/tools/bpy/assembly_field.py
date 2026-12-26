@@ -1399,6 +1399,11 @@ def turbines():
         fk.disc_solid(x, y, 4.3, FLOOR, .5, 8)
         fk.disc_solid(x, y, 3.4, .5, 3.8, 8)
         fk.disc_solid(x, y, 1.4, 3.8, 5, 6)
+        with fk.moving('turn', 'z', x, y, 0, 210-25*i), fine():   # the shaft's collar, inside the cap's own solid
+            lathe(x, y, [(.62, 5.1), (.62, 5.2), (.4, 5.26), (.4, 5.5), (.3, 5.56), (.02, 5.56)], metal, 14)
+            for j in range(4):
+                a = math.tau*j/4
+                box(x+.5*math.cos(a), y+.5*math.sin(a), 5.26, .34, .12, .12, ochre, -math.degrees(a))
         with fine():
             for j in range(10):
                 a = math.tau*j/10
@@ -1677,7 +1682,7 @@ def bridge_track():
 
 @piece('Still water behind a weir, 36 by 44 m, where the ground of the world has no lattice fine enough for it', 200)
 def lake():
-    cap(rect(0, 0, 36, 44), 0, deep)
+    cap(rect(0, 0, 36.1, 44), 0, deep)            # a hand wider than their step: else light shows between two
     solid(0, 0, -1.6, 34, 42, .4)                         # the bed below it
 
 

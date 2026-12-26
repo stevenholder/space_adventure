@@ -1,5 +1,9 @@
 # Contested Frontier • Twelve main towns
 
+For each production building, see the [town works handoff](../processing/README.md) and [interactive gallery](../processing/index.html). The surveys locate existing ground-floor doors, stock, work and vehicle markers.
+
+Follow incoming loads from the [six camp plans](../camps/README.md). Use the [gallery](../camps/index.html) to compare the west and east tracks and check free space at the destination.
+
 [Offline gallery](index.html) · [World atlas](../START-HERE.md) · [New layouts](layouts.json) · [Sailbank and Flint Row layouts](../approaches/layouts.json)
 
 Use the north-up plan for placement. Each town has a 320 × 224 m survey window around a smaller built area. The aerial paintings explore roofs, terrain and industry. The paired paintings show an arrival above a closer pedestrian view. A and B suggest camera locations. Building counts, grades and sight lines vary in the paintings.

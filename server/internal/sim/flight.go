@@ -174,26 +174,41 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	// Grounded grip (GDD "Landing"): a landed ship slides to a stop and
 	// then holds — thrust still works, which is the takeoff.
 	if s.Grounded {
-		vr := vel.Dot(up)
-		vt := vel.Sub(up.Scale(vr))
-		vt = vt.Scale(math.Exp(-LandGrip * dt))
-		if vt.Len() < HoldSpeed {
-			vt = Vec{}
-		}
-		vel = vt.Add(up.Scale(vr))
+		vel = gripped(vel, up, dt)
 	}
 
 	// 4. Integrate, then origin-point contact with the landing rules.
+	from := pos
 	pos = pos.Add(vel.Scale(dt))
+	idle := thrust == 0 && lift == 0
+	floor, onFloor, lain := 0.0, false, false
 	// 4a: the hull out of anything solid, by this tick's attitude (the
 	// rover's step 8b, three spheres for the fuselage). Not at cruise speed:
 	// only other ships are out there, and a tick is longer than they are.
 	if ctx.CollidersFor != nil && !fast {
-		p2, v2 := ResolveHull([3]float64(pos), [3]float64(vel), q, s.hull(), ctx.CollidersFor(e.ID, pos))
+		cs := ctx.CollidersFor(e.ID, pos)
+		p2, v2 := ResolveHull([3]float64(pos), [3]float64(vel), q, s.hull(), cs)
+		push := Vec(p2).Sub(pos)
 		pos, vel = Vec(p2), Vec(v2)
+		if l := push.Len(); idle && l > 0 && push.Dot(up) >= l*math.Cos(MaxSlope) {
+			// 4b: its hull lies on something. It comes upright and slides to a
+			// stop, until it stands on it as on the ground.
+			lain = true
+			if wt == (Vec{}) {
+				q = righted(q, up, 1-math.Exp(-RightRate*dt))
+			}
+			vel = gripped(vel, up, dt)
+			if vel.Sub(up.Scale(vel.Dot(up))).Len() < 1e-9 { // stopped: a push out of what leans is no step aside
+				pos = from.Add(up.Scale(pos.Sub(from).Dot(up)))
+			}
+		}
+		floor, onFloor = shipFloor(from, pos, cs)
 	}
 	dir := terrain.Normalize(pos)
 	r := ground.SampleRadius(dir)
+	if onFloor && floor > r {
+		r = floor // the top of a box carries it as the ground does
+	}
 	if pos.Len() < r {
 		pos = dir.Scale(r)
 		if vr := vel.Dot(dir); vr < 0 {
@@ -212,6 +227,8 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	}
 	if pos.Len() > r+GroundSnap {
 		s.Grounded = false
+	} else if lain && onFloor && Rotate(q, Vec{0, 1, 0}).Dot(up) > 0.9999 {
+		s.Grounded = true // upright, and its hull holds the middle this little over the floor
 	}
 
 	// Space regime, hysteresis on the radius (GDD "Space regime"): the
@@ -244,6 +261,17 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	} else if s.Charge > 0 {
 		e.Flags |= protocol.FlagCharging
 	}
+}
+
+// gripped is vel after a tick of land_grip: what goes along the ground decays.
+func gripped(vel, up Vec, dt float64) Vec {
+	vr := vel.Dot(up)
+	vt := vel.Sub(up.Scale(vr))
+	vt = vt.Scale(math.Exp(-LandGrip * dt))
+	if vt.Len() < HoldSpeed {
+		vt = Vec{}
+	}
+	return vt.Add(up.Scale(vr))
 }
 
 // righted turns q the part k of the way to standing upright. A ship on its

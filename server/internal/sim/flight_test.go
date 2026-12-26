@@ -273,3 +273,48 @@ func TestShipStopsAtWall(t *testing.T) {
 		t.Fatalf("ship only moved %.2f m, want it to fly up to the wall", along)
 	}
 }
+
+// A box carries a ship as the ground does, wherever on the planet it is: it stops,
+// stands there for minutes, and one that flies under it is not lifted onto it.
+func TestShipStandsOnBox(t *testing.T) {
+	f := flatField(terrain.HavenRadius)
+	for _, dir := range []Vec{{0, 1, 0}, {1, .4, -.7}} {
+		up := terrain.Normalize(dir)
+		east, _, north := terrain.Tangent(up)
+		q := quatFromBasis(east, up, north)
+		floor := up.Scale(terrain.HavenRadius + 3)
+		c := floor.Sub(up.Scale(.2))
+		box := protocol.Collider{Kind: protocol.ColliderBox, Center: [3]float32{float32(c[0]), float32(c[1]), float32(c[2])},
+			Half: [3]float32{8, .2, 8}, Quat: [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])}}
+		ctx := StepCtx{Terrain: f, CollidersFor: func(uint32, Vec) []protocol.Collider { return []protocol.Collider{box} }}
+		drop := func(at Vec, lean float64) (*Ent, *ShipState) {
+			e := newShip(f)
+			s := e.Data.(*ShipState)
+			e.Pos, e.Quat, s.Grounded = [3]float64(at), [4]float64(quatMulSim(q, quatAxisAngle(Vec{1, 0, 0}, lean))), false
+			return e, s
+		}
+		for _, lean := range []float64{0, .3, -.5, 1.2} {
+			e, s := drop(floor.Add(up.Scale(3)), lean)
+			for range 200 {
+				StepShip(e, DT, ctx)
+			}
+			at := Vec(e.Pos)
+			if !s.Grounded || Vec(e.Vel).Len() > 1e-9 || math.Abs(at.Sub(floor).Dot(up)) > .05 || Rotate(Quat(e.Quat), Vec{0, 1, 0}).Dot(up) < .999 {
+				t.Errorf("leaning %.1f: grounded %v, %v m/s, %.3f m over the box", lean, s.Grounded, Vec(e.Vel).Len(), at.Sub(floor).Dot(up))
+			}
+			for range 2400 {
+				StepShip(e, DT, ctx)
+			}
+			if off := Vec(e.Pos).Sub(at).Len(); off > 1e-6 {
+				t.Errorf("leaning %.1f: it crept %.3f m in two minutes", lean, off)
+			}
+		}
+		e, s := drop(up.Scale(terrain.HavenRadius+.01), 0) // under it: the ground is its floor
+		for range 100 {
+			StepShip(e, DT, ctx)
+		}
+		if over := Vec(e.Pos).Len() - terrain.HavenRadius; over > .2 || !s.Grounded {
+			t.Errorf("under the box it stands at %.2f m, grounded %v", over, s.Grounded)
+		}
+	}
+}

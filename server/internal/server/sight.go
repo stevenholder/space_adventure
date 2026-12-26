@@ -95,7 +95,7 @@ func (s *Server) lookAround(tick uint32) {
 	if s.pack == nil {
 		return
 	}
-	if tick%sightEvery == 0 {
+	if tick%sightEvery == 0 || tick == 1 {
 		for _, e := range s.worldEnts {
 			if e.Kind != sim.EntityKind(protocol.EntityTypeNPC) {
 				continue

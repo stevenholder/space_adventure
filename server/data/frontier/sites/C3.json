@@ -301,7 +301,7 @@
  {"id":"struct.compact.flag_great","east":14.99,"north":-11.01,"yaw":200,"height":0},
  {"id":"struct.compact.flag_great","east":-66,"north":58,"yaw":180,"height":0.02},
  {"id":"struct.compact.sign_wharf","east":-45,"north":-8,"yaw":0,"height":0},
- {"id":"struct.compact.sign_wharf","east":12.3,"north":6,"yaw":0,"height":0},
+ {"id":"struct.compact.sign_wharf","east":9,"north":9,"yaw":0,"height":0},
  {"id":"struct.compact.sign_wharf","east":118,"north":4.6,"yaw":0,"height":0},
  {"id":"struct.compact.sign_wharf","east":-112,"north":6,"yaw":0,"height":0},
  {"id":"struct.compact.floodlight","east":-72,"north":10,"yaw":0,"height":0},

@@ -1164,14 +1164,19 @@ func (s *Server) inTheWay(a, b sim.Vec) []protocol.Collider {
 // and so does the result (TestCollidersNear). The same scratch slice. A parked
 // vehicle does not step against bodies: nobody pushes it away (#404).
 func (s *Server) collidersNear(id uint32, pos sim.Vec) []protocol.Collider {
+	return s.collidersWithin(id, pos, sim.SolidReach)
+}
+
+// collidersWithin is collidersNear with another reach, sim.SolidReach at most.
+func (s *Server) collidersWithin(id uint32, pos sim.Vec, reach float64) []protocol.Collider {
 	if s.solidIndex == nil || s.solidIndex.Len() != len(s.solid) {
 		s.solidIndex = sim.NewSolids(s.solid)
 	}
 	near := func(b *ball) bool {
-		x, y, z, r := b.at[0]-pos[0], b.at[1]-pos[1], b.at[2]-pos[2], b.r+sim.SolidReach
+		x, y, z, r := b.at[0]-pos[0], b.at[1]-pos[1], b.at[2]-pos[2], b.r+reach
 		return x*x+y*y+z*z < r*r
 	}
-	s.collScratch = s.solidIndex.Near(s.collScratch[:0], pos)
+	s.collScratch = s.solidIndex.Within(s.collScratch[:0], pos, reach)
 	parked := s.parked(id)
 	if len(s.dynBalls) != len(s.dynColliders) { // a test's own colliders
 		s.dynBalls = s.dynBalls[:0]
@@ -1493,6 +1498,10 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	}
 	s.meshAttach(c, c.ident)
 	c.loadAllegiance()
+	if c.landing == nil && s.war != nil && s.factionOf(c) != "" { // not in the enemy's capital
+		c.entity.State = s.clearSpawnAt(id, sim.SpawnStateAt(s.terrain, s.homeOrigin(c)))
+		c.entity.PrevLook = c.entity.State.Facing
+	}
 	if s.seated == nil {
 		s.seated = map[*client]struct{}{}
 	}

@@ -1,0 +1,364 @@
+[
+  {
+    "key": "net",
+    "id": 10,
+    "tag": "The Narrows",
+    "trail": "Arch pools",
+    "terrain": "#505b49",
+    "landmark": "Arch trail",
+    "walks": [
+      [
+        [-21, 11.5],
+        [-21, 7],
+        [16, 7],
+        [16, 16.5]
+      ],
+      [
+        [38, 13.5],
+        [38, 7],
+        [16, 7]
+      ],
+      [
+        [-24, -14],
+        [-24, -8],
+        [29, -8],
+        [29, -18]
+      ],
+      [
+        [-12, 7],
+        [-12, -8]
+      ],
+      [
+        [-21, 7],
+        [-50, 7],
+        [-64, 16]
+      ],
+      [
+        [-7, 18.2],
+        [1, 18.2],
+        [1, 7]
+      ]
+    ],
+    "pins": [
+      [-21, 18],
+      [16, 32],
+      [-24, -22],
+      [38, 19],
+      [29, -24]
+    ],
+    "notes": [
+      [
+        "Fish hall",
+        "Bring a cold box from the pier.",
+        "Trade kelp at the south counter."
+      ],
+      [
+        "Pier",
+        "Land the catch on the north face.",
+        "Unload before the next tide."
+      ],
+      [
+        "Stilt homes",
+        "Rinse boots under the stairs.",
+        "Hang repaired nets on the rail."
+      ],
+      [
+        "Drying racks",
+        "Sort kelp clear of the bus lane.",
+        "Use the east shed in wet weather."
+      ],
+      [
+        "Coast bus",
+        "Leave empty boxes at the stop.",
+        "Return west for the arch trail."
+      ]
+    ],
+    "trailPts": [
+      [-64, 16],
+      [-97, 30],
+      [-134, 24],
+      [-169, 42],
+      [-218, 18],
+      [-177, -24],
+      [-112, -29],
+      [-64, 16]
+    ],
+    "stops": ["Kelp ledge", "Arch pools", "High path"]
+  },
+  {
+    "key": "clay",
+    "id": 11,
+    "tag": "Iron Pass",
+    "trail": "Slipwater Cut",
+    "terrain": "#86513b",
+    "landmark": "Clay trail",
+    "walks": [
+      [
+        [-28, 15],
+        [-28, 8],
+        [22, 8],
+        [22, 15]
+      ],
+      [
+        [2, 8],
+        [2, 15]
+      ],
+      [
+        [-18, -18],
+        [-18, 8]
+      ],
+      [
+        [29, -23],
+        [29, -10],
+        [22, -10],
+        [22, 8]
+      ],
+      [
+        [-28, 8],
+        [-51, 8],
+        [-60, 18],
+        [-60, 48]
+      ],
+      [
+        [-17, 22],
+        [-12, 22],
+        [-12, 8]
+      ]
+    ],
+    "pins": [
+      [-28, 22],
+      [2, 22],
+      [22, 22],
+      [-18, -24],
+      [29, -29]
+    ],
+    "notes": [
+      [
+        "Pottery",
+        "Turn liner sections on the wheels.",
+        "Move them east on covered carts."
+      ],
+      [
+        "Kiln A",
+        "Fire a test piece at dawn.",
+        "Mark each batch with a clay seal."
+      ],
+      [
+        "Kiln B",
+        "Cool heavy rings on the apron.",
+        "Inspect the rims before packing."
+      ],
+      [
+        "Market",
+        "Find the freight clerk by the tea.",
+        "Stack delayed orders under cover."
+      ],
+      [
+        "Clay yard",
+        "Keep fresh clay under damp cloth.",
+        "Load liners on the return run."
+      ]
+    ],
+    "trailPts": [
+      [-60, 48],
+      [-90, 83],
+      [-125, 111],
+      [-105, 161],
+      [-55, 192],
+      [-20, 160],
+      [-28, 97],
+      [-60, 48]
+    ],
+    "stops": ["Test pit", "Slipwater Cut", "Old bench"]
+  },
+  {
+    "key": "reed",
+    "id": 12,
+    "tag": "Sluice Nine",
+    "trail": "Lantern Fen",
+    "terrain": "#495f45",
+    "landmark": "Reed trail",
+    "walks": [
+      [
+        [-22, 0],
+        [-22, -18.5]
+      ],
+      [
+        [-9, 9],
+        [4, 9],
+        [4, 3],
+        [27, 3],
+        [27, 7]
+      ],
+      [
+        [-38, 28],
+        [-38, 21],
+        [-22, 21],
+        [-22, 16]
+      ],
+      [
+        [-38, 21],
+        [-57, 21],
+        [-65, 32]
+      ],
+      [
+        [37, 15],
+        [42, 15]
+      ]
+    ],
+    "pins": [
+      [-22, 8],
+      [27, 15],
+      [-38, 34],
+      [-26, -22]
+    ],
+    "notes": [
+      [
+        "Hull market",
+        "Take baskets off the flatboats.",
+        "The scales face the south doors."
+      ],
+      [
+        "Pump shop",
+        "Return used filters to the wet side.",
+        "Load the yellow-door truck east."
+      ],
+      [
+        "Stilt homes",
+        "Follow the raised walk north.",
+        "The fen trail forks at the steps."
+      ],
+      [
+        "Landing",
+        "Tie up on the south edge.",
+        "Leave the head of the pier clear."
+      ]
+    ],
+    "trailPts": [
+      [-65, 32],
+      [-116, 55],
+      [-165, 35],
+      [-202, 59],
+      [-190, 116],
+      [-131, 125],
+      [-74, 87],
+      [-65, 32]
+    ],
+    "stops": ["Reed blind", "Lantern Fen", "Falls view"]
+  },
+  {
+    "key": "herd",
+    "id": 13,
+    "tag": "Southern grasslands",
+    "trail": "Browshield Ford",
+    "terrain": "#6a6840",
+    "landmark": "Herd trail",
+    "compound": [
+      [
+        ["Mess", -24, -17, 18, 12],
+        ["Care", 20, -15, 16, 12],
+        ["Pen", 20, 23, 34, 23],
+        ["Bunks", -38, 5, 12, 8],
+        ["Bunks", -33, 18, 12, 8],
+        ["Bunks", -21, 30, 12, 8],
+        ["Water", 42, -12, 10, 6]
+      ],
+      [
+        [
+          [-60, -36],
+          [-5, -36],
+          [45, -36],
+          [54, -21],
+          [54, 0],
+          [64, 0]
+        ]
+      ]
+    ],
+    "walks": [
+      [
+        [-24, -11],
+        [-24, -3],
+        [20, -3],
+        [20, -9]
+      ],
+      [
+        [20, -3],
+        [20, 11.5]
+      ],
+      [
+        [-24, -3],
+        [-28, 5],
+        [-28, 12],
+        [-21, 18],
+        [-21, 26]
+      ],
+      [
+        [-28, 5],
+        [-32, 5]
+      ],
+      [
+        [-21, 18],
+        [-27, 18]
+      ],
+      [
+        [20, -3],
+        [42, -3],
+        [42, -9]
+      ],
+      [
+        [-5, -36],
+        [-5, -3]
+      ],
+      [
+        [37, 23],
+        [42, 23],
+        [56, 41]
+      ]
+    ],
+    "pins": [
+      [-24, -17],
+      [20, -15],
+      [20, 23],
+      [-33, 18],
+      [42, -12]
+    ],
+    "notes": [
+      [
+        "Cook tent",
+        "Set out the folding tables first.",
+        "Share supper before night watch."
+      ],
+      [
+        "Care tent",
+        "Bring young grazers south.",
+        "Keep the approach free of carts."
+      ],
+      [
+        "Portable pen",
+        "Open east toward the spring.",
+        "Count the herd at the fence."
+      ],
+      [
+        "Sleeping tents",
+        "Pitch on the high western shelf.",
+        "Leave the ropes up until dawn."
+      ],
+      [
+        "Water bowser",
+        "Top up at the field pump.",
+        "Pack the service hoses last."
+      ]
+    ],
+    "trailPts": [
+      [56, 41],
+      [100, 48],
+      [146, 43],
+      [183, 84],
+      [165, 134],
+      [106, 155],
+      [69, 105],
+      [56, 41]
+    ],
+    "stops": ["Salt lick", "Browshield Ford", "Ridge blind"]
+  }
+]
