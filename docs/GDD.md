@@ -3037,6 +3037,25 @@ levels. They do not add gates. Click a recipe to open its Handbook page,
 or track one level target on the HUD. A skill pin and a crafting pin
 replace each other. Neither changes XP or mission progress.
 
+**Specializations.** Open K → Specializations. The four weapon families and
+five trades each start at level 1 with zero XP. Core XP is preserved. Train
+as many branches as desired and select a rank to see its benefit, remaining
+XP and training recipes. Ranks activate automatically. Only the highest
+earned rank in the matching branch applies.
+
+- Rifles, Submachine guns, Precision rifles and Sidearms gain 1 XP per
+  point of NPC health removed by a shot, excluding overkill. Player hits
+  grant none. Skins share the base weapon's branch. Repairs by that player
+  lower maximum durability by 3%, 2% and 1% at levels 1, 3 and 10. Further
+  levels record experience. These branches leave combat stats unchanged.
+- Gunsmithing, Armor crafting, Munitions, Vehicle building and Shipbuilding
+  earn the recipe's core XP again in one matching trade per completed
+  batch. Multiple outputs or bonus items give no extra XP. Queues and
+  offline machines credit the same player as core XP. Matching recipes
+  take 0%, 4%, 8%, 12%, 16%, 20% and 25% less time at levels 1, 3, 10,
+  25, 50, 75 and 99. Apply to the remaining time after core bonuses,
+  before the existing 0.5 second minimum and world time scaling.
+
 Marksmanship changes reload duration after magazine attachments. Multiply
 by `1 − min(0.10, 0.001 × (level − 1))`. A level 99 rifle reload takes
 1.804 seconds instead of 2.0 before rounding up to the next server tick.
@@ -3815,7 +3834,7 @@ instead).
 REPAIR tab): costs the item's `repair` material — derived at load from its
 recipe's biggest input (not the core) at half the quantity, × the fraction
 worn, rounded up, at least 1 — restores `dur` to full and lowers `dur_max`
-by 3 % (rounded, at least 1). An item is repaired until it is not worth it.
+by 3 % by default (rounded, at least 1). Weapon proficiency can reduce this to 2 % or 1 %. An item is repaired until it is not worth it.
 
 **Starter repair (loop polish 2, 2026-12-20).** Vendor starter gear (an
 item some shop stocks: the sidearm, the Scout set, the pack, the tools —
@@ -3823,7 +3842,7 @@ defs `vendor`) and any instance of Crude or Standard quality (≤ 40) repair
 with **scrap** instead: `repair_basic` = Scrap × 2 per unit of the item's
 derived material (a steel plate is about three raw units, scrap one), × the
 fraction worn, rounded up, at least 1. Fine and better crafted gear keeps
-the derived rule above (steel plate for most metal). The dur_max −3 % rule
+the derived rule above (steel plate for most metal). The durability loss calculation
 is the same for both. The REPAIR tab says what it needs and what you have
 ("needs 2 Scrap · you have 0 · pull scrap off any wreck").
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SpaceAdventure.Net;
 
@@ -60,7 +61,7 @@ namespace SpaceAdventure.Game.UI
             int need = (int)SkillCurve.PointsForLevel(target);
             int have = (int)System.Math.Min(need,_sheet.XP.GetValueOrDefault(tracked));
             return new($"{sk.Name}   /   Level {target}",
-                have >= need ? "Goal reached. Choose your next unlock." : "Train by " + CharacterView.SkillTraining(tracked),
+                have >= need ? "Goal reached. Choose your next unlock." : GoalHint(sk),
                 $"[{Binds.Name(Binds.Of("skills"))}] Skills    /    {need-have:N0} XP remaining",have,need,"S K I L L S");
         }
         private static readonly Color Paper = new(FrontierPanel.White), Ice = new(FrontierPanel.Cyan);
@@ -86,6 +87,56 @@ namespace SpaceAdventure.Game.UI
             selected = id;
             focus = 0;
             Rebuild();
+        }
+
+        internal void ShowBranch(string id)
+        {
+            selected = id;
+            focus = 0;
+            if (Open) Rebuild();
+        }
+
+        private string Training(SkillDef sk) => sk.Specialization?.Activity switch
+        {
+            "weapon" => $"Hit NPCs with the {_character.Defs.ItemName(sk.Specialization.Items[0])}. Earn 1 XP per damage point.",
+            "industry" => $"Make items from the list below. Each batch earns the listed XP in {sk.Name} and its core skill.",
+            _ => "Train by " + CharacterView.SkillTraining(sk.Id)
+        };
+
+        private string GoalHint(SkillDef sk)
+        {
+            if (sk.Specialization?.Activity != "industry") return Training(sk);
+            var recipe = _character.Defs.Recipes.FirstOrDefault(r =>
+                sk.Specialization.Items.Contains(Proficiency.Product(r)) && r.Level <= _sheet.Level(r.Skill));
+            return recipe == null ? $"Check {sk.Name} training recipes in Skills." :
+                $"{recipe.Name}  /  {WorkshopPlan.Where(recipe)}  (+{recipe.XP} XP)";
+        }
+
+        private void TrainingRecipes(VBoxContainer right, SpecializationDef spec, long remaining)
+        {
+            bool gun = spec.Activity == "weapon";
+            right.AddChild(FrontierPanel.Heading(gun ? "Find the weapon" : "Training recipes"));
+            Copy(right,gun ? "Craft or trade for this weapon. Select it to see the recipe." :
+                "See batches needed (×) or the required skill. Choose a recipe to open the Handbook.",Styles.Dust,16);
+            var recipes = _character.Defs.Recipes.Where(r => spec.Items.Contains(Proficiency.Product(r)))
+                .OrderBy(r => r.Level > _sheet.Level(r.Skill)).ThenBy(r => r.Level).ThenBy(r => r.Name);
+            var scroll = new ScrollContainer { CustomMinimumSize = new(415,174), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            right.AddChild(scroll);
+            var rows = Styles.Column(5);
+            scroll.AddChild(Styles.Grow(rows));
+            foreach (var r in recipes)
+            {
+                string gate = r.Level > _sheet.Level(r.Skill) ? $"{CraftRules.SkillName(_character.Defs,r.Skill)} {r.Level}" : "";
+                string runs = remaining > 0 && r.XP > 0 ? $"{(remaining+r.XP-1)/r.XP:N0}×" : "";
+                string info = gun ? gate : $"{r.XP} XP   {(gate == "" ? runs : gate)}";
+                var b = FrontierPanel.Button($"{r.Name}   {info}",false,() => OpenRecipe?.Invoke(r));
+                b.Alignment = HorizontalAlignment.Left;
+                b.ClipText = true;
+                b.TooltipText = $"{r.Name}   {WorkshopPlan.Where(r)}   {info}";
+                if (!gun && remaining > 0 && r.XP > 0)
+                    b.TooltipText += $"\n{(remaining+r.XP-1)/r.XP:N0} batches to reach this rank.";
+                rows.AddChild(b);
+            }
         }
 
         protected override void Fill(VBoxContainer body)
@@ -130,9 +181,22 @@ namespace SpaceAdventure.Game.UI
                     list.AddChild(b);
                 }
             }
-            Group("Industry","construction","engineering","smithing","chemistry");
-            Group("Fieldwork","mining","salvaging","scavenging","commerce");
-            Group("Combat & travel","marksmanship","athletics","recon","driving","piloting");
+            var spec = sk.Specialization;
+            if (defs.Skills.Exists(s => s.Specialization != null))
+                list.AddChild(FrontierPanel.Button(spec == null ? "Specializations  →" : "←  Core skills",false,() => ShowBranch(spec == null ? "rifles" : "construction")));
+            if (spec != null)
+            {
+                string[] Family(string activity) => defs.Skills.Where(s => s.Specialization?.Activity == activity).Select(s => s.Id).ToArray();
+                Group("Weapon proficiency",Family("weapon"));
+                Group("Industrial",Family("industry"));
+                Copy(list,"Train any combination. Each branch advances independently.",Styles.Dust,16);
+            }
+            else
+            {
+                Group("Industry","construction","engineering","smithing","chemistry");
+                Group("Fieldwork","mining","salvaging","scavenging","commerce");
+                Group("Combat & travel","marksmanship","athletics","recon","driving","piloting");
+            }
 
             var middle = Column(layout,490);
             var title = Styles.Row(8);
@@ -182,13 +246,22 @@ namespace SpaceAdventure.Game.UI
 
             var right = Column(layout,415);
             right.AddChild(FrontierPanel.Heading("Current proficiency"));
-            Copy(right,level == 1 ? "Base proficiency" : Proficiency.Gain(defs,selected,level),Ice,21);
+            if (spec != null)
+            {
+                var current = spec.At(level);
+                Copy(right,current.Name + "   /   " + Proficiency.Effect(spec,current),Ice,20);
+                Copy(middle,spec.Activity == "weapon" ?
+                    "Repairs permanently reduce maximum durability by the listed amount, at least 1 point. Rank never changes damage, aim or reload speed. PvP hits grant no XP." :
+                    "The active rank reduces the time left after core skill bonuses. Only one rank applies per recipe. Materials, output and gear stats stay the same.",Paper);
+                Copy(middle,"Ranks unlock automatically. The last rank gives the full benefit.",Styles.Dust,16);
+            }
+            else Copy(right,level == 1 ? "Base proficiency" : Proficiency.Gain(defs,selected,level),Ice,21);
             if (selected == "construction")
                 Copy(right,$"{Proficiency.WorkshopLimit(level)} orders at each table type. Bench and forge queues run separately.",Paper);
             if (selected == "marksmanship")
                 Copy(right,"The same hit deals the same damage at every level. Your reload improves by 0.1% per level after the first.",Paper);
             if (selected == "recon") Copy(right,$"{_sheet.Discovered.Count} locations discovered",Paper);
-            Copy(right,"Train by " + CharacterView.SkillTraining(selected),Styles.Dust);
+            Copy(right,Training(sk),Styles.Dust);
             foreach (var sy in defs.Synergies ?? new())
             {
                 if (sy.Source != selected && sy.Target != selected) continue;
@@ -200,7 +273,9 @@ namespace SpaceAdventure.Game.UI
             right.AddChild(Styles.Gap(5));
             right.AddChild(FrontierPanel.Heading($"Level {chosen.Level}   /   " +
                 (chosen.Level <= level ? "Unlocked" : $"{chosen.Cost-xp:N0} XP remaining")));
-            if (chosen.Level > 1)
+            if (spec != null)
+                Copy(right,chosen.Reward,Styles.Amber,18);
+            else if (chosen.Level > 1)
                 Copy(right,Proficiency.Gain(defs,selected,chosen.Level) + " at this level",Styles.Amber,18);
             if (chosen.Level > level && (tracked != selected || target != chosen.Level))
                 right.AddChild(FrontierPanel.Button($"Track level {chosen.Level} on HUD",true,() => {
@@ -211,6 +286,11 @@ namespace SpaceAdventure.Game.UI
                 }));
             if (tracked != null)
                 right.AddChild(FrontierPanel.Button($"Unpin   /   {CraftRules.SkillName(defs,tracked)} {target}",false,() => { Untrack(); Rebuild(); }));
+            if (spec != null)
+            {
+                TrainingRecipes(right,spec,chosen.Cost-xp);
+                return;
+            }
             if (chosen.Capacity > 0)
                 Copy(right,$"Queue up to {chosen.Capacity} unfinished orders at the workbench and {chosen.Capacity} at the forge. This unlocks automatically.",Paper);
             if (selected == "marksmanship")

@@ -454,10 +454,11 @@ type Mission struct {
 
 // Skill is one roster row (server/data/skills.json, Phase 11).
 type Skill struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Reserved bool   `json:"reserved,omitempty"`
-	Efficacy struct {
+	Specialization *Specialization `json:"specialization,omitempty"`
+	ID             string          `json:"id"`
+	Name           string          `json:"name"`
+	Reserved       bool            `json:"reserved,omitempty"`
+	Efficacy       struct {
 		Kind     string  `json:"kind"`
 		PerLevel float64 `json:"per_level"`
 	} `json:"efficacy,omitempty"`
@@ -1161,6 +1162,9 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		return nil, err
 	}
 	if err := auditUnique(reg); err != nil {
+		return nil, err
+	}
+	if err := reg.prepareSpecializations(); err != nil {
 		return nil, err
 	}
 	if err := auditArtisan(reg); err != nil {

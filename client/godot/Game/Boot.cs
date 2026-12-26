@@ -2388,6 +2388,8 @@ namespace SpaceAdventure.Game
                 case "journal": OpenJournal(); break;
                 case "party": _partyView.Show(true); break;
                 case "skills": ToggleSkills(); break;
+                case "industry": _skillsView.ShowBranch("gunsmith"); ToggleSkills(); break;
+                case "specialties": _skillsView.ShowBranch("rifles"); ToggleSkills(); break;
                 case "debug": _hud.DebugOpen = true; break;
                 case "menu": _gameMenu.Show(true); break;
                 case "bench": case "forge":

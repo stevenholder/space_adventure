@@ -51,10 +51,22 @@ type refund struct {
 	taken []store.Stack
 }
 
+// Pay once per completed run, regardless of stack size or extra output.
+func awardRecipe(reg *defs.Registry, r defs.Recipe, units int64, award func(string, int64)) {
+	xp := r.XP * units
+	award(r.Skill, xp)
+	if sk := reg.Specialty("industry", made(r)); sk != nil {
+		award(sk.ID, xp)
+	}
+}
+
 // craftDuration is one unit's channel: the recipe's seconds × (1 − the
-// skill's craft_speed and its synergies), floored.
+// skill's craft_speed and its synergies) × specialization multiplier, floored.
 func craftDuration(reg *defs.Registry, p *store.Player, r defs.Recipe) float64 {
 	d := r.Seconds * (1 - craftSpeed(reg, p, r.Skill))
+	if sk := reg.Specialty("industry", made(r)); sk != nil {
+		d *= 1 - float64(sk.Specialization.At(skillLevel(p, sk.ID)).Percent)/100
+	}
 	if d < craftMinChannel {
 		d = craftMinChannel
 	}
@@ -177,7 +189,7 @@ func (s *Server) drainCrafts(due []craftDue) {
 				return
 			}
 			k.held = false
-			c.awardLocked(r.Skill, r.XP)
+			awardRecipe(s.reg, r, 1, c.awardLocked)
 			s.sendCraftEnd(c, r.ID, "done", made(r), qty)
 			k.left--
 			if k.left <= 0 {

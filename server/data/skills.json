@@ -14,7 +14,16 @@
   {"id": "engineering", "name": "Engineering", "efficacy": {"kind": "craft_extra", "per_level": 0.003}},
   {"id": "smithing", "name": "Smithing", "efficacy": {"kind": "craft_speed", "per_level": 0.005}},
   {"id": "chemistry", "name": "Chemistry", "efficacy": {"kind": "craft_speed", "per_level": 0.005}},
-  {"id": "construction", "name": "Construction", "efficacy": {"kind": "craft_speed", "per_level": 0.005}}
+  {"id": "construction", "name": "Construction", "efficacy": {"kind": "craft_speed", "per_level": 0.005}},
+  {"id":"rifles","name":"Rifles","specialization":{"activity":"weapon","items":["weapon.pulse"]}},
+  {"id":"smgs","name":"Submachine guns","specialization":{"activity":"weapon","items":["weapon.smg"]}},
+  {"id":"precision","name":"Precision rifles","specialization":{"activity":"weapon","items":["weapon.dmr"]}},
+  {"id":"sidearms","name":"Sidearms","specialization":{"activity":"weapon","items":["weapon.sidearm"]}},
+  {"id":"gunsmith","name":"Gunsmithing","specialization":{"activity":"industry","items":["weapon.*","comp.receiver","comp.barrel","comp.stock","comp.grip","comp.magazine","comp.emitter","att.*","mod.*"]}},
+  {"id":"armorer","name":"Armor crafting","specialization":{"activity":"industry","items":["armor.*","comp.plating","comp.padding","comp.visor","comp.harness"]}},
+  {"id":"munitions","name":"Munitions","specialization":{"activity":"industry","items":["ammo.*","throw.*","mat.powder"]}},
+  {"id":"vehicles","name":"Vehicle building","specialization":{"activity":"industry","items":["vehicle.*","comp.chassis","comp.wheels","comp.motor"]}},
+  {"id":"shipbuilding","name":"Shipbuilding","specialization":{"activity":"industry","items":["ship.*","comp.hull","comp.avionics","comp.engine","mat.core","site.dock"]}}
  ],
  "synergies": [
   {"$note": "knowing the ground pays", "source": "recon", "target": "scavenging", "what": "loot_extra_roll", "per_level": 0.002, "where": "poi"},

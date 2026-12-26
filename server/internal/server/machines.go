@@ -597,7 +597,7 @@ func (s *Server) stepMachineLocked(e *sim.Ent, m *machineState, now int64) []str
 			if m.XPOwed[j.Token] == nil {
 				m.XPOwed[j.Token] = map[string]int64{}
 			}
-			m.XPOwed[j.Token][r.Skill] += r.XP
+			awardRecipe(reg, r, 1, func(id string, xp int64) { m.XPOwed[j.Token][id] += xp })
 		}
 		j.Done++
 		if j.Done >= j.Qty {

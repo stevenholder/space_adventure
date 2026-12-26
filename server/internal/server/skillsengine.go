@@ -203,6 +203,14 @@ func (s *Server) skillsCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	}
 }
 
+// trainWeapon is called only for NPC hits. Damage beyond the NPC's
+// remaining health does not count toward proficiency.
+func (c *client) trainWeapon(reg *defs.Registry, item string, hit sim.Hit) {
+	if sk := reg.Specialty("weapon", item); sk != nil && hit.Damage > hit.Overkill {
+		c.awardLocked(sk.ID, int64(hit.Damage-hit.Overkill))
+	}
+}
+
 // skillLevel reads one skill's level off a player row.
 func skillLevel(p *store.Player, skill string) int {
 	return skills.LevelForXP(p.Skills.XP[skill])

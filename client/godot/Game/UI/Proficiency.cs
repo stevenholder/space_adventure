@@ -19,11 +19,13 @@ internal static class Proficiency
         internal readonly List<NodeDef> Sources = new();
         internal int Capacity;
         internal long Cost => SkillCurve.PointsForLevel(Level);
-        internal bool Unlock => Recipes.Count + Sources.Count + Capacity > 0;
+        internal string Reward;
+        internal bool Unlock => Reward != null || Recipes.Count + Sources.Count + Capacity > 0;
         internal string Summary
         {
             get
             {
+                if (Reward != null) return Reward;
                 if (Capacity > 0) return $"Workshop queue   /   {Capacity} orders";
                 int count = Recipes.Count + Sources.Count;
                 if (count == 0) return Level == 99 ? "Maximum proficiency" : "Proficiency";
@@ -42,6 +44,13 @@ internal static class Proficiency
                 byLevel[level] = node = new Milestone { Level = level };
             return node;
         }
+        var spec = defs.Skills?.Find(s => s.Id == skill)?.Specialization;
+        if (spec != null)
+        {
+            foreach (var rank in spec.Ranks)
+                At(rank.Level).Reward = rank.Name + "   /   " + Effect(spec,rank);
+            return byLevel.Values.ToList();
+        }
         At(1);
         foreach (var r in defs.Recipes ?? new())
             if (r.Skill == skill) At(r.Level).Recipes.Add(r);
@@ -58,6 +67,16 @@ internal static class Proficiency
 
     internal static int Focus(List<Milestone> tree, int level) =>
         (tree.Find(n => n.Level > level && n.Unlock) ?? tree.Find(n => n.Level > level) ?? tree[^1]).Level;
+
+    internal static string Effect(SpecializationDef spec, SpecializationDef.Rank rank) =>
+        spec.Activity == "weapon" ? $"{rank.Percent}% loss" :
+            rank.Percent == 0 ? "Base time" : $"−{rank.Percent}% time";
+
+    internal static SkillDef Branch(Defs defs, string activity, string item) =>
+        defs.Skills?.Find(s => s.Specialization?.Activity == activity && s.Specialization.Items.Contains(item));
+
+    internal static string Product(RecipeDef recipe) =>
+        string.IsNullOrEmpty(recipe.Output.Vehicle) ? recipe.Output.Item : recipe.Output.Vehicle;
 
     internal static string Gain(Defs defs, string skill, int level)
     {

@@ -225,6 +225,11 @@ Constants:
   Phase 11: `0x000E` `skills` `{}` — the whole sheet:
   `{"xp":{"<skill>":<n>...},"levels":{"<skill>":<L>...},"discovered":["<zone>"...]}`.
   Levels derive from XP through the curve both ends compute (GDD "Skills").
+  Specializations use the same sheet and XP events. A skill in defs may
+  include `specialization` with `activity` (`weapon` or `industry`), `items`
+  (resolved base item or vehicle IDs) and `ranks` (ascending objects with
+  `level`, `name`, `percent`). Percent means maximum durability lost per
+  repair for weapons or remaining build time saved for industry.
   Phase 12 (GDD "Phase 12 — the artisan loop"):
   `0x000F` `shop_sell` `{"npc": <entity_id>, "item": "<id>", "qty": <n>}` —
   (Phase 29: `{"npc", "uid"}` for one instance) — the mirror of `shop_buy`; pays `floor(qty × value × sell_rate × (1 +

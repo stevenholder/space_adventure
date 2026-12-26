@@ -1,5 +1,11 @@
 # Roadmap
 
+**Specializations — playtest defaults.** Four weapon branches improve
+repairs and five trades reduce production time. Test repair savings over
+a weapon's lifetime and compare apprentice and master production costs
+per hour. Review rank pacing before adding more benefits. See
+[Skills and unlocks](GDD.md#skills-and-unlocks).
+
 **Skills and unlocks — defaults chosen, open to review.** Keep the 13
 classless skills and existing XP. Marksmanship now cuts reload duration
 by 0.1% per level after level one, with no shot damage multiplier.

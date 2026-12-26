@@ -793,6 +793,7 @@ namespace SpaceAdventure.Game.UI
             if (defs.Skills != null)
                 foreach (var s in defs.Skills)
                 {
+                    if (s.Specialization != null) continue;
                     int level = _skills.Level(s.Id);
                     long xp = _skills.XP.TryGetValue(s.Id, out long x) ? x : 0;
                     var tip = new Tip { Title = $"{s.Name}  ·  level {level}" };

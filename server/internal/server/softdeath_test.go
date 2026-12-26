@@ -154,11 +154,17 @@ func TestPvPGateBothEnds(t *testing.T) {
 		t.Fatalf("contested shot: Ana at %d, want hurt", h)
 	}
 	ca.ident.Mutate(func(p *store.Player) {
-		p.Skills.XP = map[string]int64{"marksmanship": skills.PointsForLevel(99)}
+		p.Skills.XP = map[string]int64{"marksmanship": skills.PointsForLevel(99), "rifles": skills.PointsForLevel(99)}
 	})
 	s.refreshSkillMults(ca)
 	if veteran := shoot(cpos, bpos); veteran != rookie {
 		t.Fatalf("same PvP rifle shot left %d health at level 1 and %d at 99", rookie, veteran)
+	}
+	s.mu.Lock()
+	xp := ca.xpPending["rifles"]
+	s.mu.Unlock()
+	if xp != 0 || ca.ident.Snapshot().Skills.XP["rifles"] != skills.PointsForLevel(99) {
+		t.Fatal("PvP trained rifle proficiency")
 	}
 	safeA := ground(s, spawn.Add(f.Scale(5)))
 	if h := shoot(safeA, beside(s, safeA, f, 3)); h != sim.PlayerMaxHealth {

@@ -101,7 +101,7 @@ namespace SpaceAdventure.Game.UI
 
         private void FillRepair(VBoxContainer body)
         {
-            Line(body, "Repair restores an item to full. Each repair costs 3 % of its max durability for good.", Styles.Dust, 12);
+            Line(body, "Repair permanently lowers maximum durability by 3% (minimum 1 point). Weapon training reduces this loss.", Styles.Dust, 12);
             body.AddChild(Styles.Gap(4));
             var scroll = new ScrollContainer { CustomMinimumSize = new(0, 424), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             var repairs = Styles.Column(10);
@@ -118,11 +118,15 @@ namespace SpaceAdventure.Game.UI
                 string worn = _character.SlotHolding(st) is string slot && slot != "" ? "  ·  worn" : "";
                 int have = _character.Count(mat);
                 string cost = qty > 0 ? RepairLine(_character.Defs.ItemName(mat), qty, have, mat == Net.Defs.BasicRepairItem) : "In full repair";
+                var branch = Proficiency.Branch(_character.Defs,"weapon",st.item);
+                int percent = branch?.Specialization.At(_skills.Level(branch.Id)).Percent ?? 3;
+                int loss = Math.Max(1,(int)Math.Round(st.dur_max * (percent / 100.0),MidpointRounding.AwayFromZero));
+                string preview = qty > 0 ? $" → {Math.Max(1,st.dur_max-loss)} max" : "";
                 long uid = st.uid;
                 var btn = FrontierPanel.Button("Repair", qty > 0 && have >= qty, () => _send(RepairCmd(_nextSeq(), uid, Bench)));
                 btn.Disabled = qty == 0 || have < qty;
                 repairs.AddChild(FrontierPanel.Card(have < qty ? Styles.Danger : Styles.Shield, cell,
-                    _character.Defs.ItemName(st.Display) + worn, $"Durability {st.dur} / {st.dur_max}   •   {cost}", btn));
+                    _character.Defs.ItemName(st.Display) + worn, $"Durability {st.dur} / {st.dur_max}{preview}   •   {cost}", btn));
                 shown++;
             }
             if (shown == 0) Line(repairs, "Nothing you carry can be repaired.", Styles.Dust);

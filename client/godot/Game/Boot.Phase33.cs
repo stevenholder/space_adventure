@@ -423,6 +423,19 @@ namespace SpaceAdventure.Game
                 var levels = new Defs { Skills = new List<SkillDef> {
                     new() { Id = "marksmanship", Efficacy = new() { Kind = "reload_speed", PerLevel = .001 } }
                 } };
+                var branch = new SkillDef { Id = "rifles", Specialization = new() {
+                    Activity = "weapon", Items = new() { "weapon.pulse" }, Ranks = new() {
+                        new() { Level = 1, Percent = 3, Name = "Basic upkeep" },
+                        new() { Level = 3, Percent = 2, Name = "Field maintenance" }
+                    }
+                } };
+                levels.Skills.Add(branch);
+                var ranks = Proficiency.Tree(levels,branch.Id);
+                Check("specializations: rank preview and focus",ranks.Count == 2 && Proficiency.Focus(ranks,1) == 3 &&
+                    ranks[1].Summary.Contains("2% loss") && branch.Specialization.At(2).Percent == 3 &&
+                    branch.Specialization.At(3).Percent == 2 && Proficiency.Branch(levels,"weapon","weapon.pulse") == branch &&
+                    Proficiency.Branch(levels,"industry","weapon.pulse") == null);
+                testSheet.XP["rifles"] = SkillCurve.PointsForLevel(99);
                 Check("skills: starting reload",testSheet.ReloadFactor(levels) == 1);
                 testSheet.XP["marksmanship"] = SkillCurve.PointsForLevel(99);
                 Check("skills: veteran reload",System.Math.Abs(testSheet.ReloadFactor(levels)-.902) < 1e-9);

@@ -167,6 +167,10 @@ internal sealed class CraftingHandbook
                 {
                     var words = Name(id) + " " + (r == null ? SourceName(id) :
                         WorkshopPlan.Where(r) + " " + r.Skill + " " + string.Join(" ",r.Inputs.Select(i => Data.ItemName(i.Item))));
+                    if (r != null)
+                        foreach (var skill in Data.Skills ?? new())
+                            if (skill.Specialization?.Items.Contains(Proficiency.Product(r)) == true)
+                                words += " " + skill.Name;
                     return words.Contains(query,StringComparison.OrdinalIgnoreCase);
                 }
                 return category switch
@@ -240,6 +244,13 @@ internal sealed class CraftingHandbook
             {
                 Line($"{WorkshopPlan.Where(row)}  •  {Skill(row.Skill,row.Level)} (current / required)",Styles.Shield);
                 Line($"Each batch makes {row.Output.Qty}   /   {row.Seconds:0.#} s base   /   {row.XP} XP",Styles.Dust);
+                string product = Proficiency.Product(row);
+                var trade = Proficiency.Branch(Data,"industry",product);
+                if (trade != null)
+                    Line($"+{row.XP} {trade.Name} XP per batch   /   {Proficiency.Effect(trade.Specialization,trade.Specialization.At(skills.Level(trade.Id)))}",Styles.Shield);
+                var weapon = Proficiency.Branch(Data,"weapon",product);
+                if (weapon != null)
+                    Line($"{weapon.Name}   /   Hit NPCs with this weapon to improve repairs.",Styles.Dust);
                 if (selected == "ammo.cell")
                     Line("Refine Sulfur and Carbon into Cell Powder. Turn 3 Scrap into Sorted Parts by hand. Combine them by hand to make 30 cells.",Styles.Cream);
                 if (row.Station is "bench" or "forge")

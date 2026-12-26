@@ -505,8 +505,23 @@ namespace SpaceAdventure.Net
     /// state for the first few frames, not an error.
     /// </summary>
     /// <summary>One skill roster row (server/data/skills.json, Phase 11).</summary>
+    public sealed class SpecializationDef
+    {
+        [JsonProperty("activity")] public string Activity { get; set; } = "";
+        [JsonProperty("items")] public List<string> Items { get; set; } = new();
+        [JsonProperty("ranks")] public List<Rank> Ranks { get; set; } = new();
+        public sealed class Rank
+        {
+            [JsonProperty("level")] public int Level { get; set; }
+            [JsonProperty("name")] public string Name { get; set; } = "";
+            [JsonProperty("percent")] public int Percent { get; set; }
+        }
+        public Rank At(int level) => Ranks.FindLast(r => level >= r.Level);
+    }
+
     public sealed class SkillDef
     {
+        [JsonProperty("specialization")] public SpecializationDef Specialization { get; set; }
         public sealed class EfficacyDef
         {
             [JsonProperty("kind")] public string Kind { get; set; } = "";
