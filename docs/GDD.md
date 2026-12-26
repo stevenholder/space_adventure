@@ -4370,7 +4370,7 @@ sphere-vs-sphere; both are total and neither allocates.
 |---|---|---|---|
 | `body_radius` | 0.35 | m | collision sphere |
 | `body_sphere_h` | 0.9 | m | chest height above the feet |
-| `collider_max` | 1560 | — | one 64 KiB `colliders` message |
+| `collider_max` | 6000 | — | one `colliders` message of up to 256 KiB |
 
 ## Phase 3 — NPC combat at an encampment
 

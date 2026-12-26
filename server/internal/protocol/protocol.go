@@ -260,8 +260,10 @@ const MaxCmdBody = 4 << 10
 // ColliderSize is the wire size of one collider row in bytes.
 const ColliderSize = 1 + 1 + 3*4 + 3*4 + 4*4 // 42
 
-// ColliderMax is how many colliders fit one 64 KiB message.
-const ColliderMax = 1560
+// ColliderMax is how many colliders one message carries: 252 of the 256 KB a
+// server may send at once. A capital with a launch yard and a station with a
+// hall and a pier has over 2,000.
+const ColliderMax = 6000
 
 // PropMax is how many props one `props` message may carry. Props are hand-
 // authored zone dressing, not bulk data -- the two zones that have any carry

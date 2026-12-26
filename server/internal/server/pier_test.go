@@ -2,6 +2,7 @@ package server
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -62,6 +63,90 @@ func (h *homePier) walk(t *testing.T, st *sim.State, x, z float64) float64 {
 		}
 	}
 	return near()
+}
+
+// without is the server's solids less those of the station's pieces with these names.
+func (h *homePier) without(names ...string) *sim.Solids {
+	bare, gone := *h.st, map[protocol.Collider]bool{}
+	bare.Pieces = nil
+	for _, c := range h.st.Colliders() {
+		gone[c] = true
+	}
+	for _, p := range h.st.Pieces {
+		if !slices.Contains(names, p.Name) {
+			bare.Pieces = append(bare.Pieces, p)
+		}
+	}
+	for _, c := range bare.Colliders() {
+		gone[c] = false
+	}
+	var left []protocol.Collider
+	for _, c := range h.s.solid {
+		if !gone[c] {
+			left = append(left, c)
+		}
+	}
+	return sim.NewSolids(left)
+}
+
+// One walks from where the shuttle lands through either link, into each room of the public hall and back, but not over the
+// bridge: that is the crew's. With its gate and the pier's door open one would walk to the pier.
+func TestPierHall(t *testing.T) {
+	for _, h := range homePiers(t) {
+		t.Run(h.st.ID, func(t *testing.T) {
+			st := h.s.onDeck(h.st, h.st.Arrive)
+			pass := func(way ...[2]float64) {
+				t.Helper()
+				for _, w := range way {
+					if d := h.walk(t, &st, w[0], w[1]); d > .2 {
+						t.Fatalf("no way to %.1f: it stops %.1f m short at %.1f", w, d, h.local(st.Pos))
+					}
+					if y := h.local(st.Pos)[1]; !st.Grounded || math.Abs(y) > .06 {
+						t.Errorf("at %.1f it stands at %.2f", w, y)
+					}
+				}
+			}
+			pass([2]float64{-12, -21}, [2]float64{-12, -46}, [2]float64{-12, -74})
+			for _, x := range []float64{-24, 0, 24} {
+				for _, k := range []float64{1, -1} { // the public side, the quiet one
+					pass([2]float64{x, -79 + k*3}, [2]float64{x, -79 + k*7})
+					switch {
+					case k > 0 && x < 0:
+						pass([2]float64{x, -52}, [2]float64{x, -72}) // between the counters
+					case k > 0 && x == 0:
+						pass([2]float64{x, -70}, [2]float64{x + 1, -65}, [2]float64{x - 1, -65}, [2]float64{x, -72})
+					case k > 0:
+						pass([2]float64{x - 3.8, -71}, [2]float64{x - 3.8, -52}, [2]float64{x - 3.8, -71}) // round the slings, past the boat
+					case x == 0:
+						pass([2]float64{x - 4.2, -89}, [2]float64{x - 4.2, -108.6}, [2]float64{x - 4.2, -89})
+					default: // past the four berths
+						pass([2]float64{x + 2.2, -89}, [2]float64{x + 2.2, -106}, [2]float64{x + 2.2, -89})
+					}
+					pass([2]float64{x, -79 + k*7}, [2]float64{x, -79 + k*3})
+				}
+			}
+			pass([2]float64{35.8, -79}, [2]float64{35.6, -73}, [2]float64{34.9, -46.5}, [2]float64{12, -46.5}, [2]float64{-34.9, -46.5}, // the gallery round it
+				[2]float64{-34.9, -79}, [2]float64{-34.9, -111.5}, [2]float64{34.9, -111.5}, [2]float64{35.6, -85}, [2]float64{35.8, -79})
+			if h.walk(t, &st, 60, -79); h.local(st.Pos)[0] > 38 {
+				t.Errorf("one gets on the crew's bridge, to %.1f", h.local(st.Pos))
+			}
+			solids := h.s.solidIndex
+			h.s.solidIndex = h.without("door.bridge", "door.crew")
+			pass([2]float64{h.x - h.side*20, -79}, [2]float64{h.x, -79}, [2]float64{h.x - h.side*20, -79}, [2]float64{33, -79})
+			h.s.solidIndex = solids
+			pass([2]float64{12, -79}, [2]float64{12, -46}, [2]float64{12, -21}, h.st.Arrive)
+			// Nobody gets off: at every edge of the hall and the links, had they no walls.
+			h.s.solidIndex = sim.NewSolids(nil)
+			defer func() { h.s.solidIndex = solids }()
+			for _, w := range [][4]float64{{0, -79, -60, -79}, {0, -79, 0, -130}, {24, -61, 24, -30}, {-24, -61, -24, -30}, {12, -34, 20, -34}, {-12, -34, -4, -34}} {
+				st := h.s.onDeck(h.st, [2]float64{w[0], w[1]})
+				h.walk(t, &st, w[2], w[3])
+				if p := h.local(st.Pos); !st.Grounded || math.Abs(p[1]) > .01 {
+					t.Errorf("off the edge at %.0f: it is at %.1f", w, p)
+				}
+			}
+		})
+	}
 }
 
 // One walks all over a home station's pier, and out of it nowhere: not through
@@ -184,6 +269,44 @@ func TestPierRoom(t *testing.T) {
 							t.Fatalf("%s: the passengers' shuttle at %d s, %.0f", r.what, i/5, p)
 						}
 					}
+				}
+			}
+		})
+	}
+}
+
+// Everybody who works on a home station gets to each of their stops, on its floor.
+func TestPierPeople(t *testing.T) {
+	for _, h := range homePiers(t) {
+		t.Run(h.st.ID, func(t *testing.T) {
+			if len(h.st.People) < 15 {
+				t.Errorf("%d people", len(h.st.People))
+			}
+			h.s.tickNo = 2 // no tick of those that look who is near: all are awake
+			been := map[uint32]map[int]bool{}
+			for range int(400 * sim.TickHz) {
+				h.s.stepResidents()
+				for i := range h.s.residents {
+					r := &h.s.residents[i]
+					if r.floor != h.st.Pos {
+						continue
+					}
+					at := h.local(sim.Vec(r.ent.Pos))
+					if h.s.terrain.At(sim.Vec(r.ent.Pos)).Deck == nil || math.Abs(at[1]) > .02 {
+						t.Fatalf("%s is off the floor at %.2f", r.ent.Def, at)
+					}
+					if r.stalled > ticksOf(1.5) {
+						t.Fatalf("%s is stuck at %.1f on the way to %.1f", r.ent.Def, at, h.local(sim.Vec(r.stops[r.next])))
+					}
+					if been[r.ent.ID] == nil {
+						been[r.ent.ID] = map[int]bool{}
+					}
+					been[r.ent.ID][r.next] = true
+				}
+			}
+			for i := range h.s.residents {
+				if r := &h.s.residents[i]; r.floor == h.st.Pos && len(been[r.ent.ID]) < len(r.stops) {
+					t.Errorf("%s went for %d of %d stops", r.ent.Def, len(been[r.ent.ID]), len(r.stops))
 				}
 			}
 		})

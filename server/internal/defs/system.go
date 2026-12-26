@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"math"
+	"slices"
 
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/terrain"
@@ -154,8 +155,16 @@ type Station struct {
 	// Pieces are models of the kit `home` (docs/INTERPLANETARY.md "What is
 	// drawn"): the client draws them, and their solids are here too.
 	Pieces []StationPiece `json:"pieces,omitempty"`
+	// Model is what the client draws as the hull, where it is not its faction's
+	// own station; one with a `links` piece has its rear wall from that.
+	Model string `json:"model,omitempty"`
 	// Lights are for the client alone: x, y, z, range and energy.
 	Lights [][5]float64 `json:"lights,omitempty"`
+	// Boards say when the shuttle leaves here and on the ground, for the client
+	// alone: x, y, z, the yaw they look towards and how wide they are.
+	Boards [][5]float64 `json:"boards,omitempty"`
+	// People are the residents who work here, in the station's frame.
+	People []ZoneEntity `json:"people,omitempty"`
 	Arrive [2]float64   `json:"arrive"`           // where a body without a ship stands, x and z
 	Pads   [][2]float64 `json:"pads"`             // where ships are parked, x and z, nose to +Z
 	Solids [][6]float64 `json:"solids,omitempty"` // boxes: middle, half size
@@ -174,15 +183,18 @@ type StationPiece struct {
 }
 
 // hull is a row of system.json `hulls`: what a station is like, wherever it is.
-// One with Like takes what it does not have itself from that row.
+// One with Like takes what it does not have itself from that row; Instead then
+// replaces solids of it: the first of each is the one that goes, the rest come.
 type hull struct {
-	Like string `json:"like,omitempty"`
+	Like    string         `json:"like,omitempty"`
+	Instead [][][6]float64 `json:"instead,omitempty"`
 	Station
 }
 
 // dress gives s the shape of the hull it names.
 func (s *Station) dress(hulls map[string]hull) error {
 	seen := map[string]bool{}
+	var instead [][][6]float64
 	for name := s.Hull; name != ""; {
 		h, ok := hulls[name]
 		if !ok || seen[name] {
@@ -210,7 +222,24 @@ func (s *Station) dress(hulls map[string]hull) error {
 		if s.Lights == nil {
 			s.Lights = h.Lights
 		}
+		if s.Boards == nil {
+			s.Boards = h.Boards
+		}
+		if s.People == nil {
+			s.People = h.People
+		}
+		if s.Model == "" {
+			s.Model = h.Model
+		}
+		instead = append(instead, h.Instead...)
 		name = h.Like
+	}
+	for _, swap := range instead {
+		i := slices.Index(s.Solids, swap[0])
+		if i < 0 {
+			return fmt.Errorf("%s: no solid %v to replace", s.ID, swap[0])
+		}
+		s.Solids = append(slices.Delete(slices.Clone(s.Solids), i, i+1), swap[1:]...)
 	}
 	return nil
 }
@@ -247,6 +276,28 @@ func (s *Station) Colliders() []protocol.Collider {
 func (s *Station) At(x, y, z float64) terrain.Vec {
 	east, up, north := terrain.Tangent(s.Pos)
 	return terrain.Vec(s.Pos).Add(east.Scale(x)).Add(up.Scale(y)).Add(north.Scale(z))
+}
+
+// Residents are its people as they start out.
+func (s *Station) Residents() ([]Placement, error) {
+	at := func(p [3]float64) [3]float64 { return [3]float64(s.At(p[0], p[1], p[2])) }
+	east, up, north := terrain.Tangent(s.Pos)
+	frame := quatFromBasis(east, up, north)
+	var out []Placement
+	for _, e := range s.People {
+		p := Placement{Type: "npc", Def: e.Def, Pos: at(e.Pos), Floor: s.Pos}
+		sin, cos := math.Sincos(e.Yaw * math.Pi / 360)
+		p.Quat = [4]float64(quatMul(frame, quat{0, sin, 0, cos}))
+		for _, stop := range e.Route {
+			p.Route = append(p.Route, at(stop))
+		}
+		var err error
+		if p.Jobs, err = e.jobs(at); err != nil {
+			return nil, fmt.Errorf("%s: %w", s.ID, err)
+		}
+		out = append(out, p)
+	}
+	return out, nil
 }
 
 // check is of a station in a place with that radius.

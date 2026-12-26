@@ -1321,7 +1321,7 @@ func wireSystem(places []Place) []Place {
 		out[i].Stations = nil
 		for _, st := range places[i].Stations {
 			c := *st
-			c.Solids, c.Kiosks = nil, nil // the ports have those
+			c.Solids, c.Kiosks, c.People = nil, nil, nil // the ports have those, and people are entities
 			out[i].Stations = append(out[i].Stations, &c)
 		}
 	}
