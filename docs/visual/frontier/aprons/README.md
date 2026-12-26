@@ -1,5 +1,7 @@
 # Capital freight yards
 
+Follow the [interplanetary implementation and playtesting plan](../INTERPLANETARY-SUPPLY-OPUS.md) for home shipments, orbital transfers and receipt at all six depots.
+
 Continue through the [six supply depots](../depots/README.md) to see how arriving trucks unload, crews store batches and smaller loads reach the outposts.
 
 Open the [offline gallery](index.html), choose a capital and follow one load from approach to convoy dispatch. Switch roads to compare the two first destinations. Each capital has an aerial painting, three ground views on one sheet, and three dimensioned planning sheets.

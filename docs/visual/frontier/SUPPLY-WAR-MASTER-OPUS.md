@@ -1,5 +1,7 @@
 # Claude Opus — Implement and playtest the three-front supply war
 
+Follow the [interplanetary implementation and playtesting plan](INTERPLANETARY-SUPPLY-OPUS.md) for home shipments, orbital transfers and receipt at all six depots.
+
 Start here on current main. Build one persistent Frontier in which each faction supplies two borders at once. A player at a depot should be able to tell where the next load is going, what the other border is losing and how to help. Preserve different routes, landscapes and tactics. The balance question is whether similarly staffed factions have comparable opportunities to supply, contest and recover territory.
 
 **First deliverable** is a reproducible baseline PR. Inventory existing work, add the missing cross-faction test fixtures and publish the first paired results before changing a route or economy setting. Work through the milestones below in order. Label each result passed, failed, blocked or unrun. This document describes planned work. The measurements and review thresholds proposed below are experimental and confer no new gameplay rules.
