@@ -211,6 +211,9 @@ namespace SpaceAdventure.Game
         private NetClient _p32Net;
         private uint _p32Entity;
 
+        private readonly List<(Node3D, Vector3, Vector3)> _lasers = new();
+        private readonly List<Vector3> _laserStops = new();
+
         private void Phase32Frame()
         {
             if (_gunsmith == null) return;
@@ -252,9 +255,11 @@ namespace SpaceAdventure.Game
             // The body's shadow gun, the doll's, other players'.
             if (_viewModel.BodyGun is Node3D bg) WeaponMods.Fit(_assets, defs, bg, own, WeaponMods.ShadowStyle);
             if (Doll.Gun != null && GodotObject.IsInstanceValid(Doll.Gun)) WeaponMods.Fit(_assets, defs, Doll.Gun, own);
-            var lasers = new List<(Node3D, Vector3, Vector3)>();
+            List<(Node3D, Vector3, Vector3)> lasers = _lasers;
+            lasers.Clear();
             Vector3 eye = _camera.GlobalPosition;
-            var bodies = new List<Vector3>();
+            List<Vector3> bodies = _laserStops;
+            bodies.Clear();
             foreach (EntityView v in _views.All)
             {
                 if (v.Root == null || v.Dead || v.Id == _net.EntityId) continue;

@@ -15,9 +15,8 @@ namespace SpaceAdventure.Game;
 public partial class Boot
 {
     /// <summary>Every Label3D in this group shows when a shuttle leaves or comes: that of the line in its metadata, without any the one to the station.</summary>
-    internal const string FerryBoards = "ferry_status";
-    internal const string FerryLine = "line";
-    internal const string FerryEnd = "end"; // which end of its line a board is at; without it, by where it hangs
+    internal static readonly StringName FerryBoards = "ferry_status", FerryLine = "line";
+    internal static readonly StringName FerryEnd = "end"; // which end of its line a board is at; without it, by where it hangs
     private readonly Dictionary<string, FerryNote> _ferries = new();
 
     private FerryNote FerryOf(string line) => _ferries.TryGetValue(line, out FerryNote n) ? n : new FerryNote();
@@ -35,10 +34,20 @@ public partial class Boot
 
     private bool IsFerry(uint id) => id != 0 && _views.TryGet(id, out EntityView v) && v.PublicKind == "ferry";
 
+    private int Aboard(uint ship)
+    {
+        int n = 0;
+        foreach (EntityView v in _views.All) if (v.ParentId == ship) n++;
+        return n;
+    }
+
+    private int _ferryTick;
+
     /// <summary>Per frame, after the ships have their places and before those who sit in them.</summary>
     private void FerryFrame(float dt)
     {
         double now = ServerNow;
+        if (++_ferryTick % 6 == 0) // they count seconds
         foreach (Node n in GetTree().GetNodesInGroup(FerryBoards))
         {
             if (n is not Label3D board) continue;
@@ -51,7 +60,7 @@ public partial class Boot
                 ShuttleBody.Of(v, _views, _sfx).Tend(dt, _seatVehicle == v.Id, new FlightFeed
                 {
                     Note = FerryOf(v), Now = now, Ground = _here?.Space == true ? null : _terrain,
-                    Passengers = _views.All.Count(b => b.ParentId == v.Id),
+                    Passengers = Aboard(v.Id),
                 });
     }
 
@@ -196,6 +205,8 @@ public sealed partial class EntityViews
 internal sealed partial class ShuttleBody : Node3D
 {
     private const string Id = "shuttle-body";
+    private static readonly NodePath Path = Id;
+    private static readonly StringName Light = "light";
     private readonly List<ShaderMaterial> _flames = new();
     private readonly List<OmniLight3D> _lamps = new();
     private readonly List<Node3D> _cases = new();
@@ -212,7 +223,7 @@ internal sealed partial class ShuttleBody : Node3D
 
     internal static ShuttleBody Of(EntityView v, EntityViews views, Sfx sfx)
     {
-        if (v.Root.GetNodeOrNull<ShuttleBody>(Id) is ShuttleBody old) return old;
+        if (v.Root.GetNodeOrNull<ShuttleBody>(Path) is ShuttleBody old) return old;
         var body = new ShuttleBody { Name = Id, _sfx = sfx };
         v.Root.AddChild(body);
         body.Dress(v, views);
@@ -283,7 +294,7 @@ internal sealed partial class ShuttleBody : Node3D
         bool spool = note.State == FerryNote.Boarding && left < 14;
         float want = flying ? 1f : spool ? .45f : 0f;
         _power = _seen ? Mathf.MoveToward(_power, want, dt * .35f) : want;
-        foreach (ShaderMaterial f in _flames) f.SetShaderParameter("light", _power);
+        foreach (ShaderMaterial f in _flames) f.SetShaderParameter(Light, _power);
         foreach (OmniLight3D l in _lamps) l.LightEnergy = _power * 2.2f;
 
         if (_power > 0 && !IsInstanceValid(_hum)) _hum = _sfx.Loop(Own("shuttle.engine"), this, new Vector3(0, 3, -4), 2f);

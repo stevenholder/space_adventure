@@ -180,13 +180,20 @@ internal sealed partial class Land : Node3D
     private void Show(Piece p)
     {
         if (Beyond(p)) { Hide(p); return; }
-        bool kids = Wide(p) && Kids(p).All(Whole) || p.Node == null;
+        bool kids = Wide(p) && AllWhole(Kids(p)) || p.Node == null;
         if (p.Node != null) p.Node.Visible = !kids;
         if (p.Kids == null) return;
         foreach (Piece kid in p.Kids) if (kids) Show(kid); else Hide(kid);
     }
 
-    private bool Whole(Piece p) => Beyond(p) || p.Node != null || p.Kids != null && p.Kids.All(Whole);
+    private bool Whole(Piece p) => Beyond(p) || p.Node != null || p.Kids != null && AllWhole(p.Kids);
+
+    // Not All(): the tree is walked in every frame.
+    private bool AllWhole(Piece[] kids)
+    {
+        foreach (Piece kid in kids) if (!Whole(kid)) return false;
+        return true;
+    }
 
     private static void Hide(Piece p)
     {

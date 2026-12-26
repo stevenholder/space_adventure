@@ -92,6 +92,10 @@ namespace SpaceAdventure.Game
         internal bool Far;
         /// <summary>Nobody sees it move.</summary>
         internal bool Still;
+        internal Transform3D Stands;    // where Render last put it: what has not moved is left alone
+        internal bool Placed, Hid;      // Hid: too near the camera to be drawn
+        internal float Grown = 1;       // a node's scale
+        internal OneBody One;    // all of it as one mesh, for the distance and for its shadow
         internal int Thin = -1; // what was last left out of it for the distance
         internal float Owed, OwedWay;   // seconds and metres its clip is behind
         internal bool Due = true;       // it makes a step this frame
@@ -648,6 +652,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         private void Dress(EntityView view)
         {
+            view.One?.Undo();
             Dress(_assets, item => WornAsset(Defs, item), view.Model, view.Worn, view.WornDrawn, view.WornNodes);
             view.Look?.Finish(view);
         }
@@ -853,6 +858,7 @@ namespace SpaceAdventure.Game
                 cut.AddSurfaceFromArrays(src.SurfaceGetPrimitiveType(i), a);
                 cut.SurfaceSetMaterial(i, src.SurfaceGetMaterial(i));
                 cut.SurfaceSetName(i, src.SurfaceGetName(i));
+                AssetRegistry.Keep(cut, i, a);
             }
             return cut;
         }
@@ -1058,6 +1064,7 @@ namespace SpaceAdventure.Game
         public void Render(SnapshotTimeline timeline, uint selfId, Camera3D eye = null)
         {
             Vector3 from = eye?.GlobalPosition ?? Vector3.Zero, ahead = eye != null ? -eye.GlobalBasis.Z : Vector3.Zero;
+            _seen = eye == null ? -1 : Mathf.Cos(Mathf.Min(Mathf.Pi, SeenAngle(eye) + Mathf.DegToRad(12)));
             float zoom = eye == null ? 1 : Mathf.Clamp(Mathf.Tan(Mathf.DegToRad(37.5f)) / Mathf.Tan(Mathf.DegToRad(eye.Fov / 2)), 1, 3);
             foreach (uint gone in _leaving) Forget(gone);
             _leaving.Clear();
@@ -1109,9 +1116,10 @@ namespace SpaceAdventure.Game
                     view.Dead = kv.Value.Dead;
                     view.Read?.Invoke();
                     view.Read = null;
-                    view.Far = view.Still = false;
+                    view.Far = view.Still = view.Placed = false;
                     view.Root.ProcessMode = Node.ProcessModeEnum.Inherit;
                     if (view.Anim != null) view.Anim.ByHand = false;
+                    view.One?.Near();
                     _seated.Add(view);
                     continue;
                 }
@@ -1127,7 +1135,14 @@ namespace SpaceAdventure.Game
                 // has no heading, and spins round its passengers (#352).
                 if (view.Type is EntityType.Ship or EntityType.Vehicle)
                     view.Root.GlobalTransform = new Transform3D(Frame.Lies(kv.Value.Rot), Frame.Draw(kv.Value.Pos));
-                else Place(view.Root, kv.Value.Pos, DragFacing(id, kv.Value, timeline));
+                else if (Standing(kv.Value.Pos, DragFacing(id, kv.Value, timeline)) is not { } stand) { Place(view.Root, kv.Value.Pos, Vec3.Zero); view.Placed = false; view.Grown = 1; }
+                else if (!view.Placed || stand != view.Stands)
+                {
+                    // Each of the thirty things a person wears is told when they move.
+                    view.Root.GlobalTransform = view.Stands = stand;
+                    view.Placed = true;
+                    view.Grown = 1;
+                }
                 if (eye == null) { view.Read?.Invoke(); view.Read = null; }
                 else if (!InRange(view, from, ahead, zoom, dt)) continue;
                 if (view.CorpseSource != 0)
@@ -1143,7 +1158,8 @@ namespace SpaceAdventure.Game
                     // GDD "Nodes": depleted draws the same model at 0.6 in the
                     // depleted tint; a node never dies, so this is the whole rule.
                     bool dep = view.Depleted;
-                    view.Root.Scale = Vector3.One * (dep ? 0.6f : 1f);
+                    float grown = dep ? 0.6f : 1f;
+                    if (grown != view.Grown) view.Root.Scale = Vector3.One * (view.Grown = grown);
                     if (dep != view.DepletedDrawn)
                     {
                         // Seen going empty: the prompt counts the respawn down from here.
@@ -1290,14 +1306,26 @@ namespace SpaceAdventure.Game
                     if (m.Active && m is ArmTwist or HandIk or ThirdPersonHold) { m.Active = false; view.Idle.Add(m); }
             foreach (MeshInstance3D part in AssetRegistry.Descendants<MeshInstance3D>(view.Root))
             {
-                if (part.Mesh == null) continue;
+                if (part.Mesh == null || view.One?.Whole(part) == true) continue;
                 Vector3 box = part.Mesh.GetAabb().Size;
                 float size = box[(int)box.MaxAxisIndex()] * part.Scale.X;
-                if (!part.HasMeta("sa_shadow")) part.SetMeta("sa_shadow", (int)part.CastShadow);
+                if (!part.HasMeta(OwnShadow)) part.SetMeta(OwnShadow, (int)part.CastShadow);
                 part.VisibilityRangeEnd = Mathf.Max(25, size * 450) * look / 2;
-                part.CastShadow = step == 0 || step < 3 && size >= .15f * step
-                    ? (GeometryInstance3D.ShadowCastingSetting)(int)part.GetMeta("sa_shadow") : GeometryInstance3D.ShadowCastingSetting.Off;
+                part.CastShadow = view.One is { Casts: true } one && one.Has(part) ? GeometryInstance3D.ShadowCastingSetting.Off : step == 0 || step < 3 && size >= .15f * step
+                    ? (GeometryInstance3D.ShadowCastingSetting)(int)part.GetMeta(OwnShadow) : GeometryInstance3D.ShadowCastingSetting.Off;
             }
+        }
+
+        private static readonly StringName OwnShadow = "sa_shadow"; // how a part casts by itself
+        private static ulong _readAt;
+        private static float _seen; // the cosine of how far off the middle of the view somebody may stand and still be seen, with room for a step
+
+        /// <summary>From the middle of the view to its corner.</summary>
+        private static float SeenAngle(Camera3D eye)
+        {
+            Vector2 size = eye.GetViewport()?.GetVisibleRect().Size ?? new Vector2(16, 9);
+            float high = Mathf.Tan(Mathf.DegToRad(eye.Fov / 2)), wide = high * size.X / Mathf.Max(1, size.Y);
+            return Mathf.Atan(Mathf.Sqrt(high * high + wide * wide));
         }
 
         /// <summary>
@@ -1305,7 +1333,6 @@ namespace SpaceAdventure.Game
         /// stops it out of range. Someone behind the eye keeps still, and
         /// someone far off moves in fewer steps. False: nothing more to draw.
         /// </summary>
-        private static ulong _readAt;
         private static bool InRange(EntityView view, Vector3 from, Vector3 ahead, float zoom, float dt)
         {
             float range = Range(view.Type) * zoom;
@@ -1328,10 +1355,14 @@ namespace SpaceAdventure.Game
                 read();
             }
             if (view.Type is not (EntityType.Npc or EntityType.Player)) return !far;
-            bool still = view.Still = far || (d > 12 && to.Dot(ahead) < d * -0.1f);
+            bool still = view.Still = far || (d > 12 && to.Dot(ahead) < d * _seen);
             var mode = still ? Node.ProcessModeEnum.Disabled : Node.ProcessModeEnum.Inherit;
             if (view.Root.ProcessMode != mode) view.Root.ProcessMode = mode;
-            if (!far && view.Model != null) Thin(view, d / zoom, zoom);
+            if (!far && view.Model != null)
+            {
+                OneBody.Step(view, d / zoom, d / zoom < 90 ? 0 : 3);
+                Thin(view, d / zoom, zoom);
+            }
             if (still) return !far;
             view.Owed += dt;
             float near = d / zoom, every = near < 25 ? 0 : near < 70 ? 1 / 31f : near < 160 ? 1 / 16f : 1 / 9f;
@@ -1497,7 +1528,9 @@ namespace SpaceAdventure.Game
             foreach (EntityView v in _views.Values)
             {
                 if (v.Id == selfId || v.Model == null || v.Root == null || (v.Type != EntityType.Player && v.Type != EntityType.Npc)) continue;
-                bool hide = v.ParentId == 0 && v.Root.Visible
+                // Nobody further off than a few steps is asked twice.
+                if (!v.Hid && v.Placed && v.Stands.Origin.DistanceSquaredTo(cam) > 16) continue;
+                bool hide = v.Hid = v.ParentId == 0 && v.Root.Visible
                     && TooNearCamera(cam, v.Root.GlobalPosition, v.Root.GlobalBasis.Y.Normalized());
                 if (v.Model.Visible == hide) v.Model.Visible = !hide;
             }
@@ -1637,12 +1670,17 @@ namespace SpaceAdventure.Game
         /// </summary>
         public static void Place(Node3D root, Vec3 pos, Vec3 facing)
         {
+            if (Standing(pos, facing) is { } stand) root.GlobalTransform = stand;
+            else root.GlobalPosition = Frame.Draw(pos);
+        }
+
+        /// <summary>Where Place puts a body, null when it faces nowhere.</summary>
+        private static Transform3D? Standing(Vec3 pos, Vec3 facing)
+        {
             Vec3 up = pos.Normalized();
             Vec3 fwd = facing.RejectFrom(up);
-            if (fwd.Length > 1e-8 && up.Length > 1e-8)
-                root.GlobalTransform = new Transform3D(Frame.OrientationBasis(Quat.Rotate(Frame.Turn, up), Quat.Rotate(Frame.Turn, fwd.Normalized())), Frame.Draw(pos));
-            else
-                root.GlobalPosition = Frame.Draw(pos);
+            return fwd.Length > 1e-8 && up.Length > 1e-8
+                ? new Transform3D(Frame.OrientationBasis(Quat.Rotate(Frame.Turn, up), Quat.Rotate(Frame.Turn, fwd.Normalized())), Frame.Draw(pos)) : null;
         }
 
         /// <summary>
