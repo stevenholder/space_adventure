@@ -938,6 +938,27 @@ shaft stands where a nacelle turns.
 the same way: `--maker default|switchback|rivet|lumen`, `--draft`, `--fast`. It writes `ships/scout.glb` or
 `ships/scout_<maker>.glb` and the manifest row. It stops if anything leaves the box of the contract.
 
+## The cargo ships of the home leg
+
+`tools/bpy/freighters.py` builds them (contract: `docs/INTERPLANETARY.md`, "The two cargo ships of the home leg") on the
+paints of the frontier's kits, so on the shared sheets in `art/tex` and not on a bake: the ships are up to 176 m long.
+
+```sh
+LD_LIBRARY_PATH=/usr/lib/wsl/lib blender -b --python-exit-code 1 --python art/tools/bpy/freighters.py -- lift_rivet
+```
+
+It writes `ships/<name>.glb`, `ships/<name>.lod1.glb` (the same nodes, about a quarter of the triangles) and both manifest
+rows (`ship.lift.rivet`, `ship.lift.rivet.lod1`). `--look <folder>` also renders quick pictures. Every moving part is a
+node `part.<name>` with an empty `part.<name>.end` beside it: move the node from the one transform to the other in a
+straight line. Nothing touches on the way. `engine.<n>` blow along their own +Z, as the shuttles'. `lamp.hold.<n>` are where
+lights for the hold belong; the review scene puts an `OmniLight3D` of range 15 and energy 1.1 at each.
+
+`tools/freighters.mjs` (in `npm test`; `-v` prints the measures) holds the files against the contract: the envelope, the
+way in, the hold and every position with its load, with the parts at rest and at their ends, and that the solids in
+`server/data/vehicles.json` stand where the walls, the floor and the bulkheads are.
+
+Judge it in the client: `-shuttleCapture /absolute/folder -shuttle ship.lift.rivet`.
+
 ## The freight truck
 
 `tools/bpy/truck.py` (`--draft`, `--fast`) builds `vehicle.truck.neutral.v1`: six wheels, a cab modelled inside and

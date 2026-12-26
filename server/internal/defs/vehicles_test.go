@@ -57,6 +57,31 @@ func TestVehicleRows(t *testing.T) {
 	}
 }
 
+// The cargo ships of the home leg are the server's alone (docs/INTERPLANETARY.md): both seats are the crew's, nothing is
+// kept in them, nobody can lock or make one, and their hold can be walked into. art/tools/freighters.mjs measures the hull.
+func TestCargoShipRows(t *testing.T) {
+	reg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for id, v := range reg.Vehicles {
+		if !strings.HasPrefix(id, "ship.lift.") && !strings.HasPrefix(id, "ship.carrier.") {
+			continue
+		}
+		n++
+		if v.Asset != id || v.Moves != MovesAir || v.Crew != 2 || len(v.Seats) != 2 || v.Cargo != 0 || v.Lock != 0 || len(v.Hull.Rooms) == 0 {
+			t.Errorf("%s: %+v", id, v)
+		}
+		if _, ok := reg.Recipes["recipe."+id]; ok {
+			t.Errorf("%s can be made", id)
+		}
+	}
+	if n == 0 {
+		t.Error("no cargo ship")
+	}
+}
+
 // Four makes of the buggy and of the utility rover. The makes differ in looks
 // and size only: what one costs, holds and seats is the same for all four.
 func TestGroundVehicleMakes(t *testing.T) {
