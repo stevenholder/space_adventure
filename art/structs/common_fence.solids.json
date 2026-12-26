@@ -1,0 +1,7 @@
+{
+ "id": "struct.common.fence",
+ "solids": [
+  {"kind": "box", "center": [0.0, 1.1, 0.0], "half": [2.05, 1.1, 0.05], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}
