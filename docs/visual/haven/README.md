@@ -2,7 +2,7 @@
 
 [Explore the offline atlas](Explore.html) · [Planet](Planet.webp) · [Haven as built](../../HAVEN.md)
 
-Design proposal for [#193](https://github.com/stevenholder/space_adventure/issues/193). The atlas brings together 36 paintings and 15 maps and plans. Use the paintings for materials, sightlines and silhouettes. Use the plans for proposed dimensions. Keep the generated references outside runtime imports and the CC0 manifest.
+Design proposal for [#193](https://github.com/stevenholder/space_adventure/issues/193). The atlas brings together 54 paintings and 24 maps and plans. Use the paintings for materials, sightlines and silhouettes. Use the plans for proposed dimensions. Keep the generated references outside runtime imports and the CC0 manifest.
 
 All three approaches protect the starter roads and leave recruitment optional. The host keeps the crossing owner, work order, stock, queued vehicles and the next dispatch between sessions. A supplied neighbor can send an NPC recovery crew even on an empty server. Players can move more freight or complete a job early. Loss of a post affects services on its route. Keep starter housing, trade and the three recruiters available.
 
@@ -13,6 +13,16 @@ All three approaches protect the starter roads and leave recruitment optional. T
 ![Entering Beacon Square](port/arrival.webp)
 
 Ten studies follow the landing, passenger and freight routes, East Market and Foundry Row, then explore the proposed waterfront, homes, meeting hall and open common.
+
+## Faction bases
+
+[Base directory](Explore.html#bases) · [Map sheets, paintings and placement guide](bases/README.md)
+
+| Crew | Compound | Workspaces | Surroundings |
+|---|---|---|---|
+| [Breakwater Compact](Explore.html#compact) | [Quay](bases/compact-site.webp) | [Operations and rescue](bases/compact-rooms.webp) | [North Sound](bases/compact-area.webp) |
+| [Kiln League](Explore.html#league) | [Works](bases/league-site.webp) | [Production halls](bases/league-rooms.webp) | [Cinder Rim](bases/league-area.webp) |
+| [Canopy Assembly](Explore.html#assembly) | [Lagoon](bases/assembly-site.webp) | [Research and growing](bases/assembly-rooms.webp) | [Mistwood](bases/assembly-area.webp) |
 
 ## Original Haven studies
 
