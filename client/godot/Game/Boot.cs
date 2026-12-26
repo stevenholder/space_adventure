@@ -1402,6 +1402,9 @@ namespace SpaceAdventure.Game
             else if (SeatKind == EntityType.Ship && _views.TryGet(_seatVehicle, out EntityView cabin) && cabin.Root != null)
                 _fps.Ride(cabin.Root.GlobalBasis, Frame.ToGodot(upPos.Normalized()));
             _fps.RecoilEnabled = _seat == 0;
+            // On a station's deck the view is level with its floor and walls: at the far end
+            // of a pier (docs/WORLDS.md "Stations") the planet's own up leans 4 degrees from theirs.
+            _fps.Level = _seat == 0 && _terrain.At(upPos).Deck is { } under ? Frame.ToGodot(under.Up) : null;
             LocalInput li = _fps.Sample(upPos.Normalized(), state.Facing);
             RigInput(ref li);
             MovesInput(ref li);
@@ -2818,7 +2821,7 @@ namespace SpaceAdventure.Game
                 // Phase 28: a headshot has its own marker and its own sound;
                 // Phase 30: armor's verdict, stopped or penetrated.
                 _combatFeed.HitMarker(healthAfter == 0, hit.Headshot, hit.Armored, hit.Stopped);
-                if (hit.Headshot) _sfx.Headshot();
+                if (hit.Headshot && _settings.Combat.Chime) _sfx.Headshot();
             }
             if (ev.EntityId == _net.EntityId && _views.TryGet(shooter, out var sv) && sv.Root != null)
             {
@@ -2918,6 +2921,9 @@ namespace SpaceAdventure.Game
                 window.ContentScaleFactor=_settings.UiScale;
             GameUI.ApplyText(_ui.Root,_settings.TextScale);
             _hudView.SetLayout(_settings);
+            FactionMark.Palette=_settings.Combat.Palette;
+            _combatFeed.Options=_settings.Combat;
+            _viewModel.ReducedMotion=_settings.Combat.ReducedMotion;
             _hotbarView.SetLift(_settings.HudLift);
         }
 
@@ -4038,6 +4044,55 @@ namespace SpaceAdventure.Game
         private static void BindChecks(Action<string, bool> Check)
         {
             Binds.Reset();
+            var combatPrefs=new CombatOptions();
+            Check("combat accessibility: original sight and all feedback enabled by default",
+                combatPrefs.Palette==0 && combatPrefs.Shape==0 && combatPrefs.Size==1 && combatPrefs.ColorIndex==0 &&
+                !combatPrefs.ReducedMotion && combatPrefs.Markers && combatPrefs.Incoming && combatPrefs.Numbers &&
+                combatPrefs.Chime && combatPrefs.News && combatPrefs.Armor);
+            using (var config=new ConfigFile())
+            {
+                combatPrefs.Incoming=false;
+                combatPrefs.Armor=false;
+                combatPrefs.Chime=false;
+                combatPrefs.Save(config);
+                config.SetValue("settings","crosshair_size",99);
+                config.SetValue("settings","combat_palette",-1);
+                config.SetValue("settings","crosshair_shape",99);
+                var loaded=new CombatOptions();
+                loaded.Load(config);
+                Check("combat accessibility: constrain invalid values and keep alerts independent",
+                    loaded.Size==1.5f && loaded.Palette==0 && loaded.Shape==CombatOptions.Shapes.Length-1 &&
+                    !loaded.Incoming && !loaded.Armor && !loaded.Chime && loaded.Markers && loaded.News && loaded.Numbers);
+            }
+            for (int i=0; i<CombatOptions.Palettes.Length; ++i)
+                Check($"combat accessibility: distinct team colors in {CombatOptions.Palettes[i]}",
+                    FactionMark.Tint(Stance.Friend,i)!=FactionMark.Tint(Stance.Enemy,i) &&
+                    FactionMark.Tint(Stance.Neutral,i)!=FactionMark.Tint(Stance.Friend,i) &&
+                    FactionMark.Tint(Stance.Neutral,i)!=FactionMark.Tint(Stance.Enemy,i));
+            var feedbackRoot=new Control { Size=new(1280,720) };
+            try
+            {
+                var feed=new CombatFeed(feedbackRoot);
+                feed.Options.Markers=feed.Options.Incoming=feed.Options.Numbers=false;
+                int controls=feedbackRoot.GetChildCount();
+                feed.Damage(Vector3.Zero,12,false);
+                feed.HitMarker(false,false,true,true);
+                feed.Incoming(0);
+                feed.Tick(null); // No number to project when disabled.
+                Check("combat accessibility: muting ticks, arcs and numbers preserves armor text",
+                    feedbackRoot.GetChildCount()==controls && !feed.MarkerHeld &&
+                    !AssetRegistry.Descendants<ColorRect>(feedbackRoot).Any(c=>c.Visible) &&
+                    AssetRegistry.Descendants<Label>(feedbackRoot).Any(l=>l.Visible && l.Text=="STOPPED"));
+                feed.Options.Armor=false;
+                feed.Options.Markers=feed.Options.Incoming=true;
+                feed.HitMarker(false,false,true);
+                feed.Incoming(0);
+                feed.Tick(null);
+                Check("combat accessibility: four ticks and one incoming sector without armor text",
+                    AssetRegistry.Descendants<ColorRect>(feedbackRoot).Count(c=>c.Visible)==5 &&
+                    !AssetRegistry.Descendants<Label>(feedbackRoot).Any(l=>l.Visible));
+            }
+            finally { feedbackRoot.Free(); }
             Check("accessibility: large panels fit small canvases and never upscale on wide displays",
                 GameUI.Fit(new(1280,720),new(1870,776))*1870 <=1248.01f &&
                 GameUI.Fit(new(1920,720),new(1080,900))*900 <=688.01f &&

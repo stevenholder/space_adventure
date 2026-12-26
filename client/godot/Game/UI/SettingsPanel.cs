@@ -16,6 +16,7 @@ namespace SpaceAdventure.Game.UI
         public float UiScale = 1.0f;
         public float TextScale = 1f, EdgeInset, HudLift;
         public bool Compact, ObjectiveLeft;
+        internal CombatOptions Combat = new();
 
         public void ResetInterface()
         {
@@ -48,6 +49,7 @@ namespace SpaceAdventure.Game.UI
                 HudLift = Read("hud_lift",0,0,1);
                 Compact = cf.GetValue("settings","hud_compact",false).AsBool();
                 ObjectiveLeft = cf.GetValue("settings","hud_left",false).AsBool();
+                Combat.Load(cf);
                 float Volume(string key) => Mathf.Clamp((float)cf.GetValue("settings", key, 1.0).AsDouble(), 0f, 1f);
                 Master = Volume("volume_master");
                 Effects = Volume("volume_effects");
@@ -69,6 +71,7 @@ namespace SpaceAdventure.Game.UI
             cf.SetValue("settings", "hud_lift", HudLift);
             cf.SetValue("settings", "hud_compact", Compact);
             cf.SetValue("settings", "hud_left", ObjectiveLeft);
+            Combat.Save(cf);
             cf.SetValue("settings", "mouse_sensitivity", (double)MouseSensitivity);
             cf.SetValue("settings", "volume_master", (double)Master);
             cf.SetValue("settings", "volume_effects", (double)Effects);
@@ -110,18 +113,22 @@ namespace SpaceAdventure.Game.UI
             _apply = apply;
         }
 
-        private bool general;
+        private enum SectionId { Interface, Combat, General }
+        private SectionId page;
         protected override void Fill(VBoxContainer body)
         {
             var tabs=Styles.Row(8);
             body.AddChild(tabs);
-            tabs.AddChild(FrontierPanel.Button("Accessibility & HUD",!general,()=>Page(false)));
-            tabs.AddChild(FrontierPanel.Button("Display, mouse & audio",general,()=>Page(true)));
-            void Page(bool next) { SaveChanges(); general=next; Rebuild(); }
+            void Tab(string title,SectionId id) => tabs.AddChild(FrontierPanel.Button(title,page==id,
+                ()=>{ SaveChanges(); page=id; Rebuild(); }));
+            Tab("Accessibility & HUD",SectionId.Interface);
+            Tab("Combat & motion",SectionId.Combat);
+            Tab("Display, mouse & audio",SectionId.General);
             var cards = Styles.Row(14);
             body.AddChild(cards);
             string Percent(float v) => $"{v * 100:0}%";
-            if (!general)
+            if (page==SectionId.Combat) CombatPage(cards,body);
+            else if (page==SectionId.Interface)
             {
                 var reading=Section(cards,"Readability");
                 Slider(reading,"Interface scale",_settings.UiScale,.75f,1.5f,v=>_settings.UiScale=v,Percent);
@@ -157,6 +164,66 @@ namespace SpaceAdventure.Game.UI
                 General(cards,Percent);
             }
             body.AddChild(FrontierPanel.Label("Changes apply immediately and save automatically.",16,Styles.Dust));
+        }
+
+        private void CombatPage(HBoxContainer cards,VBoxContainer body)
+        {
+            var options=_settings.Combat;
+            var sight=Section(cards,"Crosshair");
+            var alerts=Section(cards,"Combat notifications");
+            var sample=new SightSample { Options=options, CustomMinimumSize=new(0,88) };
+            sight.AddChild(sample);
+            void Select(string label,string[] names,int index,Action<int> pick)
+            {
+                var row=Styles.Row(8);
+                sight.AddChild(row);
+                row.AddChild(Styles.Grow(FrontierPanel.Label(label,18,Styles.Cream)));
+                var list=new OptionButton { CustomMinimumSize=new(224,44), TooltipText=label, Theme=GameUI.Theme() };
+                GameUI.FontSize(list,18);
+                foreach (string name in names) list.AddItem(name);
+                list.Selected=index;
+                list.ItemSelected+=i=>{ pick((int)i); Changed(); };
+                row.AddChild(list);
+            }
+            Select("Style",CombatOptions.Shapes,options.Shape,v=>options.Shape=v);
+            Select("Color",CombatOptions.Colors,options.ColorIndex,v=>options.ColorIndex=v);
+            Slider(sight,"Crosshair size",options.Size,.75f,1.5f,v=>{ options.Size=v; sample.QueueRedraw(); },v=>$"{v*100:0}%");
+            GameUI.Text(sight,"Shot spread and aiming accuracy stay the same.",GameUI.Soft,17,true);
+            sight.AddChild(FrontierPanel.Heading("Colorblind support"));
+            Select("Team colors",CombatOptions.Palettes,options.Palette,v=>options.Palette=v);
+            var legend=Styles.Row(8);
+            sight.AddChild(legend);
+            void Key(Stance side,string label)
+            {
+                legend.AddChild(new StanceSample { Side=side, CustomMinimumSize=new(26,30) });
+                legend.AddChild(Styles.Grow(FrontierPanel.Label(label,17,FactionMark.Tint(side))));
+            }
+            Key(Stance.Friend,"Ally"); Key(Stance.Enemy,"Enemy"); Key(Stance.Neutral,"Neutral");
+            GameUI.Text(sight,options.Palette==0 ? "Match these shapes on the map, compass and health bars." :
+                "Shapes match the map, compass and health bars. A diamond confirms a kill.",GameUI.Soft,17,true);
+
+            void Toggle(string label,bool enabled,Action<bool> set)
+            {
+                var row=Styles.Row(8);
+                alerts.AddChild(row);
+                var caption=GameUI.Text(row,label,GameUI.Paper,18,true);
+                Styles.Grow(caption);
+                var button=FrontierPanel.Button(enabled ? "On" : "Off",enabled,()=>{ set(!enabled); Changed(); });
+                button.TooltipText=label;
+                button.CustomMinimumSize=new(94,42);
+                row.AddChild(button);
+            }
+            Toggle("Hit markers",options.Markers,v=>options.Markers=v);
+            Toggle("Armor result text",options.Armor,v=>options.Armor=v);
+            Toggle("Damage numbers",options.Numbers,v=>options.Numbers=v);
+            Toggle("Incoming damage direction",options.Incoming,v=>options.Incoming=v);
+            Toggle("Headshot sound",options.Chime,v=>options.Chime=v);
+            Toggle("War updates",options.News,v=>options.News=v);
+            alerts.AddChild(Styles.Gap(6));
+            alerts.AddChild(FrontierPanel.Heading("Motion"));
+            Toggle("Reduced motion",options.ReducedMotion,v=>options.ReducedMotion=v);
+            GameUI.Text(alerts,"Reduces weapon bob while walking and keeps damage numbers still. Aim and recoil stay unchanged.",GameUI.Soft,17,true);
+            body.AddChild(FrontierPanel.Button("Reset combat & motion",false,()=>{ _settings.Combat=new(); Changed(); }));
         }
 
         private void General(HBoxContainer cards,Func<float,string> Percent)

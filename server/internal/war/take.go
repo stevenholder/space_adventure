@@ -103,53 +103,58 @@ func (w *War) Change(p int, f string) {
 	w.connect()
 }
 
-// attack sends a squad on the next border: to a crossing that is not ours, or
-// an outpost of a neighbour.
+// attack sends a squad on the next border. Its two sides have first choice by
+// turns, one round of the borders each: with the choice given to whoever has the
+// fuller town, one faction lost every race (docs/FRONTIER-WAR.md).
 func (w *War) attack() {
 	fs := w.Rules.Factions
 	for range fs {
 		a, b := fs[w.Border%len(fs)], fs[(w.Border+1)%len(fs)]
+		if w.Border/len(fs)%2 == 1 {
+			a, b = b, a
+		}
 		w.Border++
-		type plan struct {
-			f        string
-			from, to int
-			strength float64
+		j := w.squad(a, b)
+		if j == nil {
+			j = w.squad(b, a)
 		}
-		best := plan{to: -1}
-		for to := range w.Places {
-			p := &w.Places[to]
-			if !p.kind.Falls || w.Now-p.Taken < w.Rules.Attack.Quiet || p.Owner != "" && p.Owner != a && p.Owner != b {
-				continue
-			}
-			if slices.ContainsFunc(w.Jobs, func(j *Job) bool { return j.Squad && j.To() == to }) {
-				continue
-			}
-			for _, f := range []string{a, b} {
-				if !w.CanTake(to, f) || w.lastWay(to, f) {
-					continue
-				}
-				for _, l := range p.links {
-					from := w.Links[l].other(to)
-					if w.Places[from].Owner != f || w.State(from) != "supplied" || w.Places[from].cut {
-						continue
-					}
-					s := w.Places[from].Stock[Supply] / w.Holds(from, Supply)
-					if p.Owner == "" {
-						s++ // first what nobody holds
-					}
-					s += (1 - w.Garrison(to)) / 2
-					if best.to < 0 || s > best.strength {
-						best = plan{f, from, to, s}
-					}
-				}
-			}
-		}
-		if best.to >= 0 {
-			w.Jobs = append(w.Jobs, &Job{ID: w.NextJob, Squad: true, Faction: best.f, Way: []int{best.from, best.to}})
+		if j != nil {
+			j.ID = w.NextJob
 			w.NextJob++
+			w.Jobs = append(w.Jobs, j)
 			return
 		}
 	}
+}
+
+// squad is the best attack of f on its border with that neighbour, nil for
+// none: on a crossing that is not its own, or an outpost of the neighbour.
+func (w *War) squad(f, neighbour string) (best *Job) {
+	strength := 0.0
+	for to := range w.Places {
+		p := &w.Places[to]
+		if !p.kind.Falls || w.Now-p.Taken < w.Rules.Attack.Quiet || p.Owner != "" && p.Owner != neighbour {
+			continue
+		}
+		if slices.ContainsFunc(w.Jobs, func(j *Job) bool { return j.Squad && j.To() == to }) || !w.CanTake(to, f) || w.lastWay(to, f) {
+			continue
+		}
+		for _, l := range p.links {
+			from := w.Links[l].other(to)
+			if w.Places[from].Owner != f || w.State(from) != "supplied" || w.Places[from].cut {
+				continue
+			}
+			s := w.Places[from].Stock[Supply] / w.Holds(from, Supply)
+			if p.Owner == "" {
+				s++ // first what nobody holds
+			}
+			s += (1 - w.Garrison(to)) / 2
+			if best == nil || s > strength {
+				best, strength = &Job{Squad: true, Faction: f, Way: []int{from, to}}, s
+			}
+		}
+	}
+	return best
 }
 
 // lastWay is whether the owner of to would have its capital shut in without it.

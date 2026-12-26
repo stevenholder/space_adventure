@@ -5,6 +5,7 @@
  * node art/tools/sites/C4.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along, turn } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
 const t = new Town("C4", "compact", { r: 200, floor: ["yard", "paving", "paving_small", "pad"], seed: 41 });
@@ -107,4 +108,5 @@ t.mark("capture", t.the("boathouse", "capture"));
 t.mark("counter", t.the("boathouse", "work.1"));
 for (const [def, e, n] of [["ore.copper", -128, 70], ["silica", -132, -50], ["ore.iron", 120, 66], ["crystal", -60, 104], ["ice", 74, 104], ["silica", 122, -52]]) t.nodes.push({ def: `node.${def}`, east: e, north: n, grade: 3 });
 
+edges(t, { most: 900, rounded: true });
 process.exit(t.finish("art/tools/sites/C4.mjs", [0, -8], arg("force")));

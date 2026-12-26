@@ -39,6 +39,7 @@ export function play (name, token, query = '?mesh=1&delta=1') {
     if (typ === MSG.SEAT_RESULT) c.seats.push(decodeSeatResult(p))
     if (typ === MSG.CMD_RESULT) { const r = decodeCmdResult(p); c.results.set(r.seq, r) }
     if (typ === MSG.WAR) c.onWar?.(JSON.parse(p.toString()))
+    if (typ === MSG.FREIGHT) c.onFreight?.(JSON.parse(p.toString()))
     if (typ === MSG.QUEUE) c.queues.push(JSON.parse(p.toString()))
     if (typ === MSG.PONG) c.pongs++
     if (typ === MSG.EVENT && decodeEvent(p).eventId === EVENT.CHAT) c.chat.push([decodeEvent(p).entityId, ...Buffer.from(decodeEvent(p).data).toString().split('\0')])

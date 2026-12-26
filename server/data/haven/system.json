@@ -178,7 +178,7 @@
       "radius": 1500,
       "enter": 2750,
       "leave": 2850,
-      "stations": [{"id": "tidemark.station", "name": "Tidemark Station", "faction": "compact", "pos": [0, 2500, 0], "hull": "compact"}]
+      "stations": [{"id": "tidemark.station", "name": "Tidemark Station", "faction": "compact", "pos": [0, 2500, 0], "hull": "tidemark"}]
     },
     {
       "id": "cinderbank",
@@ -187,7 +187,7 @@
       "radius": 1500,
       "enter": 2750,
       "leave": 2850,
-      "stations": [{"id": "cinderbank.station", "name": "Cinderbank Station", "faction": "league", "pos": [0, 2500, 0], "hull": "league"}]
+      "stations": [{"id": "cinderbank.station", "name": "Cinderbank Station", "faction": "league", "pos": [0, 2500, 0], "hull": "cinderbank"}]
     },
     {
       "id": "ilex",
@@ -196,7 +196,7 @@
       "radius": 1500,
       "enter": 2750,
       "leave": 2850,
-      "stations": [{"id": "ilex.station", "name": "Ilex Station", "faction": "assembly", "pos": [0, 2500, 0], "hull": "assembly"}]
+      "stations": [{"id": "ilex.station", "name": "Ilex Station", "faction": "assembly", "pos": [0, 2500, 0], "hull": "ilex"}]
     },
     {
       "id": "conflict",
@@ -219,6 +219,26 @@
     }
   ],
   "hulls": {
+    "tidemark": {
+      "like": "compact",
+      "floors": [[124, -87, 32, 43]],
+      "pieces": [
+        {"name": "pier", "asset": "struct.home.tidemark_pier", "at": [124, 0, -87]},
+        {"name": "gate.lift.1", "asset": "struct.home.gate", "at": [124, 0, -45.9]},
+        {"name": "gate.lift.2", "asset": "struct.home.gate", "at": [124, 0, -45.9], "yaw": 180},
+        {"name": "gate.carrier.1", "asset": "struct.home.gate", "at": [124, 0, -128.1]},
+        {"name": "gate.carrier.2", "asset": "struct.home.gate", "at": [124, 0, -128.1], "yaw": 180},
+        {"name": "door.crew", "asset": "struct.home.crewdoor", "at": [92.4, 0, -79], "yaw": 270}
+      ],
+      "lights": [
+        [104, 10.1, -54, 26, 2.6], [124, 10.1, -54, 26, 2.6], [144, 10.1, -54, 26, 2.6],
+        [104, 10.1, -76, 26, 2.6], [124, 10.1, -76, 26, 2.6], [144, 10.1, -76, 26, 2.6],
+        [104, 10.1, -98, 26, 2.6], [124, 10.1, -98, 26, 2.6], [144, 10.1, -98, 26, 2.6],
+        [104, 10.1, -120, 26, 2.6], [124, 10.1, -120, 26, 2.6], [144, 10.1, -120, 26, 2.6]
+      ]
+    },
+    "cinderbank": {"like": "league"},
+    "ilex": {"like": "assembly"},
     "compact": {
       "half": [30, 24],
       "height": 14,

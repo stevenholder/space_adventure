@@ -140,19 +140,79 @@ type Station struct {
 	Faction string     `json:"faction,omitempty"`
 	Pos     [3]float64 `json:"pos"`
 	// Hull names the row of system.json `hulls` that has the rest of these.
-	Hull   string       `json:"hull,omitempty"`
-	Half   [2]float64   `json:"half"`             // the floor's half size, x and z
-	Height float64      `json:"height"`           // of the hangar: air and weight end there
+	Hull   string     `json:"hull,omitempty"`
+	Half   [2]float64 `json:"half"`   // the floor's half size, x and z
+	Height float64    `json:"height"` // of the hangar: air and weight end there
+	// Floors are more deck beside the hangar's, at its height: middle x and z,
+	// half size x and z. One walks over where they overlap.
+	Floors [][4]float64 `json:"floors,omitempty"`
+	// Pieces are models of the kit `home` (docs/INTERPLANETARY.md "What is
+	// drawn"): the client draws them, and their solids are here too.
+	Pieces []StationPiece `json:"pieces,omitempty"`
+	// Lights are for the client alone: x, y, z, range and energy.
+	Lights [][5]float64 `json:"lights,omitempty"`
 	Arrive [2]float64   `json:"arrive"`           // where a body without a ship stands, x and z
 	Pads   [][2]float64 `json:"pads"`             // where ships are parked, x and z, nose to +Z
 	Solids [][6]float64 `json:"solids,omitempty"` // boxes: middle, half size
 	// Kiosks make it a port (Port): its pads but the shuttle's have a lift.
 	Kiosks []PortSpot `json:"kiosks,omitempty"`
+
+	kit Kit
+}
+
+// StationPiece is a model in the station's frame, at rest. Yaw is in degrees from +Z towards +X.
+type StationPiece struct {
+	Name  string     `json:"name"` // which of them it is, for whoever moves it
+	Asset string     `json:"asset"`
+	At    [3]float64 `json:"at"`
+	Yaw   float64    `json:"yaw,omitempty"`
+}
+
+// hull is a row of system.json `hulls`: what a station is like, wherever it is.
+// One with Like takes what it does not have itself from that row.
+type hull struct {
+	Like string `json:"like,omitempty"`
+	Station
+}
+
+// dress gives s the shape of the hull it names.
+func (s *Station) dress(hulls map[string]hull) error {
+	seen := map[string]bool{}
+	for name := s.Hull; name != ""; {
+		h, ok := hulls[name]
+		if !ok || seen[name] {
+			return fmt.Errorf("%s: no hull %q, or it is like itself", s.ID, name)
+		}
+		seen[name] = true
+		if s.Height == 0 {
+			s.Half, s.Height, s.Arrive = h.Half, h.Height, h.Arrive
+		}
+		if s.Pads == nil {
+			s.Pads = h.Pads
+		}
+		if s.Kiosks == nil {
+			s.Kiosks = h.Kiosks
+		}
+		if s.Solids == nil {
+			s.Solids = h.Solids
+		}
+		if s.Floors == nil {
+			s.Floors = h.Floors
+		}
+		if s.Pieces == nil {
+			s.Pieces = h.Pieces
+		}
+		if s.Lights == nil {
+			s.Lights = h.Lights
+		}
+		name = h.Like
+	}
+	return nil
 }
 
 // Deck is its floor.
 func (s *Station) Deck() terrain.Deck {
-	return terrain.NewDeck(s.Pos, s.Half[0], s.Half[1], s.Height)
+	return terrain.NewDeck(s.Pos, s.Half[0], s.Half[1], s.Height, s.Floors...)
 }
 
 // Colliders is what stops ships, bodies and shots in it.
@@ -165,6 +225,15 @@ func (s *Station) Colliders() []protocol.Collider {
 		out[i] = protocol.Collider{Kind: protocol.ColliderBox, Quat: [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])},
 			Center: [3]float32{float32(at[0]), float32(at[1]), float32(at[2])},
 			Half:   [3]float32{float32(b[3]), float32(b[4]), float32(b[5])}}
+	}
+	for _, p := range s.Pieces {
+		half := p.Yaw * math.Pi / 360
+		turned := Piece{Asset: p.Asset}
+		for _, r := range s.kit[p.Asset].Solids {
+			turned.Solids = append(turned.Solids, solidOf(r))
+		}
+		cs, _ := turned.stand(s.At(p.At[0], p.At[1], p.At[2]), quatMul(q, quat{0, math.Sin(half), 0, math.Cos(half)}))
+		out = append(out, cs...)
 	}
 	return out
 }
@@ -190,6 +259,16 @@ func (s *Station) check(radius float64) error {
 			return fmt.Errorf("%s: %v is not on the deck", s.ID, p)
 		}
 	}
+	for _, f := range s.Floors {
+		if f[2] <= 0 || f[3] <= 0 {
+			return fmt.Errorf("%s: a floor without size: %v", s.ID, f)
+		}
+	}
+	for _, p := range s.Pieces {
+		if _, ok := s.kit[p.Asset]; !ok {
+			return fmt.Errorf("%s: no solids of %q: run node tools/solids.mjs --write in art/", s.ID, p.Asset)
+		}
+	}
 	for _, b := range s.Solids {
 		if b[3] <= 0 || b[4] <= 0 || b[5] <= 0 {
 			return fmt.Errorf("%s: a solid without size: %v", s.ID, b)
@@ -211,8 +290,9 @@ func (reg *Registry) PlaceByID(id string) *Place {
 	return nil
 }
 
-// loadSystem reads system.json; a world without one is alone.
-func loadSystem(fsys fs.FS) ([]Place, []Ferry, []Port, error) {
+// loadSystem reads system.json; a world without one is alone. kit is what is
+// solid of the pieces its stations are made of.
+func loadSystem(fsys fs.FS, kit Kit) ([]Place, []Ferry, []Port, error) {
 	raw, err := fs.ReadFile(fsys, "system.json")
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, nil, nil
@@ -221,10 +301,10 @@ func loadSystem(fsys fs.FS) ([]Place, []Ferry, []Port, error) {
 		return nil, nil, nil, fmt.Errorf("defs: read system.json: %w", err)
 	}
 	var f struct {
-		Hulls   map[string]Station `json:"hulls"`
-		Places  []Place            `json:"places"`
-		Ferries []Ferry            `json:"ferries"`
-		Ports   []Port             `json:"ports"` // on the ground
+		Hulls   map[string]hull `json:"hulls"`
+		Places  []Place         `json:"places"`
+		Ferries []Ferry         `json:"ferries"`
+		Ports   []Port          `json:"ports"` // on the ground
 	}
 	if err := json.Unmarshal(raw, &f); err != nil {
 		return nil, nil, nil, fmt.Errorf("defs: parse system.json: %w", err)
@@ -251,10 +331,12 @@ func loadSystem(fsys fs.FS) ([]Place, []Ferry, []Port, error) {
 			return nil, nil, nil, fmt.Errorf("defs: system.json: %s: want radius < enter < leave", p.ID)
 		}
 		for _, st := range p.Stations {
-			if h, ok := f.Hulls[st.Hull]; ok {
-				st.Half, st.Height, st.Arrive, st.Pads, st.Solids, st.Kiosks = h.Half, h.Height, h.Arrive, h.Pads, h.Solids, h.Kiosks
-			} else if st.Hull != "" {
-				return nil, nil, nil, fmt.Errorf("defs: system.json: %s: no hull %q", st.ID, st.Hull)
+			st.kit = kit
+			if err := st.dress(f.Hulls); err != nil {
+				return nil, nil, nil, fmt.Errorf("defs: system.json: %w", err)
+			}
+			if p.Space() && len(st.Pieces) > 0 {
+				return nil, nil, nil, fmt.Errorf("defs: system.json: %s: pieces in open space, whose colliders are not sent", st.ID)
 			}
 			if err := st.check(p.Radius); err != nil {
 				return nil, nil, nil, fmt.Errorf("defs: system.json: %w", err)

@@ -1,5 +1,10 @@
 # Roadmap
 
+**Combat accessibility (defaults chosen, open to review).** Playtest the
+two alternate team palettes and shape recognition against bright terrain
+and dark interiors. Compare the sight preview with the practice range.
+Test reduced motion and muted alerts with identical PvP loadouts.
+
 **Accessibility and HUD (defaults chosen, open to review).** Expanded
 preserves the familiar readouts. Compare Compact in combat, test the
 left-hand objective with chat open and check text at maximum size in
@@ -3106,6 +3111,7 @@ everything but the capitals can be lost). Rules in `docs/GDD.md` "The supply war
 | Vehicles take no damage yet | a truck is lost when its crew is dead | destroying it (waits for vehicle damage) |
 | Garrison after a capture | comes over 60 s, and not while an enemy is within 60 m | at once |
 | Coming back | a member may choose for 10 s more; without a choice, the capital of their faction, and so when they join again | always the nearest place of the faction |
+| Who attacks first on a border (owner, 2026-12-26) | the two factions by turns | the one with more supply: the League lost that race in every run of 30, and ended with 12.7 places of 42 to 14.7 and 14.6; now 14 each |
 | A loan | gone 10 minutes after it was left empty and out of sight, an hour with cases in it | one's own for good |
 | Ammunition in the store | 2 CR a cell, though it has no value to sell for | free |
 

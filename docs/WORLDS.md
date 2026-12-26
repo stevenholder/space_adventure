@@ -68,6 +68,17 @@ not stop or drown anybody, as on Haven. The land under a city is level.
 A station can hang anywhere over its planet. Its floor lies across the line from the planet's centre,
 its open side is to the north, and the frame is the one zones are laid out in. `solids` and
 `pads` are in that frame. Both simulations take the floor from `Deck` (`terrain/deck.go`, `Sim/Deck.cs`).
+The first person looks level with the deck, wherever on it: at the end of a pier the line from the planet's centre leans by 3°.
+
+A hull may be `like` another and has only what differs. The home stations have hulls of their own (`tidemark`, `cinderbank`,
+`ilex`), so that they can grow without the Frontier's, which use `compact`, `league` and `assembly`. What a hull can have besides:
+
+- `floors`: more floors at the deck's height, each `[x, z, half x, half z]`. Weight, air, safety and "nobody walks off" hold over all of
+  them. A person who gets off every floor is put back on the nearest; ships fly through.
+- `pieces`: what stands there, `{name, asset, at: [x, y, z], yaw}`, from the kit `home` (`art/tools/bpy/home_stations.py`).
+  Their solids are in `server/data/station_solids.json`, written by `node art/tools/solids.mjs --write`; the server adds them to
+  the planet's colliders. Only for stations over a planet.
+- `lights`: lamps indoors, `[x, y, z, range, strength]`.
 
 A station over a planet belongs to that planet's place and host, Haven's too: no crossing on the way up. Everything else under "The station" in SERVER-MESH holds.
 
