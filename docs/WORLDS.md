@@ -54,7 +54,8 @@ All are laid out alike, in metres of the zone's frame (+Z north, +X east):
 
 ### The launch yards
 
-A cargo yard outside each capital, from [the atlas](visual/homes/launch/README.md). Built so far: **Outer Quay** at Lantern Reach.
+A cargo yard outside each capital, from [the atlas](visual/homes/launch/README.md). Built so far: **Outer Quay** at Lantern Reach and
+**Trestle Yard** at Hearthfall, both on one plan (`launch_yard` in `tools/gen_worlds.py`).
 
 - `yards` of a zone file: `id`, `pos`, `yaw` and `put`, a list of kit pieces `asset`, `at` (right, up, ahead of `pos`) and `yaw`.
   A yard is **one rigid body**, level at its `pos`. All other things of a zone follow the ground one by one, and 70 m of deck would bend by
@@ -68,7 +69,12 @@ A cargo yard outside each capital, from [the atlas](visual/homes/launch/README.m
   Trucks wait in four bays, T1 to T4, on the apron between the road and the hall, behind a fence with two openings.
 - Survey, on the planet as generated: the ground is level to 290 m; from there it falls to the sea, whose edge is 74 to 80 m ahead of the hall.
   In the yard's frame it lies 0.6 m under the hall's plane at most, and 10 m under it below the outer edge of the deck.
-- `TestOuterQuay*` (`server/internal/server/yard_test.go`) walk and drive it with the game's own step, both ways and past a cart that stands in the way.
+- Trestle Yard stands at 278 degrees, not at the atlas's 36. There the ground under the deck rises to 65 m, and a tower of 92 m would have to
+  carry a hoist over it. Of all angles only 240 to 280 have level ground for the hall and none over the deck. At 278 the ground under the deck lies
+  0.3 m over the hall's plane at most and 4.7 m under it at the outer edge, and falls to 30 m under it 200 m ahead, into the southern pit. No
+  terrain is cut. Its haul road goes from the yard past Rim Scale's place (222) and Three Stacks' (165) to Press Hall's (112), 700 m, and the
+  street at x 96 meets it. The atlas's road from Press Hall to 36 degrees would be 321 m.
+- `TestLaunchYard*` (`server/internal/server/yard_test.go`) walk and drive them with the game's own step, both ways and past a cart that stands in the way.
 
 The buildings are made in Blender by `art/tools/bpy/tidemark.py`, `cinderbank.py` and `ilex.py`
 from `city_kit.py`, in the shapes and colours of [FACTIONS](visual/FACTIONS.md).

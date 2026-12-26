@@ -3090,6 +3090,8 @@ with Haven.
 
 - Outer Quay's landing deck lies 2 m under the transfer plane (4 and 6 m), because the lift stands on 2 m of gear; the atlas has one height.
 - Of the 24 m bridge the inner half is fixed and the outer 12 m slide out: a leaf of 24 m has nowhere to go but into the hoist's shaft.
+- Trestle Yard stands on the rim of the southern pit at 278 degrees and at the height of Outer Quay, not at 36 degrees on a tower of 92 m
+  ([WORLDS](WORLDS.md) "The launch yards"). The way from Press Hall's place is 700 m instead of 321.
 - The haul road is built from Coil House to the yard and on to the city's street at z -30, not all the way round.
 - Anybody may walk into the hall, the galleries and the deck. The home is safe everywhere, and nothing in it can be taken.
 

@@ -40,6 +40,8 @@ Coordinates use the [capital survey](../sites.json). The route sheets show capit
 | Trestle Yard | 36° | 217, 158 | 269, 195 | +92 m | +77.06 m |
 | East Petals | 310° | 172, −205 | 213, −254 | +9 m | +3.37 m |
 
+As built, Trestle Yard stands at 278° (hall centre 37, −265; shuttle centre 46, −329) with a transfer height of +6 m: see "The launch yards" in [WORLDS](../../../WORLDS.md). The League's route and profile plates show the first proposal.
+
 Heights use the home terrain datum. Peaks are continuous source estimates on a one-metre grid over U ±36, V 30 through 100. They exclude runtime interpolation, props, collision and the final platform frame. Profile sheets show U 0 only. Survey the full width in the engine. On a 1,500 m radius planet, transform positions to the actual station or yard frame before measuring clearances. Build a rigid transfer plane across the hoist, sill, bridge and ship threshold. Adjust the pad support for the real landing gear and cargo floor offset. Do not drape the rails over the sphere. If the League tower proves impractical, survey a relocation before cutting terrain.
 
 ## Drawing and checking

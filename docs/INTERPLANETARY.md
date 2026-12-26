@@ -171,7 +171,8 @@ The passengers' round of 240 s knows nothing of them, and they nothing of it.
 ### The launch yards of the homes
 
 A yard is one rigid group of pieces (`yards` in the capital's zone file, [WORLDS.md](WORLDS.md)). Its frame is the atlas's:
-U to the right of who looks from the hall to the pad, V outward, metres; the origin is on the ground under the hall's middle. Outer Quay: 268 m from the middle of Lantern Reach at 343 degrees. Transfer plane
+U to the right of who looks from the hall to the pad, V outward, metres; the origin is on the ground under the hall's middle. Outer Quay: 268 m from the middle of Lantern Reach at 343 degrees. Trestle Yard:
+268 m from the middle of Hearthfall at 278 degrees, with the same numbers in its own frame throughout and pieces called `struct.league.yard_*` instead of `struct.compact.quay_*`. Transfer plane
 6.0 m, landing deck 4.0 m, hall floor 0.08 m, top of every roller bed 0.33 m.
 
 Everything in the zone file stands in its pose at rest. These move, all of them pieces of their own, each along one straight line. The file
@@ -190,7 +191,7 @@ Fixed, for the lots: ready beds 1, 2, 3 at (13.3, 0.33, V 8, 1, -6), the inspect
 (-14.5, 0.08, 7.4). The racks at the walls are empty in the file: lots in them are the game's to draw. A1 to A5 are at U -34.7, B1 to B5 at U 34.7, both at V -15.05, -11.95, -8.85,
 -5.75, -2.65. Each has two decks, at 0.30 and 2.46; free on each are 2.98 along V, 1.2 along U and 2.0 (upper: 1.8) up. A pallet lies with its
 long side along V and is taken from the lane, towards U 0. The lift stands at (0, 6, 64). Its envelope, the way straight up from it and the way in from the sea are free
-(`TestOuterQuayFree`); lamps and rails keep 16 m from its sides.
+(`TestLaunchYardFree`); lamps and rails keep 16 m from its sides.
 
 Ten people work there or look on. The operator in Control, the pad's marshal and the cart's driver at the inspection's bed do their work
 only while the lift stands at the yard, and wait at their posts while it is away or there is no freight. What they do moves no lot.

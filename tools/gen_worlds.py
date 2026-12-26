@@ -275,30 +275,49 @@ def quay_people():
     ]
 
 
-def outer_quay(s):
-    """The launch yard of Lantern Reach (docs/visual/homes/launch), site 4 of the atlas, and the haul road to it.
+def launch_yard(s, name, a, k, first, last, joins, stand):
+    """The launch yard of a home capital (docs/visual/homes/launch), site 4 of the atlas, and its haul road.
 
-    One frame, the atlas's: U to the right and V ahead of the hall's middle, 268 m out at 343 degrees. Everything
-    in it is at rest: platform down, bridge in, doors and gates shut. What moves it is the freight's state."""
-    a = 343
-    k = 'compact.quay_'
-    s.yard('outer_quay', *ring(a, 268), 90-a, [
+    One frame, the atlas's: U to the right and V ahead of the hall's middle, 268 m out at the angle a. Everything in
+    it is at rest: platform down, bridge in, doors and gates shut. What moves it is the freight's state. k: what its
+    pieces begin with. The road's pieces, 4 degrees each, go from first to last; joins: those a street meets."""
+    s.yard(name, *ring(a, 268), 90-a, [
         (k+'hall', (0, 0, 0), 0), (k+'jetty', (0, 0, 0), 0), (k+'pad', (0, 0, 0), 0), (k+'fit', (0, 0, 0), 0), (k+'apron', (0, 0, 0), 0),
         (k+'platform', (0, 0, 2), 0), (k+'leaf', (0, 4, 24), 0),
         (k+'door', (-4, 6, 18.35), 0), (k+'door', (4, 6, 18.35), 180),
         *((k+'gate', (8.75, .08, v), 0) for v in (8, 1, -6)), (k+'gate', (-8.75, .08, .8), 0),
+        *stand], quay_people())
+    for b in range(first, last+1, 4):
+        s.put(k+'road'+('_in' if b in joins else '_out' if b-a in (-10, -6, 6) else ''), *ring(b), 90-b)
+
+
+def outer_quay(s):
+    """Lantern Reach, on the shore: from Coil House, site 3, to where the street at z -30 comes out of the city."""
+    launch_yard(s, 'outer_quay', 343, 'compact.quay_', 285, 353, (353,), [
         # what waits outside: containers along the fence, a truck in its bay, a cart at the charger
         ('compact.container', (-47.6, -.76, 4.5), 90), ('compact.container_pale', (-47.6, -.77, 11), 90),
         ('compact.container_pale', (47.6, -.76, 5), 90), ('compact.container', (47.5, 1.9, 5.3), 86), ('compact.container', (44.2, -.7, 9.5), 12),
-        ('compact.truck', (45.4, -.7, -9.4), 0), ('compact.cart', (-23.6, .08, -14.9), 0), ('compact.cart', (-31.3, .08, 6.6), 90)], quay_people())
-    # The haul road from Coil House, site 3, to the yard and on to where the street at z -30 comes out of the city.
-    for i in range(18):
-        b = 285+4*i
-        s.put(k+'road'+('_out' if b in (333, 337, 349) else '_in' if b == 353 else ''), *ring(b), 90-b)
+        ('compact.truck', (45.4, -.7, -9.4), 0), ('compact.cart', (-23.6, .08, -14.9), 0), ('compact.cart', (-31.3, .08, 6.6), 90)])
     for x in range(156, 229, 12):
         s.put('street', x, -30, 90)
-    s.yard('coil_house_road', *ring(282.6), 180-282.6, [(k+'road_end', (0, 0, 0), 0)])
-    s.yard('outer_quay_sign', 205, -39.5, 270, [(k+'sign', (0, 0, 0), 0)])
+    s.yard('coil_house_road', *ring(282.6), 180-282.6, [('compact.quay_road_end', (0, 0, 0), 0)])
+    s.yard('outer_quay_sign', 205, -39.5, 270, [('compact.quay_sign', (0, 0, 0), 0)])
+
+
+def trestle_yard(s):
+    """Hearthfall, on the rim of the southern pit. The atlas has it at 36 degrees, where the ground under its deck rises to
+    65 m; at 278 it lies level under the hall and falls away before it. The road goes by Rim Scale (222) and Three Stacks
+    (165) to Press Hall (112), and the street at x 96 meets it."""
+    k = 'league.yard_'
+    launch_yard(s, 'trestle_yard', 278, k, 116, 296, (292, 296), [
+        ('league.freight', (-47.6, -.76, 4.5), 90), ('league.skip', (-47.6, -.77, 11.6), 90),
+        ('league.freight', (47.6, -.76, 5), 90), ('league.freight', (47.5, 1.9, 5.3), 86), ('league.skip', (44.2, -.7, 9.5), 12),
+        ('league.yard_truck', (45.4, -.7, -9.4), 0), ('league.yard_cart', (-23.6, .08, -14.9), 0), ('league.yard_cart', (-31.3, .08, 6.6), 90),
+        (k+'stacks', (0, 0, 0), 0)])
+    for z in (-204, -192, -180):
+        s.put('street', 96, z)
+    s.yard('press_hall_road', *ring(113.6), 180-113.6, [(k+'road_end', (0, 0, 0), 0)])
+    s.yard('trestle_yard_sign', 86.5, -205, 180, [(k+'sign', (0, 0, 0), 0)])
 
 
 def outpost(faction, seed):
@@ -375,6 +394,9 @@ def missions(id, what, name, story):
             dict(id='mission.%s.cull' % id, type='kill', name=name, text=story, archetype=what, count=4, reward=200, board=True)]
 
 
+YARD = dict(tidemark=outer_quay, cinderbank=trestle_yard)
+
+
 def build():
     out = {}
     safe = dict(security='safe', safe_radius=4713)  # the whole planet: its faction polices it
@@ -383,8 +405,8 @@ def build():
             ('cinderbank', 'Cinderbank', 'league', 30211, 'mob.blob.cactoro', 'Belt gnawers', 'Accept before hunting. Cull 4 marked strays 270 m from the square.'),
             ('ilex', 'Ilex', 'assembly', 40361, 'mob.blob.mushnub', 'Seed thieves', 'Accept before hunting. Cull 4 marked strays 270 m from the square.')):
         site = city(faction, seed)
-        if id == 'tidemark':
-            outer_quay(site)
+        if id in YARD:
+            YARD[id](site)
         zone = site.zone('capital', [0, 1, 0], 290, **safe)
         out |= world(id, name, 1500, seed, [zone], [(herd, 5, 268, 40), (herd, 5, -262, -60)], missions(id, herd, title, story))
     third = round(math.sqrt(3)/2, 12)
