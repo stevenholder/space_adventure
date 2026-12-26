@@ -25,7 +25,7 @@ export function play (name, token, query = '?mesh=1&delta=1') {
   ws.binaryType = 'arraybuffer'
   const table = new SnapshotTable()
   const c = { ws, hellos: 0, id: 0, ents: new Map(), spawns: new Map(), phases: [], ferries: {}, place: [], party: [], accepts: false, results: new Map(), seats: [], seq: 0, cmds: 0,
-    acks: [], vehicles: null, taken: [], alarms: [], ends: [], queues: [], chat: [], pongs: 0, defs: null, path: [], closed: null, origin: [0, 0, 0], steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0, waited: 0 }
+    acks: [], vehicles: null, taken: [], alarms: [], ends: [], queues: [], lifts: [], ports: [], chat: [], pongs: 0, defs: null, path: [], closed: null, origin: [0, 0, 0], steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0, waited: 0 }
   c.me = () => c.ents.get(c.id)
   c.ship = () => c.ents.get(c.me()?.parentId ?? 0)
   ws.addEventListener('open', () => ws.send(hello(name, token)))
@@ -38,6 +38,7 @@ export function play (name, token, query = '?mesh=1&delta=1') {
     if (typ === MSG.DESPAWN) c.spawns.delete(p.readUInt32LE(0))
     if (typ === MSG.SEAT_RESULT) c.seats.push(decodeSeatResult(p))
     if (typ === MSG.CMD_RESULT) { const r = decodeCmdResult(p); c.results.set(r.seq, r) }
+    if (typ === MSG.WAR) c.onWar?.(JSON.parse(p.toString()))
     if (typ === MSG.QUEUE) c.queues.push(JSON.parse(p.toString()))
     if (typ === MSG.PONG) c.pongs++
     if (typ === MSG.EVENT && decodeEvent(p).eventId === EVENT.CHAT) c.chat.push([decodeEvent(p).entityId, ...Buffer.from(decodeEvent(p).data).toString().split('\0')])
@@ -52,11 +53,14 @@ export function play (name, token, query = '?mesh=1&delta=1') {
     }
     if (typ === MSG.EVENT) {
       const e = decodeEvent(p)
+      c.onEvent?.(e)
       if (e.eventId === 0x0009) c.party = JSON.parse(Buffer.from(e.data).toString()).members
       if (e.eventId === EVENT.VEHICLES) c.vehicles = JSON.parse(Buffer.from(e.data).toString())
       if (e.eventId === EVENT.VEHICLE_ALARM) c.alarms.push(JSON.parse(Buffer.from(e.data).toString()))
       if (e.eventId === EVENT.CHANNEL_END) c.ends.push(JSON.parse(Buffer.from(e.data).toString()))
       if (e.eventId === EVENT.VEHICLE_TAKEN) c.taken.push(JSON.parse(Buffer.from(e.data).toString()))
+      if (e.eventId === EVENT.LIFT) c.lifts.push({ entity: e.entityId, at: performance.now(), ...JSON.parse(Buffer.from(e.data).toString()) })
+      if (e.eventId === EVENT.PORT) c.ports.push(JSON.parse(Buffer.from(e.data).toString()))
       if (e.eventId === EVENT.FERRY) { // one for each line; c.ferry is the station's
         const note = JSON.parse(Buffer.from(e.data).toString())
         c.ferries[note.line] = note

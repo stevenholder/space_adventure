@@ -9,8 +9,10 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"space-adventure/server/internal/frontier"
+	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/terrain"
 	"space-adventure/server/internal/war"
 )
@@ -75,6 +77,7 @@ type siteFile struct {
 	Marks []struct {
 		ID          string
 		East, North float64
+		Yaw         float64
 		Height      *float64
 	}
 }
@@ -121,8 +124,13 @@ func loadWar(root, world fs.FS, reg *Registry) error {
 		w.Ways = append(w.Ways, e.A+"-"+e.B)
 	}
 	reg.War = w
+	reg.Made = sync.OnceValues(func() (*frontier.World, error) { return frontier.Of(world) })
 	return nil
 }
+
+// markNPC is who of a capital's faction stands at a mark (docs/FRONTIER-WAR.md
+// "In a site's file").
+var markNPC = map[string]string{"recruit": "recruiter", "store": "quartermaster"}
 
 // onGround marks the height of what stands on the terrain, whatever it is there.
 var onGround = math.Inf(-1)
@@ -139,6 +147,7 @@ func loadSites(world fs.FS, reg *Registry) error {
 		return err
 	}
 	kit := Kit{}
+	reg.kit = kit
 	kits, err := fs.Glob(world, "solids/*.json")
 	if err != nil {
 		return err
@@ -149,6 +158,11 @@ func loadSites(world fs.FS, reg *Registry) error {
 			return err
 		}
 		for id, p := range k {
+			for _, r := range p.Solids {
+				if len(r) != 11 {
+					return fmt.Errorf("defs: %s: a solid of %d numbers", id, len(r))
+				}
+			}
 			kit[id] = p
 		}
 	}
@@ -204,14 +218,7 @@ func loadSites(world fs.FS, reg *Registry) error {
 			piece := Piece{Asset: p.ID, Pos: at(p.East, p.North, p.Height), Yaw: p.Yaw}
 			piece.Points = k.Points
 			for _, r := range k.Solids {
-				if len(r) != 11 {
-					return fmt.Errorf("defs: %s: a solid of %d numbers", p.ID, len(r))
-				}
-				kind := "box"
-				if r[0] == 1 {
-					kind = "tread"
-				}
-				piece.Solids = append(piece.Solids, PieceSolid{kind, [3]float64(r[1:4]), [3]float64(r[4:7]), [4]float64(r[7:11])})
+				piece.Solids = append(piece.Solids, solidOf(r))
 			}
 			z.Pieces = append(z.Pieces, piece)
 		}
@@ -237,6 +244,9 @@ func loadSites(world fs.FS, reg *Registry) error {
 		}
 		for _, m := range s.Marks {
 			z.Entities = append(z.Entities, ZoneEntity{Type: MarkEntity, Def: m.ID, Pos: at(m.East, m.North, m.Height)})
+			if who := markNPC[m.ID]; who != "" && n.Owner != "" {
+				z.Entities = append(z.Entities, ZoneEntity{Type: "npc", Def: "npc." + n.Owner + "." + who, Pos: at(m.East, m.North, m.Height), Yaw: m.Yaw})
+			}
 		}
 		for _, p := range s.Nodes {
 			z.Entities = append(z.Entities, ZoneEntity{Type: "node", Def: p.Def, Pos: at(p.East, p.North, nil), Grade: p.Grade})
@@ -244,6 +254,29 @@ func loadSites(world fs.FS, reg *Registry) error {
 		reg.Zones[z.ID] = z
 	}
 	return nil
+}
+
+// solidOf reads a row of Kit.
+func solidOf(r []float64) PieceSolid {
+	kind := "box"
+	if r[0] == 1 {
+		kind = "tread"
+	}
+	return PieceSolid{kind, [3]float64(r[1:4]), [3]float64(r[4:7]), [4]float64(r[7:11])}
+}
+
+// stand is the piece in the world, turned by q: what is solid of it, and what is drawn.
+func (p Piece) stand(pos [3]float64, q quat) (cs []protocol.Collider, prop protocol.Prop) {
+	f3 := func(v [3]float64) [3]float32 { return [3]float32{float32(v[0]), float32(v[1]), float32(v[2])} }
+	f4 := func(v quat) [4]float32 { return [4]float32{float32(v[0]), float32(v[1]), float32(v[2]), float32(v[3])} }
+	for _, c := range p.Solids {
+		kind := protocol.ColliderBox
+		if c.Kind == "tread" {
+			kind = protocol.ColliderTread
+		}
+		cs = append(cs, protocol.Collider{Kind: uint8(kind), Center: f3(vAdd(pos, q.turn(c.Center))), Half: f3(c.Half), Quat: f4(quatMul(q, c.Quat))})
+	}
+	return cs, protocol.Prop{Asset: p.Asset, Scale: 1, Pos: f3(pos), Quat: f4(q)}
 }
 
 func readJSON(fsys fs.FS, name string, v any) error {

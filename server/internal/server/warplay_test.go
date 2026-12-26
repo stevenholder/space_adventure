@@ -207,16 +207,47 @@ func TestConvoyBlocked(t *testing.T) {
 	j := f.job(false, "C0", f.next("C0"))
 	j.At = 200
 	f.at = f.beside(j, 300, 0)
-	f.run(30*sim.TickHz, nil)
-	c := f.war.convoys[j.ID]
-	if c == nil || c.speed != 0 || j.At > 300 || j.At < 230 {
-		t.Fatalf("it did not stop for who stands on the road: %+v at %.0f", c, j.At)
+	var c *convoy
+	f.run(5*sim.TickHz, func(int) bool { c = f.war.convoys[j.ID]; return c != nil && c.speed > 5 })
+	if c == nil {
+		t.Fatal("no truck")
 	}
+	// who runs in front of it holds it up, for a while
+	stood := 0
+	f.run(30*sim.TickHz, func(i int) bool {
+		ahead, _ := f.pose(j, j.At+convoyLead+6, c.lane)
+		f.at = ahead
+		if c.speed > convoyCreep+.01 && i > 5*sim.TickHz {
+			t.Fatalf("%.1f m/s into who stands there", c.speed)
+		}
+		if c.speed == 0 {
+			stood++
+		}
+		return stood > 0 && c.speed > 0
+	})
+	if c.speed == 0 || stood < 15*sim.TickHz {
+		t.Fatalf("held up for %d ticks, %.1f m/s", stood, c.speed)
+	}
+	// and it goes round who only stands there
+	f.at = f.beside(j, j.At+convoyLead+20, 0)
+	from := j.At
+	f.run(40*sim.TickHz, func(int) bool {
+		for _, v := range c.cars {
+			if d := sim.Vec(v.ent.Pos).Sub(f.at).Len(); d < 1.6 {
+				t.Fatalf("it drives over them, %.1f m, lane %.1f", d, c.lane)
+			}
+		}
+		return j.At > from+60
+	})
+	if j.At <= from+60 {
+		t.Fatalf("it does not go round who stands there: %.0f m, lane %.1f", j.At-from, c.lane)
+	}
+	f.at = f.beside(j, j.At, 30)
+	from = j.At
 	f.mu.Lock()
-	pos, fwd := f.pose(j, 330, convoyLane)
+	pos, fwd := f.pose(j, from+80, convoyLane)
 	f.stand(f.newVehicle(f.reg.Vehicles[escortDef]), 0, pos, poseQuat(pos, fwd))
 	f.mu.Unlock()
-	f.at = f.beside(j, 300, 30)
 	left := 0.0
 	f.run(40*sim.TickHz, func(i int) bool {
 		left = min(left, c.lane)
@@ -225,9 +256,9 @@ func TestConvoyBlocked(t *testing.T) {
 				t.Fatalf("tick %d: it drives through the rover, %.1f m, lane %.1f", i, d, c.lane)
 			}
 		}
-		return j.At > 380
+		return j.At > from+130
 	})
-	if j.At <= 380 || left > -1.5 {
+	if j.At <= from+130 || left > -1.5 {
 		t.Fatalf("it did not go round the rover: at %.0f, lane %.1f", j.At, left)
 	}
 }

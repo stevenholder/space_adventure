@@ -36,6 +36,8 @@ namespace SpaceAdventure.Game
         private void VehiclesReady()
         {
             _interact.Sight = SightOf;
+            _interact.Kiosks = KiosksHere;
+            _interact.Busy = _lifted.Contains;
             _views.Mine = _owned.Mine;
             _views.Side = SideOf;
         }
@@ -48,6 +50,8 @@ namespace SpaceAdventure.Game
                 PinName = () => _map.Pin?.Name,
                 TogglePin = r => _map.TogglePin(new HavenStop(VehiclesTab.PinOf(r), "Where you left it", r.Pin.Value, true)),
                 Refresh = () => _locker?.Refresh(),
+                Kiosk = () => KioskHere()?.Name,
+                Ask = AskPort,
             };
         }
 
@@ -109,7 +113,7 @@ namespace SpaceAdventure.Game
             string key = Binds.Name(Binds.Of("interact"));
             if (IsFerry(_seatVehicle)) return FerryHint(_seatVehicle);
             if (!SeatSight(out VehicleSight s)) return "";
-            var hint = (_seatVehicle, _seat, VehicleRules.Inside(key, s, _seat, _seatAtRest) + VehicleRules.LockHint(Binds.Name(Binds.Of("lock")), s) + PilotHint());
+            var hint = (_seatVehicle, _seat, VehicleRules.Inside(key, s, _seat, _seatAtRest) + VehicleRules.LockHint(Binds.Name(Binds.Of("lock")), s) + PilotHint() + StoreHint());
             if (hint != _hint) { _hint = hint; _hintSince = Clock.Now; }
             _hintShows = (float)VehicleRules.HintShows(Clock.Now - _hintSince);
             return _hintShows > 0 ? hint.Item3 : "";
@@ -231,7 +235,7 @@ namespace SpaceAdventure.Game
         private List<string> OwnNames() => VehicleRules.Numbered(_owned.All.Select(v => VehicleName(v.Def)));
 
         private string WhereOurs(OwnVehicle v, double metres) =>
-            _seat != 0 && v.Entity == _seatVehicle ? "you are in it" : VehicleRules.Where(v, _here?.Id, metres, SkyBody.Distance, PlaceName);
+            _seat != 0 && v.Entity == _seatVehicle ? "you are in it" : VehicleRules.Where(v, _here?.Id, metres, SkyBody.Distance, PlaceName, PortName);
 
         /// <summary>The same for the screen beside the backpack.</summary>
         private List<GarageRow> GarageRows()
@@ -239,12 +243,18 @@ namespace SpaceAdventure.Game
             Vector3 me = Frame.ToGodot(Viewer.Pos);
             var standing = OwnStanding().ToDictionary(o => o.v, o => o.at);
             List<string> names = OwnNames();
+            PortDef kiosk = KioskHere();
             return _owned.All.Select((v, i) =>
             {
                 bool stands = standing.TryGetValue(v, out Vector3 at), alarm = _alarms.Of(v.Id, Clock.Now) != null;
                 VehicleDef def = _character.Defs.Vehicle(v.Def);
+                bool inPort = kiosk != null && stands && InPort(kiosk, new Vec3(at.X, at.Y, at.Z));
                 return new GarageRow(v.Id, names[i], WhereOurs(v, stands ? MetresTo(me, at) : -1) + (stands ? " away" : ""), VehicleRules.LockWords(v, def, alarm),
-                    _here == null || v.Place == _here.Id, alarm, def, stands && _here?.Space != true ? at : null);
+                    _here == null || v.Place == _here.Id, alarm, def, stands && _here?.Space != true ? at : null)
+                {
+                    AtPort = kiosk != null && (inPort || v.State == OwnVehicle.Towed && v.Port == kiosk.Id), Kg = v.Kg,
+                    Offer = PortRules.Offer(v, kiosk, inPort, _ports.With(v.Entity) != null, _ports.Order, PortName),
+                };
             }).ToList();
         }
 

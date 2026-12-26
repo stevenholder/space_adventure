@@ -122,6 +122,7 @@ type Server struct {
 	vehiclesDue []string
 	vehicleNews map[string]bool
 	loanerSeen  map[*defs.Station]time.Time // when a loaner last stood there
+	ports       []*port                     // where vehicles are stored (hangar.go)
 	ferries     ferries                     // the scheduled shuttles (ferry.go)
 	// builders is the public id of whoever owns a building, by the token it is
 	// under: a machine opens holds for its owner. Under mu.
@@ -306,13 +307,17 @@ func NewPlanet(id string) (*Server, error) {
 }
 
 // NewWorld is Haven with other things standing on it (defs.LoadWorld), for tests
-// and development.
+// and development, or another planet where the folder's planets.json names one.
 func NewWorld(dir fs.FS) (*Server, error) {
 	reg, err := defs.LoadWorld(dir)
 	if err != nil {
 		return nil, err
 	}
-	return newWorld(terrain.GenerateHaven(reg.Planet.Seed), reg.Planet.Seed, reg, false)
+	t := terrain.GenerateHaven(reg.Planet.Seed)
+	if reg.Planet.ID != "haven" {
+		t = defs.BuildTerrain(reg)
+	}
+	return newWorld(t, reg.Planet.Seed, reg, false)
 }
 
 // NewSpace is open space around Haven (docs/SERVER-MESH.md "Places"): the same
@@ -441,6 +446,14 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 			world.Add(ent)
 			worldEnts = append(worldEnts, ent)
 		}
+	}
+
+	if !empty {
+		cols, props, err := defs.ComposeBridges(reg, t)
+		if err != nil {
+			return nil, fmt.Errorf("compose bridges: %w", err)
+		}
+		allColliders, allProps = append(allColliders, cols...), append(allProps, props...)
 	}
 
 	// Phase 4: one rover, parked beside the port's outside wall, north of the
@@ -574,12 +587,12 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	if empty {
 		// no rocks
 	} else if t.Fine != nil {
-		p, err := newPack(reg.Planet.ID, allColliders, allProps)
+		w, err := reg.Made()
 		if err != nil {
 			return nil, err
 		}
-		s.pack, s.sided = p, true
-		s.solid = append(s.solid, p.solids...)
+		s.pack, s.sided = newPack(w, reg.Planet.ID, allColliders, allProps), true
+		s.solid = append(s.solid, s.pack.solids...)
 	} else if q, err := terrain.Decode(t.Encode()); err == nil {
 		for _, r := range sim.RockScatter(q, uint32(s.seed)) {
 			s.solid = append(s.solid, sim.RockCollider(r))
@@ -605,6 +618,7 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		}
 		s.propsF = protocol.EncodeProps(protocol.Props{List: allProps})
 	}
+	s.ports = s.newPorts(s.Place())
 	s.snapPool.New = func() any { return []byte(nil) }
 	return s, nil
 }
@@ -850,6 +864,7 @@ func (s *Server) tick() {
 			}
 		}
 	}
+	s.solidLifts()
 	for _, g := range s.ghosts() { // the pilot's own game stops at it too
 		s.addSolid(g.id, []protocol.Collider{sim.VehicleCollider(s.reg.Vehicles[sim.ShipID], g.pos, sim.Quat(g.ship.Quat))}, nil)
 		s.moving = append(s.moving, ball{g.pos, reachOf(g.pos, s.dynBalls[len(s.dynBalls)-1:])})
@@ -899,6 +914,7 @@ func (s *Server) tick() {
 	s.stepPlayerVitals()
 	revives := s.stepDownChannels()
 	s.sweepBags(tick)
+	s.stepLifts()
 	s.sweepVehicles(tick)
 	yields := s.stepGathers()
 	crafts := s.stepCrafts()
@@ -1331,6 +1347,21 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 	// a store round trip must not stall the tick.
 	s.sessionMu.RLock() // from here until the row's session is seated
 	defer s.sessionMu.RUnlock()
+	if l := c.link.Load(); token != "" && (l == nil || !l.stream) { // attach did it, of a gateway's
+		opens, err := callStore(ctx, "store.token_of", func(ctx context.Context) (string, error) {
+			return s.store.TokenOf(ctx, token)
+		})
+		if err != nil {
+			c.fail()
+			return
+		}
+		if opens == "" { // the password was changed since
+			joinRefused.Inc()
+			c.refuse()
+			return
+		}
+		token, h.Token = opens, opens
+	}
 	var row *store.Player
 	if token != "" {
 		var err error
@@ -1581,6 +1612,7 @@ func (s *Server) worldFrames(c *client) (frames [][]byte) {
 		}
 	}
 	frames = append(frames, s.warFrames(c, c.link.Load())...)
+	frames = append(frames, s.portFrames()...)
 	return append(append(frames, s.ghostFrames()...), spawnFrame(c.entity))
 }
 
@@ -1836,6 +1868,8 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			Data: encodeJSON(map[string]string{"reason": "no_ground"})}
 	}
 	switch req.Opcode {
+	case protocol.OpVehicleFetch, protocol.OpVehicleStore:
+		return s.portCmd(c, req)
 	case protocol.OpVehicleLock:
 		return s.lockCmd(c, req)
 	case protocol.OpVehicleBreach:

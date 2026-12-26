@@ -343,6 +343,8 @@ type MissionState struct {
 	Active bool `json:"active"`
 	Count  int  `json:"count"`
 	Done   int  `json:"done"`
+	// ReadyMs is the unix time from which it can be taken again (0: any time).
+	ReadyMs int64 `json:"ready_ms,omitempty"`
 }
 
 // DefaultPlanet is what a row without a planet is saved as. The migrations'

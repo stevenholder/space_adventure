@@ -173,13 +173,13 @@ func (s *Server) stepCapture(tick uint32) {
 			}
 		}
 		if w.Stand(p, here, captureEvery*sim.DT) {
-			s.taken(p, w.Places[p].Owner, at)
+			s.changeHands(p, w.Places[p].Owner, at)
 		}
 	}
 }
 
-// taken pays those who took place p. Under s.mu.
-func (s *Server) taken(p int, f string, at sim.Vec) {
+// changeHands pays those who took place p. Under s.mu.
+func (s *Server) changeHands(p int, f string, at sim.Vec) {
 	w := s.war
 	w.dirty = true
 	for _, c := range s.clients {

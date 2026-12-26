@@ -1,0 +1,7 @@
+{
+ "id": "struct.assembly.drying",
+ "solids": [
+  {"kind": "box", "center": [0.0, 1.2, 0.0], "half": [2.5, 1.1, 0.25], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

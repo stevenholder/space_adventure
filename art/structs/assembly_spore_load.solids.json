@@ -1,0 +1,7 @@
+{
+ "id": "struct.assembly.spore_load",
+ "solids": [
+  {"kind": "box", "center": [0.0, 1.1, 0.0], "half": [1.5, 0.9, 0.7], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

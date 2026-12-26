@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"space-adventure/server/data"
+	"space-adventure/server/internal/frontier"
 	"space-adventure/server/internal/terrain"
 )
 
@@ -446,6 +447,9 @@ type Mission struct {
 	Starter       bool   `json:"starter,omitempty"`
 	ClaimMinutes  int    `json:"claim_minutes,omitempty"`
 	RepostMinutes int    `json:"repost_minutes,omitempty"`
+	// CooldownMinutes is how long after a completion the same player may not
+	// take it again (0: at once). Bounties have RepostMinutes.
+	CooldownMinutes int `json:"cooldown_minutes,omitempty"`
 }
 
 // Skill is one roster row (server/data/skills.json, Phase 11).
@@ -752,7 +756,8 @@ type lootFile struct {
 // Registry is the indexed, parsed content of server/data, plus the built
 // `defs` message payload.
 type Registry struct {
-	War          *War // nil: nobody fights over this world
+	Made         func() (*frontier.World, error) // the planet of a plan (docs/FRONTIER.md); nil: its ground comes from its seed
+	War          *War                            // nil: nobody fights over this world
 	StartCredits int64
 	StartItems   []StartItem
 	// StartVehicles is what SA_START gives a new character, one id a vehicle.
@@ -795,6 +800,8 @@ type Registry struct {
 	Reskin map[string]ItemQty
 	// Natural is natural.json's families, longest prefix first (Phase 30).
 	Natural []Natural
+	// kit is what is solid of the frontier's kit pieces, for its bridges.
+	kit Kit
 	// CarryBase overrides sim.CarryBase when > 0 (SA_CARRY_KG: a harness
 	// that seeds a structure bill is not testing weight). Never in prod.
 	CarryBase float64
@@ -810,6 +817,7 @@ type Registry struct {
 	System []Place
 	// Ferries are the lines of its scheduled shuttles.
 	Ferries []Ferry
+	Ports   []Port // of every place, ports.go
 	Payload []byte
 }
 
@@ -882,6 +890,9 @@ func LoadPlanet(id string) (*Registry, error) {
 	reg, err := loadWorld(data.FS, overlay{top, only{base, []string{"system.json", "residents.json"}}})
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", id, err)
+	}
+	if reg.Made != nil {
+		reg.Made = frontier.Open // the same, and one for the whole program
 	}
 	if reg.Planet.ID != id || len(reg.Zones) == 0 {
 		return nil, fmt.Errorf("defs: the world %q is %q, with %d zones", id, reg.Planet.ID, len(reg.Zones))
@@ -1164,7 +1175,7 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		return nil, err
 	}
 
-	if reg.System, reg.Ferries, err = loadSystem(world); err != nil {
+	if reg.System, reg.Ferries, reg.Ports, err = loadSystem(world); err != nil {
 		return nil, err
 	}
 	lines := map[string]bool{}
@@ -1243,6 +1254,8 @@ type payload struct {
 	Security []SecurityZone `json:"security,omitempty"`
 	// System is every place of the mesh, for drawing the others from here.
 	System []Place `json:"system,omitempty"`
+	// Ports are those of every place (docs/HANGARS.md).
+	Ports []Port `json:"ports,omitempty"`
 }
 
 // wireSystem is the places without what a station over a planet is made of: that
@@ -1256,7 +1269,7 @@ func wireSystem(places []Place) []Place {
 		out[i].Stations = nil
 		for _, st := range places[i].Stations {
 			c := *st
-			c.Solids = nil
+			c.Solids, c.Kiosks = nil, nil // the ports have those
 			out[i].Stations = append(out[i].Stations, &c)
 		}
 	}
@@ -1288,6 +1301,7 @@ func buildPayload(reg *Registry) ([]byte, error) {
 		Planet:     &reg.Planet,
 		Security:   SecurityList(reg),
 		System:     wireSystem(reg.System),
+		Ports:      reg.Ports,
 		NPCs:       make(map[string]payloadNPC, len(reg.NPCs)),
 		Constants: payloadConstants{
 			InteractDist: 3.0,

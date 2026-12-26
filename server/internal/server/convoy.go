@@ -30,6 +30,7 @@ type convoy struct {
 	want  float64 // the lane it goes to; NaN: there is no way past
 	slip  float64 // m to the right for each m ahead: how it changes the lane
 	stuck int     // ticks it has waited for something
+	push  bool    // it has waited long enough for people, and creeps on
 }
 
 type doing int
@@ -46,15 +47,18 @@ const (
 	truckDef  = "vehicle.truck.neutral"
 	escortDef = "vehicle.rover"
 
-	convoyIn    = 650.0 // m to the nearest player: it is there
-	convoyOut   = 760.0 // and gone again
-	convoyLane  = 1.9   // m right of the middle: two trucks pass each other
-	convoySlip  = .4    // m sideways for each m on, at most
-	convoyPast  = 14.0  // m before a vehicle it stops, to have room to go round it
-	convoyLead  = 22.0  // m the escort is ahead
-	convoyGoes  = 2.5   // m/s², faster
-	convoyStops = 6.0   // and slower
-	convoyEnemy = 80.0  // m: an enemy so near stops it
+	convoyIn    = 650.0           // m to the nearest player: it is there
+	convoyOut   = 760.0           // and gone again
+	convoyLane  = 1.9             // m right of the middle: two trucks pass each other
+	convoySlip  = .4              // m sideways for each m on, at most
+	convoyPast  = 14.0            // m before a vehicle or a person it stops, to have room to go round
+	convoyNear  = 9.0             // with somebody nearer than that it does not
+	convoyLead  = 22.0            // m the escort is ahead
+	convoyPush  = 20 * sim.TickHz // it waits so long for people who are no enemies
+	convoyCreep = 1.5             // m/s
+	convoyGoes  = 2.5             // m/s², faster
+	convoyStops = 6.0             // and slower
+	convoyEnemy = 80.0            // m: an enemy so near stops it
 	convoyCalm  = 20 * sim.TickHz
 	convoyBoard = 10 * sim.TickHz
 	convoyStay  = 180 * sim.TickHz // it stands where it arrived, at most
@@ -65,7 +69,7 @@ const (
 	squadSlot   = 2.5 // m between two rows of a squad
 )
 
-var sideNames = map[string]string{"compact": "Sunward Compact", "league": "Kiln League", "assembly": "Canopy Assembly"}
+var sideNames = map[string]string{"compact": "Breakwater Compact", "league": "Kiln League", "assembly": "Canopy Assembly"}
 
 // ---- where a job is ---------------------------------------------------------
 
@@ -343,6 +347,9 @@ func (s *Server) stepTruck(c *convoy, tick uint32) {
 		if (tick+uint32(j.ID))%4 == 0 {
 			s.chooseLane(c)
 		}
+		if c.push {
+			goal = min(goal, convoyCreep)
+		}
 		if c.doing == done || math.IsNaN(c.want) {
 			goal = 0
 		}
@@ -473,11 +480,15 @@ func (s *Server) placeCars(c *convoy) {
 // for people, and where both sides are shut: two vehicles across the road stop it.
 func (s *Server) chooseLane(c *convoy) {
 	const over = -convoyLane * 1.2
+	goes := c.lane < 0 || c.want == over && !s.inLane(c, c.lane, 2, true) // it is on its way round something
+	c.push = false
 	switch {
 	case s.laneFree(c, convoyLane):
 		c.want, c.stuck = convoyLane, 0
-	case (c.stuck > 2*sim.TickHz || c.lane < 0) && s.laneFree(c, over) && !s.inLane(c, 0, true) && !s.inLane(c, convoyLane, true):
+	case (goes || c.stuck > 2*sim.TickHz && !s.inLane(c, 0, convoyNear, true) && !s.inLane(c, convoyLane, convoyNear, true)) && s.laneFree(c, over):
 		c.want = over
+	case c.stuck > convoyPush && c.lane > 0 && !s.inLane(c, convoyLane, convoyPast, false):
+		c.want, c.push = convoyLane, true
 	default:
 		c.want = math.NaN()
 		c.stuck += 4
@@ -486,20 +497,17 @@ func (s *Server) chooseLane(c *convoy) {
 
 // laneFree is whether nothing stands in the lane before or beside c's cars.
 func (s *Server) laneFree(c *convoy, lane float64) bool {
-	return !s.inLane(c, lane, true) && !s.inLane(c, lane, false)
+	return !s.inLane(c, lane, convoyPast, true) && !s.inLane(c, lane, convoyPast, false)
 }
 
 // inLane is whether a person (people), or else a vehicle, is in the lane before or
-// beside c's cars, nearer than they can stop, or go over to the other side.
-func (s *Server) inLane(c *convoy, lane float64, people bool) bool {
+// beside c's cars, or nearer than room metres before one that stops now.
+func (s *Server) inLane(c *convoy, lane, room float64, people bool) bool {
 	for i, v := range c.cars {
 		half := v.def(s.reg).Hull.Box.Half
 		pos, fwd := s.carAt(c, i)
 		right := terrain.Cross(terrain.Normalize(pos), fwd)
-		gap := half[2] + 4 + c.speed*c.speed/convoyStops
-		if !people {
-			gap += convoyPast - 4
-		}
+		gap := half[2] + room + c.speed*c.speed/convoyStops
 		hits := func(at [3]float64, long, wide float64) bool {
 			d := sim.Vec(at).Sub(pos)
 			along, side := d.Dot(fwd), d.Dot(right)-(lane-c.lane)

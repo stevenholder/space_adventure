@@ -9,6 +9,7 @@ using System;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Text;
 using Godot;
@@ -286,6 +287,7 @@ namespace SpaceAdventure.Game
         private StandardMaterial3D _material;
 
         private ushort _seq;
+        private ushort _acked; // the last input the newest snapshot has run
 
         /// <summary>
         /// cmd sequence, counted apart from the input seq. `cmd` correlates a
@@ -1130,7 +1132,6 @@ namespace SpaceAdventure.Game
             // review artifact for C60 (test/out/ui/) and the only eyes a
             // headless agent has.
             if (Arg("-rigFerry") is string ferryShots) _ = RigFerry(ferryShots).ContinueWith(t => GD.PrintErr($"ferry: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Shuttle.cs
-            if (Arg("-rigLift") is string liftShots) _ = RigLift(liftShots).ContinueWith(t => GD.PrintErr($"lift: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted);
             if (Arg("-rigScout") is string scoutShots) _ = RigScout(scoutShots).ContinueWith(t => GD.PrintErr($"scout: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Scout.cs
             if (Arg("-rigTravel") is string outside) _ = RigTravel(double.Parse(outside, CultureInfo.InvariantCulture)); // Travel.cs
             string shot = Arg("-uiShot");
@@ -1432,6 +1433,7 @@ namespace SpaceAdventure.Game
             }
             UpdateStructureHold(li.InteractHeld || _rigHoldF);
             LockKeyFrame();
+            StoreKeyFrame();
             SeatPressFrame(li.InteractHeld || _rigHoldF);
 
             Phase31Frame(li); // downed poses, the low eye, revive / execute / give-up holds
@@ -1448,6 +1450,7 @@ namespace SpaceAdventure.Game
             _structures.Crane?.Pose(_timeline.RenderSeconds);
             (_floors[0], _floors[1]) = (_colliders, _propColliders);
             if (!InSpace) _views.StandVehicles(_camera.GlobalPosition, _seat == 1 ? _seatVehicle : 0, _terrain, _floors);
+            LiftFrame(); // Boot.Hangar.cs
             if (_seat != 0) PlaceSeatCamera();
             else _fps.PlaceCamera(_predictor.Smooth.Pos);
             EmoteFrame();
@@ -1564,6 +1567,7 @@ namespace SpaceAdventure.Game
             if (_chestView.Open) { _chestView.Show(false); return; }
             if (_deliverView.Open) { _deliverView.Show(false); return; }
             if (Phase33InteractCloses()) return; // the machine panel / recipe tree
+            if (_interact.Kiosk != null) { OpenKiosk(); return; }
             if (_interact.Target == 0) return;
             switch (_interact.TargetType)
             {
@@ -1763,7 +1767,7 @@ namespace SpaceAdventure.Game
                 // Phase 31: crawling while our row says downed.
                 Load = PredictedLoad(_selfDowned, _character.Gear.Load, _selfStill, _dragging != 0),
             };
-            _predictor.SetColliders(WithMovingBodies(0));
+            _predictor.SetColliders(WithMovingBodies(0, false), LiftsNow());
             _predictor.Apply(_seq, input);
             _net.Send(Encode.Input(
                 (float)li.MoveX, (float)li.MoveY,
@@ -1812,7 +1816,7 @@ namespace SpaceAdventure.Game
         private void DrainNetwork()
         {
             if (!PumpLanding()) return;
-            while (_net != null && _net.Poll(out Net.Frame frame))
+            while (_net != null && !Filmed && _net.Poll(out Net.Frame frame))
             {
                 try
                 {
@@ -1926,6 +1930,7 @@ namespace SpaceAdventure.Game
                     }
                     _gotSnapshot = true;
                     _timeline.Add(snap, Clock.Now);
+                    _acked = snap.AckSeq;
                     foreach (var row in snap.Entities)
                     {
                         Phase31Row(row); // Boot.Phase31.cs: the downed set, our own downed flag
@@ -1956,6 +1961,7 @@ namespace SpaceAdventure.Game
                                     SnapshotTimeline.FacingOf(row),
                                     row.Grounded,
                                     snap.AckSeq, row.Move);
+                                Corrected(_predictor.LastCorrection); // Boot.Playtest.cs
                             }
                             _hud.Health = row.Health;
                             _character.Health = row.Health;
@@ -2156,6 +2162,12 @@ namespace SpaceAdventure.Game
                         case EventId.VehicleAlarm:
                             OnVehicleAlarm(WireReader.Utf8.GetString(ev.Data));
                             break;
+                        case EventId.Lift:
+                            OnLift(ev.EntityId, WireReader.Utf8.GetString(ev.Data));
+                            break;
+                        case EventId.Port:
+                            OnPort(WireReader.Utf8.GetString(ev.Data));
+                            break;
                         case EventId.VehicleTaken:
                             OnVehicleTaken(WireReader.Utf8.GetString(ev.Data));
                             break;
@@ -2221,6 +2233,7 @@ namespace SpaceAdventure.Game
                     else if (r.Opcode == Op.Place || r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake || r.Opcode == Op.PickUp) OnStructureResult(r);
                     if (r.Opcode == Op.VehicleLock) OnLockResult(r);
                     if (r.Opcode == Op.VehicleBreach) OnBreachResult(r);
+                    if (r.Opcode is Op.VehicleFetch or Op.VehicleStore) OnPortResult(r);
                     if (r.Opcode == Op.Deliver) OnDeliverResult(r);
                     if (r.Opcode == Op.Gather) OnGatherResult(r);
                     if (r.Opcode == Op.Loot) OnLootResult(r);
@@ -2582,7 +2595,7 @@ namespace SpaceAdventure.Game
             bool hunting = !ModalOpen && !_selfDowned && !_hud.Dead
                 && _missionLog.Tracked == "mission.cull.wild" && !Flag("-uiNoMarkers");
             bool services = !ModalOpen && !_selfDowned && !_hud.Dead && _seat == 0 && _viewModel?.Aiming != true && !Flag("-uiNoMarkers");
-            _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting, services && !_breaching && !(_channelEnd > now && _channelLabel != ""), _interact.Target, note, _net.EntityId);
+            _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting, services && !_breaching && !(_channelEnd > now && _channelLabel != ""), _interact.Target, note, _net.EntityId, services ? KioskMarks : null);
             if (services && !_map.Open) WarIcons(_hudView.Services);
 
             if (_map.Open && _character.Defs?.Planet != null)
@@ -2624,7 +2637,7 @@ namespace SpaceAdventure.Game
         /// ponytail: remotes are drawn ~100 ms behind the server, so a body
         /// you walk into is where it was; the reconcile absorbs the gap.
         /// </summary>
-        private Sim.Collider[] WithMovingBodies(uint except)
+        private Sim.Collider[] WithMovingBodies(uint except, bool lifts = true)
         {
             _moving.Clear();
             _moving.AddRange(_colliders);
@@ -2633,17 +2646,14 @@ namespace SpaceAdventure.Game
                 if (_rocks != null) _moving.AddRange(_rocks.Colliders);
                 _moving.AddRange(_propColliders);
             }
+            if (lifts) AddLifts(_moving, except);
             foreach (EntityView v in _views.All)
             {
+                if (_lifted.Contains(v.Id)) continue; // AddLifts
                 if (v.Root == null || !v.Root.Visible || v.Id == _net.EntityId || v.Id == except || v.Id == ThirdId || _views.DraggerOf(v.Id) != 0) continue; // a body that is dragged stops nobody
                 Vec3 pos = Frame.Where(v.Root.GlobalPosition);
                 if (v.Type == EntityType.Ship && v.Cruising) continue; // it passes through
-                if (v.Type == EntityType.Vehicle || v.Type == EntityType.Ship)
-                {
-                    Quaternion q = v.Root.GlobalBasis.GetRotationQuaternion();
-                    var quat = new Quat(q.X, q.Y, q.Z, q.W);
-                    _views.Defs.Vehicle(v.Label)?.AddColliders(_moving, pos, quat);
-                }
+                if (v.Type == EntityType.Vehicle || v.Type == EntityType.Ship) AddHull(_moving, v);
                 else if (v.Type == EntityType.Structure)
                 {
                     // Phase 23: a placed bench/forge/chest is its asset's prop box (props.go PropBoxes).
@@ -2655,6 +2665,12 @@ namespace SpaceAdventure.Game
                     _moving.Add(Sim.Collide.BodyCollider(pos, v.Type == EntityType.Npc ? _views.Defs.Npc(v.Label).Radius : Sim.Collide.BodyRadius));
             }
             return _moving.ToArray();
+        }
+
+        private void AddHull(List<Sim.Collider> to, EntityView v)
+        {
+            Quaternion q = v.Root.GlobalBasis.GetRotationQuaternion();
+            _views.Defs.Vehicle(v.Label)?.AddColliders(to, Frame.Where(v.Root.GlobalPosition), new Quat(q.X, q.Y, q.Z, q.W));
         }
 
         /// <summary>
@@ -4368,6 +4384,33 @@ namespace SpaceAdventure.Game
                 var huntOffer = new MissionRow { count = 4, reward = 200 };
                 Check("Haven: accepted hunt shows credit and automatic payout", JournalView.HuntSub(huntOffer, 2, "Reload")
                     == "Reload\n2 / 4 credited • 200 CR paid automatically at 4 kills");
+            }
+            {
+                // The frontier's buildings stand where the server's solids of them do, near and far off.
+                var reg = new AssetRegistry(null);
+                foreach (string id in new[] { "struct.league.hopper", "struct.compact.portal", "struct.assembly.station" })
+                {
+                    string solids = reg.FileOf(id)?.Replace(".glb", ".solids.json");
+                    if (solids == null || !System.IO.File.Exists(solids)) { Check($"KitTown: {id} and its solids are there", false); continue; }
+                    var hard = new Aabb();
+                    foreach (var o in Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText(solids))["solids"])
+                    {
+                        float[] F(string k) => o[k].Select(x => (float)x).ToArray();
+                        float[] c = F("center"), h = F("half"), q = F("quat");
+                        var half = new Vector3(h[0], h[1], h[2]);
+                        Aabb one = new Transform3D(new Basis(new Quaternion(q[0], q[1], q[2], q[3])), new Vector3(c[0], c[1], c[2])) * new Aabb(-half, half * 2);
+                        hard = hard.Size == Vector3.Zero ? one : hard.Merge(one);
+                    }
+                    var stage = new Node3D();
+                    foreach (int _ in new KitTown(reg).Build(stage, new[] { new Prop { Asset = id, QuatW = 1, Scale = 1 } })) { }
+                    var drawn = stage.GetChildren().OfType<MultiMeshInstance3D>().Select(m => m.Multimesh.Mesh.GetAabb()).ToArray();
+                    int want = reg.Has(id + ".lod1") ? 2 : 1;
+                    // Both boxes have to reach further on the same side: turned about, they would be this far apart.
+                    float off = drawn.Length == 0 ? 99 : drawn.Max(b => new Vector2(b.GetCenter().X - hard.GetCenter().X, b.GetCenter().Z - hard.GetCenter().Z).Length());
+                    float lean = new Vector2(hard.GetCenter().X, hard.GetCenter().Z).Length();
+                    Check($"KitTown: {id} is drawn round its solids ({drawn.Length} meshes, {off:F1} m off, {2 * lean:F1} m if turned about)", drawn.Length == want && lean > 2 && off < lean / 2);
+                    stage.Free();
+                }
             }
             GD.Print(failed == 0 ? "OVERALL: PASS" : $"OVERALL: FAIL ({failed})");
             return failed == 0 ? 0 : 1;

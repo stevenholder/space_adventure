@@ -98,6 +98,7 @@ internal sealed class KitTown
         texture == null ? null : Path.GetFileName((string)doc["images"][(int)doc["textures"][(int)texture["index"]]["source"]]["uri"]);
 
     // The kit's models are one buffer of plain corners and no turned nodes (art/tools/bpy/frontier_kit.py).
+    // They face -Z as every glTF does and are turned here, once, to stand as their solids do (Frame.ModelFlip).
     private Model Read(string id, byte[] file, JObject doc, int body)
     {
         var model = new Model { Flag = KitFlags.Is(id) };
@@ -128,8 +129,9 @@ internal sealed class KitTown
                 byte layer = (byte)(sheet != null && _sheets.TryGetValue(sheet, out int k) ? k : 0);
                 byte metal = B((float?)pbr["metallicFactor"] ?? 1), rough = B((float?)pbr["roughnessFactor"] ?? 1), light = B(MathF.Sqrt(glow / 8));
                 int start = skin.At.Count;
-                foreach (Vector3 p in Rows<Vector3>(part["attributes"]["POSITION"]))
+                foreach (Vector3 q in Rows<Vector3>(part["attributes"]["POSITION"]))
                 {
+                    var p = new Vector3(-q.X, q.Y, -q.Z);
                     skin.At.Add(p);
                     if (model.Flag) cloth.Lay(skin.Cloth, p, cloth.Sheet == part);
                     low = low.Min(p);
@@ -137,7 +139,7 @@ internal sealed class KitTown
                     skin.Tint.Add(tint);
                     skin.Kind.Add(layer); skin.Kind.Add(metal); skin.Kind.Add(rough); skin.Kind.Add(light);
                 }
-                foreach (Vector3 n in Rows<Vector3>(part["attributes"]["NORMAL"])) skin.Up.Add(n);
+                foreach (Vector3 n in Rows<Vector3>(part["attributes"]["NORMAL"])) skin.Up.Add(new Vector3(-n.X, n.Y, -n.Z));
                 foreach (Vector2 u in Rows<Vector2>(part["attributes"]["TEXCOORD_0"])) skin.Uv.Add(u);
                 ReadOnlySpan<ushort> index = Rows<ushort>(part["indices"]);
                 for (int i = 0; i < index.Length; i += 3) // Godot counts them the other way round

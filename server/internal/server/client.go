@@ -199,6 +199,8 @@ type client struct {
 	breach         breachState // breaking into a vehicle (locks.go)
 	shownWork      string      // the channel everybody has been told of (acts.go)
 	aggressorUntil uint32
+	// fightUntil is the tick up to which a quit does not take the body along.
+	fightUntil uint32
 	// Its faction and standing (factions.go), guarded by srv.mu: the row follows
 	// once a second. standOwed is what changed since it last did, and foeUntil the
 	// tick until which a faction's guards hunt it.

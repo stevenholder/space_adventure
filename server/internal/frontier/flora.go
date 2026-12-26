@@ -117,7 +117,7 @@ func (g *gen) grow(f *terrain.Fine) []Plant {
 				continue
 			}
 			// how steep it is
-			fr := FrameAt(d)
+			fr := FrameAt(d, 0)
 			e, no := f.Sample(fr.At(2, 0))-f.Sample(fr.At(-2, 0)), f.Sample(fr.At(0, 2))-f.Sample(fr.At(0, -2))
 			slope := math.Hypot(e, no) / 4
 			if tree && slope > .75 || slope > 1.1 {
@@ -125,6 +125,11 @@ func (g *gen) grow(f *terrain.Fine) []Plant {
 			}
 			for _, c := range g.towns {
 				if s := c.at.Sub(m).Len(); s < c.r { // inside a town only what its own plan puts there
+					ok = false
+				}
+			}
+			for _, b := range g.Bridges {
+				if off, _ := toLine(m, metres(b.A.Dir), metres(b.B.Dir)); ok && off < b.Width/2+5 { // its top would come through the deck
 					ok = false
 				}
 			}

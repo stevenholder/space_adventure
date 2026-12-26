@@ -90,7 +90,7 @@ func newWar(reg *defs.Registry, marks map[string][]defs.Mark) (*warState, error)
 	if reg.War == nil {
 		return nil, nil
 	}
-	roads, err := layRoads(reg.War)
+	roads, err := layRoads(reg)
 	if err != nil {
 		return nil, err
 	}
@@ -121,8 +121,9 @@ type road struct {
 func (r road) length() float64 { return r.past[len(r.past)-1] }
 
 // layRoads finds the way of every link in the world file.
-func layRoads(w *defs.War) ([]road, error) {
-	world, err := frontier.Open()
+func layRoads(reg *defs.Registry) ([]road, error) {
+	w := reg.War
+	world, err := reg.Made()
 	if err != nil {
 		return nil, err
 	}

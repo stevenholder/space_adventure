@@ -147,7 +147,7 @@ func newTravelRig(t *testing.T, space MeshOptions) *travelRig {
 func (r *travelRig) ship(p *store.Player, hold ...store.Stack) {
 	r.t.Helper()
 	v := store.Vehicle{ID: "ship-" + p.Name, Def: sim.ShipID, Owner: p.CharacterID, OwnerName: p.Name, Planet: p.Planet,
-		State: store.VehicleTowed, Health: 400, Stacks: hold, MadeMs: 1, UsedMs: time.Now().UnixMilli()}
+		State: store.VehicleTowed, Port: defs.NoPort, Health: 400, Stacks: hold, MadeMs: 1, UsedMs: time.Now().UnixMilli()}
 	if err := store.MakeVehicle(context.Background(), r.st.DB, &v); err != nil {
 		r.t.Fatal(err)
 	}

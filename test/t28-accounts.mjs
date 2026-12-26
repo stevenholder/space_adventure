@@ -16,7 +16,7 @@
  * first is in the world: its self spawn data is `name \0 <Curvy>` (GDD "Body
  * builds": the server turns an old client's Vanguard into a build), the
  * other client sees the same bytes, and it sees the first as a bare name → a
- * password change kills the bearer (401) but the character token still joins →
+ * password change kills the bearer (401) and the character's token, and the list has a new one →
  * logout ends a bearer → the Phase 7 link-code / redeem / import routes are
  * 404 → delete the account: its (three remaining) characters go with it.
  *
@@ -565,7 +565,7 @@ check('C166 refused PATCHes changed nothing', rowOf(chars, k?.token)?.name === k
     [first?.token, k?.token, pilots[0]?.token].every((tk) => rowOf(chars, tk)), JSON.stringify(chars.map((c) => c.name)))
 }
 
-// --- 6. C156/C157: a password change kills the bearer, not the token -------
+// --- 6. C156/C157: a password change kills the bearer and the characters' keys
 const c = client({ addr: ip(3) })
 r = await c('/api/login', { method: 'POST', body: { email, password: 'orbital-insertion' } })
 check('C156 site login (cookie)', r.status === 200, `status ${r.status}`)
@@ -574,10 +574,14 @@ check('C156 password change accepted', r.status === 200, `status ${r.status}`)
 r = await g('/api/characters')
 check('C156 the old bearer is dead after a password change', r.status === 401, `status ${r.status}`)
 const j3 = await joinGame(first?.token ?? '', 'still-me')
-check('C157 the character token still joins after the change', j3.id > 0 && j3.data === local,
-  `entity ${j3.id}, data ${JSON.stringify(j3.data)}, close ${j3.close}`)
+check('C157 the old character token joins no more after the change', j3.id === 0 && j3.close === 1008 && j3.spawns === 0,
+  `entity ${j3.id}, close ${j3.close}, spawns ${j3.spawns}`)
 r = await c('/api/game-login', { method: 'POST', body: { email, password: 'retrograde-burn' } })
 const h = client({ bearer: (await json(r))?.session, addr: ip(3) })
+const renewed = (await json(await h('/api/characters')))?.find((row) => row.name === first?.name)
+const j4 = await joinGame(renewed?.token ?? '', 'still-me')
+check('C157 the list has a new token, and it joins the same character', renewed?.token !== first?.token && j4.id > 0 && j4.data === local,
+  `entity ${j4.id}, data ${JSON.stringify(j4.data)}, close ${j4.close}`)
 r = await h('/api/logout', { method: 'POST' })
 const outStatus = r.status
 r = await h('/api/characters')

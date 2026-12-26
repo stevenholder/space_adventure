@@ -40,6 +40,7 @@
       "text": "Scout the abandoned camp 520 m northeast of port. Search the wrecks for scrap, copper and crystal.",
       "poi": "camp",
       "reward": 75,
+      "cooldown_minutes": 10,
       "board": true
     }
   ]

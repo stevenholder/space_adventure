@@ -1,0 +1,8 @@
+{
+ "id": "struct.assembly.rampart_end",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.075, 0.0], "half": [0.9375, 1.275, 1.625], "quat": [0.0, 0.0, 0.0, 1.0]},
+  {"kind": "box", "center": [0.0, 2.625, 0.0], "half": [0.8125, 1.275, 1.275], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

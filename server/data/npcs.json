@@ -306,7 +306,7 @@
    }
   },
   {
-   "$comment": "The faction's store (docs/FRONTIER-WAR.md, cmd war_store), beside the recruiter. No stock here: the store is the war's.",
+   "$comment": "The faction's store (docs/FRONTIER-WAR.md, cmd faction_store), beside the recruiter. No stock here: the store is the war's.",
    "id": "npc.compact.quartermaster",
    "name": "Quartermaster Orr",
    "asset": "char.player",

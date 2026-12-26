@@ -680,11 +680,11 @@ func (s *Server) syncWorldEnts() {
 		live[id] = true
 		ents = append(ents, e)
 		if !had[id] {
-			frame := protocol.EncodeSpawn(protocol.Spawn{EntityID: e.ID, EntityType: uint16(e.Kind), Data: spawnData(e)})
+			frames := s.entFrames(nil, e)
 			for _, c := range s.clients {
 				if s.inSight(c, e) {
 					s.see(c, e)
-					c.send(msg{data: frame})
+					c.send(msg{replay: frames})
 				}
 			}
 		}

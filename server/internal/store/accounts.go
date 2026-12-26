@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -77,7 +78,57 @@ func (s *Store) SetPassword(ctx context.Context, accountID, pwHash, keepSession 
 		`DELETE FROM web_session WHERE account_id = $1 AND id <> $2`, accountID, keepSession); err != nil {
 		return fmt.Errorf("store: dropping sessions: %w", err)
 	}
+	keys, err := loginKeys(ctx, tx, accountID)
+	if err != nil {
+		return err
+	}
+	for token := range keys {
+		if _, err := tx.ExecContext(ctx, `UPDATE player SET login_key = $1 WHERE token = $2`, rand.Text(), token); err != nil {
+			return fmt.Errorf("store: a new login key: %w", err)
+		}
+	}
 	return tx.Commit()
+}
+
+// LoginKeys is what opens each character of the account, by its token.
+func (s *Store) LoginKeys(ctx context.Context, accountID string) (map[string]string, error) {
+	return loginKeys(ctx, s.DB, accountID)
+}
+
+func loginKeys(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, accountID string) (map[string]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT token, COALESCE(login_key, token) FROM player WHERE account_id = $1`, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("store: login keys: %w", err)
+	}
+	defer rows.Close()
+	keys := map[string]string{}
+	for rows.Next() {
+		var token, key string
+		if err := rows.Scan(&token, &key); err != nil {
+			return nil, fmt.Errorf("store: login keys: %w", err)
+		}
+		keys[token] = key
+	}
+	return keys, rows.Err()
+}
+
+// TokenOf is the token of the character that key opens: key itself, until its
+// account changed the password. "": key opened it before that, and opens nothing
+// now. A key that names no character is returned as it is (a guest's, or made up).
+func (s *Store) TokenOf(ctx context.Context, key string) (string, error) {
+	var token, opens string
+	err := s.DB.QueryRowContext(ctx, `SELECT token, COALESCE(login_key, token) FROM player WHERE login_key = $1 OR token = $1`, key).Scan(&token, &opens)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return key, nil
+	case err != nil:
+		return "", fmt.Errorf("store: a login key: %w", err)
+	case opens != key:
+		return "", nil
+	}
+	return token, nil
 }
 
 // DeleteAccount is the whole cascade, one transaction: account, sessions,

@@ -182,6 +182,8 @@ namespace SpaceAdventure.Net
         public const ushort Grab = 0x0027;      // {target}: take hold of a downed player (docs/MOVES.md)
         public const ushort LetGo = 0x0028;     // {}
         public const ushort Emote = 0x0029;     // {id} -> {}, and an `act` of kind Emote for everybody
+        public const ushort VehicleFetch = 0x002A; // {vehicle: its id} -> {pad} | {position,of}; "" leaves the line (docs/HANGARS.md)
+        public const ushort VehicleStore = 0x002B; // {vehicle: its id} -> {pad} | {}
         // The supply war (docs/FRONTIER-WAR.md "On the wire"); bodies and answers in War.cs.
         public const ushort Pledge = 0x0030;
         public const ushort Freight = 0x0031;
@@ -228,14 +230,16 @@ namespace SpaceAdventure.Net
         public const ushort Gear = 0x0014; // Phase 30: {kg,cap,load,sprint,heaviest,zones,inventory,equipped}, on change
         public const ushort Downed = 0x0015; // Phase 31: broadcast, DownedEvent's 11 bytes
         public const ushort Deployed = 0x0017; // character has completed the station handoff
-        public const ushort Vehicles = 0x0018; // our own vehicles: [{id,def,entity,place,state,pos,locked,auto}], on joining and on change
+        public const ushort Vehicles = 0x0018; // our own vehicles: [{id,def,entity,place,state,port,kg,pos,locked,auto}], on joining and on change
         public const ushort Ferry = 0x001B; // the scheduled shuttle: {state,tick,cases,leg} (docs/SHUTTLE.md)
         public const ushort VehicleTaken = 0x0019; // somebody stole one of ours: {id,def,by}
         public const ushort VehicleAlarm = 0x001A; // {state,def,entity} to all in the place; more to its owner and their party
         public const ushort ChannelEnd = 0x0016; // Phase 31: unicast to the channeller, {target,kind,reason}
         public const ushort Act = 0x001C; // a player does something others see: ActEvent (docs/MOVES.md)
+        public const ushort Lift = 0x001E; // a port's lift moves entity_id: LiftNote (docs/HANGARS.md)
+        public const ushort Port = 0x001F; // the line of a port's lifts: PortNote
+        public const ushort Standing = 0x0020; // our own {faction,rank,standing:{faction:n},left}, on joining and on change (docs/FRONTIER-WAR.md)
         public const ushort Drag = 0x001D; // u32 target, 0: let go. entity_id drags it (docs/MOVES.md)
-        public const ushort Standing = 0x0020; // to one player: {faction,rank,standing,left} (docs/FRONTIER-WAR.md)
     }
 
     /// <summary>`act`: u8 kind, u16 ticks (0: the motion's own length), then what it is about, UTF-8 (docs/MOVES.md "Shown actions").</summary>

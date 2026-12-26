@@ -72,7 +72,8 @@ The field lies north of the square inside the port wall, x -34 to 34, z 22 to 78
 
 | What | Where (x, z) |
 |---|---|
-| Berths 1 to 4 for player ships | x 0, z 35, 45, 55, 65; nothing solid within 6.4 m of the line |
+| Berths 1 to 4 for player ships | x 0, z 35, 45, 55, 65, each a vehicle lift ([HANGARS](HANGARS.md)); nothing solid within 6.4 m of the line but the kiosk south of berth 1 |
+| Kiosks of the lifts | (-3.6, 26.4) facing the middle gate, (-7.1, 50) facing the yard |
 | Shuttle pad, ring of 11 m, foot of the ramp | (17, 44), (17, 32.2) |
 | Pad 02 for the lines to the bases, foot of the ramp | (20, 68), (8.2, 68); clear box x 5.5 to 30, z 61.5 to 74.5 |
 | Board of the three lines | Built into the north wall beside the causeway gate, x 3.9 to 12.6; the shuttle gate itself names the two pads; a painted way along x 7 leads from the shuttle gate to pad 02 |

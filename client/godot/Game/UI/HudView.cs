@@ -190,7 +190,7 @@ namespace SpaceAdventure.Game.UI
         /// Construction progress and active hunt targets share the health bars'
         /// distance and occlusion limits. Remove stale labels on the same frame.
         /// </summary>
-        public void UpdateWorldLabels(Camera3D cam, EntityViews views, bool visible, bool hunting, bool services, uint target, string note = "", uint self = 0)
+        public void UpdateWorldLabels(Camera3D cam, EntityViews views, bool visible, bool hunting, bool services, uint target, string note = "", uint self = 0, IEnumerable<(string Port, Vector3 Foot, bool Focused)> kiosks = null)
         {
             _field.Services.Clear();
             _staleSites.Clear();
@@ -198,6 +198,16 @@ namespace SpaceAdventure.Game.UI
 
             if (cam != null && views != null && visible)
             {
+                if (services && kiosks != null)
+                    foreach (var (port, foot, focused) in kiosks)
+                    {
+                        float distance = cam.GlobalPosition.DistanceTo(foot);
+                        Vector3 anchor = foot + Frame.Up(foot) * 2.9f;
+                        if (distance > 18 || cam.IsPositionBehind(anchor)) continue;
+                        Vector2 point = cam.UnprojectPosition(anchor);
+                        if (focused || _root.GetRect().HasPoint(point))
+                            _field.Services.Add(new(point, new(FrontierHud.Glyph.Ship, port, 2.9f, 18, true, "Vehicles"), distance, focused, focused ? note ?? "" : ""));
+                    }
                 foreach (EntityView v in views.All)
                 {
                     if (v.Root == null || !v.Root.Visible && v.CorpseSource == 0) continue;

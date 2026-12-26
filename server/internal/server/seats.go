@@ -40,7 +40,7 @@ func (s *Server) board(c *client, b protocol.Board) {
 		switch {
 		case !inside && sim.Vec(ent.Pos).Sub(c.entity.State.Pos).Len() > boardDist:
 			result = protocol.SeatOutOfRange
-		case bank.Seats[b.Seat] != 0 || v.held() || bank.ForCrew(b.Seat):
+		case bank.Seats[b.Seat] != 0 || v.busy() || bank.ForCrew(b.Seat):
 			result = protocol.SeatOccupied
 		case !ok || !inside && s.shutTo(c, v) || f != nil && !inside && !f.open:
 			result = protocol.SeatLocked
@@ -137,7 +137,7 @@ func (s *Server) sitBack(c *client, safe *store.SafePlace) bool {
 		return false
 	}
 	v := s.vehicles[safe.Vehicle]
-	if v == nil || v.gone || v.State == store.VehicleTowed || v.held() {
+	if v == nil || v.gone || v.State == store.VehicleTowed || v.busy() {
 		return false
 	}
 	if v.ent == nil { // away: it is back where it was, with whoever was in it

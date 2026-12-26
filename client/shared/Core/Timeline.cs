@@ -96,6 +96,8 @@ namespace SpaceAdventure.Game
 
         /// <summary>Server time sampled by the most recent interpolation, including the extrapolation cap.</summary>
         public double RenderSeconds { get; private set; }
+        /// <summary>The tick of the last snapshot, 0 before any.</summary>
+        public uint NewestTick => _buf.Count > 0 ? _buf[_buf.Count - 1].Tick : 0;
         /// <summary>One-way trip in seconds, from the transport's RTT.</summary>
         public double OneWaySeconds { get; set; }
 

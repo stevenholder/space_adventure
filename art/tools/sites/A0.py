@@ -59,11 +59,11 @@ def edge(n):
 
 
 # ---- the river, its bridge and the falls ----------------------------------------------------------
-# The bank of the plan, 76 m wide, 15 m deep, with 4 m of water: held up by a weir in the south.
-middle = [(-306, 334), (-267, 221), (-301, 118), (-283, 67), (-298, -71), (-273, -139), (-298, -226), (-252, -334)]
+# The bank of the plan, 76 m wide, 15 m deep, with 4 m of water: a hill closes it at both ends.
+middle = [(-292, 292), (-267, 221), (-301, 118), (-283, 67), (-298, -71), (-273, -139), (-298, -226), (-252, -334)]
 WIDE, WATER = 38, -11.
 bank = [(e+WIDE, n) for e, n in middle]
-cut.append(dict(polygon=[[e+WIDE, n] for e, n in middle]+[[-240, -372], [-268, -372]]+[[e-WIDE, n] for e, n in reversed(middle)]+[[-338, 366], [-292, 372]],
+cut.append(dict(polygon=[[e+WIDE, n] for e, n in middle]+[[-240, -372], [-268, -372]]+[[e-WIDE, n] for e, n in reversed(middle)]+[[-312, 316], [-270, 318]],
                 depth=-15, water=WATER))
 add('bridge', -290, 0, 180, 0)
 add('checkpoint', -364, 0, 90, 0)
@@ -73,6 +73,7 @@ add('checkpoint', 279, 5.6, 72, 0)
 
 
 def east_bank(n):
+    n = max(-334, min(292, n))
     for (e0, n0), (e1, n1) in zip(bank, bank[1:]):
         if n1 <= n <= n0:
             return e0+(e1-e0)*(n0-n)/(n0-n1)
@@ -138,12 +139,12 @@ for b in (94, 109, 127, 145, 163, 197, 215, 233, 251, 266, 292):
 for b in (22, 36, 102, 116, 130, 144, 158, 172, 188, 202, 216, 230, 244, 258, 284, 298, 312, 326, 340):
     add('island', *ring(80, b), b+180, .06)
     for k in (-5, 0, 5):
-        add('maple', *ring(80, b+k*.72), b*7+k*20, .45) if (b+k) % 3 else None
+        add('maple', *ring(80, b+k*.72), b*7+k*20, .45) if (b+k) % 3 and math.dist(ring(80, b+k*.72), (-34, 60)) > 16 else None  # the shuttle's port stays clear
 for e, n in ((-14, -33), (14, -33), (-15.5, -46), (15.5, -46), (-14, -59), (14, -59)):
     add('bed', e, n, 90, .06)
 for e, n, t in ((23, 61, 10), (24, 57, -20), (-19, 57, 80), (-18, 66, 100), (35, 16, 30), (-52, 71, 60)):
     add('cart', e, n, t, .06)
-for e, n, t in ((26, 64, 0), (-36, 56, 90), (33, -18, 20)):
+for e, n, t in ((26, 64, 0), (-19, 51, 90), (33, -18, 20)):
     add('struct.common.pallet', e, n, t, .06)
 for e, n, t in ((-9.5, 45, 0), (9.5, -86, 180), (76, 9.5, 90), (-76, -9.5, 270)):
     add('sign', e, n, t, .06)
@@ -281,13 +282,13 @@ add('aqueduct_head', -161, 34, 90, 0)
 add('aqueduct_head', -345, 34, 270, 0)
 
 # ---- the banks: rock, falls, and a rail where one walks ----------------------------------------------
-for n in range(332, -332, -8):
+for n in range(292, -332, -8):
     if -20 < n < 50:
         continue
     e = east_bank(n)
-    (a, b) = (east_bank(min(333, n+3)), east_bank(max(-333, n-3)))
+    (a, b) = (east_bank(min(292, n+3)), east_bank(max(-333, n-3)))
     out = 270+math.degrees(math.atan2(b-a, 6))
-    if n in (100, 132, 212, 308) or n in (-108, -188):
+    if n in (100, 132, 212, 284) or n in (-108, -188):
         add('falls', e-.5, n, out, hill(e, n))
     else:
         add('crag', e-1+rng.uniform(-1, .6), n+rng.uniform(-1.5, 1.5), out+rng.uniform(-14, 14), hill(e, n)-rng.uniform(0, 1.4))
@@ -295,18 +296,20 @@ for n in range(332, -332, -8):
     if n not in (33, 44):
         low = table([(-334, -10), (-200, -8.6), (-100, -3), (-40, -.4), (60, -1), (100, -4), (200, -8.6), (334, -10)], n)
         add('crag', w+1+rng.uniform(-.6, 1), n+rng.uniform(-1.5, 1.5), out+180+rng.uniform(-14, 14), low-rng.uniform(0, 1.4))
-add('falls', -254, -374, 180, -10.4)               # the weir: over the end of the basin, into the low land
-for e in (-272, -236):
-    add('crag', e, -374, 180, -9.6)
-for e in (-330, -318, -306, -294):
-    add('crag', e, 370, 180, -9.4)
+for e, n, h in ((-290, 318.5, 3), (-286.5, 325, 15.6)):       # off the hill at its head, in two steps
+    add('falls', e, n, 180, h)
+for e, n, h in ((-303.5, 318, 1), (-276, 318, 2), (-299, 325, 12.4), (-273.5, 325, 11)):
+    add('crag', e, n, 180+rng.uniform(-14, 14), h)
+add('falls', -254, -370.5, 0, 3)                    # and off the hill at its foot; it goes out by the pump halls and the aqueduct
+for e, h in (-240.5, 1.4), (-267.5, 1):
+    add('crag', e, -371, rng.uniform(-14, 14), h)
 
 # ---- homes in the woods -----------------------------------------------------------------------------
 HOMES = [('home_e', 29, 223, 190), ('home_e', -38, 228, 165), ('home_b', 62, 284, 180), ('home_d', 112, 275, 178), ('home_a', 164, 262, 200),
          ('home_b', 212, 228, 216), ('home_c', 252, 204, 215), ('home_c', 285, 118, 262), ('home_c', 285, 68, 268), ('home_c', 254, 34, 215),
          ('home_d', -70, 270, 180), ('home_a', -107, 270, 176), ('home_e', -150, 273, 170), ('home_c', -194, 264, 150), ('home_c', -28, 268, 190), ('home_c', 24, 268, 170),
          ('home_b', 86, -324, 0), ('home_c', 128, -322, 350), ('home_a', 178, -284, 330), ('home_e', 172, -230, 170), ('home_b', 238, -240, 320),
-         ('home_c', 236, -188, 135), ('home_d', 270, -218, 310), ('home_c', 300, -158, 282), ('home_e', 165, -84, 300),
+         ('home_c', 236, -188, 135), ('home_d', 270, -218, 310), ('home_c', 272, -160, 282), ('home_e', 165, -84, 300),
          ('home_a', -46, -266, 0), ('home_e', -46, -222, 190), ('home_b', -104, -274, 0), ('home_d', -148, -266, 0), ('home_c', -184, -256, 20), ('home_a', -222, -246, 50),
          ('home_c', 34, 186, 230), ('home_c', -46, 196, 120), ('home_e', 201, 31, 180), ('home_d', 176, -30, 0),
          ('home_c', -24, 160, 150), ('home_d', -172, -22, 0), ('home_e', -38, -178, 10), ('home_c', 24, -168, 340), ('home_e', -150, 123, 100), ('home_c', 114, 150, 200), ('home_c', 142, 104, 235)]
@@ -449,7 +452,7 @@ def grow(id, e, n, r, near=.6):
 
 
 R = 345
-for _ in range(7000):
+for _ in range(5600):
     e, n = rng.uniform(-R-60, R), rng.uniform(-R, R)
     if math.hypot(max(e, e*.86), n) > R:
         continue
@@ -487,16 +490,50 @@ for x in zone_file['entities']:                     # what the live landing has,
         nodes.append(dict({'def': x['def']}, **row, grade=x['grade']))
     else:
         people.append(dict({'def': x['def']}, **row, height=.06, yaw=x['yaw'], **({'route': [[q[0], q[2], .06] for q in x['route']]} if 'route' in x else {})))
-count = {}
-for i, p, name, (e, h, n), yaw in site.points('work', 'post'):
+GUARD, GUN = 'npc.assembly.guard', 'npc.assembly.gunner'      # the garrison (docs/FRONTIER-WAR.md): no rounds, no jobs
+for p in people:
+    if p['def'] in ('npc.haven.guard', 'npc.haven.sentry'):
+        p.pop('route', None)
+        p['def'] = GUARD
+marks, count = [], {}
+POSTS = {'checkpoint': (0, 1, 2, 3), 'bridge': (1,), 'bridge_tall': (0,), 'arcade': (0, 2, 4, 6), 'observatory': (1,), 'archive': (0,)}    # with those of the landing, the two at the river and the two in the halls: 16
+
+
+def back(e, n, h, yaw):
+    """Where one steps back to from a machine: somewhere free behind the worker, with nothing in between."""
+    for a in (30, -30, 60, -60, 90, -90, 150, 180):
+        for d in (3, 2, 1.4):
+            q = math.radians(yaw+180+a)
+            x, z = e+d*math.sin(q), n+d*math.cos(q)
+            if next(site.grid.hits(upright((e+x)/2, (n+z)/2, h+.45, h+1.9, .8, d+.8, yaw+180+a), 0), None):
+                continue
+            if site.ground(x, z) != site.ground(e, n):                  # one keeps to the height one starts at
+                continue
+            if h-site.ground(e, n) < .5 or next(site.grid.hits(upright(x, z, h-.3, h-.1, .3, .3), 0), None):
+                return [round(x, 2), round(z, 2), round(h, 2)]
+
+
+MARKS = {('terminal', 'work.0'): 'recruit', ('terminal', 'work.1'): 'store', ('archive', 'capture'): 'capture', ('archive', 'stock.1'): 'counter'}
+for i, p, name, (e, h, n), yaw in site.points('work', 'post', 'capture', 'stock'):
     kind = p['id'][len(A):] if p['id'].startswith(A) else ''
     post = name.startswith('post')
-    job = 'sentry' if post else JOB.get(kind)
-    c = count[kind, post] = count.get((kind, post), 0)+1
-    if job and c <= dict(glasshouse=3, stall=9, arcade=8, basin=2, tunnel=8, home_a=0, observatory=5).get(kind, 6):
+    if (kind, name) in MARKS:                        # somebody of the faction stands there: no worker
+        marks.append(dict(id=MARKS[kind, name], east=round(e, 2), north=round(n, 2), height=round(h, 2)))
+        if name != 'capture':
+            continue
+    c = count[kind, post] = count.get((kind, post), -1)+1
+    at = dict(east=round(e, 2), north=round(n, 2), height=round(h, 2), yaw=round(yaw))
+    if post:
+        if c in POSTS.get(kind, ()):
+            people.append({'def': GUN if kind in ('arcade', 'observatory', 'archive') and c % 4 != 2 else GUARD, **at})
+    elif name.startswith('work') and JOB.get(kind) and c < dict(glasshouse=3, stall=9, arcade=8, basin=2, tunnel=8, observatory=4).get(kind, 6):
         s, k = math.sin(math.radians(yaw)), math.cos(math.radians(yaw))
-        people.append({'def': 'npc.haven.'+job, 'east': round(e, 2), 'north': round(n, 2), 'height': round(h, 2), 'yaw': round(yaw),
-                       **({} if post else {'jobs': [dict(stop=0, action='service', face=[round(e+1.4*s, 2), round(n+1.4*k, 2), round(h, 2)])]})})
+        away = back(e, n, h, yaw)
+        if away:                                    # to and fro: who has no way to go does not work either
+            people.append({'def': 'npc.haven.'+JOB[kind], 'east': away[0], 'north': away[1], 'height': away[2], 'yaw': round(yaw), 'route': [[at['east'], at['north'], at['height']]],
+                           'jobs': [dict(stop=0, action='shop' if JOB[kind] == 'trader' else 'service', face=[round(e+1.4*s, 2), round(n+1.4*k, 2), round(h, 2)])]})
+        else:
+            people.append({'def': 'npc.haven.'+JOB[kind], **at})
 
 
 def walk(job, *line):
@@ -517,9 +554,9 @@ walk('botanist', (-28, 252), (-96, 252), (-160, 250))
 walk('runner', (58, 262), (108, 256), (156, 240), (196, 205))
 walk('runner', (110, -302), (152, -268), (206, -236))
 walk('tech', (-236, -16), (-240, -30), (-236, -50))
-walk('guard', (-240, -9.5), (-290, -9.5), (-340, -9.5))
 walk('runner', (-240, 9.5), (-290, 9.5), (-330, 9.5))
-walk('guard', (-372, 9), (-372, -9))
+for e, n, yaw in ((-372, 7.6, 270), (-372, -7.6, 270)):      # before the west gate, one at each side of the road
+    people.append(dict({'def': GUARD}, east=e, north=n, height=round(site.ground(e, n), 2), yaw=yaw))
 walk('runner', (222, -34), (250, -34), (200, -34))
 walk('sampler', (-190, -166), (-138, -166), (-86, -166))
 
@@ -527,5 +564,8 @@ if __name__ == '__main__':
     J = [('aqueduct', 'aqueduct'), ('aqueduct', 'aqueduct_river'), ('aqueduct_river', 'aqueduct_river'), ('aqueduct', 'aqueduct_head'), ('aqueduct_head', 'aqueduct_river'),
          ('observatory', 'skybridge'), ('observatory_s', 'skybridge'), ('terrace', 'terrace'), ('steps', 'terrace'), ('cascade', 'terrace'), ('crag', 'crag'), ('crag', 'falls'), ('falls', 'falls'),
          ('planter', 'maple'), ('island', 'maple'), ('road_edge', 'road_edge'), ('low_wall', 'low_wall'), ('aqueduct', 'tank')]
-    write('A0', dict(zone='vigil', gates=[[-405, 0, 270], [372, 37, 71]], join=J, level=level, cut=cut, roads=roads, put=put, people=people, nodes=nodes))
-    print(len(put), 'pieces,', len(level), 'pads,', len(people), 'people')
+    write('A0', dict(zone='vigil', gates=[[-405, 0, 270], [372, 37, 71]], join=J, level=level, cut=cut, roads=roads, put=put, marks=marks, people=people, nodes=nodes))
+    guards = [p for p in people if p['def'] in (GUARD, GUN)]
+    if len(put) > 3400 or len(people) > 110 or len(guards) > 16 or len(marks) != 4:
+        raise SystemExit(f'too much, or a mark is missing: {len(put)} {len(people)} {len(guards)} {marks}')
+    print(len(put), 'pieces,', len(level), 'pads,', len(people), 'people,', len(guards), 'of them guards')

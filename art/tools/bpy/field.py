@@ -154,26 +154,12 @@ for (i, j), c in cells.items():
         face.material_index = list(kit.materials).index(ink)
 save('deck', 'Paving of the landing field on the port grid')
 
-# Row of player ships: four berths, a walkway left free on both sides. The marks are cut to the scout (docs/SCOUT.md):
-# 9.1 m from nose to tail, 7.6 m from tip to tip, and its three shoes where the ship really sets them down.
-SHOES = (0, 2.95), (1.62, -1.45), (-1.62, -1.45)
+# Row of player ships: four berths, a walkway left free on both sides. Each is a vehicle lift, which
+# has its own marks (tools/bpy/lift.py); only the number stands beside it.
 for k, z in enumerate(BERTHS):
     for s in (-1, 1):
-        x = 4.2*s
-        for e in (-1, 1):
-            end = z+4.72*e
-            line((x, end), (x, end-1.9*e), .16, .042, brass)
-            line((x+.08*s, end), (x-1.3*s, end), .16, .042, brass)
         # The number for whoever walks along the row.
-        word(str(k+1), 5.6*s, z, 2.1)
-        lamp(x, z, sun, .1, .3)
-    for x, y in SHOES:
-        # A dark field with a white edge, and the line the front of the shoe comes to.
-        rect(x, z+y, 1, 1.24, .034, paint)
-        rect(x, z+y, .88, 1.12, .038, ink)
-        rect(x, z+y+.41, .66, .1, .042, amber)
-    line((0, z-4.3), (0, z+2.1), .14, .036, paint, .8, .5)
-    flat([(-.4, z+3.78), (.4, z+3.78), (0, z+4.5)], .036, paint)
+        word(str(k+1), 6*s, z, 2.1)
 for s in (-1, 1):
     # The edge of the row, open where the cart lane crosses it.
     line((8.1*s, 31.4), (8.1*s, 77), .13, .036, paint)
@@ -182,7 +168,7 @@ for s in (-1, 1):
         lamp(8.1*s, 33+3*j, warm, .09, .28)
 for j in range(8):
     rect(-7+2*j, 74.6, .8, 1.9, .036, paint)
-save('row', 'Four marked berths for player ships, with edge lights')
+save('row', 'Numbers and edge lights of the four berths with a lift')
 
 # Footpaths from the gate, one to the shuttle and one to the yard, and the cart lane.
 for s, way in ((1, [(8, 23.2), (9.6, 25.2), (13.6, 26), (16.4, 28.7)]), (-1, [(8, 23.2), (8, 25.6), (8.4, 28)])):

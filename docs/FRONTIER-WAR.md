@@ -13,7 +13,8 @@ garrison, lets its people respawn and draw a truck, and repairs them. A place wi
 ## Factions and players
 
 - `compact`, `league`, `assembly`. A character has one or none, and `standing` −100…+100 with each.
-- A faction is joined and left with a recruiter; each capital has one, in its main hall.
+- A faction is joined and left with a recruiter, `npc.<faction>.recruiter`; each capital has one, in its main
+  hall, and beside them `npc.<faction>.quartermaster` with the faction's store.
 - **Members of another faction** are enemies of a faction's guards, on sight, everywhere but in the
   safe zones. **Who has no faction is a guest**: guards leave them alone until they shoot, they may
   trade and haul for anybody, and they can bring a bar down but not take a place.
@@ -90,8 +91,8 @@ job, the truck's hold, a wreck, somebody's bag.
 
 - **Nobody near** (700 m): it is a point that moves along its road.
 - **Somebody near**: it is a truck (`vehicle.truck.neutral`) and a rover 22 m ahead of it, two people
-  in each, on the right side of the same road, at the same point. It waits for people who stand on the road,
-  and drives round a vehicle that does; vehicles across both lanes stop it. Shot at, or with an
+  in each, on the right side of the same road, at the same point. It stops for people and vehicles on the
+  road and drives round them; where somebody keeps stepping in front of it, it creeps on after 20 s; vehicles across both lanes stop it. Shot at, or with an
   enemy of its faction within 80 m, it stops; everybody gets off and fights; 20 s after the
   last enemy they get on again.
 - **Lost** when its crew is dead (vehicles take no damage yet): then the truck stands there, unlocked,
@@ -148,11 +149,13 @@ making and using is caught up, and trucks go on from where they were.
   Guests are told of places, and of trucks they see. Between two messages the client moves a truck
   that is `driving` along its way at `rules.truck.speed`.
   Without `rules` a client shows no prices. What it shows is an estimate: the answer to `freight` is what counts.
-- What another player belongs to comes as `worn` (event `0x000F`) `faction=compact`, `faction=` for none.
 - The recruiter is `npc.<faction>.recruiter`, who sells from the store `npc.<faction>.quartermaster`.
 - `news.kind`: `taken`, `attacked` (a bar moves, once in 60 s for each place), `delivered`, `lost`, `short`, `cut`.
 - Event `0x0020` `standing`, to one player, on joining and at every change:
-  `{"faction","rank":<the standing it begins at, 0, 25, 50 or 75>,"standing":{"compact":12,…},"left":<unix seconds, 0>}`.
+  `{"faction","rank","standing":{"compact":12,…},"left":<unix seconds, 0>}`. `rank` is the standing it begins
+  at, as in the store's rows: 0 Recruit, 25 Trooper, 50 Veteran, 75 Officer; 0 without a faction.
+- Whose a player is hears everybody as event `0x000F` `worn`, `faction=compact`, with their other looks;
+  `faction=` when they left.
 - Commands, each refused with `reason`:
 
 | Cmd | Body | Answer |
@@ -167,7 +170,8 @@ making and using is caught up, and trucks go on from where they were.
 
 - `marks`: `[{"id":"capture","east":0,"north":4,"height":3.2}, …]`, height over the node, or left
   out for the ground. `capture` says which of the kit's `capture` points it is; `counter` where freight is bought and
-  sold (at the stores, in reach of a `bay`); a capital has `recruit` and `store` in its main hall. A place without
+  sold (at the stores, in reach of a `bay`); a capital has `recruit` and `store` in its main hall, where the server
+  puts the recruiter and the quartermaster of its faction, looking along `yaw` (0 is north). A place without
   marks takes the first `capture` point in it for both.
 - `bay`, `stock.N` and `spawn` are the points the pieces bring.
 - **The garrison** is who `people` puts there as `npc.<faction>.guard` or `npc.<faction>.gunner`. After a capture the

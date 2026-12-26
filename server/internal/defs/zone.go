@@ -303,25 +303,11 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 
 	for _, p := range z.Pieces {
 		pos, q := worldTransform(p.Pos, p.Yaw)
-		props = append(props, protocol.Prop{Asset: p.Asset, Scale: 1,
-			Pos:  [3]float32{float32(pos[0]), float32(pos[1]), float32(pos[2])},
-			Quat: [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])}})
+		cs, prop := p.stand(pos, q)
+		colliders, props = append(colliders, cs...), append(props, prop)
 		for _, m := range p.Points {
-			at := q.turn(m.Pos)
 			turned := quatMul(q, quatFromAxisAngle([3]float64{0, 1, 0}, m.Yaw*math.Pi/180))
-			placements = append(placements, Placement{Type: MarkEntity, Def: m.Name, Pos: vAdd(pos, at), Quat: [4]float64(turned)})
-		}
-		for _, c := range p.Solids {
-			kind := protocol.ColliderBox
-			if c.Kind == "tread" {
-				kind = protocol.ColliderTread
-			}
-			t := q.turn(c.Center)
-			o := quatMul(q, quat(c.Quat))
-			colliders = append(colliders, protocol.Collider{Kind: uint8(kind),
-				Center: [3]float32{float32(pos[0] + t[0]), float32(pos[1] + t[1]), float32(pos[2] + t[2])},
-				Half:   [3]float32{float32(c.Half[0]), float32(c.Half[1]), float32(c.Half[2])},
-				Quat:   [4]float32{float32(o[0]), float32(o[1]), float32(o[2]), float32(o[3])}})
+			placements = append(placements, Placement{Type: MarkEntity, Def: m.Name, Pos: vAdd(pos, q.turn(m.Pos)), Quat: [4]float64(turned)})
 		}
 	}
 

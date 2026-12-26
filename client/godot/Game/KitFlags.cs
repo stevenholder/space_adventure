@@ -119,7 +119,8 @@ internal sealed class KitFlags
                 if (!mark && !((string)doc["materials"][(int)part["material"]]["name"] ?? "").StartsWith("Banner")) continue;
                 JToken at = doc["accessors"][(int)part["attributes"]["POSITION"]];
                 Vector3 V(string key) => new((float)at[key][0], (float)at[key][1], (float)at[key][2]);
-                parts.Add((part, new Aabb(V("min"), V("max") - V("min"))));
+                Vector3 low = V("min"), high = V("max");
+                parts.Add((part, new Aabb(new(-high.X, low.Y, -high.Z), high - low))); // turned as KitTown stands it
             }
         }
         if (parts.Count == 0) return cloth;

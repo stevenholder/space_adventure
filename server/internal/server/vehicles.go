@@ -11,6 +11,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"log"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -73,6 +74,8 @@ type vehicle struct {
 	// after they stopped; zero when it does not (locks.go).
 	breaker *client
 	howling time.Time
+	alarmed time.Time // when the last attempt ended
+	lift    *pad      // the one it is on, while that moves (hangar.go)
 	// crew is a copy of everybody's row who arrived in it, until the first
 	// save, which is one for all (mesh.go). Under structWriteMu.
 	crew []*rowCopy
@@ -172,8 +175,8 @@ func (s *Server) nowBuilds(c *client) {
 	s.builders[c.ownerKey()] = c.char
 }
 
-// StartVehicles gives a character made just now what SA_START says, towed, so
-// that it stands at the port when they come.
+// StartVehicles gives a character made just now what SA_START says, towed and at no
+// port, so that it stands there when they come.
 func (s *Server) StartVehicles(p store.Player) {
 	if p.Planet != s.Place() { // another host's place, which finds them when they sign in
 		startVehicleRows(s.reg, s.store, p)
@@ -187,7 +190,7 @@ func (s *Server) StartVehicles(p store.Player) {
 func (s *Server) startVehicles(char, name string, session bool) {
 	for _, id := range s.reg.StartVehicles {
 		v := s.newVehicle(s.reg.Vehicles[id])
-		v.Owner, v.OwnerName, v.session = char, name, session
+		v.Owner, v.OwnerName, v.session, v.Port = char, name, session, defs.NoPort
 		s.vehicleChanged(v)
 	}
 }
@@ -368,6 +371,8 @@ type vehicleRow struct {
 	Entity uint32      `json:"entity,omitempty"`
 	Place  string      `json:"place"`
 	State  string      `json:"state"`
+	Port   string      `json:"port,omitempty"` // where it is stored
+	Kg     float64     `json:"kg,omitempty"`   // in its hold
 	Pos    *[3]float64 `json:"pos,omitempty"`
 	Locked bool        `json:"locked"`
 	Auto   bool        `json:"auto"`
@@ -384,13 +389,15 @@ func (r vehicleRow) same(o vehicleRow) bool {
 
 // newsRow is v, which is in place.
 func (s *Server) newsRow(v *store.Vehicle, place string) vehicleRow {
-	r := vehicleRow{ID: v.ID, Def: v.Def, Place: place, State: v.State}
+	r := vehicleRow{ID: v.ID, Def: v.Def, Place: place, State: v.State, Kg: math.Round(sim.StacksKg(s.reg, v.Stacks)*10) / 10}
 	if def := s.reg.Vehicles[v.Def]; def != nil && def.Lock > 0 {
 		r.Locked, r.Auto = v.Locked, v.AutoLock
 	}
 	if v.State != store.VehicleTowed {
 		pos := v.Pos
 		r.Pos = &pos
+	} else if p := s.reg.PortIn(place, v.Port); p != nil {
+		r.Port = p.ID
 	}
 	return r
 }
@@ -457,7 +464,7 @@ func (s *Server) stand(v *vehicle, id uint32, pos sim.Vec, quat sim.Quat) *sim.E
 	} else {
 		e.Data = sim.NewVehicleState(def)
 	}
-	v.ent, v.State, v.Pos, v.Quat, v.empty = e, store.VehicleWorld, e.Pos, e.Quat, time.Time{}
+	v.ent, v.State, v.Port, v.Pos, v.Quat, v.empty = e, store.VehicleWorld, "", e.Pos, e.Quat, time.Time{}
 	b := v.bank()
 	b.ID, b.Name, b.Public = v.ID, v.OwnerName, ""
 	if v.public {
@@ -503,11 +510,12 @@ func (s *Server) sweepVehicles(tick uint32) {
 	}
 	now := time.Now()
 	s.keepLoaner(now)
+	s.sweepPorts(now)
 	for _, v := range s.vehicles {
 		if v.gone && v.dirty && !v.handed && now.Sub(v.saved) >= vehicleRetry {
 			s.saveSoon(v) // its row could not be dropped
 		}
-		if v.gone || v.handed || v.held() || v.convoy != nil || s.ferryOf(v) != nil {
+		if v.gone || v.handed || v.busy() || v.convoy != nil || s.ferryOf(v) != nil {
 			continue
 		}
 		v.look()
@@ -566,7 +574,7 @@ const reasonTooHeavy = "too_heavy"
 // holdOf is the vehicle e is, if it has a hold that can be opened now.
 func (s *Server) holdOf(e *sim.Ent) *vehicle {
 	v := s.vehicleOf(e)
-	if v == nil || v.held() || v.public && v.temp || v.def(s.reg).Cargo <= 0 {
+	if v == nil || v.busy() || v.public && v.temp || v.def(s.reg).Cargo <= 0 {
 		return nil
 	}
 	return v
@@ -597,6 +605,7 @@ func (s *Server) holdMove(c *client, e *sim.Ent, f func(chest *store.Player) err
 		return nil, "", err
 	}
 	v.Stacks, v.UsedMs = chest.Inventory, nowMs()
+	s.tellOwner(v.Owner) // how full it is
 	return slices.Clone(v.Stacks), v.ID, nil
 }
 
