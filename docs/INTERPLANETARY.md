@@ -134,6 +134,17 @@ anything until the server says so.
 
 A gate that is drawn open is still shut for bodies: its solids stay on the server, so nobody walks out through it.
 
+**What moves, and when** (`client/godot/Game/CargoStops.cs`; the client works it out from the ships it sees, engines off and standing, and
+is sent nothing for it). In the yard, with the lift on the pad: the hall's door opens in 3 s, then the bridge goes out in 3 s, the hoist
+goes up in 5 s; when the lift leaves, all go back, and the bed gates open once the platform is down. On the pier: the lift's gate opens
+with the lift; for the freighter the collar and the clamps go to the ship first (4 s), then its gate opens. The crane goes over the banks
+while a ship is open and a lot waits.
+
+**The lots that wait** (`CargoStop` in `client/shared/Core/Cargo.cs`) keep their place for as long as they are there. In a yard: three on the
+ready beds beside the hoist, then twenty in the racks A1 to A5 and B1 to B5, lower deck first; one heavy piece on the hoist's platform. On
+a pier: eight a class in its bank, one heavy piece in the bay. More than that is in the store's count and not drawn. They are shown at
+the own faction's yard, pier and ships only.
+
 ### The two cargo ships of the home leg
 
 Vehicles of the server like the scheduled shuttles, flown by `runs` alone: everybody in sight sees them, and
