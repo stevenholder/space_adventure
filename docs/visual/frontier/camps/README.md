@@ -1,5 +1,7 @@
 # Frontier camps • Raw freight to town
 
+Continue each delivery at the [town processing facilities](../processing/README.md) for receiving, production and loading supplies onto depot trucks.
+
 Open the [offline gallery](index.html). Choose a camp and a track. Step from gathering to storage and loading, then compare the route with the receiving town plan. Try 19 cases and 20 cases at camp, reduce free space in town, or cut the route to see when a faction truck can be considered.
 
 | Camp and featured material | Art | Plans | West · East |

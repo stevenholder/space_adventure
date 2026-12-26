@@ -2,6 +2,8 @@
 
 We are continuing development of Sunward Divide.
 
+For town production, start with the [Sailbank loom hall](processing/README.md). Follow the Moraine receipt through processing to Beacon, then repeat the checks on the Cuttings to Flint Row to Auger route.
+
 For the raw freight pass, follow [Moraine to Sailbank](camps/README.md). Keep the loading area clear of through traffic and preserve town receiving access and the independent supply runs to the front.
 
 At Buoy, use the [outpost handoff](outposts/README.md) to stage the covered dismount, bunker store and single vehicle bay. Test blocked vehicle access before repeating the pass at Hearth.
