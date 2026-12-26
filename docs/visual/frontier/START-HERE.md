@@ -1,6 +1,8 @@
 # Sunward Divide / Contested Frontier
 ## World design • 5 km radius
 
+Use the [home manufacturing and equipment issue plan](HOME-MANUFACTURING-OPUS.md) for gathering, recipe costs, finished lots and eligibility tests across the three home worlds.
+
 Follow the [interplanetary implementation and playtesting plan](INTERPLANETARY-SUPPLY-OPUS.md) for home shipments, orbital transfers and receipt at all six depots.
 
 Start with the [master implementation and faction balance plan](SUPPLY-WAR-MASTER-OPUS.md) for shared tests, simultaneous play on all three fronts and world-wide comparisons.

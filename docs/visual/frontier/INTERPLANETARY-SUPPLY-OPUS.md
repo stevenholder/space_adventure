@@ -1,5 +1,7 @@
 # Claude Opus — Interplanetary freight from home to six Frontier depots
 
+Use the [home manufacturing and equipment issue plan](HOME-MANUFACTURING-OPUS.md) for gathering, recipe costs, finished lots and eligibility tests across the three home worlds.
+
 Build one traceable shipment from home inventory to a Frontier depot, then prove the same system works for all three factions under load. Start with **Lantern Reach → Tidemark Station → Sounding → Breakwater Watch → Breakbulk → Haven Lock → Davit**. Follow a single sealed pallet before adding oversized cargo. A player must be able to follow a shipment, explain a delay and see the correct stock after reconnecting.
 
 ## 1. Coordinate with the ground implementation
