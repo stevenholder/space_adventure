@@ -8,6 +8,7 @@ using System.Linq;
 namespace SpaceAdventure.Game;
 
 // Source checkout only. Run with --resolution 1280x720 -- -orbitalCapture /absolute/folder [-station tidemark.station]
+// [-views /absolute/file]: other views, a line each: name, then where the eye is and what it looks at, in the station's frame.
 internal partial class OrbitalReview : Node3D
 {
     public string Folder;
@@ -20,7 +21,7 @@ internal partial class OrbitalReview : Node3D
     private float planetRadius;
     private int frame;
 
-    private static readonly (string Name, Vector3 Eye, Vector3 Target)[] Views = {
+    private (string Name, Vector3 Eye, Vector3 Target)[] Views = {
         ("01-ground", new(0,151.7f,0), new(0,7,0)),
         ("02-1500m", new(0,-220,1484), new(0,7,0)),
         ("03-300m", new(66,65,285), new(0,6,0)),
@@ -43,7 +44,15 @@ internal partial class OrbitalReview : Node3D
         var data = JObject.Parse(File.ReadAllText(path));
         // As the server sends it: with the shape of the hull it names.
         foreach (JObject s in data["places"].SelectMany(p => p["stations"] ?? new JArray()))
-            if ((string)s["hull"] is string hull) s.Merge(data["hulls"][hull]);
+            for (string hull = (string)s["hull"]; hull != null; hull = (string)data["hulls"][hull]["like"])
+                foreach (JProperty part in data["hulls"][hull])
+                    if (s[part.Name] == null) s.Add(part);
+        if (Boot.Arg("-views") is string views)
+            Views = File.ReadLines(views).Select(l => l.Split(' ', System.StringSplitOptions.RemoveEmptyEntries)).Where(w => w.Length == 7).Select(w =>
+            {
+                float[] v = w.Skip(1).Select(n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                return (w[0], new Vector3(v[0], v[1], v[2]), new Vector3(v[3], v[4], v[5]));
+            }).ToArray();
         var places = data["places"].ToObject<PlaceDef[]>();
         string want = Boot.Arg("-station") ?? "space.haven-station";
         PlaceDef place = places.Single(p => p.Stations.Any(s => s.Id == want));
@@ -86,8 +95,9 @@ internal partial class OrbitalReview : Node3D
         var view = Views[frame / 4];
         if (frame % 4 == 0)
         {
-            var pos = frame == 0 ? level.Y * (planetRadius + 1.7f) : origin + level * view.Eye;
-            eye.LookAtFromPosition(pos, origin + level * view.Target, frame == 0 ? -level.Z : level.Y);
+            bool ground = view.Name == "01-ground";
+            var pos = ground ? level.Y * (planetRadius + 1.7f) : origin + level * view.Eye;
+            eye.LookAtFromPosition(pos, origin + level * view.Target, ground ? -level.Z : level.Y);
             float air = Boot.AirAt(pos.Length() - planetRadius);
             env.FogDensity = density * air;
             ((ShaderMaterial)env.Sky.SkyMaterial).SetShaderParameter("air", air);

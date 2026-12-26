@@ -1200,7 +1200,11 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		return nil, err
 	}
 
-	if reg.System, reg.Ferries, reg.Ports, err = loadSystem(world); err != nil {
+	var stationKit Kit
+	if err := readJSON(fsys, "station_solids.json", &stationKit); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if reg.System, reg.Ferries, reg.Ports, err = loadSystem(world, stationKit); err != nil {
 		return nil, err
 	}
 	lines := map[string]bool{}

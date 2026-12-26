@@ -580,6 +580,14 @@ outright. The first-person material reads the metal, roughness and glow maps,
 and shows a baked item at 60 % (`ViewModel.BakedTone`), because the light at the
 eye is 40 cm away.
 
+### The home stations' annexes (from 2026-12-26)
+
+`struct.home.*`: `tools/bpy/home_stations.py [-- piece ...]`, on the Frontier's kit below and with its rules. A piece stands on
+a station's deck where the `pieces` of its hull put it (`docs/WORLDS.md` "Stations"). After a change run
+`node tools/solids.mjs --write`, which writes `server/data/station_solids.json`. To look at it in the game:
+`godot --path client/godot -- -orbitalCapture <dir> -station tidemark.station -views <file>`, a line per picture:
+name, eye x y z, looked at x y z, in the station's frame.
+
 ### The frontier's building kits (from 2026-12-25)
 
 `struct.compact.*`, `struct.league.*`, `struct.assembly.*` and the shared `struct.common.*`

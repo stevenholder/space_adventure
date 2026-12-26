@@ -115,6 +115,16 @@ cut short, a scene that is unloaded or a client that joins in the middle changes
 [ships](visual/frontier/fleet/README.md), the [piers](visual/frontier/interiors/README.md) and the
 [yards](visual/frontier/aprons/README.md); a cradle is at most 12 × 24 × 8 m, and its way 16 × 10 m clear.
 
+**The piers of the home stations** (#759) are `pieces` of the stations' rows ([WORLDS](WORLDS.md) "Stations"). A part that moves is a
+piece of its own, drawn in its pose at rest; `HavenStation.Part(station, name)` gives its node. X is +124 at Tidemark and
+Ilex, −140 at Cinderbank; "out" is the side that looks away from the station.
+
+| Part | Pivot, in the station's frame | Travel |
+|---|---|---|
+| `gate.lift.1` `.2` (Z −45.9), `gate.carrier.1` `.2` (Z −128.1) | on the floor, in the middle of the way | shut at rest; open 8.1 m along the leaf's own +X, into the wall |
+
+A gate that is drawn open is still shut for bodies: its solids stay on the server, so nobody walks out through it.
+
 ### The two cargo ships of the home leg
 
 Vehicles of the server like the scheduled shuttles, flown by `runs` alone: everybody in sight sees them, and
