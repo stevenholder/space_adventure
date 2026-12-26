@@ -1254,6 +1254,8 @@
     "mat.ice",
     "structure.dock",
     "bag.body",
-    "undersuit.standard"
+    "undersuit.standard",
+    "freight.supply",
+    "freight.raw"
   ]
 }

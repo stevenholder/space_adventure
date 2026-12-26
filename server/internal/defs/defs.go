@@ -667,6 +667,7 @@ type Zone struct {
 	Level  *float64 `json:"-"`
 	Even   bool     `json:"-"` // a height is over the zone's middle, not over the ground there
 	Pieces []Piece  `json:"-"`
+	Place  string   `json:"-"` // what world.json calls it, of a site
 }
 
 // SecurityZone is one zone's row in the defs `security` list (Phase 31).
@@ -748,6 +749,7 @@ type lootFile struct {
 // Registry is the indexed, parsed content of server/data, plus the built
 // `defs` message payload.
 type Registry struct {
+	War          *War // nil: nobody fights over this world
 	StartCredits int64
 	StartItems   []StartItem
 	// StartVehicles is what SA_START gives a new character, one id a vehicle.
@@ -1113,6 +1115,9 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		return nil, err
 	}
 	if err := loadSites(world, reg); err != nil {
+		return nil, err
+	}
+	if err := loadWar(fsys, world, reg); err != nil {
 		return nil, err
 	}
 	// npcs.json gives the stock to the quartermaster; Mira sells it, and the

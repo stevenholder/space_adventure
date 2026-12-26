@@ -324,6 +324,12 @@ func (s *Server) loadRowLocked(r store.Structure) (migrated bool, err error) {
 		}
 		return false, nil
 	}
+	if strings.HasPrefix(r.ID, "war:") {
+		if err := s.loadWarLocked(r); err != nil {
+			return false, fmt.Errorf("war: %w", err)
+		}
+		return false, nil
+	}
 	it, ok := s.reg.Items[r.Item]
 	if !ok || it.Kind != "structure" {
 		log.Printf("structures: skipping %s: %q is not a structure item", store.LogKey(r.ID), r.Item)
@@ -359,6 +365,9 @@ func (s *Server) loadRowLocked(r store.Structure) (migrated bool, err error) {
 // structureRowLocked is key's current store row; false once it left the
 // world. Under s.mu.
 func (s *Server) structureRowLocked(key string) (store.Structure, bool) {
+	if s.war != nil && key == s.warKey() {
+		return s.warRowLocked(), true
+	}
 	for _, e := range s.world.Ents {
 		if st := structureOf(e); st != nil && st.Key == key {
 			return store.Structure{ID: st.Key, Owner: st.Owner, OwnerName: st.OwnerName, Item: e.Def,

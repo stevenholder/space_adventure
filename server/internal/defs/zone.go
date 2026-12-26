@@ -306,6 +306,11 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 		props = append(props, protocol.Prop{Asset: p.Asset, Scale: 1,
 			Pos:  [3]float32{float32(pos[0]), float32(pos[1]), float32(pos[2])},
 			Quat: [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])}})
+		for _, m := range p.Points {
+			at := q.turn(m.Pos)
+			turned := quatMul(q, quatFromAxisAngle([3]float64{0, 1, 0}, m.Yaw*math.Pi/180))
+			placements = append(placements, Placement{Type: MarkEntity, Def: m.Name, Pos: vAdd(pos, at), Quat: [4]float64(turned)})
+		}
 		for _, c := range p.Solids {
 			kind := protocol.ColliderBox
 			if c.Kind == "tread" {

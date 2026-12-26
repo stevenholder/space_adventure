@@ -938,6 +938,28 @@
       "weight": 1.0
     },
     {
+      "id": "freight.supply",
+      "name": "Supply Case",
+      "kind": "material",
+      "rarity": "common",
+      "asset": "structure.chest",
+      "stack_max": 100,
+      "value": 6,
+      "desc": "Rations, charges and spare parts for a garrison. Bought and sold at the counters of the Contested Frontier.",
+      "weight": 25.0
+    },
+    {
+      "id": "freight.raw",
+      "name": "Raw Freight",
+      "kind": "material",
+      "rarity": "common",
+      "asset": "mat.scrap",
+      "stack_max": 100,
+      "value": 4,
+      "desc": "Ore, timber and salvage from the camps. The towns turn it into supplies, and the capitals send it home.",
+      "weight": 25.0
+    },
+    {
       "id": "mat.wiring",
       "asset": "mat.wiring",
       "name": "Wiring",

@@ -16,6 +16,14 @@ func (w *War) link(a, b int, trucks bool) int {
 	return best
 }
 
+// Between is the link from one place of a way to the next.
+func (w *War) Between(a, b int) int {
+	if l := w.link(a, b, true); l >= 0 {
+		return l
+	}
+	return w.link(a, b, false)
+}
+
 // Road is the link a job is on now.
 func (w *War) Road(j *Job) int {
 	if j.Leg+1 >= len(j.Way) {

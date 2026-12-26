@@ -72,6 +72,8 @@ type Server struct {
 	// tick's stream. Without this, DropLoot's LootDropped event went to a
 	// nil ctx.Events and no client ever saw one.
 	pendingEvents []protocol.Event
+	war           *warState // nil: nobody fights over this place (war.go); guarded by mu
+
 	// Phase 10 bounty machine (bounty.go), guarded by mu.
 	bounty         *bountyState
 	bountyRepostAt time.Time
@@ -354,6 +356,7 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	var residents []resident
 	var allColliders []protocol.Collider
 	var allProps []protocol.Prop
+	marks := map[string][]defs.Mark{} // of each place with a site
 	// World entity ids are drawn from a separate range above where player
 	// ids (Server.nextID, starting at 1) will ever reach in a single run, so
 	// the two id spaces never collide and player ids keep starting at 1
@@ -367,7 +370,11 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		}
 		allColliders = append(allColliders, cols...)
 		allProps = append(allProps, props...)
+		warMarks(marks, z.Place, placements)
 		for _, p := range placements {
+			if p.Type == defs.MarkEntity {
+				continue
+			}
 			worldID++
 			kind := sim.EntityKind(protocol.EntityTypeTarget)
 			var data any
@@ -530,6 +537,10 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	}
 	if !empty {
 		s.addVehicle(public)
+	}
+	var err error
+	if s.war, err = newWar(reg, marks); err != nil {
+		return nil, err
 	}
 	for _, e := range worldEnts {
 		if e.Kind != sim.EntityKind(protocol.EntityTypeNPC) {
@@ -1018,6 +1029,7 @@ func (s *Server) tick() {
 	}
 	gearDue := s.gearDueLocked(tick)
 	s.sendVehicleNews()
+	saveWar := s.stepWar(tick)
 	vehiclesDue := s.vehiclesDue
 	s.vehiclesDue = nil
 	s.mu.Unlock()
@@ -1033,6 +1045,9 @@ func (s *Server) tick() {
 	s.payKills(kills)
 	if len(machineKeys) > 0 {
 		go s.persistKeys(machineKeys)
+	}
+	if saveWar {
+		go s.persistKeys([]string{s.warKey()})
 	}
 	if len(vehiclesDue) > 0 {
 		go s.writeVehicles(vehiclesDue)
@@ -1544,6 +1559,7 @@ func (s *Server) worldFrames(c *client) (frames [][]byte) {
 			frames = append(frames, f.frame())
 		}
 	}
+	frames = append(frames, s.warFrames(c, c.link.Load())...)
 	return append(append(frames, s.ghostFrames()...), spawnFrame(c.entity))
 }
 
@@ -1967,7 +1983,8 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				defer s.mu.Unlock()
 				return s.dailyLeftLocked(c.ownerKey(), item, limit, time.Now())
 			},
-			PickUp: func(id uint32) string { return s.startPickUp(c, id) },
+			PickUp:  func(id uint32) string { return s.startPickUp(c, id) },
+			Freight: func(req freightReq) (*freightAnswer, error) { return s.freight(c, p, req) },
 			Deliver: func(id uint32, item string, qty int, take func(string, int) ([]store.Stack, error)) (deliverResult, error) {
 				return s.deliver(c, id, item, qty, take)
 			},
