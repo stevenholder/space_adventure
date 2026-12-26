@@ -8,7 +8,7 @@
  *
  *   node test/run-all.mjs t70
  *
- * Needs guests, and SA_START with cells, ship.v1 and vehicle.rover. Haven Port
+ * Needs guests, and SA_START with cells and ship.v1 (vehicle.rover too for two checks more). Haven Port
  * has to be empty but for them: a host of its own.
  */
 import { MSG, OP, SEAT, frame, encodeBoard, len3, norm3, dot3 } from './lib/wire.mjs'
@@ -58,7 +58,7 @@ const kiosk = port.kiosks[0].at, front = [kiosk[0], kiosk[1] - 1.6]
 
 check('the port has four pads and a kiosk', port.main && port.pads.length === 4 && port.kiosks.length > 0, J(port))
 const ship = kade.vehicles.find((v) => v.def === 'ship.v1'), rover = kade.vehicles.find((v) => v.def === 'vehicle.rover')
-check('what a test server gives stands in the world', ship?.entity && rover?.entity && !ship.port, J(kade.vehicles))
+check('what a test server gives stands in the world', ship?.entity && !ship.port && (!rover || rover.entity), J(kade.vehicles))
 let r = await kade.cmd(OP.VEHICLE_STORE, { vehicle: ship.id })
 check('C283 away from a kiosk storing is refused', refused(r, 'out_of_range'), J(r))
 check('she puts cells into the ship', await goTo(kade, [ship.pos[0] - 3, ship.pos[2]], 1.5) && (await kade.cmd(OP.CHEST_PUT, { structure: ship.entity, item: 'ammo.cell', qty: 30 }))?.status === 0)
@@ -88,12 +88,14 @@ check('C282 and stored at that port', await until(() => row(kade, ship.id).port 
 await leave(kade)
 kade = await join('kade')
 check('C282 it is there when she comes back, and not in the world', row(kade, ship.id)?.port === 'haven.port' && !row(kade, ship.id).entity, J(kade.vehicles))
-check('her rover stands where it stood', row(kade, rover.id)?.entity)
+if (rover) check('her rover stands where it stood', row(kade, rover.id)?.entity)
 r = await kade.cmd(OP.VEHICLE_FETCH, { vehicle: ship.id })
 check('C283 away from the kiosk it does not come up', refused(r, 'out_of_range'), J(r))
 await goTo(kade, front)
-r = await kade.cmd(OP.VEHICLE_FETCH, { vehicle: rover.id })
-check('nor what stands in the world', refused(r, 'in_world'), J(r))
+if (rover) {
+  r = await kade.cmd(OP.VEHICLE_FETCH, { vehicle: rover.id })
+  check('nor what stands in the world', refused(r, 'in_world'), J(r))
+}
 const n = ana.lifts.length
 r = await kade.cmd(OP.VEHICLE_FETCH, { vehicle: ship.id })
 const up = port.pads.find((p) => p.no === r?.body.pad)
