@@ -3415,7 +3415,7 @@
     {"def":"npc.haven.runner","east":-118,"north":161,"yaw":270,"height":4},
     {"def":"npc.haven.trader","east":-188,"north":148.2,"height":0},
     {"def":"npc.haven.trader","east":-174,"north":148.2,"height":0},
-    {"def":"npc.haven.planner","east":-236,"north":80,"yaw":90,"height":4},
+    {"def":"npc.haven.planner","east":-235,"north":85.4,"yaw":90,"height":4},
     {"def":"npc.haven.marshal","east":-236,"north":70,"yaw":90,"height":4},
     {"def":"npc.haven.trader","east":-184.2,"north":60,"yaw":90,"height":0},
     {"def":"npc.haven.trader","east":-184.2,"north":96,"yaw":90,"height":0},

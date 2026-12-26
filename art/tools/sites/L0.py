@@ -920,7 +920,7 @@ def folk():
         a = route[0]
         who(kind, *a, round(math.degrees(math.atan2(route[1][0]-a[0], route[1][1]-a[1])) % 360), route)
     for kind, e, n, t, h in (('custodian', -170, 160.4, 90, 4), ('medic', -170, 184.6, 270, 8), ('steward', -190, 207.6, 90, 12), ('runner', -118, 161, 270, 4),
-                             ('trader', -188, 148.2, 0, 0), ('trader', -174, 148.2, 0, 0), ('planner', -236, 80, 90, 4), ('marshal', -236, 70, 90, 4),
+                             ('trader', -188, 148.2, 0, 0), ('trader', -174, 148.2, 0, 0), ('planner', -235, 85.4, 90, 4), ('marshal', -236, 70, 90, 4),
                              ('trader', -184.2, 60, 90, 0), ('trader', -184.2, 96, 90, 0), ('trader', 6.7, -172, 270, 0), ('trader', -6.8, -181, 90, 0),
                              ('orehand', 211, 35, 0, -26), ('controller', 208, -42.6, 0, 0), ('quarryman', -276, -206, 60, -6), ('quarryman', -296, -219, 200, -10),
                              ('rigger', 156.6, -146, 270, 0), ('breaker', 99.4, -215, 180, 0), ('caster', 176, -166, 90, 0)):
