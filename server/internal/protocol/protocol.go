@@ -48,6 +48,7 @@ const (
 	MsgQueue         uint16 = 0x0018 // S→C JSON Queue, only with ?queue=1 (docs/PLAYER-LIMITS.md)
 	MsgSnapshotDelta uint16 = 0x0019 // S→C, only with ?delta=1 (delta.go)
 	MsgPack          uint16 = 0x001A // S→C JSON {"place","sha256","bytes"}, before terrain (docs/FRONTIER.md)
+	MsgWar           uint16 = 0x001B // S→C JSON, only with ?war=1 (docs/FRONTIER-WAR.md)
 )
 
 // entity_type values (PROTOCOL.md constants).

@@ -454,3 +454,32 @@ func (w *War) All() (n float64) {
 	}
 	return n
 }
+
+// Set puts a place back as it was saved.
+func (w *War) Set(p int, owner, by string, bar float64, stock [2]float64, taken float64) {
+	a := &w.Places[p]
+	if a.Kind == "capital" || owner != "" && !slices.Contains(w.Rules.Factions, owner) {
+		owner, by, bar = a.Owner, a.Owner, a.Bar
+	}
+	a.Owner, a.By, a.Bar, a.Taken = owner, by, bar, taken
+	for g := range stock {
+		a.Stock[g] = max(0, min(stock[g], a.kind.holds(Good(g))))
+	}
+	w.connect()
+}
+
+// Resume puts a saved job back on the road, if there still is one.
+func (w *War) Resume(j *Job) bool {
+	if len(j.Way) == 0 || j.Leg < 0 || j.Leg >= len(j.Way) || j.At < 0 {
+		return false
+	}
+	for i, p := range j.Way {
+		if p < 0 || i > 0 && w.link(j.Way[i-1], p, !j.Squad) < 0 {
+			w.Sums.Lost += float64(j.Cases)
+			return false
+		}
+	}
+	w.Jobs = append(w.Jobs, j)
+	w.NextJob = max(w.NextJob, j.ID+1)
+	return true
+}

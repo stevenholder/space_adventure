@@ -285,6 +285,23 @@ type outSpan struct {
 	Water float64   `json:"water"`
 }
 
+// Outline is what the file says of its places and roads.
+func (w *World) Outline() (o Outline, err error) {
+	s, err := ReadPack(w.base)
+	if err == nil {
+		err = json.Unmarshal(s["plan"], &o)
+	}
+	return o, err
+}
+
+// Points are the points of a way again.
+func (w outWay) Points() (pts []Point) {
+	for i := 0; i+2 < len(w.Line); i += 3 {
+		pts = append(pts, Point{Dir(w.Line[i], w.Line[i+1]), w.Line[i+2]})
+	}
+	return pts
+}
+
 func line(pts ...Point) (out []float64) {
 	r := func(v, k float64) float64 { return math.Round(v*k) / k }
 	for _, p := range pts {

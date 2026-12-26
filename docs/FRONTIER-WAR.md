@@ -29,8 +29,8 @@ The 42 places of `server/data/frontier/world.json` and their 78 ways. A place ha
 | `bar`, `by` | how far it is taken (0 to 100), and by which faction |
 | `supply`, `raw` | what is in its stores, in **cases** |
 
-A case is an item, `freight.supply` or `freight.raw`, of 50 kg: a person carries one or two, the
-freight truck 50. It is never made from nothing: it comes out of a place's store and goes into one.
+A case is an item, `freight.supply` or `freight.raw`, of 25 kg: a person carries one, the
+freight truck 100. It is never made from nothing: it comes out of a place's store and goes into one.
 
 | Kind | Makes, per hour | Uses supply, per hour | Holds supply | Holds raw |
 |---|---|---|---|---|
@@ -60,8 +60,8 @@ What a member takes from it: a respawn 1 supply, a drawn vehicle 10, a repair 1 
 ## Freight
 
 **By players.** At the counter of a place (its `counter` point, within 5 m) cases are bought and
-sold for credits. The price of the next case is `base × (2 − 1.5 × stock ÷ holds)`; `base` is 20 for
-supply and 12 for raw, times what the kind of place pays (`pays` in war.json: an outpost 1.6, a crossing 1.8; for raw a camp 0.7, a capital 1.5). Buying costs a tenth more. So a load pays by how short the place is, and buying
+sold for credits. The price of the next case is `base × (2 − 1.5 × stock ÷ holds)`; `base` is 12 for
+supply and 7 for raw, times what the kind of place pays (`pays` in war.json: an outpost 1.6, a crossing 1.8; for raw a camp 0.7, a capital 1.5). Buying costs a tenth more. So a load pays by how short the place is, and buying
 and selling in one place always loses. A place buys only what it can hold, and never sells its last
 quarter of supply. A counter serves its own members and guests; a crossing without an owner, nobody.
 
@@ -117,10 +117,10 @@ job, the truck's hold, a wreck, somebody's bag.
 
 ## What is stored
 
-One row for each place (`war_place`), one for each job (`war_job`), one for each kind of goods in a
-faction's store (`war_store`), and on a character `faction`, `faction_left` and `standing`. SQLite and
-Postgres. The server writes places, jobs and stores **in one transaction**, every 5 s and at every end; what
-a player buys, sells or draws is in the same transaction as their bag. After a restart at most one hour of
+All of the war is one row of the place, `war:<place>` in the table `structure` (its JSON is in `machine`), so
+that it is written by the host that holds the place, and in one transaction with whatever it traded with: a
+bag, a vehicle's hold. It is written every 5 s and at every trade. On a character are `faction`,
+`faction_left` and `standing`. SQLite and Postgres. After a restart at most one hour of
 making and using is caught up, and trucks go on from where they were.
 
 ## On the wire
