@@ -796,6 +796,8 @@ type Registry struct {
 	Reskin map[string]ItemQty
 	// Natural is natural.json's families, longest prefix first (Phase 30).
 	Natural []Natural
+	// kit is what is solid of the frontier's kit pieces, for its bridges.
+	kit Kit
 	// CarryBase overrides sim.CarryBase when > 0 (SA_CARRY_KG: a harness
 	// that seeds a structure bill is not testing weight). Never in prod.
 	CarryBase float64

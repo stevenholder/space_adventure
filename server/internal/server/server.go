@@ -439,6 +439,14 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		}
 	}
 
+	if !empty {
+		cols, props, err := defs.ComposeBridges(reg, t)
+		if err != nil {
+			return nil, fmt.Errorf("compose bridges: %w", err)
+		}
+		allColliders, allProps = append(allColliders, cols...), append(allProps, props...)
+	}
+
 	// Phase 4: one rover, parked beside the port's outside wall, north of the
 	// ore and the junction. A world entity like any other — its step is
 	// registered by Kind, its def carries the asset.

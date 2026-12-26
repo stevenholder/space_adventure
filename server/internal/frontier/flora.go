@@ -128,6 +128,11 @@ func (g *gen) grow(f *terrain.Fine) []Plant {
 					ok = false
 				}
 			}
+			for _, b := range g.Bridges {
+				if off, _ := toLine(m, metres(b.A.Dir), metres(b.B.Dir)); ok && off < b.Width/2+5 { // its top would come through the deck
+					ok = false
+				}
+			}
 			if ok {
 				p.Kind = uint8(kind)
 				rows[i] = append(rows[i], p)
