@@ -69,7 +69,7 @@ need the line in the database; until then there is one gateway, as in
 
 **Idle players make room** (*default*). Only while somebody waits, and only if it
 helps the first who waits (when they wait for a full place, that means somebody in
-that place): who has sent no change of input, no `fire` and no `cmd` for 15 minutes is
+that place): who has sent no change of input (a look that moved by under 0.0001 is no change), no `fire` and no `cmd` for 15 minutes is
 warned in the chat, and one minute later closed with `4002`. The one who has been idle longest goes
 first, one for each who waits. Pilots and passengers in a moving vehicle are not idle.
 
