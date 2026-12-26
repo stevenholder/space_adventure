@@ -1,5 +1,10 @@
 # Roadmap
 
+**Personal tabs (defaults chosen, open to review).** B opens Backpack.
+Seven labeled icon tabs on the right switch the main view. Search, sorting
+and comparison pins last until the panel closes. Playtest finding worn
+gear and comparing two copies of the same weapon at different qualities.
+
 **Demand and trade history.** Funded whole-lot requests, seller delivery,
 refunds and buyer pickup join the local market. The Demand view shows
 seven days of real sales and compares production costs against bids.
