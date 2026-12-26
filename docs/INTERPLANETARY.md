@@ -137,12 +137,37 @@ cut short, a scene that is unloaded or a client that joins in the middle changes
 | F5 | receiving at C5 and C6; then all of it for the League and the Assembly | F4 |
 | F6 | all three together, people, load | F5 |
 
+## What the home worlds could make today
+
+Counted by `TestHome*` (`server/internal/defs/homecost_test.go`) from the recipes and the capitals as they are, for
+[the manufacturing plan](visual/frontier/HOME-MANUFACTURING-OPUS.md). Factories have no place yet: that waits for the
+maps of the home worlds.
+
+| Home | Dug by its capital | Hunted | For 60 cells it lacks |
+|---|---|---|---|
+| Cinderbank | carbon, copper, iron, sulfur | hide, scrap | nothing |
+| Ilex | carbon, crystal, resin, silica | hide, scrap | 1 sulfur |
+| Tidemark | copper, ice, iron, silica | hide, scrap | 1 sulfur, 1 carbon |
+
+- **Only cells on Cinderbank can be made from what one home has.** Everything else the store sells needs something from
+  another world, on each of the three, and no home sells materials: the shop that does is on Haven.
+- Raw value of one piece, beside what the faction's store takes for it:
+
+| | Cell | Medkit | Grenade | Pulse Rifle | SMG | DMR | Bulwark suit |
+|---|---|---|---|---|---|---|---|
+| Raw | 1.2 | 16 | 10.2 | 256 | 256 | 601 | 405 |
+| Store | 2 | 14 | 18 | 96 | 72 | 192 | 192 |
+
+  **The store sells weapons and armour for 28 to 47 % of what is in them.** That is right while they come from raw
+  freight by number, and a loss for whoever would make them.
+- The Heavy Rover takes two parts that only a vehicle specialist of rank 10 can make.
+
 ## Not decided (the owner's)
 
 What makes it one economy with the war. Until then the only lots are those a test puts there.
 
 1. **Where lots come from.** Proposed: from the raw freight that arrives home. It would stock the home world's works, which
-   make lots of it, so that what the Frontier digs comes back as equipment.
+   make lots of it, so that what the Frontier digs comes back as equipment. It would also close the gaps in the table above.
 2. **What a lot becomes at a depot.** Proposed: stock of a small store of the faction there, armour, weapons and ammunition by rank,
    and heavy pieces as vehicles to draw at the capital. No bonus for anybody, as decided.
 3. **Whether a truck with lots can be raided**, and whether the ships can be attacked (not before ship combat, #129).
