@@ -4386,6 +4386,11 @@ to pick it up.
   over the border and give up, and you keep your bag.
 - Quitting while downed in contested space drops the bag (no logging out
   of a loss).
+- **Quitting in a fight** leaves your body where it is for 10 s, as a lost
+  connection does: it can be hit, downed and looted, and you may come back to
+  it. In a fight is anybody a creature or a player hurt in the last 10 s, and
+  anybody who hurt a player. A fall is no fight. (10 s and 10 s: defaults
+  chosen, open to review.)
 - **The bank**: a Bank Terminal (`npc.bank`) stands in every safe zone. 60
   stacks, one bank per character (every terminal opens it), never dropped,
   kept through death and restart. Guests' banks last the session.

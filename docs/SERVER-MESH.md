@@ -523,7 +523,8 @@ connection. Attaching changes the stream, not the owner or the epoch.
 **A lost connection.** With the switch on, the character stays in the world for
 10 s without input, and can be hit. Attaching within that time carries on. After
 it, the host saves, clears `owner_host` and removes the character. A player who
-quits is removed at once: the gateway tells a WebSocket close from a loss. A
+quits is removed at once, except out of a fight (GDD "Death and the bag"): the
+gateway tells a WebSocket close from a loss. A
 host that receives a character by a commit and has no stream for it starts the
 same 10 s. The party keeps a disconnected member for two minutes.
 
