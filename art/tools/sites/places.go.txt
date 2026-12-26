@@ -1,0 +1,131 @@
+package frontier
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"math"
+	"os"
+	"slices"
+	"testing"
+
+	"space-adventure/server/data"
+)
+
+// Laid over internal/frontier by places.mjs; it is no part of the server. For every small place: the ground
+// and the water around it (SA_HEIGHTS.bin: h, w, float32, metres over its middle), its ways and what grows there.
+// SA_BARE=1 measures the ground as it is before anybody builds there.
+func TestPlaces(t *testing.T) {
+	p, err := Load(data.Frontier())
+	if err != nil {
+		t.Fatal(err)
+	}
+	bare := os.Getenv("SA_BARE") != ""
+	if bare {
+		for id := range p.Sites {
+			if p.node[id] == nil {
+				delete(p.Sites, id)
+			}
+		}
+	}
+	g := newGen(p)
+	h := func(d Vec) (float64, float64) {
+		h, w, wet, _ := g.ground(d)
+		if !wet || w < 0 {
+			w = -far
+			if h < 0 {
+				w = 0
+			}
+		}
+		return h, w
+	}
+	var plants []Plant
+	if !bare {
+		f := g.lattice()
+		plants = g.grow(f)
+		h = func(d Vec) (float64, float64) { return f.Sample(d) - Radius, f.WaterAt(d) - Radius }
+	}
+	type line struct {
+		ID, Kind string
+		Width    float64
+		Points   [][3]float64
+	}
+	type near struct {
+		ID, Type, Owner string
+		Far             float64
+	}
+	type place struct {
+		Local
+		H, Polar, Red, Wet, Coast, Mountain, Road float64
+		RoadKind                                  string
+		Nodes                                     []near
+		Lines                                     []line
+		Plants                                    [][3]float64
+	}
+	const n, step = 141, 1.0
+	out, err := os.Create(os.Getenv("SA_HEIGHTS") + ".bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all []place
+	for _, l := range g.Locals {
+		d, base := Dir(l.Lon, l.Lat), g.localH[l.ID]
+		f := FrameAt(d, base)
+		x, y := mapPoint(d)
+		a := atlas(x, y, g.shelfAt(x, y))
+		q := place{Local: l, H: base, Polar: a.polar, Red: a.red, Wet: a.wet, Coast: a.coast, Mountain: a.mountain, Road: far}
+		for _, k := range g.Nodes {
+			q.Nodes = append(q.Nodes, near{k.ID, k.Type, k.Owner, math.Round(arc(d, Dir(k.Lon, k.Lat)))})
+		}
+		slices.SortFunc(q.Nodes, func(a, b near) int { return int(a.Far - b.Far) })
+		q.Nodes = q.Nodes[:6]
+		for i, w := range g.ways {
+			var run [][3]float64
+			end := func() {
+				if len(run) > 1 {
+					q.Lines = append(q.Lines, line{w.ID, w.Kind, w.Width, run})
+				}
+				run = nil
+			}
+			for k, v := range w.Points {
+				s := arc(v.Dir, d)
+				if i < g.roads && s < q.Road {
+					q.Road, q.RoadKind = s, w.Kind
+				}
+				if s < 130 {
+					e, no := f.Local(v.Dir)
+					run = append(run, [3]float64{e, no, v.H - base})
+				} else {
+					end()
+				}
+				if k == len(w.Points)-1 {
+					end()
+				}
+			}
+		}
+		for _, v := range plants {
+			if c := v.Dir(); arc(c, d) < 70 {
+				e, no := f.Local(c)
+				k := g.kinds[v.Kind]
+				q.Plants = append(q.Plants, [3]float64{e, no, k.R * k.scale(v)})
+			}
+		}
+		all = append(all, q)
+	}
+	grid := make([][]float32, len(all))
+	parallel(len(all), func(i int) {
+		f, b := FrameAt(Dir(all[i].Lon, all[i].Lat), all[i].H), make([]float32, 2*n*n)
+		for j := range n {
+			for k := range n {
+				v, w := h(f.At(float64(k)*step-70, float64(j)*step-70))
+				b[j*n+k], b[n*n+j*n+k] = float32(v-all[i].H), float32(math.Max(-99, w-all[i].H))
+			}
+		}
+		grid[i] = b
+	})
+	for _, b := range grid {
+		binary.Write(out, binary.LittleEndian, b)
+	}
+	out.Close()
+	raw, _ := json.Marshal(all)
+	os.WriteFile(os.Getenv("SA_HEIGHTS")+".json", raw, 0o644)
+}

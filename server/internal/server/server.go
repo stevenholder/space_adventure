@@ -445,6 +445,10 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 			return nil, fmt.Errorf("compose bridges: %w", err)
 		}
 		allColliders, allProps = append(allColliders, cols...), append(allProps, props...)
+		if cols, props, err = defs.ComposeRoadside(reg, t); err != nil {
+			return nil, fmt.Errorf("compose roadside: %w", err)
+		}
+		allColliders, allProps = append(allColliders, cols...), append(allProps, props...)
 	}
 
 	// Phase 4: one rover, parked beside the port's outside wall, north of the

@@ -338,11 +338,12 @@ internal sealed partial class Land : Node3D
         var all = new List<Strip>();
         foreach (WorldPack.Way way in pack.Map.Ways)
         {
-            int kind = way.Kind == "road" || way.Kind == "lane" && way.Width >= 7 ? Paved : way.Kind is "track" or "spur" ? Gravel : Foot;
+            int kind = way.Kind == "road" || way.Kind == "lane" && way.Width >= 7 ? Paved : way.Kind is "track" or "spur" ? Gravel : way.Kind == "yard" ? Yard : Foot;
             for (int i = 1; i < way.Count; i++)
                 all.Add(new Strip(way.Dir(i - 1) * (datum + way.Height(i - 1)), way.Dir(i) * (datum + way.Height(i)), way.Width / 2, kind));
         }
-        foreach (WorldPack.Site s in pack.Map.Nodes.Concat(pack.Map.Sites))
+        var own = pack.Map.Ways.Where(w => w.Kind == "yard").Select(w => w.Id).ToHashSet(); // a place that says itself where it is trodden
+        foreach (WorldPack.Site s in pack.Map.Nodes.Concat(pack.Map.Sites.Where(s => !own.Contains(s.Id))))
             if (YardOf(s.Type) is > 0 and double wide) all.Add(new Strip(s.Dir * (datum + s.Height), s.Dir * (datum + s.Height), wide, Yard));
         return all.ToArray();
     }

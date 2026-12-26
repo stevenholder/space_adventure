@@ -1,0 +1,63 @@
+{
+"id": "mine-26",
+"made_by": "art/tools/sites/places.mjs (drift)",
+"level": [
+ {"east":-11.43,"north":-8.81,"width":61,"depth":31,"height":0,"yaw":232.38},
+ {"east":-11.43,"north":-8.81,"width":53.8,"depth":41.8,"height":0,"yaw":232.38},
+ {"east":-11.43,"north":-8.81,"width":43,"depth":49,"height":0,"yaw":232.38},
+ {"east":-27.14,"north":-31.01,"width":24,"depth":9,"height":4,"yaw":232.38}
+],
+"cut": [],
+"roads": [
+ {"width":5,"points":[[7.58,5.84,-0.86],[1.25,0.96,-0.43],[-4.3,-3.31,0]]},
+ {"width":5,"points":[[-3.51,-2.7,0],[-7.59,-0.17,0],[-9.74,1.49,0],[-11.31,3.12,0],[-13.09,5.54,0],[-16.08,10.34,0]]}
+],
+"trod": [
+ {"width":19.83,"points":[[-15.65,-22.12],[-15.38,-22.48]]},
+ {"width":9.24,"points":[[-23.09,4.68],[-22.11,3.42]]},
+ {"width":9.15,"points":[[-7.15,16.26],[-10.47,15.82]]},
+ {"width":15,"points":[[-5.09,-3.92],[-10.64,-8.2]]},
+ {"width":1.5,"points":[[-18.52,-26.14],[-10.25,-19.25],[1.25,-25.25],[1.25,-27.25],[2.75,-28.19],[-22.25,-4.75],[-22.6,4.05],[-11.25,-15.75],[-11.25,-17.75],[-16.75,-21.75],[-18.75,-22.75],[-18.52,-26.14],[-18.52,-26.14]]},
+ {"width":1.5,"points":[[2.98,-24.22],[-22.25,-0.75],[-22.78,2.65],[-19.25,1.25],[6.75,-6.25],[11.25,-12.25],[14.75,-11.75],[14.6,-10.47],[2.98,-24.22],[2.98,-24.22]]},
+ {"width":2.2,"points":[[-24.05,-6.46],[-24.05,-6.46]]},
+ {"width":2.2,"points":[[-12.6,-2.8],[-12.6,-2.8]]}
+],
+"put": [
+ {"id":"struct.wild.outcrop_basalt","east":-10.06,"north":-36.79,"yaw":212.13},
+ {"id":"struct.wild.outcrop_basalt","east":-27.58,"north":-12.42,"yaw":245.76},
+ {"id":"struct.wild.drift_mine","east":-15.26,"north":-21.86,"yaw":52.38},
+ {"id":"struct.wild.orebin","east":-23.39,"north":3.44,"yaw":52.38},
+ {"id":"struct.wild.belt","east":-23.44,"north":-7.25,"yaw":322.38},
+ {"id":"struct.wild.tailings","east":4.81,"north":-26.6,"yaw":232.38},
+ {"id":"struct.wild.cabin_c","east":-9.01,"north":17.55,"yaw":172.38},
+ {"id":"struct.compact.container","east":8.78,"north":-5.86,"yaw":52.38},
+ {"id":"struct.compact.container_pale","east":13.5,"north":-9.04,"yaw":142.38},
+ {"id":"struct.common.pallet","east":9.64,"north":-2.46,"yaw":39.88},
+ {"id":"struct.wild.cores","east":-13.69,"north":-4.23,"yaw":82.38},
+ {"id":"struct.compact.truck","east":-19.13,"north":14.3,"yaw":242.38},
+ {"id":"struct.wild.fueltank","east":-1.87,"north":9.92,"yaw":322.38},
+ {"id":"struct.compact.lamp","east":-8.8,"north":-10.57,"yaw":232.38},
+ {"id":"struct.compact.lamp","east":-15.77,"north":1.74,"yaw":232.38},
+ {"id":"struct.wild.cairn","east":-6.6,"north":-27.32,"yaw":246.27},
+ {"id":"struct.wild.stones","east":-35.39,"north":-9.42,"yaw":144.9},
+ {"id":"struct.wild.stones","east":-2.27,"north":-33.03,"yaw":159.35},
+ {"id":"struct.wild.stones","east":-33.34,"north":-15.47,"yaw":254.45},
+ {"id":"struct.wild.stones","east":-30.44,"north":9.31,"yaw":4.34},
+ {"id":"struct.compact.grove_low","east":-35.4,"north":-0.14,"yaw":350.98},
+ {"id":"struct.compact.grove_low","east":-12.37,"north":23.93,"yaw":66.81},
+ {"id":"struct.compact.sapling","east":-25.14,"north":13.3,"yaw":354.15},
+ {"id":"struct.compact.tree","east":-32.05,"north":5.01,"yaw":8.95},
+ {"id":"struct.compact.heath","east":18.09,"north":-15.49,"yaw":92.98},
+ {"id":"struct.compact.heath","east":-7.12,"north":-30,"yaw":188.7}
+],
+"people": [
+ {"def":"npc.haven.quarryman","east":-18.52,"north":-26.14,"yaw":212,"route":[[-10.25,-19.25],[1.25,-25.25],[1.25,-27.25],[2.75,-28.19],[-22.25,-4.75],[-22.6,4.05],[-11.25,-15.75],[-11.25,-17.75],[-16.75,-21.75],[-18.75,-22.75],[-18.52,-26.14]],"jobs":[{"stop":3,"action":"service","face":[4.81,-26.6]},{"stop":5,"action":"service","face":[-23.39,3.44]},{"stop":10,"action":"service","face":[-19.17,-27.16]}]},
+ {"def":"npc.haven.orehand","east":2.98,"north":-24.22,"yaw":142,"route":[[-22.25,-0.75],[-22.78,2.65],[-19.25,1.25],[6.75,-6.25],[11.25,-12.25],[14.75,-11.75],[14.6,-10.47],[2.98,-24.22]],"jobs":[{"stop":1,"action":"deliver","face":[-23.39,3.44]},{"stop":6,"action":"deliver","face":[13.5,-9.04]},{"stop":7,"action":"load","face":[4.81,-26.6]}]},
+ {"def":"npc.haven.belttech","east":-24.05,"north":-6.46,"yaw":142},
+ {"def":"npc.haven.surveyor","east":-12.6,"north":-2.8,"yaw":217}
+],
+"nodes": [
+ {"def":"node.ore.copper","east":0.27,"north":-12.34,"grade":2},
+ {"def":"node.ore.copper","east":-26.32,"north":1.24,"grade":2}
+]
+}

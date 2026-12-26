@@ -1,5 +1,7 @@
 # Local discoveries • Contested Frontier
 
+For wildlife clearings and southern landings, match the location ID in the [habitat surveys](../ecology/index.html). Use the local vegetation and species in the [field notes](../ecology/README.md) to vary the shared habitat painting.
+
 [Browse by ID, road or activity](index.html) · [Generated blockout records](layouts.json) · [Atlas](../world.json) · [World contract](../../../FRONTIER.md)
 
 The atlas has **388 candidate locations**. The five in the [Stillwater approach package](../approaches/README.md) keep their original sheets and layout data. This directory covers the remaining 383, including the twelve named expeditions. These studies introduce no strategic edges, capture nodes or safe areas.

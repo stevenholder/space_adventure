@@ -1,0 +1,66 @@
+{
+"id": "service-23",
+"made_by": "art/tools/sites/places.mjs (canopy)",
+"level": [
+ {"east":7.64,"north":-4.76,"width":63,"depth":27,"height":0,"yaw":121.9},
+ {"east":7.64,"north":-4.76,"width":55.8,"depth":37.8,"height":0,"yaw":121.9},
+ {"east":7.64,"north":-4.76,"width":45,"depth":45,"height":0,"yaw":121.9}
+],
+"cut": [],
+"roads": [
+ {"width":6,"points":[[0,0,0],[-0.29,-5.78,0],[-0.7,-8.69,0],[-1.33,-10.66,0],[-2.22,-12.31,0],[-3.35,-13.67,0],[-4.94,-14.67,0],[-6.96,-15.32,0],[-9.43,-15.63,0],[-12.35,-15.58,0],[-14.53,-14.95,0],[-15.99,-13.75,0],[-16.73,-11.97,0],[-16.73,-9.61,0],[-16.27,-7.1,0],[-15.35,-4.43,0],[-13.5,-0.87,0],[-9.34,5.81,0]]}
+],
+"trod": [
+ {"width":14.5,"points":[[10.82,-9.1],[12.94,-5.7]]},
+ {"width":5.7,"points":[[3.05,-14.98],[4.21,-13.11]]},
+ {"width":9.15,"points":[[1.77,-25.49],[5.04,-26.18]]},
+ {"width":15,"points":[[1.7,-1.06],[7.64,-4.76]]},
+ {"width":1.5,"points":[[13.65,-9.19],[14.75,-8.25],[14.75,4.75],[16.75,5.25],[17.64,3.74],[21.75,1.75],[21.75,-6.75],[22.48,-7.51],[14.75,-7.25],[14.25,-9.25],[13.65,-9.19],[13.65,-9.19]]},
+ {"width":1.5,"points":[[16.37,1.7],[14.75,-8.75],[11.75,-10.75],[11.14,-10.48],[3.25,-13.25],[3.36,-14.11],[4.75,-12.75],[16.25,-9.25],[16.37,1.7],[16.37,1.7]]},
+ {"width":1.5,"points":[[7.23,11.18],[5.25,8.25],[5.25,-11.25],[6.25,-14.25],[5.25,-15.75],[4.71,-15.54],[6.25,-14.75],[5.25,-10.25],[5.75,9.75],[7.23,11.18],[7.23,11.18]]},
+ {"width":2.2,"points":[[3.6,-27.8],[3.6,-27.8]]}
+],
+"put": [
+ {"id":"struct.wild.solarroof","east":12.73,"north":-7.93,"yaw":301.9},
+ {"id":"struct.wild.tyres","east":17.11,"north":2.89,"yaw":211.9},
+ {"id":"struct.wild.pump","east":4.48,"north":-14.57,"yaw":301.9},
+ {"id":"struct.wild.fueltank","east":4.02,"north":-21.93,"yaw":121.9},
+ {"id":"struct.wild.rover_jacked","east":11.89,"north":-7.4,"yaw":201.9},
+ {"id":"struct.wild.workbench","east":22.86,"north":-7.75,"yaw":301.9},
+ {"id":"struct.wild.cabin_l","east":3.09,"north":-27.33,"yaw":11.9},
+ {"id":"struct.wild.rover","east":8.57,"north":9.98,"yaw":221.9},
+ {"id":"struct.league.freight","east":17.36,"north":12.75,"yaw":211.9},
+ {"id":"struct.league.skip","east":11.04,"north":14.96,"yaw":301.9},
+ {"id":"struct.common.pallet","east":17.13,"north":9.36,"yaw":216.18},
+ {"id":"struct.league.seat","east":11.17,"north":-19.91,"yaw":301.9},
+ {"id":"struct.wild.solar","east":27.77,"north":-0.8,"yaw":301.9},
+ {"id":"struct.league.lamppost","east":3.98,"north":-8.37,"yaw":121.9},
+ {"id":"struct.league.lamppost","east":9.32,"north":3.62,"yaw":121.9},
+ {"id":"struct.league.lamppost","east":0.07,"north":-16.54,"yaw":121.9},
+ {"id":"struct.wild.sign_service","east":-17.88,"north":5.71,"yaw":301.9},
+ {"id":"struct.wild.seam_amber","east":12.88,"north":-23.28,"yaw":214.28},
+ {"id":"struct.wild.stones_red","east":27.74,"north":6.65,"yaw":63.54},
+ {"id":"struct.wild.stones_red","east":26.61,"north":-9.08,"yaw":300.07},
+ {"id":"struct.wild.stones_red","east":-5.99,"north":16.03,"yaw":160.64},
+ {"id":"struct.wild.stones_red","east":-0.53,"north":13.07,"yaw":185.59},
+ {"id":"struct.league.tree","east":26.97,"north":19,"yaw":54.8},
+ {"id":"struct.league.tree","east":28.18,"north":14.54,"yaw":339.19},
+ {"id":"struct.league.tree","east":32.81,"north":-13.44,"yaw":302.02},
+ {"id":"struct.league.tree","east":-0.05,"north":15.65,"yaw":320},
+ {"id":"struct.league.brush","east":18.41,"north":6.29,"yaw":151.28},
+ {"id":"struct.league.brush","east":6.23,"north":16.65,"yaw":280.85},
+ {"id":"struct.league.brush","east":22.73,"north":-22.24,"yaw":181.88},
+ {"id":"struct.league.brush","east":3.95,"north":-17.3,"yaw":312.04},
+ {"id":"struct.league.brush","east":-1.43,"north":-30.21,"yaw":61.66},
+ {"id":"struct.league.brush","east":22.88,"north":18.21,"yaw":137.01}
+],
+"people": [
+ {"def":"npc.haven.fitter","east":13.65,"north":-9.19,"yaw":292,"route":[[14.75,-8.25],[14.75,4.75],[16.75,5.25],[17.64,3.74],[21.75,1.75],[21.75,-6.75],[22.48,-7.51],[14.75,-7.25],[14.25,-9.25],[13.65,-9.19]],"jobs":[{"stop":3,"action":"service","face":[17.11,2.89]},{"stop":6,"action":"service","face":[23.5,-8.15]},{"stop":9,"action":"service","face":[12.54,-8.74]}]},
+ {"def":"npc.haven.rigger","east":16.37,"north":1.7,"yaw":32,"route":[[14.75,-8.75],[11.75,-10.75],[11.14,-10.48],[3.25,-13.25],[3.36,-14.11],[4.75,-12.75],[16.25,-9.25],[16.37,1.7]],"jobs":[{"stop":2,"action":"service","face":[10.51,-11.5]},{"stop":4,"action":"service","face":[4.37,-14.74]},{"stop":7,"action":"service","face":[17.11,2.89]}]},
+ {"def":"npc.haven.steward","east":3.6,"north":-27.8,"yaw":192},
+ {"def":"npc.haven.trader","east":7.23,"north":11.18,"yaw":132,"route":[[5.25,8.25],[5.25,-11.25],[6.25,-14.25],[5.25,-15.75],[4.71,-15.54],[6.25,-14.75],[5.25,-10.25],[5.75,9.75],[7.23,11.18]],"jobs":[{"stop":4,"action":"shop","face":[4.48,-14.57]},{"stop":8,"action":"deliver","face":[8.57,9.98]}]}
+],
+"nodes": [
+ {"def":"node.ore.iron","east":23.31,"north":-12.28,"grade":2}
+]
+}
