@@ -235,7 +235,8 @@ internal partial class HavenAtlas : Control
             string label=s.Name.ToUpperInvariant();
             Font font=Styles.Display ?? GetThemeDefaultFont();
             float wide=font.GetStringSize(label,fontSize:20).X+22;
-            var tag=new Rect2(p+new Vector2(-shift.X-wide,shift.Y),new Vector2(wide,31));
+            if(home) shift.X=-shift.X-wide; // the shifts are for the other side
+            var tag=new Rect2(p+shift,new Vector2(wide,31));
             var pinHit=new Rect2(p-new Vector2(14,14),new Vector2(28,28));
             bool hot=row.HasPoint(cursor)||tag.HasPoint(cursor)||pinHit.HasPoint(cursor);
             foreach(var hit in new[]{row,tag,pinHit}) hits.Add((hit,()=>SelectStop(s.Name)));
@@ -396,7 +397,7 @@ internal partial class HavenAtlas : Control
         Type(461,434,"01",19,Paper,true);
         Type(705,270,"TO OLD SCRAPYARD",18,Gold,true);
         Type(175,270,"TO CAMP",18,Gold,true);
-        Type(662,698,"●   RESOURCE     ▲   WILDLIFE",14,Paper);
+        Type(364,698,"●   RESOURCE     ▲   WILDLIFE",14,Paper);
     }
 
     // Sun from the northwest. Grid spacing in colour bands is ten metres.
