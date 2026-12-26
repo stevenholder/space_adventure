@@ -1,0 +1,3480 @@
+[
+ {
+  "id": "hamlet-01",
+  "via": "C4",
+  "lon": -20,
+  "lat": -60,
+  "study": "island",
+  "split": [
+   {
+    "id": "sea",
+    "percent": 96.56
+   },
+   {
+    "id": "island",
+    "percent": 3.44
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.mossrock",
+    "count": 3
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 2
+   }
+  ],
+  "landPercent": 3.44
+ },
+ {
+  "id": "mine-02",
+  "via": "C3",
+  "lon": 40,
+  "lat": -60,
+  "study": "island",
+  "split": [
+   {
+    "id": "sea",
+    "percent": 96.56
+   },
+   {
+    "id": "island",
+    "percent": 3.44
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.boulder",
+    "count": 2
+   },
+   {
+    "id": "flora.pine",
+    "count": 1
+   }
+  ],
+  "landPercent": 3.44
+ },
+ {
+  "id": "service-01",
+  "via": "L4",
+  "lon": 100,
+  "lat": -60,
+  "study": "island",
+  "split": [
+   {
+    "id": "sea",
+    "percent": 96.56
+   },
+   {
+    "id": "island",
+    "percent": 3.44
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.acacia",
+    "count": 4
+   },
+   {
+    "id": "flora.column",
+    "count": 4
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 2
+   },
+   {
+    "id": "flora.redrock",
+    "count": 1
+   }
+  ],
+  "landPercent": 3.44
+ },
+ {
+  "id": "wreck-02",
+  "via": "L3",
+  "lon": 160,
+  "lat": -60,
+  "study": "island",
+  "split": [
+   {
+    "id": "sea",
+    "percent": 96.56
+   },
+   {
+    "id": "island",
+    "percent": 3.44
+   }
+  ],
+  "flora": [],
+  "landPercent": 3.44
+ },
+ {
+  "id": "radio-02",
+  "via": "A4",
+  "lon": -140,
+  "lat": -60,
+  "study": "island",
+  "split": [
+   {
+    "id": "sea",
+    "percent": 96.56
+   },
+   {
+    "id": "island",
+    "percent": 3.44
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.mossrock",
+    "count": 2
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 1
+   }
+  ],
+  "landPercent": 3.44
+ },
+ {
+  "id": "research-02",
+  "via": "A3",
+  "lon": -80,
+  "lat": -60,
+  "study": "island",
+  "split": [
+   {
+    "id": "sea",
+    "percent": 96.56
+   },
+   {
+    "id": "island",
+    "percent": 3.44
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 10
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 4
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 2
+   }
+  ],
+  "landPercent": 3.44
+ },
+ {
+  "id": "habitat-01",
+  "via": "L8-L2",
+  "lon": 115.8423,
+  "lat": 34.2855,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 76.95
+   },
+   {
+    "id": "steppe",
+    "percent": 22.76
+   },
+   {
+    "id": "lake",
+    "percent": 0.28
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.boulder",
+    "count": 211
+   },
+   {
+    "id": "flora.redrock",
+    "count": 46
+   },
+   {
+    "id": "flora.acacia",
+    "count": 42
+   },
+   {
+    "id": "flora.column",
+    "count": 26
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 13
+   },
+   {
+    "id": "flora.pine",
+    "count": 12
+   },
+   {
+    "id": "flora.fin",
+    "count": 8
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 4
+   }
+  ],
+  "landPercent": 99.72
+ },
+ {
+  "id": "habitat-02",
+  "via": "C7-C4",
+  "lon": -17.9883,
+  "lat": -20.0958,
+  "study": "marsh",
+  "split": [
+   {
+    "id": "sea",
+    "percent": 31.24
+   },
+   {
+    "id": "forest",
+    "percent": 27.71
+   },
+   {
+    "id": "steppe",
+    "percent": 17.56
+   },
+   {
+    "id": "marsh",
+    "percent": 13.51
+   },
+   {
+    "id": "coast",
+    "percent": 9.96
+   },
+   {
+    "id": "lake",
+    "percent": 0
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 389
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 214
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 180
+   },
+   {
+    "id": "flora.pine",
+    "count": 178
+   },
+   {
+    "id": "flora.canopy",
+    "count": 63
+   },
+   {
+    "id": "flora.acacia",
+    "count": 20
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 19
+   },
+   {
+    "id": "flora.boulder",
+    "count": 17
+   }
+  ],
+  "landPercent": 67.13
+ },
+ {
+  "id": "habitat-03",
+  "via": "L3-Y2",
+  "lon": 157.8722,
+  "lat": -26.4329,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 65.88
+   },
+   {
+    "id": "timber",
+    "percent": 26.52
+   },
+   {
+    "id": "coast",
+    "percent": 4.02
+   },
+   {
+    "id": "alpine",
+    "percent": 2.57
+   },
+   {
+    "id": "sea",
+    "percent": 1.01
+   },
+   {
+    "id": "lake",
+    "percent": 0
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.redrock",
+    "count": 59
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 29
+   },
+   {
+    "id": "flora.pine",
+    "count": 18
+   },
+   {
+    "id": "flora.acacia",
+    "count": 13
+   },
+   {
+    "id": "flora.column",
+    "count": 13
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 9
+   },
+   {
+    "id": "flora.fin",
+    "count": 6
+   }
+  ],
+  "landPercent": 97.58
+ },
+ {
+  "id": "habitat-04",
+  "via": "Z1-C9",
+  "lon": -53.0309,
+  "lat": -9.0573,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 95.85
+   },
+   {
+    "id": "marsh",
+    "percent": 3.84
+   },
+   {
+    "id": "timber",
+    "percent": 0.31
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 875
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 803
+   },
+   {
+    "id": "flora.canopy",
+    "count": 264
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 145
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 56
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-05",
+  "via": "L3-L10",
+  "lon": 169.3089,
+  "lat": -8.5681,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 73.95
+   },
+   {
+    "id": "timber",
+    "percent": 24.51
+   },
+   {
+    "id": "alpine",
+    "percent": 1.53
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.redrock",
+    "count": 97
+   },
+   {
+    "id": "flora.acacia",
+    "count": 16
+   },
+   {
+    "id": "flora.column",
+    "count": 8
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 3
+   },
+   {
+    "id": "flora.fin",
+    "count": 3
+   },
+   {
+    "id": "flora.pine",
+    "count": 2
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 1
+   },
+   {
+    "id": "flora.boulder",
+    "count": 1
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-06",
+  "via": "C2-X0",
+  "lon": 36.1761,
+  "lat": 33.3673,
+  "study": "steppe",
+  "split": [
+   {
+    "id": "steppe",
+    "percent": 40.08
+   },
+   {
+    "id": "timber",
+    "percent": 37.26
+   },
+   {
+    "id": "alpine",
+    "percent": 22.66
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.boulder",
+    "count": 421
+   },
+   {
+    "id": "flora.pine",
+    "count": 190
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 139
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 21
+   },
+   {
+    "id": "flora.acacia",
+    "count": 7
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-07",
+  "via": "C0-C5",
+  "lon": -12.9946,
+  "lat": -11.0155,
+  "study": "steppe",
+  "split": [
+   {
+    "id": "steppe",
+    "percent": 43.6
+   },
+   {
+    "id": "forest",
+    "percent": 36.97
+   },
+   {
+    "id": "lake",
+    "percent": 12.22
+   },
+   {
+    "id": "coast",
+    "percent": 7.21
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 339
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 294
+   },
+   {
+    "id": "flora.pine",
+    "count": 247
+   },
+   {
+    "id": "flora.canopy",
+    "count": 95
+   },
+   {
+    "id": "flora.boulder",
+    "count": 44
+   },
+   {
+    "id": "flora.acacia",
+    "count": 24
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 11
+   }
+  ],
+  "landPercent": 96.12
+ },
+ {
+  "id": "habitat-08",
+  "via": "A2-Z0",
+  "lon": -76.4875,
+  "lat": 33.1403,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 85.17
+   },
+   {
+    "id": "timber",
+    "percent": 13.39
+   },
+   {
+    "id": "alpine",
+    "percent": 1.43
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.mossrock",
+    "count": 414
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 101
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 90
+   },
+   {
+    "id": "flora.canopy",
+    "count": 25
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 11
+   },
+   {
+    "id": "flora.pine",
+    "count": 6
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-09",
+  "via": "A7-A4",
+  "lon": -138.1337,
+  "lat": -0.544,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 98.84
+   },
+   {
+    "id": "marsh",
+    "percent": 1.16
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.palmfern",
+    "count": 868
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 828
+   },
+   {
+    "id": "flora.canopy",
+    "count": 204
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 88
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-10",
+  "via": "A3-A10",
+  "lon": -85.0377,
+  "lat": -5.7876,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 85.26
+   },
+   {
+    "id": "timber",
+    "percent": 6.28
+   },
+   {
+    "id": "marsh",
+    "percent": 6.07
+   },
+   {
+    "id": "alpine",
+    "percent": 1.45
+   },
+   {
+    "id": "coast",
+    "percent": 0.6
+   },
+   {
+    "id": "sea",
+    "percent": 0.35
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.palmfern",
+    "count": 249
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 245
+   },
+   {
+    "id": "flora.canopy",
+    "count": 83
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 46
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 5
+   }
+  ],
+  "landPercent": 99.05
+ },
+ {
+  "id": "habitat-11",
+  "via": "A6-A2",
+  "lon": -89.9074,
+  "lat": 1.5713,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 99.01
+   },
+   {
+    "id": "timber",
+    "percent": 0.99
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.palmfern",
+    "count": 467
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 441
+   },
+   {
+    "id": "flora.canopy",
+    "count": 143
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 64
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-12",
+  "via": "C10-X1",
+  "lon": 50.6176,
+  "lat": 15.7,
+  "study": "steppe",
+  "split": [
+   {
+    "id": "steppe",
+    "percent": 32.4
+   },
+   {
+    "id": "lake",
+    "percent": 31.41
+   },
+   {
+    "id": "timber",
+    "percent": 18.61
+   },
+   {
+    "id": "alpine",
+    "percent": 17.58
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.pine",
+    "count": 286
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 54
+   },
+   {
+    "id": "flora.boulder",
+    "count": 34
+   },
+   {
+    "id": "flora.acacia",
+    "count": 29
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 6
+   }
+  ],
+  "landPercent": 74.19
+ },
+ {
+  "id": "habitat-13",
+  "via": "C1-C9",
+  "lon": -39.4041,
+  "lat": 24.7362,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 93.6
+   },
+   {
+    "id": "timber",
+    "percent": 6.24
+   },
+   {
+    "id": "alpine",
+    "percent": 0.16
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.palmfern",
+    "count": 1273
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 1108
+   },
+   {
+    "id": "flora.canopy",
+    "count": 339
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 193
+   },
+   {
+    "id": "flora.pine",
+    "count": 1
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 1
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-14",
+  "via": "L8-L2",
+  "lon": 149.2578,
+  "lat": 32.9885,
+  "study": "dry",
+  "split": [
+   {
+    "id": "timber",
+    "percent": 57.67
+   },
+   {
+    "id": "dry",
+    "percent": 28.25
+   },
+   {
+    "id": "alpine",
+    "percent": 13.46
+   },
+   {
+    "id": "steppe",
+    "percent": 0.62
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.boulder",
+    "count": 243
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 119
+   },
+   {
+    "id": "flora.pine",
+    "count": 93
+   },
+   {
+    "id": "flora.redrock",
+    "count": 64
+   },
+   {
+    "id": "flora.acacia",
+    "count": 39
+   },
+   {
+    "id": "flora.column",
+    "count": 28
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 15
+   },
+   {
+    "id": "flora.fin",
+    "count": 5
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-15",
+  "via": "C5-C9",
+  "lon": -39.8619,
+  "lat": 15.5557,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 94.51
+   },
+   {
+    "id": "timber",
+    "percent": 5.49
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 480
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 474
+   },
+   {
+    "id": "flora.canopy",
+    "count": 146
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 94
+   },
+   {
+    "id": "flora.pine",
+    "count": 13
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 13
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-16",
+  "via": "A0-A5",
+  "lon": -133.7576,
+  "lat": 6.1376,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 100
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.palmfern",
+    "count": 934
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 871
+   },
+   {
+    "id": "flora.canopy",
+    "count": 270
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 99
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-17",
+  "via": "A6-A2",
+  "lon": -97.2553,
+  "lat": 19.867,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 99.72
+   },
+   {
+    "id": "timber",
+    "percent": 0.28
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.palmfern",
+    "count": 482
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 469
+   },
+   {
+    "id": "flora.canopy",
+    "count": 155
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 41
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-18",
+  "via": "L6-L3",
+  "lon": 154.8601,
+  "lat": -2.474,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 100
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.redrock",
+    "count": 100
+   },
+   {
+    "id": "flora.column",
+    "count": 51
+   },
+   {
+    "id": "flora.acacia",
+    "count": 47
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 21
+   },
+   {
+    "id": "flora.fin",
+    "count": 16
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-19",
+  "via": "L10-Y1",
+  "lon": 174.0446,
+  "lat": 10.1404,
+  "study": "steppe",
+  "split": [
+   {
+    "id": "steppe",
+    "percent": 88.01
+   },
+   {
+    "id": "lake",
+    "percent": 7.35
+   },
+   {
+    "id": "dry",
+    "percent": 4.63
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.pine",
+    "count": 342
+   },
+   {
+    "id": "flora.boulder",
+    "count": 72
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 66
+   },
+   {
+    "id": "flora.acacia",
+    "count": 40
+   }
+  ],
+  "landPercent": 97.78
+ },
+ {
+  "id": "habitat-20",
+  "via": "L6-L3",
+  "lon": 144.3419,
+  "lat": -12.6801,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 100
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.redrock",
+    "count": 142
+   },
+   {
+    "id": "flora.acacia",
+    "count": 70
+   },
+   {
+    "id": "flora.column",
+    "count": 62
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 24
+   },
+   {
+    "id": "flora.fin",
+    "count": 18
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-21",
+  "via": "C5-C7",
+  "lon": -8.4824,
+  "lat": -2.0064,
+  "study": "steppe",
+  "split": [
+   {
+    "id": "steppe",
+    "percent": 47.48
+   },
+   {
+    "id": "lake",
+    "percent": 37.55
+   },
+   {
+    "id": "forest",
+    "percent": 9.18
+   },
+   {
+    "id": "coast",
+    "percent": 5.79
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.pine",
+    "count": 458
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 150
+   },
+   {
+    "id": "flora.boulder",
+    "count": 52
+   },
+   {
+    "id": "flora.acacia",
+    "count": 49
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 27
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 3
+   },
+   {
+    "id": "flora.canopy",
+    "count": 2
+   }
+  ],
+  "landPercent": 81.93
+ },
+ {
+  "id": "habitat-22",
+  "via": "Y2-A4",
+  "lon": -159.4239,
+  "lat": -5.5223,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 96.55
+   },
+   {
+    "id": "steppe",
+    "percent": 2.74
+   },
+   {
+    "id": "coast",
+    "percent": 0.7
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 404
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 395
+   },
+   {
+    "id": "flora.canopy",
+    "count": 145
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 85
+   },
+   {
+    "id": "flora.pine",
+    "count": 8
+   },
+   {
+    "id": "flora.boulder",
+    "count": 1
+   }
+  ],
+  "landPercent": 99.99
+ },
+ {
+  "id": "habitat-23",
+  "via": "C2-C10",
+  "lon": 42.3524,
+  "lat": 20.0227,
+  "study": "steppe",
+  "split": [
+   {
+    "id": "steppe",
+    "percent": 94.39
+   },
+   {
+    "id": "timber",
+    "percent": 5.31
+   },
+   {
+    "id": "alpine",
+    "percent": 0.29
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.pine",
+    "count": 1174
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 225
+   },
+   {
+    "id": "flora.acacia",
+    "count": 137
+   },
+   {
+    "id": "flora.boulder",
+    "count": 62
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-24",
+  "via": "A4-A9",
+  "lon": -158.7845,
+  "lat": -18.9558,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 71.71
+   },
+   {
+    "id": "marsh",
+    "percent": 15.25
+   },
+   {
+    "id": "steppe",
+    "percent": 8.06
+   },
+   {
+    "id": "coast",
+    "percent": 2.68
+   },
+   {
+    "id": "sea",
+    "percent": 2.3
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 710
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 555
+   },
+   {
+    "id": "flora.canopy",
+    "count": 161
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 97
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 48
+   },
+   {
+    "id": "flora.pine",
+    "count": 27
+   },
+   {
+    "id": "flora.boulder",
+    "count": 18
+   },
+   {
+    "id": "flora.acacia",
+    "count": 2
+   }
+  ],
+  "landPercent": 97.24
+ },
+ {
+  "id": "habitat-25",
+  "via": "C1-C9",
+  "lon": -33.8279,
+  "lat": 7.6268,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 82.68
+   },
+   {
+    "id": "timber",
+    "percent": 12.99
+   },
+   {
+    "id": "alpine",
+    "percent": 4.33
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 846
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 826
+   },
+   {
+    "id": "flora.canopy",
+    "count": 252
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 53
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 8
+   },
+   {
+    "id": "flora.pine",
+    "count": 2
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-26",
+  "via": "A6-A3",
+  "lon": -102.0035,
+  "lat": -16.4708,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 70.74
+   },
+   {
+    "id": "marsh",
+    "percent": 20.76
+   },
+   {
+    "id": "sea",
+    "percent": 3.76
+   },
+   {
+    "id": "lake",
+    "percent": 2.87
+   },
+   {
+    "id": "coast",
+    "percent": 1.88
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 657
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 446
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 210
+   },
+   {
+    "id": "flora.canopy",
+    "count": 140
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 31
+   }
+  ],
+  "landPercent": 94.36
+ },
+ {
+  "id": "habitat-27",
+  "via": "L8-L2",
+  "lon": 114.8637,
+  "lat": 38.356,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 78.27
+   },
+   {
+    "id": "steppe",
+    "percent": 16.98
+   },
+   {
+    "id": "timber",
+    "percent": 4.75
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.boulder",
+    "count": 202
+   },
+   {
+    "id": "flora.redrock",
+    "count": 85
+   },
+   {
+    "id": "flora.acacia",
+    "count": 56
+   },
+   {
+    "id": "flora.column",
+    "count": 32
+   },
+   {
+    "id": "flora.pine",
+    "count": 22
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 19
+   },
+   {
+    "id": "flora.fin",
+    "count": 9
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 7
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 4
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-28",
+  "via": "L6-L10",
+  "lon": 149.3636,
+  "lat": 17.1119,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 100
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.redrock",
+    "count": 171
+   },
+   {
+    "id": "flora.acacia",
+    "count": 35
+   },
+   {
+    "id": "flora.column",
+    "count": 27
+   },
+   {
+    "id": "flora.fin",
+    "count": 21
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 11
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-29",
+  "via": "Y1-A9",
+  "lon": -179.2682,
+  "lat": 11.7079,
+  "study": "steppe",
+  "split": [
+   {
+    "id": "steppe",
+    "percent": 96.13
+   },
+   {
+    "id": "lake",
+    "percent": 3.83
+   },
+   {
+    "id": "dry",
+    "percent": 0.04
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.pine",
+    "count": 128
+   },
+   {
+    "id": "flora.boulder",
+    "count": 76
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 31
+   },
+   {
+    "id": "flora.acacia",
+    "count": 23
+   }
+  ],
+  "landPercent": 98.83
+ },
+ {
+  "id": "habitat-30",
+  "via": "L0-L6",
+  "lon": 126.8894,
+  "lat": 6.2286,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 77.6
+   },
+   {
+    "id": "timber",
+    "percent": 19.48
+   },
+   {
+    "id": "lake",
+    "percent": 2.33
+   },
+   {
+    "id": "alpine",
+    "percent": 0.6
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.redrock",
+    "count": 118
+   },
+   {
+    "id": "flora.acacia",
+    "count": 26
+   },
+   {
+    "id": "flora.column",
+    "count": 26
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 15
+   },
+   {
+    "id": "flora.fin",
+    "count": 9
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 7
+   },
+   {
+    "id": "flora.pine",
+    "count": 2
+   }
+  ],
+  "landPercent": 99.63
+ },
+ {
+  "id": "habitat-31",
+  "via": "C3-C7",
+  "lon": 19.4174,
+  "lat": -10.1234,
+  "study": "steppe",
+  "split": [
+   {
+    "id": "steppe",
+    "percent": 100
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.pine",
+    "count": 224
+   },
+   {
+    "id": "flora.boulder",
+    "count": 98
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 64
+   },
+   {
+    "id": "flora.acacia",
+    "count": 26
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-32",
+  "via": "A6-A10",
+  "lon": -83.1538,
+  "lat": -4.6751,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 98.22
+   },
+   {
+    "id": "timber",
+    "percent": 1.27
+   },
+   {
+    "id": "marsh",
+    "percent": 0.51
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 426
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 407
+   },
+   {
+    "id": "flora.canopy",
+    "count": 131
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 47
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 2
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-33",
+  "via": "A2-Z0",
+  "lon": -67.6713,
+  "lat": 38.1092,
+  "study": "forest",
+  "split": [
+   {
+    "id": "timber",
+    "percent": 51.6
+   },
+   {
+    "id": "forest",
+    "percent": 44.98
+   },
+   {
+    "id": "lake",
+    "percent": 3.33
+   },
+   {
+    "id": "alpine",
+    "percent": 0.1
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.mossrock",
+    "count": 463
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 218
+   },
+   {
+    "id": "flora.pine",
+    "count": 150
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 81
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 73
+   },
+   {
+    "id": "flora.canopy",
+    "count": 26
+   }
+  ],
+  "landPercent": 98.12
+ },
+ {
+  "id": "habitat-34",
+  "via": "L1-L8",
+  "lon": 104.3311,
+  "lat": 29.3999,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 100
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.acacia",
+    "count": 108
+   },
+   {
+    "id": "flora.redrock",
+    "count": 99
+   },
+   {
+    "id": "flora.column",
+    "count": 75
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 34
+   },
+   {
+    "id": "flora.fin",
+    "count": 10
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-35",
+  "via": "A7-A4",
+  "lon": -141.2628,
+  "lat": -9.0812,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 79.14
+   },
+   {
+    "id": "marsh",
+    "percent": 20.86
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 583
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 507
+   },
+   {
+    "id": "flora.canopy",
+    "count": 177
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 161
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 62
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-36",
+  "via": "L6-L3",
+  "lon": 145.9679,
+  "lat": -16.1874,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 93.2
+   },
+   {
+    "id": "timber",
+    "percent": 5.84
+   },
+   {
+    "id": "coast",
+    "percent": 0.96
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.redrock",
+    "count": 148
+   },
+   {
+    "id": "flora.acacia",
+    "count": 59
+   },
+   {
+    "id": "flora.column",
+    "count": 54
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 24
+   },
+   {
+    "id": "flora.fin",
+    "count": 21
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 17
+   },
+   {
+    "id": "flora.pine",
+    "count": 10
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-37",
+  "via": "C6-C2",
+  "lon": 28.3008,
+  "lat": -2.8075,
+  "study": "steppe",
+  "split": [
+   {
+    "id": "steppe",
+    "percent": 100
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.pine",
+    "count": 1158
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 240
+   },
+   {
+    "id": "flora.acacia",
+    "count": 120
+   },
+   {
+    "id": "flora.boulder",
+    "count": 27
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-38",
+  "via": "L6-L8",
+  "lon": 117.664,
+  "lat": 13.3846,
+  "study": "dry",
+  "split": [
+   {
+    "id": "timber",
+    "percent": 53.33
+   },
+   {
+    "id": "dry",
+    "percent": 45.04
+   },
+   {
+    "id": "alpine",
+    "percent": 1.63
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.redrock",
+    "count": 88
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 66
+   },
+   {
+    "id": "flora.pine",
+    "count": 51
+   },
+   {
+    "id": "flora.acacia",
+    "count": 8
+   },
+   {
+    "id": "flora.fin",
+    "count": 7
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 3
+   },
+   {
+    "id": "flora.column",
+    "count": 2
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-39",
+  "via": "L2-L10",
+  "lon": 161.3909,
+  "lat": 15.6861,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 75.38
+   },
+   {
+    "id": "steppe",
+    "percent": 24.62
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.acacia",
+    "count": 85
+   },
+   {
+    "id": "flora.pine",
+    "count": 71
+   },
+   {
+    "id": "flora.column",
+    "count": 68
+   },
+   {
+    "id": "flora.boulder",
+    "count": 28
+   },
+   {
+    "id": "flora.redrock",
+    "count": 22
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 21
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 13
+   },
+   {
+    "id": "flora.fin",
+    "count": 1
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-40",
+  "via": "A3-A7",
+  "lon": -97.3611,
+  "lat": -0.3158,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 88.97
+   },
+   {
+    "id": "lake",
+    "percent": 9.14
+   },
+   {
+    "id": "marsh",
+    "percent": 1.89
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.palmfern",
+    "count": 536
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 530
+   },
+   {
+    "id": "flora.canopy",
+    "count": 155
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 45
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 3
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-41",
+  "via": "A7-A4",
+  "lon": -125.112,
+  "lat": -10.5902,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 98.62
+   },
+   {
+    "id": "timber",
+    "percent": 1.13
+   },
+   {
+    "id": "marsh",
+    "percent": 0.25
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.palmfern",
+    "count": 872
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 863
+   },
+   {
+    "id": "flora.canopy",
+    "count": 263
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 92
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 6
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-42",
+  "via": "A6-A10",
+  "lon": -84.4328,
+  "lat": 10.4821,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 99.24
+   },
+   {
+    "id": "timber",
+    "percent": 0.76
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.palmfern",
+    "count": 412
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 390
+   },
+   {
+    "id": "flora.canopy",
+    "count": 112
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 65
+   },
+   {
+    "id": "flora.pine",
+    "count": 7
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-43",
+  "via": "C0-C5",
+  "lon": -8.34,
+  "lat": 7.268,
+  "study": "steppe",
+  "split": [
+   {
+    "id": "steppe",
+    "percent": 75.32
+   },
+   {
+    "id": "forest",
+    "percent": 8.6
+   },
+   {
+    "id": "lake",
+    "percent": 8.38
+   },
+   {
+    "id": "timber",
+    "percent": 7.7
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.pine",
+    "count": 257
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 61
+   },
+   {
+    "id": "flora.boulder",
+    "count": 60
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 38
+   },
+   {
+    "id": "flora.acacia",
+    "count": 33
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 20
+   },
+   {
+    "id": "flora.canopy",
+    "count": 6
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 4
+   }
+  ],
+  "landPercent": 96.88
+ },
+ {
+  "id": "habitat-44",
+  "via": "Y2-A4",
+  "lon": -161.7187,
+  "lat": -11.1029,
+  "study": "marsh",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 32.92
+   },
+   {
+    "id": "marsh",
+    "percent": 23.18
+   },
+   {
+    "id": "steppe",
+    "percent": 17.59
+   },
+   {
+    "id": "sea",
+    "percent": 14.94
+   },
+   {
+    "id": "coast",
+    "percent": 11.37
+   },
+   {
+    "id": "lake",
+    "percent": 0.01
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 200
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 102
+   },
+   {
+    "id": "flora.canopy",
+    "count": 49
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 49
+   },
+   {
+    "id": "flora.pine",
+    "count": 47
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 47
+   },
+   {
+    "id": "flora.boulder",
+    "count": 18
+   },
+   {
+    "id": "flora.acacia",
+    "count": 5
+   }
+  ],
+  "landPercent": 83.18
+ },
+ {
+  "id": "habitat-45",
+  "via": "L6-L2",
+  "lon": 152.3857,
+  "lat": 2.7787,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 100
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.acacia",
+    "count": 119
+   },
+   {
+    "id": "flora.column",
+    "count": 95
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 43
+   },
+   {
+    "id": "flora.redrock",
+    "count": 24
+   },
+   {
+    "id": "flora.fin",
+    "count": 1
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-46",
+  "via": "Y1-A9",
+  "lon": -171.9424,
+  "lat": -5.8029,
+  "study": "steppe",
+  "split": [
+   {
+    "id": "steppe",
+    "percent": 70.72
+   },
+   {
+    "id": "coast",
+    "percent": 19.58
+   },
+   {
+    "id": "sea",
+    "percent": 9.7
+   },
+   {
+    "id": "lake",
+    "percent": 0
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.pine",
+    "count": 495
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 102
+   },
+   {
+    "id": "flora.acacia",
+    "count": 62
+   },
+   {
+    "id": "flora.boulder",
+    "count": 31
+   }
+  ],
+  "landPercent": 86.22
+ },
+ {
+  "id": "habitat-47",
+  "via": "A1-A9",
+  "lon": -151.1847,
+  "lat": 10.2706,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 57.6
+   },
+   {
+    "id": "steppe",
+    "percent": 37.29
+   },
+   {
+    "id": "timber",
+    "percent": 5.11
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 587
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 550
+   },
+   {
+    "id": "flora.pine",
+    "count": 426
+   },
+   {
+    "id": "flora.canopy",
+    "count": 145
+   },
+   {
+    "id": "flora.acacia",
+    "count": 43
+   },
+   {
+    "id": "flora.boulder",
+    "count": 39
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 37
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 4
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-48",
+  "via": "A5-A8",
+  "lon": -121.1895,
+  "lat": 9.1745,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 90.92
+   },
+   {
+    "id": "lake",
+    "percent": 9.08
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.palmfern",
+    "count": 960
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 948
+   },
+   {
+    "id": "flora.canopy",
+    "count": 302
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 54
+   }
+  ],
+  "landPercent": 96.51
+ },
+ {
+  "id": "habitat-49",
+  "via": "L6-L3",
+  "lon": 142.502,
+  "lat": -9.0345,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 94.94
+   },
+   {
+    "id": "timber",
+    "percent": 5.06
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.redrock",
+    "count": 95
+   },
+   {
+    "id": "flora.acacia",
+    "count": 76
+   },
+   {
+    "id": "flora.column",
+    "count": 60
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 46
+   },
+   {
+    "id": "flora.pine",
+    "count": 33
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 27
+   },
+   {
+    "id": "flora.fin",
+    "count": 11
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-50",
+  "via": "A5-A1",
+  "lon": -140.9348,
+  "lat": 20.6348,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 100
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.palmfern",
+    "count": 1074
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 1046
+   },
+   {
+    "id": "flora.canopy",
+    "count": 295
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 104
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-51",
+  "via": "L6-L8",
+  "lon": 124.9837,
+  "lat": 9.2705,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 61.25
+   },
+   {
+    "id": "timber",
+    "percent": 33.95
+   },
+   {
+    "id": "alpine",
+    "percent": 4.8
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.redrock",
+    "count": 53
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 48
+   },
+   {
+    "id": "flora.column",
+    "count": 43
+   },
+   {
+    "id": "flora.acacia",
+    "count": 34
+   },
+   {
+    "id": "flora.pine",
+    "count": 24
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 11
+   },
+   {
+    "id": "flora.fin",
+    "count": 6
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-52",
+  "via": "A3-A7",
+  "lon": -117.3203,
+  "lat": -11.7819,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 84
+   },
+   {
+    "id": "lake",
+    "percent": 9.31
+   },
+   {
+    "id": "marsh",
+    "percent": 6.69
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 919
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 835
+   },
+   {
+    "id": "flora.canopy",
+    "count": 261
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 112
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 42
+   }
+  ],
+  "landPercent": 96.29
+ },
+ {
+  "id": "habitat-53",
+  "via": "L3-Y2",
+  "lon": 172.4444,
+  "lat": -20.8193,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 91.69
+   },
+   {
+    "id": "coast",
+    "percent": 7.41
+   },
+   {
+    "id": "sea",
+    "percent": 0.89
+   },
+   {
+    "id": "lake",
+    "percent": 0.02
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.acacia",
+    "count": 59
+   },
+   {
+    "id": "flora.redrock",
+    "count": 46
+   },
+   {
+    "id": "flora.column",
+    "count": 40
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 19
+   },
+   {
+    "id": "flora.fin",
+    "count": 7
+   }
+  ],
+  "landPercent": 95.62
+ },
+ {
+  "id": "habitat-54",
+  "via": "L8-L2",
+  "lon": 128.0174,
+  "lat": 14.3848,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 89.26
+   },
+   {
+    "id": "timber",
+    "percent": 6.93
+   },
+   {
+    "id": "lake",
+    "percent": 3.03
+   },
+   {
+    "id": "alpine",
+    "percent": 0.79
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.acacia",
+    "count": 127
+   },
+   {
+    "id": "flora.column",
+    "count": 110
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 42
+   },
+   {
+    "id": "flora.redrock",
+    "count": 34
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 9
+   },
+   {
+    "id": "flora.pine",
+    "count": 1
+   },
+   {
+    "id": "flora.fin",
+    "count": 1
+   }
+  ],
+  "landPercent": 98.09
+ },
+ {
+  "id": "habitat-55",
+  "via": "A5-A8",
+  "lon": -121.5069,
+  "lat": 4.7124,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 90
+   },
+   {
+    "id": "lake",
+    "percent": 10
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.palmfern",
+    "count": 349
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 286
+   },
+   {
+    "id": "flora.canopy",
+    "count": 107
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 59
+   }
+  ],
+  "landPercent": 94.89
+ },
+ {
+  "id": "habitat-56",
+  "via": "A5-A8",
+  "lon": -134.473,
+  "lat": 13.1241,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 100
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.palmfern",
+    "count": 915
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 864
+   },
+   {
+    "id": "flora.canopy",
+    "count": 233
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 160
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-57",
+  "via": "C3-C7",
+  "lon": 5.1082,
+  "lat": -30.3351,
+  "study": "steppe",
+  "split": [
+   {
+    "id": "steppe",
+    "percent": 34.99
+   },
+   {
+    "id": "sea",
+    "percent": 32.96
+   },
+   {
+    "id": "coast",
+    "percent": 18.57
+   },
+   {
+    "id": "timber",
+    "percent": 13.47
+   },
+   {
+    "id": "lake",
+    "percent": 0.01
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.pine",
+    "count": 89
+   },
+   {
+    "id": "flora.boulder",
+    "count": 22
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 18
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 10
+   },
+   {
+    "id": "flora.acacia",
+    "count": 8
+   }
+  ],
+  "landPercent": 59.86
+ },
+ {
+  "id": "habitat-58",
+  "via": "A5-A1",
+  "lon": -152.7036,
+  "lat": 14.9259,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 74.02
+   },
+   {
+    "id": "steppe",
+    "percent": 22.33
+   },
+   {
+    "id": "timber",
+    "percent": 3.64
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 931
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 900
+   },
+   {
+    "id": "flora.pine",
+    "count": 309
+   },
+   {
+    "id": "flora.canopy",
+    "count": 278
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 60
+   },
+   {
+    "id": "flora.acacia",
+    "count": 32
+   },
+   {
+    "id": "flora.boulder",
+    "count": 5
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-59",
+  "via": "L8-L2",
+  "lon": 118.6571,
+  "lat": 19.9964,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 82.32
+   },
+   {
+    "id": "timber",
+    "percent": 17.68
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.redrock",
+    "count": 79
+   },
+   {
+    "id": "flora.acacia",
+    "count": 68
+   },
+   {
+    "id": "flora.column",
+    "count": 66
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 36
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 32
+   },
+   {
+    "id": "flora.pine",
+    "count": 11
+   },
+   {
+    "id": "flora.fin",
+    "count": 9
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "habitat-60",
+  "via": "A2-Z0",
+  "lon": -68.9318,
+  "lat": 13.3015,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 62.73
+   },
+   {
+    "id": "lake",
+    "percent": 29.47
+   },
+   {
+    "id": "timber",
+    "percent": 7.2
+   },
+   {
+    "id": "marsh",
+    "percent": 0.31
+   },
+   {
+    "id": "alpine",
+    "percent": 0.29
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 253
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 241
+   },
+   {
+    "id": "flora.canopy",
+    "count": 68
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 46
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 25
+   },
+   {
+    "id": "flora.pine",
+    "count": 1
+   }
+  ],
+  "landPercent": 85.22
+ },
+ {
+  "id": "steppe",
+  "lon": 39,
+  "lat": 17.8,
+  "study": "steppe",
+  "split": [
+   {
+    "id": "steppe",
+    "percent": 99.86
+   },
+   {
+    "id": "lake",
+    "percent": 0.14
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.pine",
+    "count": 854
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 168
+   },
+   {
+    "id": "flora.acacia",
+    "count": 98
+   },
+   {
+    "id": "flora.boulder",
+    "count": 93
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "lake",
+  "lon": 56.8,
+  "lat": 23.8,
+  "study": "lake",
+  "split": [
+   {
+    "id": "lake",
+    "percent": 77.78
+   },
+   {
+    "id": "steppe",
+    "percent": 22.22
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.pine",
+    "count": 720
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 148
+   },
+   {
+    "id": "flora.acacia",
+    "count": 74
+   },
+   {
+    "id": "flora.boulder",
+    "count": 38
+   }
+  ],
+  "landPercent": 49.92
+ },
+ {
+  "id": "timber",
+  "lon": -50.2,
+  "lat": 50.2,
+  "study": "timber",
+  "split": [
+   {
+    "id": "timber",
+    "percent": 80.9
+   },
+   {
+    "id": "alpine",
+    "percent": 11.7
+   },
+   {
+    "id": "forest",
+    "percent": 7.4
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.spruce.snow",
+    "count": 404
+   },
+   {
+    "id": "flora.pine",
+    "count": 274
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 221
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 98
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 93
+   },
+   {
+    "id": "flora.canopy",
+    "count": 27
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "alpine",
+  "lon": 70.4,
+  "lat": 43,
+  "study": "alpine",
+  "split": [
+   {
+    "id": "timber",
+    "percent": 48.15
+   },
+   {
+    "id": "alpine",
+    "percent": 38.17
+   },
+   {
+    "id": "steppe",
+    "percent": 13.67
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.pine",
+    "count": 133
+   },
+   {
+    "id": "flora.spruce.snow",
+    "count": 119
+   },
+   {
+    "id": "flora.boulder",
+    "count": 105
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 17
+   },
+   {
+    "id": "flora.acacia",
+    "count": 11
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "polar",
+  "lon": 0,
+  "lat": 72,
+  "study": "polar",
+  "split": [
+   {
+    "id": "polar",
+    "percent": 100
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.shard",
+    "count": 66
+   },
+   {
+    "id": "flora.boulder",
+    "count": 7
+   }
+  ],
+  "landPercent": 100
+ },
+ {
+  "id": "dry",
+  "lon": 111.8,
+  "lat": -4,
+  "study": "dry",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 99.67
+   },
+   {
+    "id": "timber",
+    "percent": 0.2
+   },
+   {
+    "id": "lake",
+    "percent": 0.13
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.redrock",
+    "count": 95
+   },
+   {
+    "id": "flora.acacia",
+    "count": 37
+   },
+   {
+    "id": "flora.column",
+    "count": 29
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 12
+   },
+   {
+    "id": "flora.fin",
+    "count": 8
+   }
+  ],
+  "landPercent": 99.87
+ },
+ {
+  "id": "wash",
+  "lon": 178.8,
+  "lat": -22.4,
+  "study": "wash",
+  "split": [
+   {
+    "id": "dry",
+    "percent": 45.36
+   },
+   {
+    "id": "coast",
+    "percent": 31.6
+   },
+   {
+    "id": "wash",
+    "percent": 14.44
+   },
+   {
+    "id": "sea",
+    "percent": 6.61
+   },
+   {
+    "id": "steppe",
+    "percent": 1.96
+   },
+   {
+    "id": "lake",
+    "percent": 0.02
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.acacia",
+    "count": 80
+   },
+   {
+    "id": "flora.column",
+    "count": 64
+   },
+   {
+    "id": "flora.pine",
+    "count": 56
+   },
+   {
+    "id": "flora.deadwood",
+    "count": 25
+   },
+   {
+    "id": "flora.redrock",
+    "count": 12
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 9
+   },
+   {
+    "id": "flora.boulder",
+    "count": 4
+   },
+   {
+    "id": "flora.fin",
+    "count": 1
+   }
+  ],
+  "landPercent": 82.88
+ },
+ {
+  "id": "forest",
+  "lon": -111.6,
+  "lat": -3.8,
+  "study": "forest",
+  "split": [
+   {
+    "id": "forest",
+    "percent": 94.32
+   },
+   {
+    "id": "marsh",
+    "percent": 3.52
+   },
+   {
+    "id": "lake",
+    "percent": 2.16
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.palmfern",
+    "count": 229
+   },
+   {
+    "id": "flora.broadleaf",
+    "count": 217
+   },
+   {
+    "id": "flora.canopy",
+    "count": 70
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 60
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 4
+   }
+  ],
+  "landPercent": 99.59
+ },
+ {
+  "id": "marsh",
+  "lon": -94.8,
+  "lat": -9.2,
+  "study": "marsh",
+  "split": [
+   {
+    "id": "marsh",
+    "percent": 75.93
+   },
+   {
+    "id": "forest",
+    "percent": 12.44
+   },
+   {
+    "id": "sea",
+    "percent": 8.08
+   },
+   {
+    "id": "coast",
+    "percent": 1.54
+   },
+   {
+    "id": "lake",
+    "percent": 1.49
+   },
+   {
+    "id": "timber",
+    "percent": 0.52
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 450
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 373
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 59
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 46
+   },
+   {
+    "id": "flora.canopy",
+    "count": 21
+   }
+  ],
+  "landPercent": 90.38
+ },
+ {
+  "id": "coast",
+  "lon": -23.4,
+  "lat": -20.2,
+  "study": "coast",
+  "split": [
+   {
+    "id": "sea",
+    "percent": 50.48
+   },
+   {
+    "id": "forest",
+    "percent": 24.36
+   },
+   {
+    "id": "marsh",
+    "percent": 23.31
+   },
+   {
+    "id": "coast",
+    "percent": 1.85
+   },
+   {
+    "id": "lake",
+    "percent": 0
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.broadleaf",
+    "count": 602
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 306
+   },
+   {
+    "id": "flora.palmfern",
+    "count": 266
+   },
+   {
+    "id": "flora.canopy",
+    "count": 82
+   },
+   {
+    "id": "flora.mossrock",
+    "count": 26
+   },
+   {
+    "id": "flora.pine",
+    "count": 3
+   }
+  ],
+  "landPercent": 47.79
+ },
+ {
+  "id": "island",
+  "lon": -20,
+  "lat": -59.6,
+  "study": "island",
+  "split": [
+   {
+    "id": "sea",
+    "percent": 96.54
+   },
+   {
+    "id": "island",
+    "percent": 3.46
+   }
+  ],
+  "flora": [
+   {
+    "id": "flora.mossrock",
+    "count": 3
+   },
+   {
+    "id": "flora.mangrove",
+    "count": 2
+   }
+  ],
+  "landPercent": 3.46
+ },
+ {
+  "id": "sea",
+  "lon": 40,
+  "lat": -47,
+  "study": "sea",
+  "split": [
+   {
+    "id": "sea",
+    "percent": 100
+   }
+  ],
+  "flora": [],
+  "landPercent": 0
+ }
+]
