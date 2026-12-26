@@ -2376,6 +2376,7 @@ namespace SpaceAdventure.Game
         private void ChatFrame()
         {
             _chat.Expire(Clock.Now);
+            _chatView.Above(_character.Gear.Load > 0 ? FrontierHud.LoadTop : FrontierHud.VitalsTop);
             _chatView.Set(_chat, Clock.Now);
         }
 

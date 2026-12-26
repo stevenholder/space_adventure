@@ -30,6 +30,7 @@ public partial class Boot
     private readonly FrontierHud.WarView _warHud = new();
     private readonly List<(uint id, Stance side)> _seenBodies = new();
     private double _lookedAround, _enteredAt;
+    private WarState _arrivedAt; // whose planet's name was shown since we came to it
     private string _respawnAsked = "", _tradeAsked = "";
     private WarLine _lastLine;
 
@@ -291,7 +292,7 @@ public partial class Boot
             _warMap.Refresh(at, Viewer.Facing, MapMarkers());
         }
         else _warMap.Back = -1;
-        if (InSpace) return;
+        if (InSpace) { _arrivedAt = null; return; }
         if (_war.Find(at) is { Count: > 0 } found)
         {
             SaveFound();
@@ -303,9 +304,10 @@ public partial class Boot
         if (!shown) return;
 
         _warHud.Bar = _war.Bar(at, out WarBar bar) ? bar : null;
-        if (_war.Entered(at, now) is { } entered) (_warHud.Entered, _enteredAt) = (entered, now);
+        if (_arrivedAt != _war) (_arrivedAt, _warHud.Planet, _enteredAt) = (_war, _drawn?.Name is { Length: > 0 } planet ? planet : null, now);
+        else if (_warHud.Planet == null && _war.Entered(at, now) is { } entered) (_warHud.Entered, _enteredAt) = (entered, now);
         _warHud.EnteredFor = now - _enteredAt;
-        if (_warHud.EnteredFor > FrontierHud.EnteredShows) _warHud.Entered = null;
+        if (_warHud.EnteredFor > FrontierHud.EnteredShows) (_warHud.Entered, _warHud.Planet) = (null, null);
         _warHud.Line = ModalOpen ? null : _feed.Now(now, out _warHud.LineFor);
         if (_warHud.Line != _lastLine && (_lastLine = _warHud.Line) is { Side: Stance.Enemy }) _sfx.Play("ui.notify");
 

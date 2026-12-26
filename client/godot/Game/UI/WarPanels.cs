@@ -345,10 +345,11 @@ internal sealed class StoreView : ModalView
             buy.CustomMinimumSize = new Vector2(120, 42);
             Button ten = r.Qty >= 10 && can && _me.Defs.Item(item)?.StackMax >= 10 ? FrontierPanel.Button("×10", false, () => _buy(item, 10)) : null;
             if (ten != null) { ten.CustomMinimumSize = new Vector2(60, 42); ten.Disabled = _me.Credits >= 0 && _me.Credits < 10 * r.Price; }
-            string need = rank ? r.Qty == 0 ? "Sold out: it needs more raw freight" : $"{r.Qty} in store" : $"{Factions.Rank(r.Rank)}, standing {r.Rank}, and above   ·   {r.Qty} in store";
+            string need = rank ? Left(r.Qty) : $"{Factions.Rank(r.Rank)}, standing {r.Rank}, and above   ·   {Left(r.Qty)}";
             body.AddChild(FrontierPanel.Card(rank && r.Qty > 0 ? FactionMark.Light(Faction) : Styles.Dust, slot, _me.Defs.ItemName(r.Item), need, ten, buy));
         }
         body.AddChild(FrontierPanel.Label(Status == "" ? " " : Status, 17, Styles.Amber));
-    }
 
+        static string Left(int n) => n > 0 ? $"{n} in store" : "None left. More is made as raw freight comes in.";
+    }
 }

@@ -298,6 +298,7 @@
    "headshots": true,
    "verb": "Enlist",
    "worn": {
+    "hair": "hair.high_bun",
     "under": "undersuit.camo.compact",
     "chest": "armor.suit.scout",
     "legs": "armor.legs.scout",
@@ -314,6 +315,7 @@
    "headshots": true,
    "verb": "Trade",
    "worn": {
+    "hair": "hair.fade",
     "under": "undersuit.camo.compact",
     "chest": "armor.suit.scout",
     "legs": "armor.legs.scout",
@@ -329,6 +331,7 @@
    "headshots": true,
    "verb": "Enlist",
    "worn": {
+    "hair": "hair.buzzed",
     "under": "undersuit.camo.league",
     "chest": "armor.suit.bulwark",
     "legs": "armor.legs.bulwark",
@@ -344,6 +347,7 @@
    "headshots": true,
    "verb": "Trade",
    "worn": {
+    "hair": "hair.buns",
     "under": "undersuit.camo.league",
     "chest": "armor.suit.bulwark",
     "legs": "armor.legs.bulwark",
@@ -359,6 +363,7 @@
    "headshots": true,
    "verb": "Enlist",
    "worn": {
+    "hair": "hair.long",
     "under": "undersuit.camo.assembly",
     "chest": "armor.suit.scout",
     "legs": "armor.legs.scout",
@@ -375,6 +380,7 @@
    "headshots": true,
    "verb": "Trade",
    "worn": {
+    "hair": "hair.sweep",
     "under": "undersuit.camo.assembly",
     "chest": "armor.suit.scout",
     "legs": "armor.legs.scout",

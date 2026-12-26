@@ -3761,7 +3761,8 @@ energy .35) penetrates for `60 × (1 − .35 × .25)` = 55; the pulse rifle
 player's would (base quality, never worn down — ponytail: NPC gear does
 not wear until it drops as loot); its attack is the type and pen of the
 weapon it uses (melee for a swing, primary for a round), or its own
-`damage_type`/`pen`. **Wildlife** has natural armor by family
+`damage_type`/`pen`. `worn` can name a `hair` too, which is sent and shown
+like a player's and guards nothing. **Wildlife** has natural armor by family
 (`server/data/natural.json`, keyed by mob id prefix — `mobs.json` is
 generated): blobs class 1 kinetic .4 / corrosive .3, big beasts 2, mechs 3
 (kinetic .4, energy .2, thermal .3), aliens 2 (corrosive .6), dungeon

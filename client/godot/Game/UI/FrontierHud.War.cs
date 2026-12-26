@@ -39,6 +39,8 @@ public partial class FrontierHud
         internal WarLine Line;
         internal double LineFor;
         internal WarPlace Entered;
+        /// <summary>The planet one has just come to; its name goes before that of the place one stands in.</summary>
+        internal string Planet;
         internal double EnteredFor;
         /// <summary>Radians from where one looks, to the right above 0.</summary>
         internal readonly List<(double Turn, string Owner, double Metres)> Places = new();
@@ -70,7 +72,11 @@ public partial class FrontierHud
         float y = sites is { Count: > 0 } ? 121 : 86;
         if (War.Bar is { } bar) y = Capture(cx, y, bar) + 8;
         if (War.Line is { } line) News(cx, y, line, Fade(War.LineFor, WarFeed.Shows));
-        if (War.Entered is { } place && War.Bar == null) Welcome(cx, place, Fade(War.EnteredFor, EnteredShows));
+        if (War.Bar != null) return;
+        float fade = Fade(War.EnteredFor, EnteredShows);
+        if (War.Planet != null) Welcome(cx, War.Planet, null, "", White, fade);
+        else if (War.Entered is { } p)
+            Welcome(cx, p.Name, p.Owner, WarPlace.KindName(p.Kind) + "   ·   " + WarHud.State(p), p.Now.State is "out" or "short" || p.Now.Cut ? Gold : FactionMark.Light(p.Owner), fade);
     }
 
     private float Capture(float cx, float y, in WarBar bar)
@@ -120,18 +126,18 @@ public partial class FrontierHud
         Text(x + 56, y + 28, line.Text, 19, new Color(line.Side == Stance.Enemy ? new Color("ffc7b8") : White, fade));
     }
 
-    private void Welcome(float cx, WarPlace p, float fade)
+    /// <summary>A name across the screen; owner null for one nobody holds.</summary>
+    private void Welcome(float cx, string name, string owner, string under, Color tint, float fade)
     {
         if (fade <= 0) return;
         plateFont ??= new FontVariation { BaseFont = font, VariationEmbolden = .55f };
         Font title = Styles.Display ?? font;
         const int size = 58;
-        float w = title.GetStringSize(p.Name, HorizontalAlignment.Left, -1, size).X, y = 268, all = w + 74;
-        float x = cx - all / 2;
-        if (fade > .5f) FactionMark.Plate(this, new Vector2(x + 28, y - 21), 52, p.Owner);
-        DrawStringOutline(title, new Vector2(x + 74, y), p.Name, HorizontalAlignment.Left, -1, size, 10, new Color(Ink, .85f * fade));
-        DrawString(title, new Vector2(x + 74, y), p.Name, HorizontalAlignment.Left, -1, size, new Color(White, fade));
-        string under = WarPlace.KindName(p.Kind) + "   ·   " + WarHud.State(p);
-        Lettered(new Vector2(cx - Wide(under, 20) / 2, y + 34), under, 20, new Color(p.Now.State is "out" or "short" || p.Now.Cut ? Gold : FactionMark.Light(p.Owner), fade));
+        float mark = owner == null ? 0 : 74, y = 268;
+        float x = cx - (title.GetStringSize(name, HorizontalAlignment.Left, -1, size).X + mark) / 2;
+        if (owner != null && fade > .5f) FactionMark.Plate(this, new Vector2(x + 28, y - 21), 52, owner);
+        DrawStringOutline(title, new Vector2(x + mark, y), name, HorizontalAlignment.Left, -1, size, 10, new Color(Ink, .85f * fade));
+        DrawString(title, new Vector2(x + mark, y), name, HorizontalAlignment.Left, -1, size, new Color(White, fade));
+        if (under != "") Lettered(new Vector2(cx - Wide(under, 20) / 2, y + 34), under, 20, new Color(tint, fade));
     }
 }
