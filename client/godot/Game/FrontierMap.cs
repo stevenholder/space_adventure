@@ -270,6 +270,7 @@ internal sealed partial class FrontierMap : Control
         var taken = new List<Rect2>();
         foreach (WarPlace p in _war.Places.Values)
             if (_view.Shows(p.Dir)) taken.Add(new Rect2(At(p.Dir) - Vector2.One * (Half(p.Kind) + 4), Vector2.One * 2 * (Half(p.Kind) + 4)));
+        if (_view.Shows(_me)) taken.Add(new Rect2(At(_me) - Vector2.One * 17, Vector2.One * 34)); // we are not to be written over
         foreach (WarPlace p in _war.Places.Values.OrderBy(p => p == top ? 0 : p.Kind switch { WarPlace.Capital => 1, WarPlace.Town => 3, WarPlace.Front => 2, _ => 4 }))
         {
             if (!_view.Shows(p.Dir) || !Seen(At(p.Dir), 60)) continue;

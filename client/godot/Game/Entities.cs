@@ -223,6 +223,8 @@ namespace SpaceAdventure.Game
             foreach (EntityView v in _views.Values)
             {
                 if (v.Root == null || !v.Root.Visible || v.IsSelf || Mine?.Invoke(v.Id) == true) continue;
+                // Those who ride are one mark, and none in a truck: the war's map draws that itself.
+                if (v.Type == EntityType.Npc && v.ParentId != 0 && (v.Seat != 1 || _views.TryGetValue(v.ParentId, out var ride) && ride.Label.StartsWith("vehicle.truck"))) continue;
                 yield return new MapMarker(Frame.Site(v.Root), v.Type, MapLabel(v), MapIcon(v), v.Depleted || v.Dead);
             }
         }

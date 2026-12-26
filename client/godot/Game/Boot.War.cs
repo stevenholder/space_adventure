@@ -317,7 +317,7 @@ public partial class Boot
             _lookedAround = now;
             Vector3 eye = _camera.GlobalPosition;
             _seenBodies.Clear();
-            foreach (var (v, side) in _views.All.Where(v => v.Root != null && v.Root.Visible && !v.Dead && !v.IsSelf).Select(v => (v, side: SideOf(v)))
+            foreach (var (v, side) in _views.All.Where(v => v.Root != null && v.Root.Visible && !v.Dead && !v.IsSelf && (v.ParentId == 0 || v.Seat == 1)).Select(v => (v, side: SideOf(v)))
                 .Where(b => b.side != null && b.v.Root.GlobalPosition.DistanceTo(eye) < SightReach).OrderBy(b => b.v.Root.GlobalPosition.DistanceTo(eye)).Take(14))
                 if (!Sfx.Occluded(eye, v.Root.GlobalPosition + Frame.Up(v.Root.GlobalPosition) * .6f, _colliders, _terrain)) _seenBodies.Add((v.Id, side.Value));
         }
@@ -355,6 +355,7 @@ public partial class Boot
             case "zoom": _warMap.Zoom(double.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture)); break;
             case "count": _freight.Count(int.Parse(a[2])); break;
             case "lend": _freight.Lend(); break;
+            case "hurt": foreach (EntityView v in _views.All.Where(v => SideOf(v) != null)) v.MaxHealth = (ushort)(v.Health * 3 / 2); break; // their bars show
             case "pledge": _recruit.Go?.Invoke(); break;
             case "trade": Trade(a[2], int.Parse(a[3])); break;
             case "bag": _freight.Vehicle = 0; _freight.Rebuild(); break;
