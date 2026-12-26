@@ -12,6 +12,7 @@
 //
 // Commands (args are space separated):
 //   shot <name>                 save <dir>/<name>.png and a `pt: state` line
+//   perf <name> <s> [deg/s] [max fps] / part <what> on|off / census / whole / pair   where a frame's time goes (Boot.Perf.cs)
 //   state                       log credits, carry, bag, worn, health, notice
 //   wait <s>                    let time pass
 //   waitchannel [max]           wait for a channel, or for a table's whole queue and take it all
@@ -393,6 +394,11 @@ namespace SpaceAdventure.Game
                     GD.Print($"pt: scale {a[1]}, {Engine.GetFramesPerSecond()} fps");
                     break;
                 case "state": GD.Print($"pt: state {PtState()}"); break;
+                case "perf": await PtPerf(a[1], F(a[2]), a.Length > 3 ? F(a[3]) : 0, a.Length > 4 ? int.Parse(a[4]) : 0); break; // Boot.Perf.cs
+                case "part": PtPart(a[1], a[2] == "on"); await Wait(.5); break;
+                case "census": PtCensus(); break;
+                case "whole": OneBody.Off = a[1] == "none"; OneBody.Always = a[1] == "auto" ? null : a[1] == "on"; break;
+                case "pair": await PtPair(a[1], F(a[2]), a[3]); break;
                 case "note": GD.Print($"pt: note {rest}"); break;
                 case "wait": await Wait(F(a[1])); break;
                 case "waitchannel":

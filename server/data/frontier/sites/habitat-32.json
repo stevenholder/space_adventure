@@ -43,7 +43,7 @@
  {"id":"struct.assembly.fern","east":6.5,"north":-18.33,"yaw":17.4}
 ],
 "people": [
- {"def":"npc.haven.ranger","east":-7.34,"north":-0.62,"yaw":198,"route":[[-9.25,1.25],[-20.75,-4.75],[-20.88,-18.85],[-10.75,-0.25],[-10.25,1.25],[-7.25,0.75],[-7.34,-0.62]],"jobs":[{"stop":2,"action":"watch","face":[-21.58,-19.06]},{"stop":6,"action":"watch","face":[-7.65,-1.57]}]},
+ {"def":"npc.haven.ranger","east":-7.34,"north":-0.62,"yaw":198,"route":[[-9.25,1.25],[-20.75,-4.75],[-20.88,-18.65],[-10.75,-0.25],[-10.25,1.25],[-7.25,0.75],[-7.34,-0.62]],"jobs":[{"stop":2,"action":"watch","face":[-21.58,-19.06]},{"stop":6,"action":"watch","face":[-7.65,-1.57]}]},
  {"def":"npc.herd.frog","east":-25.15,"north":-30.62,"yaw":355,"route":[[-30.39,-25.42],[-36.35,-28.2],[-25.15,-30.62]],"jobs":[{"stop":0,"action":"watch","face":[-32.82,-23.42]},{"stop":1,"action":"watch","face":[-36.84,-26.2]},{"stop":2,"action":"watch","face":[-25.33,-28.62]}]},
  {"def":"npc.herd.frog","east":-10.59,"north":-41.48,"yaw":304,"route":[[-1.62,-49.73],[-14.3,-43.82],[-10.59,-41.48]],"jobs":[{"stop":0,"action":"watch","face":[-4.43,-47.73]},{"stop":1,"action":"watch","face":[-15.58,-41.82]},{"stop":2,"action":"watch","face":[-13.51,-39.48]}]},
  {"def":"npc.herd.frog","east":-32.37,"north":-3.72,"yaw":54,"route":[[-34.31,-14.35],[-24.3,-9.16],[-32.37,-3.72]],"jobs":[{"stop":0,"action":"watch","face":[-34.53,-12.35]},{"stop":1,"action":"watch","face":[-22.96,-7.16]},{"stop":2,"action":"watch","face":[-29.62,-1.72]}]}

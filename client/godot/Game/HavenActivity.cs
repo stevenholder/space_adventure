@@ -49,6 +49,8 @@ internal sealed class HavenActivity
         rig.AddChild(prop);
         rig.AddChild(extra);
         prop.Visible=extra.Visible=false;
+        OneBody.KeepApart(prop);
+        OneBody.KeepApart(extra);
         switch(role)
         {
             case "npc.haven.orehand":

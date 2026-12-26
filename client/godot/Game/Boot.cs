@@ -28,9 +28,10 @@ namespace SpaceAdventure.Game
         /// flag names the Unity player took (-serverUrl, -token, -quitAfter …)
         /// work unchanged: `SpaceAdventure -- -serverUrl ws://…`.
         /// </summary>
+        private static readonly string[] Said = OS.GetCmdlineUserArgs(); // the engine makes a new list each time, and some are asked every frame
         internal static string Arg(string name)
         {
-            string[] argv = OS.GetCmdlineUserArgs();
+            string[] argv = Said;
             for (int i = 0; i < argv.Length - 1; i++)
             {
                 if (argv[i] == name) return argv[i + 1];
@@ -42,7 +43,7 @@ namespace SpaceAdventure.Game
         private readonly List<(string slot, string asset)> _rigWorn = new List<(string, string)>();
         private string _rigBody;   // -rigBody <asset>: applied once the registry has a body
 
-        private static bool Flag(string name) => Array.IndexOf(OS.GetCmdlineUserArgs(), name) >= 0;
+        private static bool Flag(string name) => Array.IndexOf(Said, name) >= 0;
 
         /// <summary>
         /// Server URL. C45 requires this to come from config rather than being
@@ -1170,6 +1171,7 @@ namespace SpaceAdventure.Game
             if (!WorldFiles.Finish(5000) || !Land.Finish(5000)) GD.Print("quit: still at work on the land");
             // The self-test leaves at the worst moment: much garbage just found, none of it cleaned up.
             if (Flag("-selftest")) GC.Collect(2, GCCollectionMode.Forced, true);
+            OneBody.Free();
             AssetRegistry.FreeFirsts();
             StopCollecting();
         }
@@ -1248,10 +1250,12 @@ namespace SpaceAdventure.Game
         // Where the code's time goes, longest first, for framestats.
         private readonly Dictionary<string, double> _lap = new();
         private ulong _lapAt;
+        private readonly Dictionary<string, ulong> _lapNow = new(); // this frame's, for Boot.Perf.cs
         private void Lap(string what)
         {
             ulong now = Time.GetTicksUsec();
             if (what != null) _lap[what] = _lap.GetValueOrDefault(what) * .95 + (now - _lapAt) * .05 / 1000;
+            if (what != null) _lapNow[what] = now - _lapAt;
             _lapAt = now;
         }
         private string _laps => string.Join(", ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Take(System.Linq.Enumerable.OrderByDescending(_lap, l => l.Value), 6), l => $"{l.Key} {l.Value:F1}"));
@@ -1476,7 +1480,7 @@ namespace SpaceAdventure.Game
             ArmsFrame(); // Boot.Arms: downed bodies' clips; the rig's third-person stand-in (-uiThird)
             _timeline.OneWaySeconds = _net.RttMs > 0 ? _net.RttMs / 2000.0 : 0.0;
             Lap("moves");
-            _views.Render(_timeline, _net.EntityId, _camera);
+            if (!_perfNoPeople) _views.Render(_timeline, _net.EntityId, _camera);
             Lap("bodies");
             _structures.Hoist?.Pose(_timeline.RenderSeconds);
             _structures.Conveyor?.Pose(_timeline.RenderSeconds);
@@ -2690,6 +2694,7 @@ namespace SpaceAdventure.Game
         }
 
         private readonly List<Sim.Collider> _moving = new List<Sim.Collider>();
+        private Sim.Collider[] _solid = Array.Empty<Sim.Collider>();
         private Sim.Collider[] _propColliders = Array.Empty<Sim.Collider>();
 
         /// <summary>
@@ -2728,7 +2733,9 @@ namespace SpaceAdventure.Game
                 else if ((v.Type == EntityType.Player || v.Type == EntityType.Npc) && !v.Dead && v.ParentId == 0)
                     _moving.Add(Sim.Collide.BodyCollider(pos, v.Type == EntityType.Npc ? _views.Defs.Npc(v.Label).Radius : Sim.Collide.BodyRadius));
             }
-            return _moving.ToArray();
+            if (_solid.Length != _moving.Count) _solid = new Sim.Collider[_moving.Count];
+            _moving.CopyTo(_solid);   // the predictors read it until the next call, no longer
+            return _solid;
         }
 
         private void AddHull(List<Sim.Collider> to, EntityView v)
@@ -3754,6 +3761,16 @@ namespace SpaceAdventure.Game
             worn["feet"] = "";
             EntityViews.Dress(reg, x => x, b, worn, drawn, nodes);
             Check("worn: boots off again, the suit is still olive", Named(b, "suit").TrueForAll(x => x.m is BaseMaterial3D bm && Shows(bm.AlbedoColor, bm.AlbedoTexture, olive)));
+
+            // From afar somebody is one mesh (OneBody.cs): as large as they are, and all they wear is in it.
+            string shapes = OneBody.ShapesWrong();
+            Check($"one body: the plain shapes are as the engine's{(shapes == null ? "" : ": " + shapes)}", shapes == null);
+            var bare = OneBody.Try(new EntityView { Type = EntityType.Npc, Label = "bare", Model = b });
+            worn["back"] = "pack.scout"; worn["head"] = "armor.helmet.scout";
+            EntityViews.Dress(reg, x => x, b, worn, drawn, nodes);
+            var packed = OneBody.Try(new EntityView { Type = EntityType.Npc, Label = "packed", Model = b });
+            Check($"one body: {bare} bare, {packed} with a pack and a helmet", bare.had > 1000 && bare.left < bare.had && bare.box.Size.Y is > 1.6f and < 2 && bare.box.Position.Y is > -.05f and < .05f
+                && packed.had > bare.had + 500 && packed.box.Size.Z > bare.box.Size.Z + .08f && packed.box.End.Y > bare.box.End.Y);
 
             // The first-person twin: the shader's `albedo` uniform carries the tint.
             Node3D fp = Load("char.player");

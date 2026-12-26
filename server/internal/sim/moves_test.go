@@ -186,3 +186,33 @@ func TestClimb(t *testing.T) {
 		}
 	}
 }
+
+// The top of a block 16 m tall carries wherever on the planet it stands, and so does the crack
+// that rounding to float32 leaves between two of them.
+func TestTallBlocksCarryFeet(t *testing.T) {
+	f, rng, missed := flatField(5000), rand.New(rand.NewSource(1)), 0
+	for range 2000 {
+		up := terrain.Normalize(Vec{rng.NormFloat64(), rng.NormFloat64(), rng.NormFloat64()})
+		ahead := terrain.Normalize(tangential(Vec{rng.NormFloat64(), rng.NormFloat64(), rng.NormFloat64()}, up))
+		right := terrain.Cross(up, ahead)
+		q, foot := quatFromBasis(right, up, ahead), up.Scale(5010)
+		var cs []protocol.Collider
+		for _, z := range []float64{-3, 3} {
+			m := foot.Sub(up.Scale(8)).Add(ahead.Scale(z))
+			cs = append(cs, protocol.Collider{Kind: protocol.ColliderBox, Center: [3]float32{float32(m[0]), float32(m[1]), float32(m[2])},
+				Half: [3]float32{2, 8, 3}, Quat: [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])}})
+		}
+		for _, z := range []float64{0, 1} { // on the joint, and on a block
+			s := State{Pos: foot.Add(ahead.Scale(z)), Grounded: true, Facing: ahead}
+			for range 4 {
+				Step(&s, Input{Look: ahead, Colliders: cs}, ahead, f, DT)
+			}
+			if s.Pos.Len() < 5010-.01 {
+				missed++
+			}
+		}
+	}
+	if missed > 0 {
+		t.Errorf("the feet went through %d of 4000 tops", missed)
+	}
+}

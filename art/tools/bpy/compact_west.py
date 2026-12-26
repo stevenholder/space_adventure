@@ -1099,10 +1099,10 @@ def coldhall():
         strip_door(x, 5., 0, 0, 3.6, 3.6)
         box(x, 5.2, 4.1, 4.4, .3, .4, blue)
     deck_ = [(5.6, -7.94, 7.4, -.6), (-7.4, -7.94, -5.6, -.6)]
-    slab(-28.5, -18.6, 28.5, 5.3, F, grate, .3, frost, holes=deck_)
+    slab(-28.5, -18.6, 28.5, 5.3, F, indoor, .3, frost, holes=deck_)          # plate would be black in here: nothing to mirror
     for s in sides:
         stairs(s*6.5, .2, fk.FLOOR, F, 180, steel, hand=ochre, step=grate)
-        parapet(s*6.5-1.05, -7.9, s*6.5+1.05, -.5, F, steel, 1.05, .1, gaps=[('s', s*6.5-.8, s*6.5+.8)])
+        parapet(s*6.5-1.05, -7.9, s*6.5+1.05, -.5, F, ivory, 1.05, .1, gaps=[('s', s*6.5-.8, s*6.5+.8)])
     rail([(26.5, 5.2), (-26.5, 5.2)], F, ochre)
     for i, x in enumerate((-24.6, -19.2, -10.4, 10.4, 19.2, 24.6)):
         for y in (-13.6, -4.6):
@@ -1152,7 +1152,15 @@ def coldhall():
     cot(24.4, -10.2, F, 90)
     for x in (-24, 9, 17):
         fans(x, -14.6 if x > 0 else -14, F, 3, 2.4, 2, 1)
-    strips([(x, -7) for x in (-20, -10, 0, 10, 20)], 9.6, 0, 3)
+    deep = [(x, y) for x in (-22, -7.5, 7.5, 22) for y in (9, 15)]
+    over = [(x, y) for x in (-24, -14, -5, 5, 14, 24) for y in (-2, -8, -14)]
+    strips(over, 9.6, 0, 3)
+    with fine():                                              # they hang from the vault
+        R = (Y*Y+(C-E)**2)/(2*(C-E))
+        for z, spots in ((9.2, deep), (9.6, over)):
+            for x, y in spots:
+                for k in sides:
+                    bar((x+k*1.2, y, z), (x+k*1.2, y, C-R+math.sqrt((R-.3)**2-y*y)), .03, ochre, 4)
     # The back door on the deck, to the ice stair.
     box(0, -19.6, F+2.75, 3.6, 1.6, .24, blue, bevel=.05)
     icicles(-1.7, 1.7, -20.3, F+2.65, 31, .8)

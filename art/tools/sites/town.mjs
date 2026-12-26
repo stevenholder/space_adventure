@@ -344,7 +344,7 @@ export class Town {
     const line = (v) => " " + JSON.stringify(v), list = (k) => `"${k}": [\n${this[k].map(line).join(",\n")}\n]`;
     const put = this.put.map(({ with: _, ...p }) => p);
     fs.mkdirSync(out, { recursive: true });
-    fs.writeFileSync(path.join(out, `${this.id}.json`), `{\n"id": "${this.id}",\n"made_by": "${notes}",\n${this.frost ? `"frost": ${this.frost},\n` : ""}${["level", "cut", "roads"].map(list).join(",\n")},\n"put": [\n${put.map(line).join(",\n")}\n],\n${[...["join", "gates", "marks"].filter((k) => this[k].length), "people", "nodes"].map(list).join(",\n")}\n}\n`);
+    fs.writeFileSync(path.join(out, `${this.id}.json`), `{\n"id": "${this.id}",\n"made_by": "${notes}",\n${this.frost ? `"frost": ${this.frost},\n` : ""}${this.rust ? `"rust": ${this.rust},\n` : ""}${["level", "cut", "roads"].map(list).join(",\n")},\n"put": [\n${put.map(line).join(",\n")}\n],\n${[...["join", "gates", "marks"].filter((k) => this[k].length), "people", "nodes"].map(list).join(",\n")}\n}\n`);
     return put.length;
   }
 }

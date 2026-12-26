@@ -330,10 +330,50 @@ export class Place extends Town {
   }
   /** The file: what stands on the ground is written without a height. */
   file(note) {
+    free(this.people, this.boxes(), (e, n) => this.height(e, n));
     const line = (v) => " " + JSON.stringify(v), list = (k, v) => `"${k}": [${v.length ? "\n" + v.map(line).join(",\n") + "\n" : ""}]`;
     const put = this.put.map(({ id, east, north, yaw, fix }) => ({ id, east, north, yaw, ...(fix === undefined ? {} : { height: fix }) }));
     return `{\n"id": "${this.id}",\n"made_by": "${note}",\n${list("level", this.level.map(({ sc: _, ...l }) => l))},\n${list("cut", this.cut)},\n${list("roads", this.roads.map(({ width, points }) => ({ width, points })))},\n${list("trod", this.trod())},\n${list("put", put)},\n${list("people", this.people)},\n${list("nodes", this.nodes)}\n}\n`;
   }
+}
+
+/**
+ * Nobody stands in what they work at: a stop nearer than half of `air` to a solid over the knees goes to the nearest spot that is
+ * free, if one can still walk there from the stop before and on to the next as well as one could. With people and
+ * boxes over the same heights; gives back how many spots moved.
+ */
+export function free(people, boxes, ground, air = 0.3) {
+  const over = boxes.flatMap(({ s }) => s), far = (e, n, h) => {
+    let least = 9;
+    for (const s of over) {
+      const d = [e - s.c[0], 0, n - s.c[2]];
+      if (Math.abs(d[0]) > 14 + s.h[0] + s.h[2] || Math.abs(d[2]) > 14 + s.h[0] + s.h[2]) continue;
+      for (const up of [0.65, 0.9, 1.15, 1.4, 1.65]) { d[1] = h + up - s.c[1]; least = Math.min(least, Math.hypot(...[0, 1, 2].map((k) => Math.max(0, Math.abs(d[0] * s.ax[k][0] + d[1] * s.ax[k][1] + d[2] * s.ax[k][2]) - s.h[k])))); }
+    }
+    return least;
+  };
+  let moved = 0;
+  for (const p of people) {
+    const stops = [[p.east, p.north, p.height], ...(p.route ?? []).map((q) => [q[0], q[1], q[2]])], up = (q) => q[2] ?? ground(q[0], q[1]);
+    const leg = (a, b) => Math.min(...along([[a[0], a[1]], [b[0], b[1]]], 0.25).map(([e, n]) => { const t = Math.hypot(e - a[0], n - a[1]) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1); return far(e, n, up(a) * (1 - t) + up(b) * t); }), air);
+    const from = stops.map((q) => [...q]);
+    from.forEach((q, i) => {
+      if (far(q[0], q[1], up(q)) >= air / 2) return;
+      const same = from.flatMap((o, k) => (o[0] === q[0] && o[1] === q[1] ? [k] : [])), next = same.flatMap((k) => (stops.length > 1 ? [stops[(k + 1) % stops.length], stops[(k + stops.length - 1) % stops.length]] : [])).filter((o) => o[0] !== q[0] || o[1] !== q[1]);
+      if (same[0] !== i) return;
+      let best = null;
+      for (let r = 0.05; r < 2.2 && !best; r += 0.05) for (let a = 0; a < 360; a += 15) {
+        const [x, z] = turn(a, 0, r), at = [r2(q[0] + x), r2(q[1] + z), q[2]];
+        if (far(at[0], at[1], up(at)) < air || (q[2] === undefined && Math.abs(ground(at[0], at[1]) - ground(q[0], q[1])) > 0.3 + r)) continue;
+        if (r < 1.2 && next.some((o) => leg(at, o) < Math.min(leg(q, o), 0.2) - 0.02)) continue;
+        best = at; break;
+      }
+      if (!best) return;
+      moved++;
+      for (const k of same) { stops[k] = best; if (k) [p.route[k - 1][0], p.route[k - 1][1]] = best; else [p.east, p.north] = best; }
+    });
+  }
+  return moved;
 }
 
 /** The legs of a line that can matter here: the box they reach over, where each begins, how it runs. */

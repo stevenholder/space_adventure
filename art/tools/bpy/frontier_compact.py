@@ -2226,14 +2226,20 @@ def _walk(r0, r1, kerb):
         for a in (-2.5, 0, 2.5):
             r = r1-.18 if kerb > 0 else r0+.18
             box(r*math.sin(math.radians(a)), r*math.cos(math.radians(a)), .135, .9, .14, .03, warm, a)
+    # Round its own middle: a piece is flat, and 120 m from its origin it would hang 1.5 m over the round ground.
+    mid = (r0+r1)/2
+    for v in fk.sk.bm.verts:
+        v.co.y -= mid
+    for q in fk._solids:
+        q['center'] = [round(c+d, 4) for c, d in zip(q['center'], fk.G @ Vector((0, -mid, 0)))]
 
 
-@piece('Pavement inside the loop road, 7.5 degrees; its origin is the middle of the ring')
+@piece('Pavement inside the loop road, 7.5 degrees, 122.6 m from the middle of the ring')
 def walk_in():
     _walk(121., 124.2, 1)
 
 
-@piece('Pavement outside the loop road, 7.5 degrees; its origin is the middle of the ring')
+@piece('Pavement outside the loop road, 7.5 degrees, 139.4 m from the middle of the ring')
 def walk_out():
     _walk(137.8, 141., -1)
 

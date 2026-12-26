@@ -262,7 +262,8 @@ check('Athletics trained on the sprint', lastXP('athletics') > 0, `${lastXP('ath
 // The seeded ship spawned on the tick after the join burst; world ids only
 // grow, so the newest type-2 id is this fresh token's.
 act = 'flight'
-const shipIds = () => [...c.spawns].filter(([, v]) => v.type === 2).map(([id]) => id)
+// Somebody's: the public ships of the port and of its station have no owner.
+const shipIds = () => [...c.spawns].filter(([, v]) => v.type === 2 && v.def.split('\0')[1]).map(([id]) => id)
 const shipId = await wait(() => shipIds().length ? Math.max(...shipIds()) : 0, 3000)
 check('the owned ship (SA_START ship.v1=1) is on the pad', !!shipId, `id ${shipId}`)
 const ship = () => c.ents.get(shipId)
