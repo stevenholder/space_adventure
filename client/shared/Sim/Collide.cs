@@ -156,12 +156,15 @@ namespace SpaceAdventure.Sim
             return true;
         }
 
+        /// <summary>topSlack of moves.go: what a collider's floats lose on a planet, m.</summary>
+        internal const double TopSlack = 1e-3;
+
         /// <summary>p, a point on the plane of c's top face, lies within the face, or this far beyond it.</summary>
         internal static bool OverTop(in Collider c, Vec3 p, double beyond = 0)
         {
             Quat q = c.Rot;
             Vec3 l = Quat.Rotate(new Quat(-q.X, -q.Y, -q.Z, q.W), p - c.Center);
-            return Math.Abs(l.X) <= c.Half.X + beyond + 1e-6 && Math.Abs(l.Y) <= c.Half.Y + beyond + 1e-6 && Math.Abs(l.Z) <= c.Half.Z + beyond + 1e-6;
+            return Math.Abs(l.X) <= c.Half.X + beyond + TopSlack && Math.Abs(l.Y) <= c.Half.Y + beyond + TopSlack && Math.Abs(l.Z) <= c.Half.Z + beyond + TopSlack;
         }
 
         private const double DegenEps = 1e-9;
