@@ -41,13 +41,13 @@ func SeatEyeAbove(v *defs.Vehicle, seat uint16) float64 {
 // high as the vehicle stands; vel = 0, facing = vehicle forward projected
 // to the tangent plane (spawn-facing fallback when degenerate). From a vehicle
 // on a deck nobody gets out over the railing: the other side, behind and
-// ahead of it are tried first.
+// ahead of it are tried first; nor into deep water, if one of those is out of it.
 func DisembarkState(v *defs.Vehicle, t *terrain.Field, vehiclePos Vec, vehicleQuat Quat, cs []protocol.Collider) State {
 	p := vehiclePos
 	if v != nil {
 		p = p.Add(Rotate(vehicleQuat, Vec(v.Exit)))
 	}
-	t = t.At(p)
+	t = t.At(p).ForBodies()
 	pos, floor := exitFloor(p, t, cs)
 	if _, deck := exitFloor(vehiclePos, t, cs); deck && v != nil && v.Crew == 0 {
 		ends := v.Hull.Box.Half[2] + 2*BodyRadius
@@ -55,6 +55,16 @@ func DisembarkState(v *defs.Vehicle, t *terrain.Field, vehiclePos Vec, vehicleQu
 			p = vehiclePos.Add(Rotate(vehicleQuat, at))
 			pos, floor = exitFloor(p, t, cs)
 			if p.Len()-pos.Len() < 1 && roomFor(pos, terrain.Normalize(pos), cs) {
+				break
+			}
+		}
+	}
+	if v != nil && v.Crew == 0 && t.Under(pos) > SwimDepth {
+		ends := v.Hull.Box.Half[2] + 2*BodyRadius
+		for _, to := range []Vec{{-v.Exit[0], v.Exit[1], v.Exit[2]}, {0, 0, -ends}, {0, 0, ends}} {
+			at := vehiclePos.Add(Rotate(vehicleQuat, to))
+			if on, box := exitFloor(at, t, cs); dryExit(t, on, cs) {
+				p, pos, floor = at, on, box
 				break
 			}
 		}

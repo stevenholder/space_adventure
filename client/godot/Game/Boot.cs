@@ -1332,7 +1332,7 @@ namespace SpaceAdventure.Game
             }
             ReturnKeys(); // Boot.War.cs
             ShipKeys(); // ShipControls.cs
-            if (!Piloting && _input.Pressed(Binds.Of("reload")) && !_selfDowned && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null)
+            if (!Piloting && _input.Pressed(Binds.Of("reload")) && !_selfDowned && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null && !SwimsInstead("reload"))
             {
                 _net.Send(Character.ReloadCmd(NextCmdSeq()));
                 // Cosmetic and local, like the muzzle flash: the arms time
@@ -1431,7 +1431,7 @@ namespace SpaceAdventure.Game
             if (_seat == 0)
             {
                 Vector3 eye = Frame.Draw(state.Pos);
-                float eyeHeight = (float)Sim.Move.Eye(state.Move);   // the server measures from there
+                float eyeHeight = (float)Sim.Move.Eye(state);   // the server measures from there
                 eye += Frame.Up(eye) * eyeHeight;
                 _interact._selfId = _net.EntityId;
                 _interact.Update(eye, Frame.ToGodot(li.Look), eyeHeight);
@@ -1536,19 +1536,24 @@ namespace SpaceAdventure.Game
             // (in past walk + 0.5, out under walk), and no grounded test: a
             // bump in the ground flickered the pose for a frame.
             double hs = HorizontalSpeed(body);
-            _sprintPose = _seat == 0 && body.Move == Sim.Move.None && (li.ActionMask & Net.Action.Sprint) != 0
+            _sprintPose = _seat == 0 && !body.Swims && body.Move == Sim.Move.None && (li.ActionMask & Net.Action.Sprint) != 0
                 && hs > Rules.WalkSpeed + (_sprintPose ? 0.0 : 0.5);
             _viewModel.Sprinting = _sprintPose;
             float clear = _rigLowered ? 0f
                 : _seat == 0 ? ViewModel.Blocked(_camera.GlobalPosition, -_camera.GlobalBasis.Z, ViewModel.Reach, _colliders, _terrain)
                 : float.PositiveInfinity;
             _viewModel.Tick(_fps.LookDelta, (float)body.Vel.Length, (float)delta, aiming, clear, Frame.ToGodot(body.Vel),
-                _seat == 0 && !body.Grounded ? (float)Vec3.Dot(body.Vel, body.Pos.Normalized()) : null);
+                _seat == 0 && !body.Grounded && !body.Swims ? (float)Vec3.Dot(body.Vel, body.Pos.Normalized()) : null);
             // Footsteps: one per stride while on foot and on the ground.
-            if (_seat == 0 && body.Grounded && body.Vel.Length > 0.5 && !Sim.Move.Dashing(body.Move))
+            if (_seat == 0 && body.Grounded && !body.Swims && body.Vel.Length > 0.5 && !Sim.Move.Dashing(body.Move))
             {
                 _stepDist += (float)(body.Vel.Length * delta);
-                if (_stepDist > (body.Vel.Length > CharacterAnim.SprintAt ? 1.0f : 0.75f)) { _stepDist = 0; _sfx.OwnStep(_stepN++); }
+                if (_stepDist > (body.Vel.Length > CharacterAnim.SprintAt ? 1.0f : 0.75f)) 
+                {
+                    _stepDist = 0;
+                    if (body.Water > 0.1) _sfx.Wade();
+                    else _sfx.OwnStep(_stepN++);
+                }
             }
             _fx.Tick();
 
@@ -1688,7 +1693,7 @@ namespace SpaceAdventure.Game
 
         /// <summary>Right mouse aims, only while the world has the pointer (a free cursor's right-click belongs to the bags and the hotbar).</summary>
         private string _lastHeld = "", _rigHeld;
-        private bool AimHeld(bool captured) => _rigAim || (CanShoot && Swung == null && _input.RightButtonHeld && captured);
+        private bool AimHeld(bool captured) => _rigAim || (CanShoot && !(_seat == 0 && _predictor.State.Swims) && Swung == null && _input.RightButtonHeld && captured);
 
         private static double HorizontalSpeed(State st)
         {
@@ -1798,7 +1803,11 @@ namespace SpaceAdventure.Game
                 (float)li.MoveX, (float)li.MoveY,
                 (float)li.Look.X, (float)li.Look.Y, (float)li.Look.Z,
                 (ushort)li.ActionMask, _seq));
-            if (Sim.Move.HandsBusy(_predictor.State.Move)) return;   // no shot or swing in a roll or a climb
+            if (Sim.Move.HandsBusy(_predictor.State))   // no shot or swing in a roll, a climb or the water
+            {
+                if (li.FirePressed && _viewModel.Armed && _seat == 0) SwimsInstead(Swung != null ? "swing" : "shoot");
+                return;
+            }
 
             // Nothing happens without a weapon: the server drops a `fire`
             // from an unarmed player outright, and a muzzle flash anyway is a

@@ -462,7 +462,7 @@ func (c *client) flags(tick uint32) uint8 {
 	if c.entity.State.Grounded {
 		f |= protocol.FlagGrounded
 	}
-	if w := c.input.Load(); w != nil && w.ActionMask&protocol.ActionSprint != 0 && w.ActionMask&protocol.ActionAim == 0 && !c.vitals.Downed() && c.entity.State.Move == sim.MoveNone {
+	if w := c.input.Load(); w != nil && w.ActionMask&protocol.ActionSprint != 0 && w.ActionMask&protocol.ActionAim == 0 && !c.vitals.Downed() && c.entity.State.Move == sim.MoveNone && !c.entity.State.Swims() {
 		f |= protocol.FlagSprinting // aim wins over sprint (Phase 28); a downed body crawls
 	}
 	if c.seat == 0 && !c.vitals.Downed() && !c.vitals.Dead() {

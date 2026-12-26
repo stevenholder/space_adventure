@@ -63,6 +63,7 @@ type flightDumpLine struct {
 	Space    bool       `json:"space"`
 	Cruising bool       `json:"cruising"`
 	Charge   int        `json:"charge"`
+	Water    float64    `json:"water,omitempty"` // how deep the gear is, m
 }
 
 func runFlight(args []string) error {
@@ -135,7 +136,7 @@ func runFlight(args []string) error {
 		sim.StepShip(e, sim.DT, ctx)
 		if err := enc.Encode(flightDumpLine{
 			Tick: tick, Pos: e.Pos, Vel: e.Vel, Quat: e.Quat,
-			Omega: [3]float64(st.Omega), Grounded: st.Grounded, Space: st.Space, Cruising: st.Cruising, Charge: st.Charge,
+			Omega: [3]float64(st.Omega), Grounded: st.Grounded, Space: st.Space, Cruising: st.Cruising, Charge: st.Charge, Water: field.Under(e.Pos),
 		}); err != nil {
 			return fmt.Errorf("flight: %w", err)
 		}

@@ -1194,8 +1194,12 @@ namespace SpaceAdventure.Game
                         view.Anim.Air(kv.Value.Air ? view.Move.Dot(view.Root.GlobalBasis.Y) : null);
                     }
                     view.Anim.Pitch = Mathf.RadToDeg(kv.Value.Pitch);
+                    float was = view.Anim.Water;
+                    view.Anim.Water = Sfx?.Terrain is { } ground ? (float)ground.Under(Frame.Where(drawn)) : 0f;
+                    if (was is >= 0f and <= .2f && view.Anim.Water > Sim.Water.DashDepth) Sfx.SplashAt(drawn);
                 }
-                if (view.Motion != null && !view.Dead && !view.RigDead && !downed)
+                bool swims = view.Anim?.Swims == true;
+                if (view.Motion != null && !view.Dead && !view.RigDead && !downed && !swims)
                 {
                     view.OwedWay += distance;
                     if (eye == null || view.Due && !view.Still)
@@ -1206,14 +1210,15 @@ namespace SpaceAdventure.Game
                     else if (view.Still) view.Owed = view.OwedWay = 0;
                 }
                 else view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed, view.Move);
-                Carry(view, !downed && !_drags.ContainsKey(id));
+                Carry(view, !downed && !swims && !_drags.ContainsKey(id));
                 if (view.Anim != null && !view.Dead && view.Speed > 0.5f && Sfx != null && !(view.Type == EntityType.Player && kv.Value.Move > Sim.Move.Crouch))
                 {
                     view.StepDist += view.Speed * dt;
                     if (view.StepDist > (view.Speed > CharacterAnim.SprintAt ? 1.0f : 0.75f))
                     {
                         view.StepDist = 0;
-                        Sfx.StepAt(drawn, (int)(view.Id + (uint)(drawn.X * 10)));
+                        if (view.Anim.Water > .1f) Sfx.WadeAt(drawn, swims);
+                        else Sfx.StepAt(drawn, (int)(view.Id + (uint)(drawn.X * 10)));
                     }
                 }
 
@@ -1664,7 +1669,7 @@ namespace SpaceAdventure.Game
             view.Speed = speed;
             bool d = downed && !dead && view.Anim != null && view.Anim.HasDownedClips;
             view.Anim?.Drive(speed, dead, d, move);
-            Carry(view, !d);
+            Carry(view, !d && view.Anim?.Swims != true);
         }
 
         private EntityView Create(uint id)

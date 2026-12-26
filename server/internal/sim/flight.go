@@ -78,7 +78,7 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	pos, vel := Vec(e.Pos), Vec(e.Vel)
 	q := Quat(e.Quat)
 	up := terrain.Normalize(pos)
-	ground := ctx.Terrain.At(pos) // a deck's floor, or the planet
+	ground := ctx.Terrain.At(pos).ForWheels() // a deck's floor, or the planet with the water that carries it
 
 	// 1. Rotation — first-order toward the target, ship frame; ω carried.
 	wt := Vec{pitchRate, yawRate, roll * AngvelMaxRoll}
@@ -215,7 +215,8 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 			if -vr <= LandSpeedMax {
 				// Settle: kill the inward radial, grounded.
 				vel = vel.Sub(dir.Scale(vr))
-				s.Grounded = true
+				// On deeper water it floats and has not landed; a pad over it is a floor.
+				s.Grounded = r == floor || ground.WaterDepth(dir) <= terrain.WheelDraught
 			} else {
 				// Hard landing: reflect at bounce_k restitution — the
 				// penalty is the bounce; tunnelling is impossible either

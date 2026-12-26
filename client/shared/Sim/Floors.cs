@@ -13,6 +13,9 @@ namespace SpaceAdventure.Sim
         private Vec3 _from, _n;
         private bool _grounded, _onBox;
 
+        internal readonly Vec3 Normal => _n;
+        internal readonly bool OnBox => _onBox;
+
         private static readonly double CosMaxSlope = Math.Cos(TerrainField.MaxSlope);
         private static readonly double CosDriveSlope = Math.Cos(DriveRules.DriveSlopeMax);
 

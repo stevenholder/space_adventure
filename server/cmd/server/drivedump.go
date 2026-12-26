@@ -56,6 +56,7 @@ type driveDumpLine struct {
 	Vel      [3]float64 `json:"vel"`
 	Quat     [4]float64 `json:"quat"`
 	Grounded bool       `json:"grounded"`
+	Water    float64    `json:"water,omitempty"` // how deep the wheels are, m
 }
 
 func runDrive(args []string) error {
@@ -128,7 +129,7 @@ func runDrive(args []string) error {
 		v.EffMult = l.Input.EffMult
 		sim.StepRover(e, sim.DT, sim.StepCtx{Terrain: field, CollidersFor: func(uint32, sim.Vec) []protocol.Collider { return cs }})
 		if err := enc.Encode(driveDumpLine{
-			Tick: tick, Pos: e.Pos, Vel: e.Vel, Quat: e.Quat, Grounded: v.Grounded,
+			Tick: tick, Pos: e.Pos, Vel: e.Vel, Quat: e.Quat, Grounded: v.Grounded, Water: field.Under(e.Pos),
 		}); err != nil {
 			return fmt.Errorf("drive: %w", err)
 		}

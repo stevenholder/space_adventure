@@ -289,7 +289,7 @@ func (s *Server) dropAhead(c *client, st store.Stack) uint32 {
 		fwd, _ = yawBasis(sim.Vec(up))
 	}
 	at := terrain.Normalize(terrain.Vec(pos.Add(fwd.Scale(dropDist / fwd.Len()))))
-	ground := sim.Vec(at).Scale(s.terrain.SampleRadius(at))
+	ground := s.lieAt(at)
 	ctx := sim.StepCtx{World: s.world, Events: &s.pendingEvents}
 	id := sim.DropInstance(s.world, st, [3]float64(ground), s.nextWorldID, ctx)
 	if e := s.world.Ents[id]; e != nil {

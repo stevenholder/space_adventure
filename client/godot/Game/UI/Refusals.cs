@@ -30,6 +30,7 @@ namespace SpaceAdventure.Game.UI
             "no_stock" => "not sold here",
             "dead" => "you are dead",
             "dragging" => "your hands are full — let go first",
+            "swimming" => "not while you swim",
             "taken" => "somebody has hold of them",
             "downed" => "you are down — wait for a revive or give up",
             "safe_zone" => "not allowed in a safe zone",

@@ -295,7 +295,7 @@ func (s *Server) stepPlayerVitals() {
 			s.onPlayerDeath(c, 0)
 		}
 		if respawned {
-			at := sim.SpawnStateAt(s.terrain, s.homeOrigin(c))
+			at := sim.SpawnStateAt(s.terrain, s.terrain.Dry(s.homeOrigin(c)))
 			if st := s.spaceport(); st != nil {
 				at = s.onDeck(st, st.Arrive)
 			}
@@ -328,6 +328,19 @@ func (s *Server) drainDeaths(deaths []death) {
 	}
 }
 
+// lieAt is where something that is dropped lies: on the ground, or on water that
+// nobody can dive in.
+func (s *Server) lieAt(up terrain.Vec) sim.Vec {
+	r := s.terrain.SampleRadius(up)
+	if d := s.terrain.WaterDepth(up); d > sim.SwimDepth {
+		r += d - lieDraught
+	}
+	return up.Scale(r)
+}
+
+// lieDraught is how deep what floats lies in the water: its top shows.
+const lieDraught = 0.25
+
 // spawnBagLocked puts a dead body's bag in the world: a structure anyone
 // may loot (chest_take), lasting bagLifeSecs. Caller holds s.mu.
 //
@@ -335,7 +348,7 @@ func (s *Server) drainDeaths(deaths []death) {
 // it. A store row with an expiry when a playtest loses one.
 func (s *Server) spawnBagLocked(name string, pos [3]float64, stacks []store.Stack) uint32 {
 	up := terrain.Normalize(terrain.Vec(pos))
-	ground := sim.Vec(up).Scale(s.terrain.SampleRadius(up))
+	ground := s.lieAt(up)
 	e := s.newStructureEnt(bagItem, ground, &structureState{OwnerName: name, Stacks: stacks,
 		Bag: true, ExpiresTick: s.tickNo + uint32(bagLifeSecs*sim.TickHz)})
 	s.world.Add(e)

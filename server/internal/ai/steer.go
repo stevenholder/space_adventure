@@ -24,6 +24,7 @@ type Steerer struct {
 	Speed            float64 // m/s
 	TurnRate         float64 // rad/s
 	DeckOffset       float64 // constant clearance for routes on raised platforms
+	Swims            bool    // on the way home deep water is no obstacle; else it stops at the edge
 }
 
 // degenEps is the length/dot-product margin below which a direction is
@@ -70,10 +71,23 @@ func Step(s *Steerer, target [3]float64, dt float64, t *terrain.Field, cs []prot
 		vel = slide(terrain.Vec(s.Vel), up, t)
 	}
 
+	was, ground := t.Under(pos), t
+	vel = vel.Scale(sim.Wading(was))
+	if s.Swims {
+		ground = t.ForBodies()
+		if v := vel.Len(); was > sim.SwimDepth && v > sim.SwimSpeed {
+			vel = vel.Scale(sim.SwimSpeed / v)
+		}
+	}
+
 	// pos = pos + vel*dt, then glued back to the sampled surface radius.
+	from := pos
 	pos = pos.Add(vel.Scale(dt))
 	up = terrain.Normalize(pos)
-	pos = up.Scale(t.SampleRadius(up) + s.DeckOffset)
+	pos = up.Scale(ground.SampleRadius(up) + s.DeckOffset)
+	if deep := t.Under(pos); !s.Swims && deep > sim.SwimDepth && deep > was {
+		pos, up, vel = from, terrain.Normalize(from), terrain.Vec{}
+	}
 
 	// Static collider resolution — the player's own wall rule, not a
 	// second one. NPCs have no airborne state, so "grounded" going in is
@@ -81,7 +95,7 @@ func Step(s *Steerer, target [3]float64, dt float64, t *terrain.Field, cs []prot
 	// is discarded.
 	outPos, outVel, _ := sim.ResolveColliders(
 		[3]float64(pos), [3]float64(vel), [3]float64(up), true, cs,
-		func(d [3]float64) float64 { return t.SampleRadius(terrain.Vec(d)) })
+		func(d [3]float64) float64 { return ground.SampleRadius(terrain.Vec(d)) })
 
 	s.Pos = outPos
 	s.Vel = outVel

@@ -44,7 +44,7 @@ func (s *Server) marketCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		return replyTo(req, protocol.StatusMalformed, nil)
 	}
 	npc, target, ok := s.findNPC(b.NPC)
-	pos, look, eye := s.poseOf(c)
+	pos, look, eye, _ := s.poseOf(c)
 	if !ok || npc.Kind != "shop" || !inRange(cmdWorld{Pos: pos, Look: look, Eye: eye, Up: terrain.Normalize(pos)}, npc, target) {
 		return refuseTo(req, "out_of_range")
 	}

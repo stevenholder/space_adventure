@@ -73,6 +73,10 @@ type Field struct {
 	decks []*Field // over this planet (deck.go)
 	// Fine: the ground of a place with a world file; Radii is only its outline.
 	Fine *Fine
+	// draught: the ground with its water, for who floats this deep (water.go);
+	// bodies and wheels are the two there are of this one.
+	draught        float64
+	bodies, wheels *Field
 }
 
 // Face indices in wire order.
@@ -153,7 +157,13 @@ func (f *Field) SampleRadius(d Vec) float64 {
 		return f.Deck.r / d.Dot(f.Deck.up)
 	}
 	if f.Fine != nil {
-		return f.Fine.Sample(d)
+		r := f.Fine.Sample(d)
+		if f.draught > 0 {
+			if w := f.Fine.WaterAt(d); w > 0 {
+				r = math.Max(r, w-f.draught)
+			}
+		}
+		return r
 	}
 	face, u, v := FaceOf(d)
 	// Map [−1, 1] to [0, grid−1] so face edges sit exactly on grid lines

@@ -88,6 +88,21 @@ internal static partial class Program
         return (new TerrainField(outline, pack.Ground), new Solids(all.ToArray()));
     }
 
+    /// <summary>The ground of a dumped world or a world file.</summary>
+    private static TerrainField GroundOf(string worldPath)
+    {
+        if (worldPath.EndsWith(".pack")) return FromPack(worldPath).Item1;
+        using var wdoc = JsonDocument.Parse(File.ReadAllBytes(worldPath));
+        var w = wdoc.RootElement;
+        var codesEl = w.GetProperty("radii");
+        var codes = new ushort[codesEl.GetArrayLength()];
+        for (int i = 0; i < codes.Length; i++) codes[i] = (ushort)codesEl[i].GetUInt32();
+        return TerrainField.FromWire(codes, w.GetProperty("radius_min").GetDouble(), w.GetProperty("radius_max").GetDouble());
+    }
+
+    /// <summary>The key `water` of a dumped line, where there is any.</summary>
+    private static string Wet(double under) => under > 0 ? ",\"water\":" + F(under) : "";
+
     /// <summary>The deck both dump tools put over their planet (server/cmd/server/flightdump.go testDeck).</summary>
     private static Deck SideDeck => new Deck(new Vec3(3464.1016151, -2000, 0), 30, 24, 14);
     private static Deck TestDeck => new Deck(new Vec3(0, 4000, 0), 30, 24, 14);
@@ -119,17 +134,7 @@ internal static partial class Program
         TerrainField field;
         Solids solids = null;
         if (worldPath.EndsWith(".pack")) (field, solids) = FromPack(worldPath);
-        else
-        {
-            using var wdoc = JsonDocument.Parse(File.ReadAllBytes(worldPath));
-            var w = wdoc.RootElement;
-            var codesEl = w.GetProperty("radii");
-            var codes = new ushort[codesEl.GetArrayLength()];
-            for (int i = 0; i < codes.Length; i++) codes[i] = (ushort)codesEl[i].GetUInt32();
-            field = TerrainField.FromWire(codes,
-                w.GetProperty("radius_min").GetDouble(),
-                w.GetProperty("radius_max").GetDouble()).WithDecks(new[] { TestDeck, SideDeck });
-        }
+        else field = GroundOf(worldPath).WithDecks(new[] { TestDeck, SideDeck });
 
         var state = Step.SpawnState(field);
         Vec3 prevLook = Vec3.Zero;
@@ -190,7 +195,7 @@ internal static partial class Program
                   .Append(",\"pos\":[").Append(F(state.Pos.X)).Append(',').Append(F(state.Pos.Y)).Append(',').Append(F(state.Pos.Z))
                   .Append("],\"vel\":[").Append(F(state.Vel.X)).Append(',').Append(F(state.Vel.Y)).Append(',').Append(F(state.Vel.Z))
                   .Append("],\"grounded\":").Append(state.Grounded ? "true" : "false")
-                  .Append(",\"move\":").Append(state.Move)
+                  .Append(",\"move\":").Append(state.Move).Append(Wet(state.Water))
                   .Append("}\n");
             tick++;
         }
@@ -2047,14 +2052,7 @@ internal static partial class Program
 
     private static int DriveDump(string scriptPath, string worldPath)
     {
-        using var wdoc = JsonDocument.Parse(File.ReadAllBytes(worldPath));
-        var w = wdoc.RootElement;
-        var codesEl = w.GetProperty("radii");
-        var codes = new ushort[codesEl.GetArrayLength()];
-        for (int i = 0; i < codes.Length; i++) codes[i] = (ushort)codesEl[i].GetUInt32();
-        var field = TerrainField.FromWire(codes,
-            w.GetProperty("radius_min").GetDouble(),
-            w.GetProperty("radius_max").GetDouble());
+        var field = GroundOf(worldPath);
 
         var start = Step.SpawnState(field);
         Vec3 up = start.Pos.Normalized();
@@ -2106,7 +2104,7 @@ internal static partial class Program
                   .Append(",\"pos\":[").Append(F(s.Pos.X)).Append(',').Append(F(s.Pos.Y)).Append(',').Append(F(s.Pos.Z))
                   .Append("],\"vel\":[").Append(F(s.Vel.X)).Append(',').Append(F(s.Vel.Y)).Append(',').Append(F(s.Vel.Z))
                   .Append("],\"quat\":[").Append(F(s.Quat.X)).Append(',').Append(F(s.Quat.Y)).Append(',').Append(F(s.Quat.Z)).Append(',').Append(F(s.Quat.W))
-                  .Append("],\"grounded\":").Append(s.Grounded ? "true" : "false")
+                  .Append("],\"grounded\":").Append(s.Grounded ? "true" : "false").Append(Wet(field.Under(s.Pos)))
                   .Append("}\n");
             tick++;
         }
@@ -2301,14 +2299,7 @@ internal static partial class Program
     {
         var places = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(systemPath))["places"].ToObject<System.Collections.Generic.List<PlaceDef>>();
         CruiseZone[] zones = PlaceDef.CruiseZones(places, places.Find(p => p.Space));
-        using var wdoc = JsonDocument.Parse(File.ReadAllBytes(worldPath));
-        var w = wdoc.RootElement;
-        var codesEl = w.GetProperty("radii");
-        var codes = new ushort[codesEl.GetArrayLength()];
-        for (int i = 0; i < codes.Length; i++) codes[i] = (ushort)codesEl[i].GetUInt32();
-        var field = TerrainField.FromWire(codes,
-            w.GetProperty("radius_min").GetDouble(),
-            w.GetProperty("radius_max").GetDouble()).WithDecks(new[] { TestDeck, SideDeck });
+        var field = GroundOf(worldPath).WithDecks(new[] { TestDeck, SideDeck });
 
         var start = Step.SpawnState(field);
         Vec3 up = start.Pos.Normalized();
@@ -2375,7 +2366,7 @@ internal static partial class Program
                   .Append("],\"omega\":[").Append(F(s.Omega.X)).Append(',').Append(F(s.Omega.Y)).Append(',').Append(F(s.Omega.Z))
                   .Append("],\"grounded\":").Append(s.Grounded ? "true" : "false")
                   .Append(",\"space\":").Append(s.Space ? "true" : "false")
-                  .Append(",\"cruising\":").Append(s.Cruising ? "true" : "false").Append(",\"charge\":").Append(s.Charge)
+                  .Append(",\"cruising\":").Append(s.Cruising ? "true" : "false").Append(",\"charge\":").Append(s.Charge).Append(Wet(field.Under(s.Pos)))
                   .Append("}\n");
             tick++;
         }
