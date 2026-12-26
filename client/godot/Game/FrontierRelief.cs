@@ -19,12 +19,11 @@ internal static class FrontierRelief
         uniform vec3 middle; uniform vec3 east; uniform vec3 north;
         uniform vec2 size;              // of this rectangle, in the map's units
         uniform float metres;           // for each of them
-        uniform float east_is;          // 1 on the right, -1 on the left
         uniform float radius;
         uniform float edge;             // radians
         uniform vec4 beyond : source_color;
         void fragment(){
-            vec2 at=(UV-.5)*size*vec2(east_is,-1.)*metres;
+            vec2 at=(UV-.5)*size*vec2(1.,-1.)*metres;
             float far=length(at), a=far/radius;
             vec2 way=far<.001?vec2(0.,1.):at/far;
             vec3 d=middle*cos(a)+(east*way.x+north*way.y)*sin(a);
@@ -44,14 +43,13 @@ internal static class FrontierRelief
 
     internal static ShaderMaterial Material() => new() { Shader = new Shader { Code = Code } };
 
-    internal static void Turn(ShaderMaterial m, in GlobeView view, double metres, Vector2 size, int eastIs)
+    internal static void Turn(ShaderMaterial m, in GlobeView view, double metres, Vector2 size)
     {
         m.SetShaderParameter("middle", Frame.ToGodot(view.Middle));
         m.SetShaderParameter("east", Frame.ToGodot(view.East));
         m.SetShaderParameter("north", Frame.ToGodot(view.North));
         m.SetShaderParameter("radius", (float)view.Radius);
         m.SetShaderParameter("metres", (float)metres);
-        m.SetShaderParameter("east_is", (float)eastIs);
         m.SetShaderParameter("size", size);
         m.SetShaderParameter("edge", (float)GlobeView.Edge);
     }

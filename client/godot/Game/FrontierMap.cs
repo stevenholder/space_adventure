@@ -17,18 +17,12 @@ namespace SpaceAdventure.Game;
 
 internal sealed partial class FrontierMap : Control
 {
-    /// <summary>
-    /// The maps of this game, drawn and in play, have east on the right; the planet
-    /// under one's feet has it on the left when one looks north, and so has the
-    /// compass. -1 here turns this map to agree with the ground.
-    /// </summary>
-    private const int EastIs = 1;
 
     private static readonly Color Ink = new("08151f"), Paper = new("f8f4e7"), Dust = new("b0c7cd"),
         Gold = new("ffc16b"), Cyan = new("60e7ee"), Rule = new("294351"), Row = new("112532"), Hot = new("213d4c"),
         Low = new("ffc16b"), Gone = new("ff684e"), Full = new("a8dc84");
     private static readonly Rect2 Chart = new(32, 104, 1392, 900);
-    private const double Nearest = .9, Farthest = 29; // metres for each unit
+    private const double Nearest = .9, Farthest = 31.5; // metres for each unit
 
     private readonly WarState _war;
     private readonly WarFeed _feed;
@@ -124,7 +118,7 @@ internal sealed partial class FrontierMap : Control
         _clip.Position = _origin + Chart.Position * _scale;
         _clip.Scale = Vector2.One * _scale;
         _over = _grip == null && Chart.HasPoint(_cursor) ? Under(_cursor - Chart.Position) : null;
-        FrontierRelief.Turn(_relief, _view, _metres, Chart.Size, EastIs);
+        FrontierRelief.Turn(_relief, _view, _metres, Chart.Size);
         QueueRedraw();
         _live.QueueRedraw();
         // The still layer: again when the map moved by a pixel, or something changed.
@@ -155,7 +149,7 @@ internal sealed partial class FrontierMap : Control
             if (_dragged > 4)
             {
                 _follow = false;
-                _view = _view.Moved(-by.X * EastIs * _metres, by.Y * _metres);
+                _view = _view.Moved(-by.X * _metres, by.Y * _metres);
             }
             _grip = to;
         }
@@ -166,7 +160,7 @@ internal sealed partial class FrontierMap : Control
             Vector2 off = _follow ? Vector2.Zero : at - Chart.GetCenter();
             double was = _metres;
             Zoom(_metres * (b.ButtonIndex == MouseButton.WheelUp ? 1 / 1.22 : 1.22));
-            if (!_follow) _view = _view.Moved(off.X * EastIs * (was - _metres), -off.Y * (was - _metres)); // what is under the hand stays there
+            if (!_follow) _view = _view.Moved(off.X * (was - _metres), -off.Y * (was - _metres)); // what is under the hand stays there
         }
         else if (b.ButtonIndex == MouseButton.Left && b.Pressed)
         {
@@ -189,7 +183,7 @@ internal sealed partial class FrontierMap : Control
     private Vector2 At(Vec3 on)
     {
         (double x, double y) = _view.To(on);
-        return Chart.Size / 2 + new Vector2((float)(x / _metres) * EastIs, (float)(-y / _metres));
+        return Chart.Size / 2 + new Vector2((float)(x / _metres), (float)(-y / _metres));
     }
 
     private bool Seen(Vector2 at, float more = 30) => new Rect2(Vector2.Zero, Chart.Size).Grow(more).HasPoint(at);

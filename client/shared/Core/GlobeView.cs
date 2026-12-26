@@ -30,7 +30,7 @@ namespace SpaceAdventure.Game
             Middle = m;
             Radius = radius;
             North = new Vec3(0, 0, 1).RejectFrom(m).Normalized();
-            East = Vec3.Cross(m, North); // as the maps and the site files have it (docs/FRONTIER.md)
+            East = Vec3.Cross(North, m); // on the right of who faces north, as Bearing.cs has it; a site file's east is the other way (docs/FRONTIER.md)
         }
 
         /// <summary>Metres east and north of the middle.</summary>
@@ -51,7 +51,8 @@ namespace SpaceAdventure.Game
             return Middle * Math.Cos(s / Radius) + way * Math.Sin(s / Radius);
         }
 
-        public bool Shows(Vec3 at) => Vec3.Dot(at.Normalized(), Middle) > Math.Cos(Edge);
+        /// <summary>Whether it is on the map; what is drawn on the ground ends a little before the ground does.</summary>
+        public bool Shows(Vec3 at) => Vec3.Dot(at.Normalized(), Middle) > Math.Cos(Edge - .03);
 
         /// <summary>The map moved so far, as a hand drags it.</summary>
         public GlobeView Moved(double x, double y) => new GlobeView(From(x, y), Radius);

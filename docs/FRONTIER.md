@@ -143,9 +143,16 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
 A site file is the layout of one place, in metres east and north of its node in
 [world.json](visual/frontier/world.json): `level` (the pads that are levelled: east, north, width,
 depth, height, yaw), `cut` (channels and gorges: `points` and `width`, or a `polygon`; `depth` is its floor and `water` its
-surface, metres over the node, no `water` leaves it dry), `roads`, `put` (`id`,
+surface, metres over the node, no `water` leaves it dry; `wall` is how steep its sides rise, 2.5 if left out), `roads`, `put` (`id`,
 east, north, yaw, height), `people` and `nodes`. Heights are metres over the node; what has none stands on the ground there.
 East and north are measured at the node's height, not at the sea's, for the ground as for the pieces: 400 m over a node 58 m high are 4.6 m less at the sea.
+No tree or rock of the land grows within 7 m of a piece.
+
+### Which way is east
+
+- Longitudes of the plan and the concept maps grow towards the player's LEFT when facing north.
+- The maps in `docs/visual` are therefore mirror images of the planet. Site files keep their `east` as it is: it is the
+  +X of the simulation, which the game's maps draw on the left and its compass calls west.
 
 A small place (`research-01` and the like, `sites` in world.json) has a file of the same form. It has no
 height of its own: its middle must lie on a `level` pad of height 0, and heights are over that.

@@ -30,19 +30,19 @@ public partial class FrontierHud
     {
         surfacePlay=true;
         sites=markers;
-        frame=frame with { Bearing=double.IsFinite(north) ? Mathf.PosMod(Mathf.RadToDeg((float)north),360) : 0 };
+        frame=frame with { Bearing=double.IsFinite(north) ? Mathf.PosMod(-Mathf.RadToDeg((float)north),360) : 0 };
         QueueRedraw();
     }
 
     private void SurfaceCompass(float cx)
     {
-        // The surface frame uses the signed bearing to north. Keep the degree scale and
-        // the target on the same tape, with off-screen turns indicated at its ends.
+        // The degree scale and the target are on the same tape, with off-screen turns
+        // indicated at its ends.
         const float step = 2.5f;
         Plate(cx - 224, 25, 448, 42);
         for (int d = -90; d <= 450; d += 15)
         {
-            float offset = (frame.Bearing - d) * step;
+            float offset = (d - frame.Bearing) * step;
             if (Mathf.Abs(offset) > 207) continue;
             float x = cx + offset;
             if (d % 45 == 0) Middle(x, 53, Directions[((d + 360) % 360) / 45], 17, Mathf.Abs(offset) < 15 ? Gold : White);

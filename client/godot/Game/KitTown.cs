@@ -278,7 +278,8 @@ internal sealed class KitTown
                 });
             }
             Stand(near.Mesh, 0, far == null ? sight : full);
-            if (far != null) Stand(far.Mesh, full, sight);
+            // Both margins are a hold: who arrives inside them would see neither, so the far one starts that much sooner.
+            if (far != null) Stand(far.Mesh, full - 8, sight);
             yield return 60;
         }
     }

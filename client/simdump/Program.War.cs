@@ -164,9 +164,27 @@ internal static partial class Program
         const double r = 5000;
         var here = new GlobeView(new Vec3(0, 1, 0), r);
         (double x, double y) = here.To(WorldPack.Dir(10, 0));
-        Check("globe: longitude grows to the right, as on the drawn maps", Math.Abs(x - r * 10 * Math.PI / 180) < 1e-6 && Math.Abs(y) < 1e-6);
+        Check("globe: longitude grows to the left, for east is on the right hand", Math.Abs(x + r * 10 * Math.PI / 180) < 1e-6 && Math.Abs(y) < 1e-6);
         (x, y) = here.To(WorldPack.Dir(0, 10));
         Check("globe: north is up", Math.Abs(x) < 1e-6 && Math.Abs(y - r * 10 * Math.PI / 180) < 1e-6);
+        bool hand = true, compass = true;
+        foreach (double lat in new[] { -40.0, 0, 55 })
+        {
+            Vec3 at = WorldPack.Dir(70, lat) * r;
+            var map = new GlobeView(at, r);
+            for (int turn = 0; turn < 360; turn += 30)
+            {
+                double a = turn * Math.PI / 180;
+                Vec3 facing = map.North * Math.Cos(a) + map.East * Math.Sin(a);
+                (double fx, double fy) = map.To(at + facing * 20);
+                (double rx, double ry) = map.To(at + Vec3.Cross(facing, at.Normalized()) * 20);
+                hand &= Math.Abs(rx - fy) < .01 && Math.Abs(ry + fx) < .01; // a quarter turn clockwise on paper
+                (double north, double east, _, _) = Bearing.Cardinals(at, facing);
+                compass &= Math.Abs(Math.Sin(north + a)) < 1e-6 && Math.Cos(north + a) > 0 && Math.Abs(Math.Sin(east + a - Math.PI / 2)) < 1e-6 && Math.Cos(east + a - Math.PI / 2) > 0;
+            }
+        }
+        Check("globe: what is at a player's right hand is right of the arrow", hand);
+        Check("globe: the compass and the map say the same north and east", compass);
         double worst = 0, off = 0;
         var random = new Random(7);
         for (int i = 0; i < 2000; i++)

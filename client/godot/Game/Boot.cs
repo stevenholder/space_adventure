@@ -4154,6 +4154,7 @@ namespace SpaceAdventure.Game
             ArmsChecks(Check); // arms pass 4, Boot.Arms.cs
             Phase32Checks(Check); // Phase 32, Boot.Phase32.cs
             WarChecks(Check); // the supply war, Boot.War.cs
+            HavenAtlas.SelfCheck(Check);
             HavenGrove.SelfCheck(Check);
             HangarLift.SelfCheck(Check);
             PlaytestChecks(Check); // the 2026-12-20 playtest fixes, Boot.Playtest.cs
@@ -4378,9 +4379,9 @@ namespace SpaceAdventure.Game
                 hunter.OnReload("""{"magazine":0,"reserve":12}""");
                 Check("Haven: empty gun with cells prompts reload", Haven.PestAction(hunter).Contains("Reload"));
                 hunter.OnReload("""{"magazine":12,"reserve":0}""");
-                Check("Haven: loaded gun needs no spare cells", Haven.PestAction(hunter).Contains("80 m east"));
+                Check("Haven: loaded gun needs no spare cells", Haven.PestAction(hunter).Contains("80 m west"));
                 Check("Haven: hunt guidance respects target markers", Haven.PestAction(hunter).Contains("BLOB ▼")
-                    && !Haven.PestAction(hunter, false).Contains("▼") && Haven.PestAction(hunter, false).Contains("80 m east"));
+                    && !Haven.PestAction(hunter, false).Contains("▼") && Haven.PestAction(hunter, false).Contains("80 m west"));
                 var huntOffer = new MissionRow { count = 4, reward = 200 };
                 Check("Haven: accepted hunt shows credit and automatic payout", JournalView.HuntSub(huntOffer, 2, "Reload")
                     == "Reload\n2 / 4 credited • 200 CR paid automatically at 4 kills");

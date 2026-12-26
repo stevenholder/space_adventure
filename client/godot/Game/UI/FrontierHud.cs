@@ -136,7 +136,7 @@ public partial class FrontierHud : Control
         int bearing = Mathf.RoundToInt(frame.Bearing);
         for (int deg = (bearing/5-20)*5; deg <= bearing+100; deg+=5)
         {
-            float offset = (deg-frame.Bearing)*(surfacePlay ? -2.8f : 2.8f);
+            float offset = (deg-frame.Bearing)*2.8f;
             if (Mathf.Abs(offset)>268) continue;
             int d = (deg+360)%360;
             float x = cx+offset;

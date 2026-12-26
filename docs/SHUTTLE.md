@@ -41,13 +41,13 @@ cabin 1 to 5 in the same folder).
 
 | | Haven Port | Haven Station |
 |---|---|---|
-| Pad centre | x 17, z 44 of the port's tangent frame (+Z north, +X east) | pad 02 (0, 6) |
+| Pad centre | x 17, z 44 of the port's tangent frame (+Z north, +X the `east` of the data) | pad 02 (0, 6) |
 | Nose | north (+Z) | the mouth (+Z) |
 | Foot of the ramp | z 32.2 | z -5.8, on the walk to ARRIVALS |
 
 The port's **landing field** is x -34 to 34, z 22 to 78, north of the square and inside the port wall.
 The row of player ships stays where the server puts it: x 0, z 35, 45, 55, 65.
-East of it the shuttle, west of it the cargo yard. At least 5 m stay clear to walk
+On its +X side the shuttle, on the other the cargo yard. At least 5 m stay clear to walk
 on both sides of the row, and the road north leaves the field at x 0.
 
 ## Instruments
@@ -89,7 +89,7 @@ station. Everything under "Rules" holds for all four. *Defaults chosen, open to 
 
 - A maker builds the shuttle, a faction flies it: maker's shape and colours, the operator's mark on
   the node `mark.faction`. Anybody may ride, whatever their faction.
-- The three share **pad 02 of Haven Port, (20, 68), nose east**: the foot of the ramp is at x 8.2, on the walk along the ship row.
+- The three share **pad 02 of Haven Port, (20, 68), nose to +X**: the foot of the ramp is at x 8.2, on the walk along the ship row.
 - A round trip is 240 s: 50 s at the port, 60 s out, 70 s at the base, 60 s back. The next one lands 30 s after one has left.
 - These lines stay on one host. They cross no border and also fly on a single host without the mesh.
 - They climb over the port first, cross at a height that clears everything solid and the hills, and come down over the pad.
