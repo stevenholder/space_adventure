@@ -214,9 +214,13 @@ func TestHangarBases(t *testing.T) {
 			r.hurry(d)
 			r.settle()
 			r.s.mu.Lock()
+			first, tick := sim.Vec(r.v.ent.Pos), r.s.tickNo
+			r.s.mu.Unlock()
+			eventually(t, "two seconds go by", func() bool { r.s.mu.Lock(); defer r.s.mu.Unlock(); return r.s.tickNo > tick+40 })
+			r.s.mu.Lock()
 			defer r.s.mu.Unlock()
-			if off := d.in(sim.Vec(r.v.ent.Pos)); off.Len() > .3 {
-				t.Errorf("it came up %v from the pad", off)
+			if off := d.in(sim.Vec(r.v.ent.Pos)); off.Len() > .1 || !r.v.atRest() || sim.Vec(r.v.ent.Pos).Sub(first).Len() > .05 {
+				t.Errorf("it stands %v from the pad, %v from where it came up", off, sim.Vec(r.v.ent.Pos).Sub(first).Len())
 			}
 			if h := d.pos.Len() - terrain.HavenRadius - p.Pads[0].Height; math.Abs(h) > .1 {
 				t.Errorf("the pad is %.2f m off its floor", h)

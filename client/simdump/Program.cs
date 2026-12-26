@@ -2321,6 +2321,9 @@ internal static partial class Program
             Grounded = true,
         };
 
+        SpaceAdventure.Sim.Collider[] boxes = null;
+        Collide.HullSphere Ball(double x, double z) => new Collide.HullSphere(new Vec3(x, 1.3, z), 1.25);
+        var hull = new[] { Ball(0, 3), Ball(0, 0), Ball(0, -3), Ball(2.4, -2.4), Ball(-2.4, -2.4) }; // ship.v1, vehicles.json
         int tick = 0;
         var outBuf = new StringBuilder();
         foreach (string line in File.ReadLines(scriptPath))
@@ -2337,6 +2340,18 @@ internal static partial class Program
                 s.Space = true;
                 s.Grounded = false;
             }
+            if (doc.RootElement.TryGetProperty("boxes", out var bs))
+            {
+                var list = new System.Collections.Generic.List<SpaceAdventure.Sim.Collider>();
+                Vec3 F3(JsonElement a) => new Vec3((float)a[0].GetDouble(), (float)a[1].GetDouble(), (float)a[2].GetDouble());
+                foreach (var b in bs.EnumerateArray())
+                {
+                    var bq = b.GetProperty("quat");
+                    list.Add(new SpaceAdventure.Sim.Collider { Kind = SpaceAdventure.Sim.ColliderKind.Box, Center = F3(b.GetProperty("center")), Half = F3(b.GetProperty("half")),
+                        Rot = new Quat((float)bq[0].GetDouble(), (float)bq[1].GetDouble(), (float)bq[2].GetDouble(), (float)bq[3].GetDouble()) });
+                }
+                boxes = list.ToArray();
+            }
             if (!doc.RootElement.TryGetProperty("input", out var ie)) continue;
 
             var inp = new FlightInput
@@ -2351,7 +2366,7 @@ internal static partial class Program
                 Off = ie.TryGetProperty("off", out var fof) && fof.GetBoolean(),
                 EffMult = ie.TryGetProperty("eff_mult", out var fem) ? fem.GetDouble() : 0,
             };
-            Flight.Apply(ref s, inp, field, Rules.DT, null, null, zones);
+            Flight.Apply(ref s, inp, field, Rules.DT, boxes, hull, zones);
 
             outBuf.Append("{\"tick\":").Append(tick)
                   .Append(",\"pos\":[").Append(F(s.Pos.X)).Append(',').Append(F(s.Pos.Y)).Append(',').Append(F(s.Pos.Z))
