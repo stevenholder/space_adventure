@@ -6,6 +6,7 @@
  */
 import { Town, along, turn } from "./town.mjs";
 import { edges } from "./edges.mjs";
+import { yards } from "./yards.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
 const t = new Town("C2", "compact", { r: 190, floor: ["yard", "paving", "paving_small", "pad"], seed: 23 });
@@ -101,4 +102,5 @@ t.mark("counter", t.the("dispatch", "work.1"));
 for (const [def, e, n] of [["resin", -132, -62], ["resin", -128, -92], ["resin", 24, -96], ["ore.copper", 140, 34], ["ice", -90, 92], ["silica", 130, -84]]) t.nodes.push({ def: `node.${def}`, east: e, north: n, grade: 3 });
 
 edges(t, { most: 900, rounded: true });
+yards(t);
 process.exit(t.finish("art/tools/sites/C2.mjs", [0, 0], arg("force")));

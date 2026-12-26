@@ -374,3 +374,23 @@ func TestFarChangesNothing(t *testing.T) {
 		t.Error("the war went another way")
 	}
 }
+
+// Where there is work: the same table is in the client's tests (SimDump, WarState.Works).
+func TestWorks(t *testing.T) {
+	w := planet(t, 1)
+	for _, c := range []struct {
+		kind        string
+		supply, raw float64
+		want        bool
+	}{
+		{"town", 100, 1, true}, {"town", 100, .9, false}, {"town", 199, 50, false}, {"town", 198.9, 50, true},
+		{"camp", 0, 88.9, true}, {"camp", 40, 89, false}, {"capital", 598, 0, true}, {"capital", 599, 600, false},
+		{"depot", 1, 0, true}, {"depot", .5, 0, false}, {"outpost", 0, 0, false}, {"front", 3, 0, true},
+	} {
+		p := slices.IndexFunc(w.Places, func(p Place) bool { return p.Kind == c.kind })
+		w.Places[p].Stock = [2]float64{c.supply, c.raw}
+		if got := w.Works(p); got != c.want {
+			t.Errorf("%s with %v works: %v", c.kind, w.Places[p].Stock, got)
+		}
+	}
+}

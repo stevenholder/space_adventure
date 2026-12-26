@@ -145,6 +145,10 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
   takes the owner's colour and emblem. In `mark.awning`, cloth in a faction's colour takes the owner's. Where
   nobody holds the place all of them are grey with a hollow diamond. A sign that says what a house is (a clinic's
   cross, a name) goes outside a mark, or in one without a plate in a faction's colour.
+- **Stores and work:** nodes `stock_raw_N`, `stock_supply_N` and `stock_work_N` are the N-th case of what the
+  place has, and drawn when it has that many; `work_*` moves only while the place works
+  ([FRONTIER-WAR.md](FRONTIER-WAR.md) "A yard shows its store"). None of them has a solid. A piece with raw or
+  supply cases has no `mark.*`.
 - **Work buildings are enterable:** two ways in on foot at least, an upper level or a way to the roof,
   a truck bay, and no spot that sees every door. About a third of the homes are enterable.
 - **Budgets:** building 14,000 triangles, landmark 30,000, small prop 3,000, with a `lod1` (a

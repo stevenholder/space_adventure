@@ -626,6 +626,9 @@ type ResidentJob struct {
 	Stop   int        `json:"stop"`
 	Action string     `json:"action"`
 	Face   [3]float64 `json:"face"`
+	// When is what it takes to do it, in a place of the supply war: "raw" or "supply" in its store, or "work" while
+	// the place works (war.War.Works). Until then they stand there. "" is always.
+	When string `json:"when,omitempty"`
 }
 
 // ZoneProp is one piece of visual dressing authored in a zone's local tangent

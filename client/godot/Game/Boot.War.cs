@@ -357,7 +357,7 @@ public partial class Boot
         var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, InstanceCount = 2 };
         Vector3 at = Frame.ToGodot(war.Places["C5"].Dir * 5000);
         var flags = new KitFlags();
-        flags.Stand(many, [new Transform3D(Basis.Identity, at), new Transform3D(Basis.Identity, -at)], "struct.compact.flagpole");
+        flags.Stand(many, [new Transform3D(Basis.Identity, at), new Transform3D(Basis.Identity, -at)], "struct.compact.flagpole", true, false, 0, 0);
         flags.Follow(war, .1f);
         bool before = flags.Flown("C5").SequenceEqual([1f]);
         Held("league", false);
@@ -366,6 +366,31 @@ public partial class Boot
         Held("", false);
         flags.Follow(war, .1f);
         check("war: nobody's place flies the grey one", flags.Flown("C5").SequenceEqual([0f]));
+
+        // A yard: two stillages, one of them twice (its lod1), in a town and beside a machine.
+        plan = Newtonsoft.Json.JsonConvert.DeserializeObject<WorldPack.Plan>("""{"nodes":[{"id":"C2","type":"town","lon":10,"lat":0,"owner":"compact","name":"Sailbank"}],"sites":[],"ways":[]}""");
+        war = new WarState(plan, 5000);
+        var rules = new WarRules { Kinds = new() {
+            ["town"] = new WarRules.Kind { Raw = 12, Turns = 40, HoldsSupply = 200, HoldsRaw = 200 }, ["camp"] = new WarRules.Kind { Raw = 30, HoldsSupply = 40, HoldsRaw = 90 },
+            ["depot"] = new WarRules.Kind { HoldsSupply = 400 }, ["capital"] = new WarRules.Kind { Supply = 30, HoldsSupply = 600, HoldsRaw = 600 } } };
+        at = Frame.ToGodot(war.Places["C2"].Dir * 5000);
+        Vector3 aside = at + new Vector3(3, 0, 0);
+        flags = new KitFlags();
+        foreach (var (spot, raw, supply) in new[] { (at, 48, 0), (at, 48, 0), (aside, 16, 0), (aside + Vector3.Up, 0, 48), (at + Vector3.Up, 0, 0) })
+            flags.Stand(new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, InstanceCount = 1 }, [new Transform3D(Basis.Identity, spot)], "struct.common.stillage", false, true, raw, supply);
+        (int, int, bool) Yard(double raw, double supply)
+        {
+            war.Apply(new WarMsg { Full = true, Rules = rules, Places = new() { ["C2"] = new WarPlaceRow { Owner = "compact", Raw = raw, Supply = supply } } }, 0);
+            flags.Follow(war, .1f);
+            return flags.Shown("C2");
+        }
+        check("war: a yard shows what is in store, and its machines turn while there is raw freight and room", Yard(100, 50) == (32, 12, true) && Yard(1, 199) == (1, 48, false) && Yard(0, 0) == (0, 0, false) && Yard(200, 200) == (64, 48, false) && Yard(80, 0) == (26, 0, true));
+        check("war: a store is shared among the stillages to the last case", KitFlags.Share([16, 16, 48], 80, 80).SequenceEqual([16, 16, 48]) && KitFlags.Share([16, 16, 48], 60, 80).Sum() == 60 && KitFlags.Share([16, 16], 0, 80).Sum() == 0 && KitFlags.Share([], 5, 80).Length == 0 && KitFlags.Share([16], 5, 0)[0] == 0);
+        bool Works(string kind, double supply, double raw) { var p = new WarPlace { Kind = kind, Now = new WarPlaceRow { Raw = raw, Supply = supply } }; return war.Works(p); }
+        check("war: a place works when the server says so (war.TestWorks)", Works("town", 100, 1) && !Works("town", 100, .9) && !Works("town", 199, 50) && Works("town", 198.9, 50) && Works("camp", 0, 88.9) && !Works("camp", 40, 89)
+            && Works("capital", 598, 0) && !Works("capital", 599, 600) && Works("depot", 1, 0) && !Works("depot", .5, 0));
+        check("war: the cases and machines of a yard read by their names", KitMoves.Going("stock_raw_3") == new Vector4(0, 0, 0, 20003) && KitMoves.Going("stock_supply_48") == new Vector4(0, 0, 0, 21048) && KitMoves.Needs(new Vector4(0, 0, 0, 21048)) == (true, 0, 48)
+            && KitMoves.Going("work_turn_x_0_1_2_30") == KitMoves.Going("go_turn_x_0_1_2_30") + new Vector4(0, 0, 0, 10000) && KitMoves.Going("stock_gold_1") == null && KitMoves.Needs(KitMoves.Going("go_turn_x_0_1_2_30").Value) == default);
 
         var assets = new AssetRegistry(new StandardMaterial3D());
         string dir = System.IO.Path.Combine(assets.Root ?? "", "structs");

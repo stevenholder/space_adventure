@@ -97,7 +97,8 @@ job, the truck's hold, a wreck, somebody's bag.
   in each, on the right side of the same road, at the same point. It stops for people and vehicles on the
   road and drives round them; where people shut the road it creeps on after 20 s, on a side with no vehicle in it; vehicles across both lanes stop it. Shot at, or with an
   enemy of its faction within 80 m, it stops; everybody gets off and fights; 20 s after the
-  last enemy they get on again. How many cases it carries, and of what, is seen on its bed.
+  last enemy they get on again. How many cases it carries, and of what, is seen on its bed;
+  while it is loaded they come onto it one after another, over the 45 s before it leaves.
 - **Lost** when its crew is dead (vehicles take no damage yet): then the truck stands there, unlocked,
   with the cases in its hold, for whoever takes it. After 30 minutes with nobody near it is gone, and
   the cases with it. The rover can be driven too, until it has stood empty for a minute.
@@ -123,6 +124,26 @@ job, the truck's hold, a wreck, somebody's bag.
   fight it out.
   A place taken in the last hour is left alone.
 - An empty server changes no towns, depots or camps, and never the last way into a capital.
+
+## A yard shows its store
+
+At a yard one sees, with no panel, how much raw freight there is, how much supply, whether work goes on and what
+is leaving. All of it follows from the `war` message; nothing in a yard gives or takes goods.
+
+- **Stillages**, steel frames with cases on four layers: `struct.common.stillage_raw`, `stillage_supply` (16 cases,
+  1.4 x 1.0 m, 1.75 m high) and `stillage_raw_3`, `stillage_supply_3` (three beside each other, 48 cases). The cases
+  of the store are shared among the stillages of a place evenly, to the last case. So every stillage is as full as
+  the store is, and a layer is a quarter: with less than one layer the place is `short`, with none it is `out`. If a
+  place has less room than it holds, they show the share; with room for all it holds, one for one. An empty frame
+  stays, and is always solid.
+- **Work goes on** (`war.War.Works`, and `WarState.Works` in the client, one rule) at a town with raw freight and room
+  for supply, at a camp with room for raw, in a capital with room for supply, and elsewhere while there is any supply.
+  Machines built for it turn only then, and people with a job `when` do it only then ("In a site's file").
+- **What leaves**: cases of a job are out of the store from its first moment, so out of the stillages too, and come
+  onto the bed of the truck.
+- A place shows it if its file has stillages. `art/tools/sites/yards.mjs` puts them down from a row of its table
+  `YARDS`: where they stand (free spots, or the pieces' own `stock.N` points), what people wait for, what other cargo
+  goes away. It keeps the ways, marks and doors free. So far C2, C6, C8 and C10 have a row.
 
 ## What is stored
 
@@ -183,6 +204,8 @@ making and using is caught up, and trucks go on from where they were.
 - **The garrison** is who `people` puts there as `npc.<faction>.guard` or `npc.<faction>.gunner`. After a capture the
   same number of the new owner's stand in the same places. At a crossing they are `npc.raider.guard` and
   `npc.raider.gunner`.
+- A job of somebody in `people` may have `when`: `"raw"` or `"supply"` is only while the store has a case of it,
+  `"work"` only while the place works. Until then they stand at that stop. Without it they always do it.
 - What changes with the owner: pieces whose id has `.banner` or `.flag` in it, and in every other piece the
   nodes `mark.*` ([FRONTIER.md](FRONTIER.md) "The building kit"). The client does it alone, from `owner` of the `war`
   message; all else stays.

@@ -5,6 +5,7 @@
  * node art/tools/sites/C8.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along, turn } from "./town.mjs";
+import { yards } from "./yards.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
 const t = new Town("C8", "compact", { r: 110, floor: ["paving_small"], seed: 81 });
@@ -59,4 +60,5 @@ t.mark("capture", t.the("worktent", "capture"));
 t.mark("counter", t.the("camphut", "work.1"));
 for (const [def, e, n] of [["ice", -30, 46], ["crystal", 24, 46], ["ore.iron", 54, -26], ["ice", -56, 10]]) t.nodes.push({ def: `node.${def}`, east: e, north: n, grade: 3 });
 
+yards(t);
 process.exit(t.finish("art/tools/sites/C8.mjs", [0, -8], arg("force")));
