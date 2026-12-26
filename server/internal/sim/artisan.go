@@ -9,6 +9,7 @@ import (
 	"math"
 
 	"space-adventure/server/internal/defs"
+	"space-adventure/server/internal/skills"
 	"space-adventure/server/internal/store"
 )
 
@@ -146,9 +147,14 @@ func CraftCheck(p *store.Player, r defs.Recipe, level int, reg *defs.Registry) e
 	return CraftCheckPick(p, r, level, PickLow, reg)
 }
 
+// CanManufacture gates starting a job only. Finished items carry no skill requirement.
+func CanManufacture(p *store.Player, r defs.Recipe, level int) bool {
+	return level >= r.Level && (r.Specialist == "" || skills.LevelForXP(p.Skills.XP[r.Specialist]) >= r.Rank)
+}
+
 // CraftCheckPick is CraftCheck spending the grades pick names (Phase 33).
 func CraftCheckPick(p *store.Player, r defs.Recipe, level int, pick Pick, reg *defs.Registry) error {
-	if level < r.Level {
+	if !CanManufacture(p, r, level) {
 		return refuse(ReasonLocked)
 	}
 	scratch := store.Player{Inventory: p.Inventory}

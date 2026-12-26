@@ -10,6 +10,7 @@ import (
 
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
+	"space-adventure/server/internal/skills"
 	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/terrain"
 )
@@ -458,7 +459,11 @@ func Repair(p *store.Player, uid int64, reg *defs.Registry) (store.Stack, defs.I
 	}
 	i = indexUID(p.Inventory, uid) // TakeItem may have closed a gap
 	st = p.Inventory[i]
-	st.DurMax = max(1, st.DurMax-max(1, int(math.Round(float64(st.DurMax)*RepairMaxLoss))))
+	loss := RepairMaxLoss
+	if sk := reg.Specialty("weapon", st.Item); sk != nil {
+		loss = float64(sk.Specialization.At(skills.LevelForXP(p.Skills.XP[sk.ID])).Percent) / 100
+	}
+	st.DurMax = max(1, st.DurMax-max(1, int(math.Round(float64(st.DurMax)*loss))))
 	st.Dur = st.DurMax
 	p.Inventory[i] = st
 	PruneEquipped(p)

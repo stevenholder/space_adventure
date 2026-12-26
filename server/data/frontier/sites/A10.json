@@ -316,10 +316,10 @@
  {"def":"npc.assembly.gunner","east":12.8,"north":22.4,"height":9,"yaw":240},
  {"def":"npc.assembly.guard","east":-10,"north":18.2,"height":7.7,"yaw":180},
  {"def":"npc.assembly.guard","east":-19.5,"north":-35.6,"height":4,"yaw":220},
- {"def":"npc.assembly.guard","east":-4.6,"north":-28.6,"height":0.08,"yaw":180},
+ {"def":"npc.assembly.guard","east":-7.5,"north":-29,"height":0.08,"yaw":180},
  {"def":"npc.assembly.gunner","east":-14.4,"north":-17.4,"height":4,"yaw":330},
  {"def":"npc.assembly.guard","east":-8,"north":21,"height":0.08,"yaw":200},
- {"def":"npc.assembly.guard","east":27.4,"north":-29,"height":0.08,"yaw":340}
+ {"def":"npc.assembly.guard","east":24.6,"north":-26,"height":0.08,"yaw":340}
 ],
 "nodes": [
  {"def":"node.resin","east":-86,"north":-34,"grade":2}

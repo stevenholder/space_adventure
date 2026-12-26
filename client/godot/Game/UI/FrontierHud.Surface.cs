@@ -16,7 +16,7 @@ public partial class FrontierHud
     internal string Flight;
     /// <summary>At the controls of a ship with its own instruments: no crosshair and no weapon over them.</summary>
     internal bool Instruments;
-    internal readonly record struct SurfaceGoal(string Title, string Action, string Detail, int Count = 0, int Total = 0);
+    internal readonly record struct SurfaceGoal(string Title, string Action, string Detail, int Count = 0, int Total = 0, string Category = "H A V E N");
     internal SurfaceGoal SurfaceTask;
     private bool surfacePlay;
     private List<(string name,double bearingRad)> sites;
@@ -99,7 +99,7 @@ public partial class FrontierHud
             float height = 141 + lines.Count * 25;
             Plate(left, topRight, 438, height, true);
             float x = left + 24;
-            Text(x, topRight + 32, "H A V E N", 16, Gold);
+            Text(x, topRight + 32, goal.Category, 16, Gold);
             string badge = goal.Total > 0 ? $"{goal.Count}  /  {goal.Total}" : $"[{Binds.Name(Binds.Of("journal"))}] Journal";
             Text(x + 390 - Width(badge, 17), topRight + 32, badge, 17, Gold);
             Text(x, topRight + 71, goal.Title, 27, White, 390);

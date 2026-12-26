@@ -17494,7 +17494,7 @@
     {
       "id": "struct.league.foundry",
       "file": "structs/league_foundry.glb",
-      "tris": 15410,
+      "tris": 15408,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Foundry: a casting hall with an open mouth, its ladle over the pour, a melt tower and a control block",
@@ -17566,7 +17566,7 @@
     {
       "id": "struct.league.lift",
       "file": "structs/league_lift.glb",
-      "tris": 16389,
+      "tris": 16385,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Ore lift: a red truss that carries skips up out of the rift, a head house over a truck lane",
@@ -17635,7 +17635,7 @@
     {
       "id": "struct.league.viaduct",
       "file": "structs/league_viaduct.glb",
-      "tris": 13536,
+      "tris": 13532,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Truss viaduct: a road deck of 112 m over the rift, and a maintenance walk among its girders",
@@ -17665,7 +17665,7 @@
     {
       "id": "struct.league.viaduct.lod1",
       "file": "structs/league_viaduct.lod1.glb",
-      "tris": 3214,
+      "tris": 3216,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Truss viaduct: a road deck of 112 m over the rift, and a maintenance walk among its girders, from afar",
@@ -17695,7 +17695,7 @@
     {
       "id": "struct.league.shop",
       "file": "structs/league_shop.glb",
-      "tris": 8297,
+      "tris": 8295,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Pattern shop: a sawtooth hall with a truck door, two floors behind it and a roof to hold",
@@ -17734,7 +17734,7 @@
     {
       "id": "struct.league.shop.lod1",
       "file": "structs/league_shop.lod1.glb",
-      "tris": 1991,
+      "tris": 1990,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Pattern shop: a sawtooth hall with a truck door, two floors behind it and a roof to hold, from afar",
@@ -17773,7 +17773,7 @@
     {
       "id": "struct.league.loft",
       "file": "structs/league_loft.glb",
-      "tris": 6906,
+      "tris": 6904,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Pattern loft: a workshop below, a drawing floor above, a roof yard and an outside stair",
@@ -17809,7 +17809,7 @@
     {
       "id": "struct.league.loft.lod1",
       "file": "structs/league_loft.lod1.glb",
-      "tris": 1655,
+      "tris": 1656,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Pattern loft: a workshop below, a drawing floor above, a roof yard and an outside stair, from afar",
@@ -17845,7 +17845,7 @@
     {
       "id": "struct.league.store",
       "file": "structs/league_store.glb",
-      "tris": 5222,
+      "tris": 5220,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Warehouse: a dock for trucks, stacked goods, an office over the stock",
@@ -17884,7 +17884,7 @@
     {
       "id": "struct.league.store.lod1",
       "file": "structs/league_store.lod1.glb",
-      "tris": 1250,
+      "tris": 1252,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Warehouse: a dock for trucks, stacked goods, an office over the stock, from afar",
@@ -17923,7 +17923,7 @@
     {
       "id": "struct.league.mill",
       "file": "structs/league_mill.glb",
-      "tris": 16978,
+      "tris": 16976,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Rolling mill: a sawtooth hall of 72 m, three stands on a roller line, two cranes, offices and a gallery",
@@ -17962,7 +17962,7 @@
     {
       "id": "struct.league.mill.lod1",
       "file": "structs/league_mill.lod1.glb",
-      "tris": 4072,
+      "tris": 4074,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Rolling mill: a sawtooth hall of 72 m, three stands on a roller line, two cranes, offices and a gallery, from afar",
@@ -18073,7 +18073,7 @@
     {
       "id": "struct.league.exchange",
       "file": "structs/league_exchange.glb",
-      "tris": 9827,
+      "tris": 9825,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Scrap exchange: four bays of scrap under a sawtooth roof, a trading gallery and a counting house",
@@ -18115,7 +18115,7 @@
     {
       "id": "struct.league.exchange.lod1",
       "file": "structs/league_exchange.lod1.glb",
-      "tris": 2356,
+      "tris": 2358,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Scrap exchange: four bays of scrap under a sawtooth roof, a trading gallery and a counting house, from afar",
@@ -18214,7 +18214,7 @@
     {
       "id": "struct.league.hall",
       "file": "structs/league_hall.glb",
-      "tris": 7098,
+      "tris": 7090,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Union hall: broad steps, a meeting floor under a sawtooth lantern, a balcony on three sides",
@@ -18577,7 +18577,7 @@
     {
       "id": "struct.league.terminal",
       "file": "structs/league_terminal.glb",
-      "tris": 4086,
+      "tris": 4082,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Arrivals hall: tall glass between leaning red frames, wings of cream roof, a mezzanine for those who wait",
@@ -18641,7 +18641,7 @@
     {
       "id": "struct.league.tower",
       "file": "structs/league_tower.glb",
-      "tris": 6660,
+      "tris": 6656,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Signal tower: cabins hung in a braced red frame, open below, a lookout at the first deck",
@@ -18674,7 +18674,7 @@
     {
       "id": "struct.league.tower.lod1",
       "file": "structs/league_tower.lod1.glb",
-      "tris": 1476,
+      "tris": 1472,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Signal tower: cabins hung in a braced red frame, open below, a lookout at the first deck, from afar",
@@ -18707,7 +18707,7 @@
     {
       "id": "struct.league.arcade",
       "file": "structs/league_arcade.glb",
-      "tris": 846,
+      "tris": 842,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Arcade: sixteen metres of the landing ground's ring, small stores under a leaning roof",
@@ -18965,7 +18965,7 @@
     {
       "id": "struct.league.beltspan",
       "file": "structs/league_beltspan.glb",
-      "tris": 1328,
+      "tris": 1320,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Covered conveyor on a truss, a span of 24 metres over a road",
@@ -19259,7 +19259,7 @@
     {
       "id": "struct.league.checkpoint",
       "file": "structs/league_checkpoint.glb",
-      "tris": 630,
+      "tris": 628,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Checkpoint: a booth, a boom and blocks across half a road",
@@ -19328,7 +19328,7 @@
     {
       "id": "struct.league.hopper",
       "file": "structs/league_hopper.glb",
-      "tris": 1717,
+      "tris": 1715,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Truck hoppers: three bins on red legs over a lane, a deck round them",
@@ -19418,7 +19418,7 @@
     {
       "id": "struct.league.gantry",
       "file": "structs/league_gantry.glb",
-      "tris": 1290,
+      "tris": 1288,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Gantry crane: a span of 24 m on two rails",
@@ -19496,7 +19496,7 @@
     {
       "id": "struct.league.freight",
       "file": "structs/league_freight.glb",
-      "tris": 533,
+      "tris": 531,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Freight box, six metres",
@@ -19574,7 +19574,7 @@
     {
       "id": "struct.league.adit",
       "file": "structs/league_adit.glb",
-      "tris": 436,
+      "tris": 434,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Mine portal: timber and red steel in the rock, rails out of the dark",
@@ -19922,7 +19922,7 @@
     {
       "id": "struct.league.monument",
       "file": "structs/league_monument.glb",
-      "tris": 424,
+      "tris": 422,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Square: the first ladle on its plinth, tipping",
@@ -19943,7 +19943,7 @@
     {
       "id": "struct.league.pad",
       "file": "structs/league_pad.glb",
-      "tris": 426,
+      "tris": 424,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Landing pad, thirteen metres in radius, painted slabs with lamps",
@@ -21027,6 +21027,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_cloth.jpg",
         "tex/frontier_cloth_n.jpg",
         "tex/frontier_cloth_r.jpg",
@@ -21073,6 +21076,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_cloth.jpg",
         "tex/frontier_cloth_n.jpg",
         "tex/frontier_cloth_r.jpg",
@@ -21676,6 +21682,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_concrete.jpg",
         "tex/frontier_concrete_n.jpg",
         "tex/frontier_concrete_r.jpg",
@@ -21713,6 +21722,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_concrete.jpg",
         "tex/frontier_concrete_n.jpg",
         "tex/frontier_concrete_r.jpg",
@@ -22197,6 +22209,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_concrete.jpg",
         "tex/frontier_concrete_n.jpg",
         "tex/frontier_concrete_r.jpg",
@@ -22206,10 +22221,7 @@
         "tex/frontier_plate_r.jpg",
         "tex/frontier_slabs.jpg",
         "tex/frontier_slabs_n.jpg",
-        "tex/frontier_slabs_r.jpg",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_slabs_r.jpg"
       ]
     },
     {
@@ -22397,13 +22409,13 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_concrete.jpg",
         "tex/frontier_concrete_n.jpg",
         "tex/frontier_concrete_r.jpg",
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -22593,7 +22605,7 @@
     {
       "id": "struct.compact.services",
       "file": "structs/compact_services.glb",
-      "tris": 4754,
+      "tris": 4174,
       "license": "CC0",
       "source": "tools/bpy/frontier_compact.py",
       "description": "Service hall of the landing: five open counters under one roof, 34 m",
@@ -22620,7 +22632,7 @@
     {
       "id": "struct.compact.services.lod1",
       "file": "structs/compact_services.lod1.glb",
-      "tris": 1140,
+      "tris": 1000,
       "license": "CC0",
       "source": "tools/bpy/frontier_compact.py",
       "description": "Service hall of the landing: five open counters under one roof, 34 m, from afar",
@@ -22796,10 +22808,10 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -22812,10 +22824,10 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -22828,10 +22840,10 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -22844,10 +22856,10 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -22879,7 +22891,7 @@
     {
       "id": "struct.league.shelter",
       "file": "structs/league_shelter.glb",
-      "tris": 294,
+      "tris": 292,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Passengers' shelter beside a pad: open in front, benches along a glazed back",
@@ -23670,7 +23682,7 @@
     {
       "id": "struct.league.crawler",
       "file": "structs/league_crawler.glb",
-      "tris": 3316,
+      "tris": 3314,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Crawler crane: tracks, a yellow house and a lattice boom with an engine on its hook",
@@ -23688,7 +23700,7 @@
     {
       "id": "struct.league.crawler.lod1",
       "file": "structs/league_crawler.lod1.glb",
-      "tris": 792,
+      "tris": 794,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Crawler crane: tracks, a yellow house and a lattice boom with an engine on its hook, from afar",
@@ -27808,7 +27820,7 @@
     {
       "id": "struct.assembly.bridge_track",
       "file": "structs/assembly_bridge_track.glb",
-      "tris": 1028,
+      "tris": 1296,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Track bridge: 26 m of plate deck on a white arch, for a gorge",
@@ -28425,7 +28437,7 @@
     {
       "id": "struct.compact.keep",
       "file": "structs/compact_keep.glb",
-      "tris": 11923,
+      "tris": 11947,
       "license": "CC0",
       "source": "tools/bpy/compact_places.py",
       "description": "Operations of Buoy: a stone hall, over it the watch room in raking glass, three ways up to it, the radio mast on its roof, 26 m",
@@ -28464,7 +28476,7 @@
     {
       "id": "struct.compact.keep.lod1",
       "file": "structs/compact_keep.lod1.glb",
-      "tris": 2860,
+      "tris": 2866,
       "license": "CC0",
       "source": "tools/bpy/compact_places.py",
       "description": "Operations of Buoy: a stone hall, over it the watch room in raking glass, three ways up to it, the radio mast on its roof, 26 m, from afar",
@@ -34271,6 +34283,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_cloth.jpg",
         "tex/frontier_cloth_n.jpg",
         "tex/frontier_cloth_r.jpg",
@@ -34314,6 +34329,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_cloth.jpg",
         "tex/frontier_cloth_n.jpg",
         "tex/frontier_cloth_r.jpg",

@@ -25,6 +25,8 @@ function clearance(name, structures, roads) {
 async function check() {
   await require("./freehold/verify.cjs")();
   await require("./neutral/verify.cjs")();
+  await require("./starter/verify.cjs")();
+  await require("./wilderness/verify.cjs")();
   await require("./station/verify.cjs")();
   await require("./training/verify.cjs")();
   await require("./port/verify.cjs")();

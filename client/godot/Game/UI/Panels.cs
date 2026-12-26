@@ -358,6 +358,7 @@ namespace SpaceAdventure.Game.UI
         }
 
         /// <summary>Phase 13: STOCK or BUYBACK, WoW's two tabs.</summary>
+        internal Action OpenMarket;
         private bool _buybackTab, _affordable;
         /// <summary>The rig's tab switch.</summary>
         public void ShowBuyback(bool on) { _buybackTab = on; if (Open) Rebuild(); }
@@ -366,6 +367,7 @@ namespace SpaceAdventure.Game.UI
         {
             long credits = _character.Credits;
             var head = Styles.Row(8);
+            head.AddChild(FrontierPanel.Button("Player market",false,() => OpenMarket?.Invoke()));
             head.AddChild(FrontierPanel.Button("STOCK", !_buybackTab, () => { _buybackTab = false; Rebuild(); }));
             head.AddChild(FrontierPanel.Button("BUYBACK", _buybackTab, () => { _buybackTab = true; Rebuild(); }));
             if (!_buybackTab)

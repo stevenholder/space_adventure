@@ -76,13 +76,13 @@ internal sealed class KitTown
         internal readonly List<Color> Tint = new();
         internal readonly List<byte> Kind = new();
         internal readonly List<int> Index = new();
-        internal readonly List<float> Cloth = new(); // of a flag: KitFlags.cs
+        internal readonly List<float> Cloth = new(); // what changes with the owner: KitMarks.cs
         internal readonly List<float> Going = new(); // of what turns: KitMoves.cs
     }
 
     private readonly AssetRegistry _assets;
     private readonly Dictionary<string, int> _sheets = new(); // by file name
-    private ShaderMaterial[] _paints, _flags, _moving;
+    private ShaderMaterial[] _paints, _flags, _moving, _both;
     /// <summary>The flags of this town, which follow who holds the place.</summary>
     internal readonly KitFlags Flags = new();
 
@@ -100,33 +100,41 @@ internal sealed class KitTown
     private static string SheetOf(JObject doc, JToken texture) =>
         texture == null ? null : Path.GetFileName((string)doc["images"][(int)doc["textures"][(int)texture["index"]]["source"]]["uri"]);
 
+    private static ReadOnlySpan<T> Span<T>(byte[] file, JObject doc, int body, JToken accessor) where T : struct
+    {
+        JToken a = doc["accessors"][(int)accessor], v = doc["bufferViews"][(int)a["bufferView"]];
+        int at = body + ((int?)v["byteOffset"] ?? 0) + ((int?)a["byteOffset"] ?? 0);
+        return MemoryMarshal.Cast<byte, T>(file.AsSpan(at, (int)a["count"] * Marshal.SizeOf<T>()));
+    }
+
+    /// <summary>What of a model changes with the owner.</summary>
+    internal static KitMarks Marks(string id, byte[] file, JObject doc, int body) => KitMarks.Of(doc, KitFlags.Is(id),
+        part => Array.ConvertAll(Span<Vector3>(file, doc, body, part["attributes"]["POSITION"]).ToArray(), q => new Vector3(-q.X, q.Y, -q.Z)),
+        part => Array.ConvertAll(Span<ushort>(file, doc, body, part["indices"]).ToArray(), i => (int)i));
+
     // The kit's models are one buffer of plain corners and no turned nodes (art/tools/bpy/frontier_kit.py).
     // They face -Z as every glTF does and are turned here, once, to stand as their solids do (Frame.ModelFlip).
     private Model Read(string id, byte[] file, JObject doc, int body)
     {
-        var model = new Model { Flag = KitFlags.Is(id) };
-        ReadOnlySpan<T> Rows<T>(JToken accessor) where T : struct
-        {
-            JToken a = doc["accessors"][(int)accessor], v = doc["bufferViews"][(int)a["bufferView"]];
-            int at = body + ((int?)v["byteOffset"] ?? 0) + ((int?)a["byteOffset"] ?? 0);
-            return MemoryMarshal.Cast<byte, T>(file.AsSpan(at, (int)a["count"] * Marshal.SizeOf<T>()));
-        }
+        ReadOnlySpan<T> Rows<T>(JToken accessor) where T : struct => Span<T>(file, doc, body, accessor);
         var low = new Vector3(1e9f, 1e9f, 1e9f);
         Vector3 high = -low;
-        KitFlags.Cloth cloth = model.Flag ? KitFlags.ClothOf(doc) : null;
+        KitMarks marks = Marks(id, file, doc, body);
+        var model = new Model { Flag = marks.Any };
         foreach (JToken node in doc["nodes"])
         {
             if (node["mesh"] == null) continue;
-            Vector4 going = model.Flag ? default : KitMoves.Going((string)node["name"]) ?? default;
+            Vector4 going = KitMoves.Going((string)node["name"]) ?? default;
             model.Moves |= going != default;
             foreach (JToken part in doc["meshes"][(int)node["mesh"]]["primitives"])
             {
-                if (cloth != null && cloth.Emblems.Contains(part)) continue; // the shader draws whose it is
+                if (marks.Gone.Contains(part)) continue; // the shader draws whose it is
+                Vector4[] codes = marks.Corners.GetValueOrDefault(part);
                 JToken m = doc["materials"][(int)part["material"]], pbr = m["pbrMetallicRoughness"];
                 string mode = (string)m["alphaMode"];
                 string finish = (string)m["name"];
                 bool lake = LandPaint.Lake != null && KitMoves.IsLake(finish);
-                Skin skin = model.Skins[lake ? 3 : mode == "BLEND" ? 2 : mode == "MASK" ? 1 : 0];
+                Skin skin = model.Skins[lake ? 3 : mode == "BLEND" ? 2 : mode == "MASK" || marks.Squares.Contains(part) ? 1 : 0];
                 float[] f = pbr["baseColorFactor"]?.Select(x => (float)x).ToArray() ?? new[] { 1f, 1, 1, 1 };
                 float glow = m["emissiveFactor"] == null ? 0 : (float?)m["extensions"]?["KHR_materials_emissive_strength"]?["emissiveStrength"] ?? 1;
                 string sheet = SheetOf(doc, pbr["baseColorTexture"]);
@@ -141,8 +149,12 @@ internal sealed class KitTown
                 {
                     var p = new Vector3(-q.X, q.Y, -q.Z);
                     skin.At.Add(p);
-                    if (model.Flag) cloth.Lay(skin.Cloth, p, cloth.Sheet == part);
                     skin.Going.Add(going.X); skin.Going.Add(going.Y); skin.Going.Add(going.Z); skin.Going.Add(going.W);
+                    if (model.Flag)
+                    {
+                        Vector4 code = codes?[skin.At.Count - 1 - start] ?? Vector4.Zero;
+                        skin.Cloth.Add(code.X); skin.Cloth.Add(code.Y); skin.Cloth.Add(code.Z); skin.Cloth.Add(code.W);
+                    }
                     low = low.Min(p);
                     high = high.Max(p);
                     skin.Tint.Add(tint);
@@ -153,6 +165,7 @@ internal sealed class KitTown
                 ReadOnlySpan<ushort> index = Rows<ushort>(part["indices"]);
                 for (int i = 0; i < index.Length; i += 3) // Godot counts them the other way round
                 {
+                    if (!KitMarks.Shown(codes, index[i])) continue;
                     skin.Index.Add(start + index[i]); skin.Index.Add(start + index[i + 2]); skin.Index.Add(start + index[i + 1]);
                 }
             }
@@ -185,10 +198,10 @@ internal sealed class KitTown
             if (model.Moves)
             {
                 all[(int)Mesh.ArrayType.Custom2] = s.Going.ToArray();
-                more = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom2Shift);
+                more |= (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom2Shift);
             }
             model.Mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, all, flags: more);
-            model.Mesh.SurfaceSetMaterial(model.Mesh.GetSurfaceCount() - 1, i == 3 ? LandPaint.Lake : (model.Flag ? _flags : model.Moves ? _moving : _paints)[i]);
+            model.Mesh.SurfaceSetMaterial(model.Mesh.GetSurfaceCount() - 1, i == 3 ? LandPaint.Lake : (model.Flag ? model.Moves ? _both : _flags : model.Moves ? _moving : _paints)[i]);
             model.Skins[i] = null;
         }
     }
@@ -229,13 +242,13 @@ internal sealed class KitTown
         string[] ends = { "", "BACKLIGHT=ALBEDO*.35;", "ALPHA=min(1.,tint.a*c.a*shown);" };
         ShaderMaterial[] Paints(bool flag, bool moving = false) => Enumerable.Range(0, 3).Select(i =>
         {
-            var m = new ShaderMaterial { Shader = new Shader { Code = KitMoves.Shade(KitFlags.Shade(Paint, flag), moving).Replace("HOW", modes[i]).Replace("CUT", cuts[i]).Replace("SIDE", i == 0 ? "1." : "(FRONT_FACING?1.:-1.)").Replace("END", ends[i]) } };
+            var m = new ShaderMaterial { Shader = new Shader { Code = KitMoves.Shade(KitFlags.Shade(Paint, flag), moving).Replace("HOW", modes[i]).Replace("CUT", cuts[i]).Replace("ALONE", i == 1 ? "else if(mark_of(f,q)>0.) discard;" : "").Replace("SIDE", i == 0 ? "1." : "(FRONT_FACING?1.:-1.)").Replace("END", ends[i]) } };
             m.SetShaderParameter("skin", skin);
             m.SetShaderParameter("relief", relief);
             m.SetShaderParameter("grain", grain);
             return m;
         }).ToArray();
-        (_paints, _flags, _moving) = (Paints(false), Paints(true), Paints(false, true));
+        (_paints, _flags, _moving, _both) = (Paints(false), Paints(true), Paints(false, true), Paints(true, true));
     }
 
     // ---- the town ----------------------------------------------------------------------
@@ -266,24 +279,30 @@ internal sealed class KitTown
             if (!models.TryGetValue(stand.Key.Asset, out Model near)) continue;
             Transform3D[] spots = stand.Select(p => new Transform3D(Frame.BasisOf(new Quat(p.QuatX, p.QuatY, p.QuatZ, p.QuatW)), Frame.ToGodot(new Vec3(p.PosX, p.PosY, p.PosZ)))).ToArray();
             Vector3 middle = spots.Aggregate(Vector3.Zero, (a, t) => a + t.Origin) / spots.Length;
-            var rows = new float[spots.Length * 12];
-            for (int i = 0; i < spots.Length; i++)
+            Color built = KitFlags.Built(stand.Key.Asset);
+            float[] Rows(bool flag)
             {
-                Basis b = spots[i].Basis;
-                Vector3 o = spots[i].Origin - middle;
-                for (int k = 0; k < 3; k++)
+                int n = flag ? 16 : 12;
+                var rows = new float[spots.Length * n];
+                for (int i = 0; i < spots.Length; i++)
                 {
-                    rows[i * 12 + k * 4] = b.X[k]; rows[i * 12 + k * 4 + 1] = b.Y[k]; rows[i * 12 + k * 4 + 2] = b.Z[k]; rows[i * 12 + k * 4 + 3] = o[k];
+                    Basis b = spots[i].Basis;
+                    Vector3 o = spots[i].Origin - middle;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        rows[i * n + k * 4] = b.X[k]; rows[i * n + k * 4 + 1] = b.Y[k]; rows[i * n + k * 4 + 2] = b.Z[k]; rows[i * n + k * 4 + 3] = o[k];
+                    }
+                    if (flag) (rows[i * n + 12], rows[i * n + 13], rows[i * n + 14]) = (built.R, built.G, built.B);
                 }
+                return rows;
             }
             float size = near.Box.Size.Length();
             float sight = Mathf.Clamp(size * 130, 180, 2600), full = Mathf.Min(sight, 95 + 3 * size);
             Model far = models.GetValueOrDefault(stand.Key.Asset + ".lod1");
-            void Stand(Mesh mesh, float from, float to)
+            void Stand(Model model, float from, float to)
             {
-                var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = near.Flag, Mesh = mesh, InstanceCount = spots.Length };
-                if (near.Flag) Flags.Stand(many, spots, stand.Key.Asset);
-                else many.Buffer = rows;
+                var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = model.Flag, Mesh = model.Mesh, InstanceCount = spots.Length, Buffer = Rows(model.Flag) };
+                if (model.Flag && !stand.Key.Asset.Contains(".wild.")) Flags.Stand(many, spots, stand.Key.Asset);
                 root.AddChild(new MultiMeshInstance3D
                 {
                     Multimesh = many, Position = middle, VisibilityRangeBegin = from, VisibilityRangeEnd = to,
@@ -291,9 +310,9 @@ internal sealed class KitTown
                     CastShadow = near.Box.Size.Y < .5f ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
                 });
             }
-            Stand(near.Mesh, 0, far == null ? sight : full);
+            Stand(near, 0, far == null ? sight : full);
             // Both margins are a hold: who arrives inside them would see neither, so the far one starts that much sooner.
-            if (far != null) Stand(far.Mesh, full - 8, sight);
+            if (far != null) Stand(far, full - 8, sight);
             yield return 60;
         }
     }

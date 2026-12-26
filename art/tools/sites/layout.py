@@ -73,6 +73,11 @@ class Box:
                 return False
         return True
 
+    def off(self, *at):
+        """How far a point is from it; 0 inside."""
+        d = [a-c for a, c in zip(at, self.c)]
+        return math.hypot(*(max(0, abs(sum(d[k]*x[k] for k in range(3)))-h) for x, h in zip(self.a, self.h)))
+
 
 def upright(e, n, z0, z1, w, d, yaw=0.):
     s, c = math.sin(math.radians(yaw)), math.cos(math.radians(yaw))
@@ -119,6 +124,7 @@ class Site:
         self.doc, self.name = doc, name
         self.level = doc.get('level', [])
         self.roads = [(r.get('kind', 'road'), r['width'], r['points']) for r in doc.get('roads', [])]+network(name)
+        self.people = [dict(p, height=p.get('height', self.ground(p['east'], p['north']))) for p in doc.get('people', [])]
         self.put = [dict(p, height=p.get('height', self.ground(p['east'], p['north']))) for p in doc.get('put', [])]
         self.grid = Grid()
         self.boxes = []
@@ -192,6 +198,11 @@ def check(site, zone=None, join=(), gates=()):
         for _, k in site.grid.hits(box, .02, {i}|flat):
             out.append(f'{name} of {where(i)} is shut off by {where(k)}')
             break
+    for p in site.people:                     # nobody in a wall or a crate, where they stand and where they go
+        for e, n, h in ((p['east'], p['north'], p['height']), *((*q, p['height'])[:3] for q in p.get('route', ()))):
+            hit = next((k for b, k in site.grid.hits(upright(e, n, h+.45, h+1.6, .44, .44), 0) if b.off(e, h+1, n) < .22), None)
+            if hit is not None:
+                out.append(f"{p['def']} at {e:.1f}, {n:.1f} stands in {where(hit)}")
     # Where pads of two heights overlap, the generator makes the ground between them: a slope, as beside a ramp or a
     # house on a hill. Wrong it is only where a floor then lies under the ground, or hangs over it.
     pads = [upright(l['east'], l['north'], -1, 1, l['width'], l['depth'], l.get('yaw', 0)) for l in site.level]

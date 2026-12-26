@@ -137,7 +137,7 @@ var (
 
 // opNames is what the commands are called in space_adventure_commands_total.
 var opNames = map[uint16]string{
-	protocol.OpShopList: "shop_list", protocol.OpShopBuy: "shop_buy", protocol.OpShopSell: "shop_sell", protocol.OpShopBuyback: "shop_buyback",
+	protocol.OpMarket: "market", protocol.OpShopList: "shop_list", protocol.OpShopBuy: "shop_buy", protocol.OpShopSell: "shop_sell", protocol.OpShopBuyback: "shop_buyback",
 	protocol.OpEquip: "equip", protocol.OpInventory: "inventory", protocol.OpReload: "reload", protocol.OpWield: "wield", protocol.OpUse: "use",
 	protocol.OpPartyInvite: "party_invite", protocol.OpPartyRespond: "party_respond", protocol.OpPartyLeave: "party_leave",
 	protocol.OpMissionList: "mission_list", protocol.OpMissionAccept: "mission_accept", protocol.OpMissionAbandon: "mission_abandon",

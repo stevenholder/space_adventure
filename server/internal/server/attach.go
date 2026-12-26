@@ -133,8 +133,11 @@ func (e *entity) unload(w cmdWorld, item string, n int) {
 	e.Paid = min(e.Paid, e.Magazine)
 }
 
-// startReload starts the reload channel on e: no shot lands until
-// reload_time (the effective one) has passed. Runs under EntLock.
+func reloadFactor(reg *defs.Registry, p *store.Player) float64 {
+	return 1 - min(0.1, kindBonus(reg, p, "marksmanship", "reload_speed"))
+}
+
+// startReload sets the first legal firing tick using the effective reload time.
 func startReload(w cmdWorld, e *entity, wp defs.Weapon) {
 	if w.Tick == nil || wp.ReloadTime <= 0 {
 		return

@@ -234,6 +234,7 @@ namespace SpaceAdventure.Game
         private HudView _hudView;
         private CombatFeed _combatFeed;
         private ShopView _shopView;
+        private MarketView _marketView;
         private BenchView _benchView; // Phase 12
         private ChestView _chestView; // Phase 23
         private DeliverView _deliverView; // Phase 24
@@ -267,7 +268,7 @@ namespace SpaceAdventure.Game
         private readonly List<(string, int, int, bool, bool, string)> _framesScratch = new List<(string, int, int, bool, bool, string)>();
 
         private bool ModalOpen => _locker != null || _lootView?.Open == true ||
-            (_shopView?.Open ?? false) || (_bagsView?.Open ?? false) ||
+            (_marketView?.Open ?? false) || (_shopView?.Open ?? false) || (_bagsView?.Open ?? false) ||
             (_sheetView?.Open ?? false) ||
             (_journalView?.Open ?? false) || (_partyView?.Open ?? false) ||
             (_skillsView?.Open ?? false) || (_gameMenu?.Open ?? false) ||
@@ -1045,6 +1046,12 @@ namespace SpaceAdventure.Game
             _icons = new Icons(_assets.Root);
             GarageReady(); // Boot.Vehicles.cs
             _shopView = new ShopView(_ui.Root, _character, _interact, _icons, NextCmdSeq, b => _net.Send(b));
+            _marketView = new MarketView(_ui.Root,_character,_interact,_icons,NextCmdSeq,b => _net.Send(b));
+            _shopView.OpenMarket = () => {
+                CloseLocker();
+                _shopView.Show(false);
+                _marketView.Enter();
+            };
             _benchView = new BenchView(_ui.Root, _character, _skills, _icons, NextCmdSeq, b => _net.Send(b)) { Table = s => _views.OrderAt(s) };
             _emoteView = new EmoteView(_ui.Root, SendEmote);
             _lootView = new LootView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
@@ -1071,6 +1078,14 @@ namespace SpaceAdventure.Game
             _partyView = new PartyView(_ui.Root, _partyState, () => _character.Defs?.Places, NearbyPlayers, NextCmdSeq, b => _net.Send(b));
             _partyFrames = new PartyFrames(_ui.Root);
             _skillsView = new SkillsView(_ui.Root, _skills, _character);
+            _skillsView.OpenRecipe = recipe => {
+                CloseAllPanels();
+                _handbook.SelectRecipe(recipe);
+                ToggleLocker(false);
+                _locker.Handbook();
+            };
+            _marketView.Skills = _skills;
+            _marketView.Plan = _skillsView.OpenRecipe;
             _skillsFeed = new SkillsFeed(_ui.Root);
             Phase31Init(); // Boot.Phase31.cs: the downed screen, security tag, plates, the cone's downed prompt
             Phase33Init(); // Boot.Phase33.cs: the machine panel, the recipe tree
@@ -1299,7 +1314,7 @@ namespace SpaceAdventure.Game
                 else ToggleGameMenu();
             }
             LeavingFrame(); // Boot.Leaving.cs
-            _input.Muted |= _gameMenu.Open || _settingsView.Open || _controlsView.Open || _leaveView.Open;
+            _input.Muted |= _marketView.Open || _gameMenu.Open || _settingsView.Open || _controlsView.Open || _leaveView.Open;
             if (_input.Pressed(Key.F3)) _hud.DebugOpen = !_hud.DebugOpen;
             if (_input.Pressed(Binds.Of("map"))) _map.Toggle();
             // R reloads when a gun is worn; the server would refuse otherwise,
@@ -1416,7 +1431,7 @@ namespace SpaceAdventure.Game
             }
             // An NPC's panel closes when you walk away from the NPC (GDD
             // `ui_close_dist`): the shop and the bench are somebody's counter.
-            if (_interact.ShopOpen && OutOfCounterRange(_interact.ShopNpc)) { _interact.CloseShop(); _shopView.Show(false); }
+            if (_interact.ShopOpen && OutOfCounterRange(_interact.ShopNpc)) { _interact.CloseShop(); _shopView.Show(false); _marketView.Show(false); }
             if (_benchView.Open && _benchView.Bench != 0 && OutOfCounterRange(_benchView.Bench)) _benchView.Show(false);
             else if (_chestView.Open && _chestView.Chest != 0 && OutOfCounterRange(_chestView.Chest, _chestView.HoldCap > 0 ? HoldCloseDist : CounterCloseDist)) _chestView.Show(false);
             // A site's panel also closes the moment the site becomes the dock (its id despawns first).
@@ -1565,7 +1580,7 @@ namespace SpaceAdventure.Game
             if (_breaching) { _net.Send(Encode.Cmd(NextCmdSeq(), Op.GatherCancel, "{}")); return; }
             if (Phase31Swallows()) return; // downed, or F on a downed body (Phase31Frame holds it)
             if (WarInteract()) return; // Boot.War.cs
-            if (_interact.ShopOpen) { _interact.CloseShop(); _shopView.Show(false); return; }
+            if (_interact.ShopOpen) { _interact.CloseShop(); _shopView.Show(false); _marketView.Show(false); return; }
             if (_benchView.Open) { _benchView.Show(false); return; }
             if (_chestView.Open) { _chestView.Show(false); return; }
             if (_deliverView.Open) { _deliverView.Show(false); return; }
@@ -2221,6 +2236,7 @@ namespace SpaceAdventure.Game
                 {
                     CmdResult r = Decode.CmdResult(frame.Reader);
                     _hud.OnCmdResult(r);
+                    if (r.Opcode == Op.Market) _marketView.Result(r);
                     WarResult(r);
                     if (r.Ok && (r.Opcode == Op.Inventory || r.Opcode == Op.ShopBuy || r.Opcode == Op.ShopSell || r.Opcode == Op.ShopBuyback || r.Opcode == Op.Craft
                         || r.Opcode == Op.Place || r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake || r.Opcode == Op.Deliver || r.Opcode == Op.Drop || r.Opcode == Op.Repair || r.Opcode == Op.MissionTurnin)) _character.OnWallet(r.Body);
@@ -2274,7 +2290,7 @@ namespace SpaceAdventure.Game
                         if (_journalView.Open) _journalView.Rebuild();
                     }
                     if (r.Opcode == Op.Skills && r.Ok) _skills.OnSheet(r.Body);
-                    if (r.Opcode is Op.ShopBuy or Op.ShopBuyback or Op.Inventory or Op.Equip or Op.Use or Op.Place or Op.Drop or Op.Loot or Op.ChestPut or Op.ChestTake or Op.ShopSell or Op.Craft or Op.Skills)
+                    if (r.Opcode is Op.ShopBuy or Op.ShopBuyback or Op.Inventory or Op.Equip or Op.Use or Op.Place or Op.Drop or Op.Loot or Op.ChestPut or Op.ChestTake or Op.ShopSell or Op.Craft or Op.Skills or Op.Market)
                         _locker?.Refresh();
                     if (_skillsView.Open) _skillsView.Rebuild();
                     if (_shopView.Open) _shopView.Rebuild();
@@ -2394,6 +2410,11 @@ namespace SpaceAdventure.Game
                 case "journal": OpenJournal(); break;
                 case "party": _partyView.Show(true); break;
                 case "skills": ToggleSkills(); break;
+                case "demand": _marketView.DemandDemo(); break;
+                case "market": _marketView.Demo(); break;
+                case "market-sell": _marketView.Demo(true); break;
+                case "industry": _skillsView.ShowBranch("gunsmith"); ToggleSkills(); break;
+                case "specialties": _skillsView.ShowBranch("rifles"); ToggleSkills(); break;
                 case "debug": _hud.DebugOpen = true; break;
                 case "menu": _gameMenu.Show(true); break;
                 case "bench": case "forge":
@@ -2401,6 +2422,7 @@ namespace SpaceAdventure.Game
                     if (_locker == null) ToggleLocker(false);
                     break;
 
+                case "handbook": if (_locker == null) ToggleLocker(false); _locker.Handbook?.Invoke(); break;
                 case "craft": if (_locker==null) ToggleLocker(false); _locker.Craft?.Invoke(); break;
                 case "stats": if (_locker==null) ToggleLocker(false); _locker.Stats?.Invoke(); break;
                 case "vehicles": if (_locker==null) ToggleLocker(false); _locker.Vehicles(); break;
@@ -2516,12 +2538,13 @@ namespace SpaceAdventure.Game
 
             // The shop view mirrors Interaction's state: stock arriving opens
             // it, CloseShop (or a despawned NPC) closes it.
-            if (_interact.ShopOpen && !_shopView.Open)
+            if (_interact.ShopOpen && !_shopView.Open && !_marketView.Open)
             {
                 _shopView.Show(true);
                 if (_locker == null) ToggleLocker(false);
             }
             if (!_interact.ShopOpen && _shopView.Open) _shopView.Show(false);
+            if (!_interact.ShopOpen && _marketView.Open && !_marketView.Preview) _marketView.Show(false);
 
             // The world prompt (E · talk) belongs to the world: with a panel
             // open it sat on top of the shop it had just opened.
@@ -2542,7 +2565,7 @@ namespace SpaceAdventure.Game
 
             double now = Clock.Now;
             string payout = null;
-            _hudView.SetGoal(HavenHint());
+            _hudView.SetGoal(WorkshopGoal() ?? HavenHint());
             if (ServerNoticeUp)
                 _hudView.SetBanner(_serverNotice, true);
             else if (BerthBanner() is { } berth)
@@ -2746,6 +2769,8 @@ namespace SpaceAdventure.Game
         /// <summary>Everything on the map: the live entities and the sites.</summary>
         private IEnumerable<MapMarker> MapMarkers()
         {
+            if (WorkshopSource() is { } source)
+                yield return new MapMarker(Frame.Site(source.Root), EntityType.Target, "Craft  /  " + _character.Defs.Node(source.Label)?.Name, "craft");
             foreach (MapMarker m in OwnMapMarkers()) yield return m;
             foreach (var m in _views.Markers())
                 yield return m.Type is EntityType.Npc or EntityType.Node ? new MapMarker(m.Pos,m.Type,"",m.Icon,m.Dim) : m;
@@ -3064,7 +3089,7 @@ namespace SpaceAdventure.Game
             if (OpenBag(v)) return; // Phase 31: a dropped bag, take only
             if (OpenMachine(v)) return; // Phase 33: a production machine
             string station = UI.CraftRules.StationOfStructure(_character.Defs, v.Def);
-            if (station != "") { OpenStation(v.Id, station); return; }
+            if (station != "") { OpenStation(v.Id, station, v.Def); return; }
             _chestView.OpenOn(v.Id);
             _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
         }
@@ -3102,6 +3127,7 @@ namespace SpaceAdventure.Game
                 case Op.Place:
                     try { _lastPlaced = (uint?)Newtonsoft.Json.Linq.JObject.Parse(r.Body)["structure"] ?? 0; }
                     catch (Newtonsoft.Json.JsonException) { }
+                    _handbook?.Placed(StructureRules.LastPlaceItem);
                     _interact.Notice = "placed";
                     _noticeUntil = Clock.Now + 2;
                     if (_bagsView.Open) _bagsView.Rebuild();
@@ -3167,8 +3193,9 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>Phase 22: opens the station panel on a bench or forge NPC and refreshes what it counts against.</summary>
-        private void OpenStation(uint npc, string station)
+        private void OpenStation(uint npc, string station, string structure = "")
         {
+            _benchView.List.Starter = structure is "structure.fieldbench" or "structure.kiln";
             _benchView.Bench = npc;
             _benchView.Station = station;
             _benchView.Status = "";
@@ -3405,6 +3432,10 @@ namespace SpaceAdventure.Game
                     });
                     _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
                 },
+                Handbook = () => {
+                    _locker.ShowSection("Crafting handbook", _handbook.Fill);
+                    _net.Send(Encode.Cmd(NextCmdSeq(), Op.Skills, "{}"));
+                },
                 Vehicles = () => _locker.ShowSection("Your vehicles", _garage.Fill)
             };
             _locker.Show(inspect);
@@ -3426,7 +3457,7 @@ namespace SpaceAdventure.Game
         private void CloseAllPanels()
         {
             CloseLocker();
-            foreach (ModalView m in new ModalView[] { _lootView, _sheetView, _bagsView, _shopView, _journalView, _partyView, _skillsView, _gameMenu, _benchView, _settingsView, _chestView, _deliverView, _controlsView, _emoteView, _leaveView })
+            foreach (ModalView m in new ModalView[] { _lootView, _sheetView, _bagsView, _shopView, _marketView, _journalView, _partyView, _skillsView, _gameMenu, _benchView, _settingsView, _chestView, _deliverView, _controlsView, _emoteView, _leaveView })
                 if (m != null && m.Open) m.Show(false);
             Phase33Close();
             Phase32Close();

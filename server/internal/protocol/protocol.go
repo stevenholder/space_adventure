@@ -162,6 +162,7 @@ const (
 	OpEmote         uint16 = 0x0029 // {"id"}: a gesture everybody sees (docs/MOVES.md)
 	OpVehicleFetch  uint16 = 0x002A // {"vehicle":<its id, a string>}: bring it up by a lift; "" leaves the line (docs/HANGARS.md)
 	OpVehicleStore  uint16 = 0x002B // {"vehicle":<its id>}: put it away at the port it stands at
+	OpMarket        uint16 = 0x0035
 	OpPledge        uint16 = 0x0030 // {"npc","join"}: join or leave a faction at its recruiter (docs/FRONTIER-WAR.md)
 	OpAmmo          uint16 = 0x0023 // Phase 32 {weapon,type}: the ammo type a weapon loads
 )
@@ -245,10 +246,10 @@ const CloseIdle = 4002
 // MaxMessageSize is the maximum WebSocket message size in bytes (64 KiB).
 const MaxMessageSize = 64 << 10
 
-// MaxServerMessageSize is the cap on a server-to-client message (Phase 33:
-// 128 KiB, so the defs payload can outgrow 64 KiB). What a client sends is
+// MaxServerMessageSize is the cap on a server-to-client message (256 KiB
+// for the expanded manufacturing catalog). What a client sends is
 // still MaxMessageSize.
-const MaxServerMessageSize = 128 << 10
+const MaxServerMessageSize = 256 << 10
 
 // MaxCmdBody is the cmd/cmd_result JSON body cap in bytes (4 KiB).
 const MaxCmdBody = 4 << 10

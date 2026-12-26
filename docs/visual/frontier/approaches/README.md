@@ -1,5 +1,7 @@
 # Stillwater approaches • Field atlas
 
+Follow the [town works handoff](../processing/README.md) for Sailbank's loom hall and Flint Row's saw sheds, including loading for Beacon and Auger.
+
 Follow deliveries into Buoy and Hearth with the [outpost supply plans](../outposts/README.md).
 
 Pair Beacon and Auger with the [depot operations plans](../depots/README.md) for the handoffs to Buoy and Hearth.

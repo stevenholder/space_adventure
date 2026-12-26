@@ -35,8 +35,8 @@ t.keepDoors();
 for (const [id, e, n, y, h, k] of [
   ["kelptable", -7, -9.6, 90], [C + "campfire", 2, 18.4, 0], [C + "mess", -8.6, 21.6, 180], [C + "maptable", 8, 11, 200], [C + "generator", -11, 18.6, 0],
   ["truck", -34, -4.6, 80], ["gearrack", 19, -8.6, 90], ["gearrack", -4, -15, 0], ["creels", 2.6, -20, 0], ["creels_low", -25, -17, 0], ["creels", 24.4, -17, 0], ["creels_low", -10.6, -15.4, 40],
-  ["supplies", -22.6, 6.4, 0], ["supplies", 3.4, 8.8, 0], ["supplies", 26.4, -8, 0], ["cart", -9, -5.6, 90], ["cart", -13.4, 8.4, 0], [C + "drums", 4.6, -6.8, 0], [C + "crates", -34, 20, 0], [C + "crates", 27, 6, 0], ["medcase", 9.2, 22.6, 0],
-  ["sign_kelp", -11, 4.8, 0], ["sign_kelp", 27, 4.4, 0], ["sign_kelp", -21.6, 21, 90], ["flagpole", -40, -1.4, 0], ["flagpole", -11, 5.6, 0], ["flagpole", 26, -5, 0], ["flagpole", 38, 6.6, 0], ["flagpole", -26, 26, 0], ["flagpole", -34, 28, 0], ["flagpole", 26, 20, 0], ["flagpole", 32, 25, 0], ["flagpole", 3.4, -4.8, 0], ["flag_great", 20.4, 12.6, 200],
+  ["supplies", -22.6, 6.4, 0], ["supplies", 3.4, 8.8, 0], ["supplies", 26.4, -8, 0], ["cart", -9, -5.6, 90], [C + "drums", 4.6, -6.8, 0], [C + "crates", -34, 20, 0], [C + "crates", 27, 6, 0], ["medcase", 9.2, 22.6, 0],
+  ["sign_kelp", 1.6, 5.6, 0], ["sign_kelp", 27, 4.4, 0], ["sign_kelp", -21.6, 21, 90], ["flagpole", -40, -1.4, 0], ["flagpole", 0, 6.4, 0], ["flagpole", 26, -5, 0], ["flagpole", 38, 6.6, 0], ["flagpole", -26, 26, 0], ["flagpole", -34, 28, 0], ["flagpole", 26, 20, 0], ["flagpole", 32, 25, 0], ["flagpole", 3.4, -4.8, 0], ["flag_great", 20.4, 12.6, 200],
   ["lowwall", 1.8, 5.4, 0], ["lowwall", -20.6, -4.8, 0], [C + "sandbags", 28.4, -4.6, 0], [C + "sandbags", 26, 16, 90], [C + "sandbags", -36, 7.6, 30], [C + "sandbags", -12, 25, 30], [C + "sandbags", -2, -8, 90], [C + "nest", 33, 7.6, 60], [C + "nest", -29, 24.6, 330],
   ["windsock", 24, -14, 0], ["container", 32, -8, 90], ["container_pale", -40, 12, 90],
 ]) t.set(id, e, n, y);

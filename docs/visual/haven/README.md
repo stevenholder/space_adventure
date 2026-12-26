@@ -2,7 +2,7 @@
 
 [Explore the offline atlas](Explore.html) · [Planet](Planet.webp) · [Haven as built](../../HAVEN.md)
 
-Design proposal for [#193](https://github.com/stevenholder/space_adventure/issues/193). The atlas brings together 109 paintings and 52 maps and plans. Use the paintings for materials, sightlines and silhouettes. Use the plans for proposed dimensions. Keep the generated references outside runtime imports and the CC0 manifest.
+Design proposal for [#193](https://github.com/stevenholder/space_adventure/issues/193). The atlas brings together 138 paintings and 71 maps and plans. Use the paintings for materials, sightlines and silhouettes. Use the plans for proposed dimensions. Keep the generated references outside runtime imports and the CC0 manifest.
 
 All three approaches protect the starter roads and leave recruitment optional. The host keeps the crossing owner, work order, stock, queued vehicles and the next dispatch between sessions. A supplied neighbor can send an NPC recovery crew even on an empty server. Players can move more freight or complete a job early. Loss of a post affects services on its route. Keep starter housing, trade and the three recruiters available.
 
@@ -17,6 +17,18 @@ All three approaches protect the starter roads and leave recruitment optional. T
 [Board the station](Explore.html#station) · [Deck guide](station/guide-plan.webp) · [Flight deck](station/flight-plan.webp) · [Interiors and field notes](station/README.md)
 
 ![Haven Station in orbit](station/approach.webp)
+
+## Wilderness and roads
+
+[Explore eight habitats](Explore.html#wilderness) · [Biome index](wilderness/biomes.webp) · [Road finder](wilderness/Routes.html) · [Basin roads](wilderness/inner-roads.webp) · [Freehold roads](wilderness/outer-roads.webp) · [Field guide](wilderness/README.md)
+
+![North causeway through the meadows](wilderness/basin.webp)
+
+## Starter areas
+
+[First excursions](Explore.html#starter) · [Gate map](starter/gates-plan.webp) · [East Salvage Yard](Explore.html#st-yard) · [West mine](Explore.html#st-mine) · [Old Scrapyard](Explore.html#st-scrap) · [Silent Relay](Explore.html#st-camp) · [Field notes](starter/README.md)
+
+![The abandoned camp at Silent Relay](starter/camp.webp)
 
 ## Neutral settlements and camps
 

@@ -24,6 +24,7 @@ type warState struct {
 	*war.War
 	marks map[string][]defs.Mark // of each place, in the world
 	roads []road                 // of each link
+	turns map[[3]int]turn        // from one road to another in a place (turns.go)
 	told  map[string]warPlace    // as everybody was last told
 	dirty bool                   // changed since it was saved
 	saved time.Time
@@ -90,7 +91,7 @@ func newWar(reg *defs.Registry, marks map[string][]defs.Mark) (*warState, error)
 	if reg.War == nil {
 		return nil, nil
 	}
-	roads, err := layRoads(reg)
+	roads, streets, err := layRoads(reg)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +108,14 @@ func newWar(reg *defs.Registry, marks map[string][]defs.Mark) (*warState, error)
 			return nil, errors.New("war: the store sells an unknown item, or one without a price: " + row.Item)
 		}
 	}
-	return &warState{War: w, marks: marks, roads: roads, told: map[string]warPlace{}, saved: time.Now(),
+	turns := turnsOf(reg.War.Sites, links, roads, streets)
+	w.Turn = func(place, from, to int) (cut, through, joins float64) {
+		if t, ok := turns[[3]int{place, from, to}]; ok {
+			return t.cutIn, t.length(), t.cutOut
+		}
+		return 0, 0, 0
+	}
+	return &warState{War: w, marks: marks, roads: roads, turns: turns, told: map[string]warPlace{}, saved: time.Now(),
 		convoys: map[int64]*convoy{}, posts: make([][]*post, len(w.Places)), here: map[string]map[string]int{}, hereNew: map[string]bool{}, trucks: map[string]map[int64]bool{}}, nil
 }
 
@@ -120,16 +128,16 @@ type road struct {
 
 func (r road) length() float64 { return r.past[len(r.past)-1] }
 
-// layRoads finds the way of every link in the world file.
-func layRoads(reg *defs.Registry) ([]road, error) {
+// layRoads finds the way of every link in the world file, and the streets of the places.
+func layRoads(reg *defs.Registry) ([]road, map[string][]road, error) {
 	w := reg.War
 	world, err := reg.Made()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out, err := world.Outline()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	roads := make([]road, len(w.Ways))
 	for _, way := range out.Ways {
@@ -150,10 +158,10 @@ func layRoads(reg *defs.Registry) ([]road, error) {
 	}
 	for i, r := range roads {
 		if len(r.at) < 2 {
-			return nil, fmt.Errorf("war: no road %s in the world file", w.Ways[i])
+			return nil, nil, fmt.Errorf("war: no road %s in the world file", w.Ways[i])
 		}
 	}
-	return roads, nil
+	return roads, streetsOf(out), nil
 }
 
 // mark is where in place p the mark id is; without one, where the first of or is.
@@ -295,13 +303,18 @@ func (w *warState) placeNow(i int) warPlace {
 }
 
 func (w *warState) truckNow(j *war.Job) warTruck {
-	t := warTruck{ID: j.ID, From: w.Places[j.Way[0]].ID, To: w.Places[j.To()].ID, At: math.Round(j.At*10) / 10, Good: j.Good.String(), Cases: j.Cases, State: "driving", Faction: j.Faction}
+	t := warTruck{ID: j.ID, From: w.Places[j.Way[0]].ID, To: w.Places[j.To()].ID, Good: j.Good.String(), Cases: j.Cases, State: "driving", Faction: j.Faction}
 	for i, p := range j.Way {
 		t.Way = append(t.Way, w.Places[p].ID)
 		if i < j.Leg {
 			t.At += w.Links[w.Between(j.Way[i], j.Way[i+1])].Length
 		}
 	}
+	on := j.At
+	if road := w.Road(j); road >= 0 {
+		on = min(on, w.Links[road].Length) // the client knows the roads and not the turns
+	}
+	t.At = math.Round((t.At+on)*10) / 10
 	if j.Wait > 0 {
 		t.State = "stopped"
 	}

@@ -84,7 +84,7 @@ for (const [e, n, y] of [[132, -80, 0], [146, -92, 70], [122, -106, 20], [140, -
 for (const [e, n, y] of [[166, -72, 160], [150, -66, 200], [182, -88, 250]]) t.tryAdd("seracs", e, n, y, -2.4, -4, 0);
 for (const [e, n, , yaw] of along([...bay, bay[0]], 12)) if (!(e > 98 && e < 118 && n > -80)) t.tryAdd("rocks", e, n, Math.floor(yaw + 90 * t.rnd()), Math.min(-0.3, t.ground(e, n)) - 0.8, 0.2, 1.4);
 for (let e = -84; e < -26; e += 11) if (Math.abs(e + 51) > 17) t.tryAdd(t.rnd() < 0.62 ? "rocks" : "seracs", e, 67, Math.floor(360 * t.rnd()), 1.2 - t.rnd(), -1.5, 0.6);
-for (const l of t.lines) if (l.width > 5.5) for (const [i, [e, n, h, yaw]] of along(l.points, 13.5).entries()) for (const s of [1, -1]) if (Math.hypot(e, n) < 170 && t.rnd() < 0.5) { const [x, z] = turn(yaw, s * (l.width / 2 + 2.2), 0); t.tryAdd("snowbank", e + x, n + z, yaw + 90, t.top(e + x, n + z) - 0.05, 0.3, 0.4); }
+for (const l of t.lines) if (l.width > 5.5) for (const [i, [e, n, h, yaw]] of along(l.points, 13.5).entries()) for (const s of [1, -1]) if (Math.hypot(e, n) < 170 && t.rnd() < 0.5) { const [x, z] = turn(yaw, s * (l.width / 2 + 2.2), 0); if (Math.abs(e + x + 14) > 14 || Math.abs(n + z + 6) > 4) /* a convoy turns there */ t.tryAdd("snowbank", e + x, n + z, yaw + 90, t.top(e + x, n + z) - 0.05, 0.3, 0.4); }
 const dry = (e, n) => t.ground(e, n) > -0.6;
 t.green([[["spruces"], 5.4, 46], [["rocks", "rocks", "seracs"], 6.5, 16]], { reach: 165, edge: 0.4, where: dry });
 t.green([[["snowdrift"], 4.4, 34], [["spruce", "frostheath"], 2.2, 110]], { reach: 158, where: dry });
@@ -100,8 +100,8 @@ t.walks([
   ["bosun", [[100, -61], [94, -56]]], ["stevedore", [[52, -14], [62, -18]]], ["surveyor", [[-100, -8], [-100, -20]]], ["porter", [[-66, -8], [-50, -8]]], ["fitter", [[82, -20], [82, -12]]], ["medic", [[52, 14], [58, 24]]],
 ], H);
 t.garrison([
-  ["guard", 9.6, -50, 160], ["guard", -9.6, -6, 200], ["gunner", 28, 15.8, 180, 5.1], ["guard", -45, 24, 180, 0.08], ["gunner", -42, 46, 180, V],
-  ["guard", -93, -10, 220], ["guard", -112, 3, 270], ["gunner", -60, 84, 180, V + 6.2], ["guard", 100, 13, 90], ["guard", -58, 48, 0, 0.08],
+  ["guard", 9.6, -50, 160], ["guard", -11.4, -7.4, 200], ["gunner", 21, 26, 180, 5.1], ["guard", -45, 24, 180, 0.08], ["gunner", -42, 44.8, 180, V],
+  ["guard", -93, -8.4, 220], ["guard", -112, 3, 270], ["gunner", -60, 84, 180, V + 6.2], ["guard", 100, 13, 90], ["guard", -58, 48, 0, 0.08],
 ]);
 t.mark("capture", t.the("coldhall", "capture"));
 t.mark("counter", t.the("coldhall", "work.1"));

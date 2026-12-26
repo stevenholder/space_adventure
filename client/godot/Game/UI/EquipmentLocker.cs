@@ -14,7 +14,7 @@ public sealed class EquipmentLocker
     public bool Inspecting { get; private set; }
     public Button EquipButton { get; private set; }
     public ItemSlot PistolSlot { get; private set; }
-    public System.Action Close, Craft, Stats, Vehicles;
+    public System.Action Close, Craft, Stats, Vehicles, Handbook;
     public Action<ItemStack> Drop;
     public Action<ItemStack> Sell;
     private Action<VBoxContainer> section;
@@ -311,6 +311,7 @@ public sealed class EquipmentLocker
         {
             // They work as tabs: the lit one is the section that is open.
             if (Craft != null) Button(actions,"Craft by hand",Craft,section == null || sectionName == "Craft by hand");
+            if (Handbook != null) Button(actions,"Handbook",Handbook,sectionName == "Crafting handbook" && InSection);
             if (Stats != null) Button(actions,"Stats",Stats,InSection && sectionName == "Character stats");
             if (Vehicles != null) Button(actions,"Vehicles",Vehicles,InSection && sectionName == "Your vehicles");
         }

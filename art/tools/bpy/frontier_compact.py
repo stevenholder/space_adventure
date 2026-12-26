@@ -33,7 +33,7 @@ orange = paint('Rescue orange', 'dd5f1f', .5, .05)
 amber = paint('Beacon amber', 'ffab3d', .3, light=6)
 warm = paint('Room light', 'ffdca8', .4, light=3)
 lit = paint('Lit window', 'ffd9a0', light=1.1, tex='rooms')
-bark = paint('Bark', '6b5a48', tex='timber', span=1)
+bark = paint('Bark', '7a6857', tex='bark')
 glass = paint('Night glass', '1f313c', .12, .5)
 clear = paint('Clear glass', '9fc0c4', .08, .1, alpha=.28)
 screen = paint('Screen', '6fd8e8', .3, light=1.6)
@@ -1196,13 +1196,10 @@ def clinic():
     for y in (-8.4, 0, 8.4):
         pier(-15, y, -1.5, H+.2, 270, 1.2, 1.2)
     box(5.2, 4.1, 7.55, 20, .3, .55, blue)
-    # The mark of the house: a pale cross on cobalt over the bay and by the door.
-    with mark('sign'):
-        for x, y, z, k in ((-5.1, 10.45, 6, .7), (5.4, 4.32, 7.3, 0)):
-            if k:
-                box(x, 9.5, z+.3, 2, .2, 2, blue, bevel=.04)
-                box(x, 9.65, z+.3, 1.4, .1, .4, white)
-                box(x, 9.65, z+.3, .4, .1, 1.4, white)
+    # The mark of the house, whoever holds the town: a pale cross on cobalt over the bay.
+    box(-5.1, 9.5, 6.3, 2, .2, 2, blue, bevel=.04)
+    box(-5.1, 9.65, 6.3, 1.4, .1, .4, white)
+    box(-5.1, 9.65, 6.3, .4, .1, 1.4, white)
     letters('CLINIC', 6, 9.02, 3.35, .9, 0, blue)
     lamps(-14, 8, H+1.2, 0, .7)
     bed(6, 7.6, 14.4, 8.6, 4.2, seed=3)
@@ -2578,16 +2575,24 @@ def services():
             fk.wall((x, -4), (x, -.8), .08, H-.2, lining, t=.25)
     for i, (name, c) in enumerate((('DISPATCH', blue), ('FORGE', orange), ('WORKBENCH', ochre), ('BANK', ivory), ('SUPPLY', blue))):
         x = -13.28+i*6.64
-        box(x, 1.7, .55, 4, .9, .94, stone, bevel=.05, hard=True)
-        box(x, 1.7, 1.06, 4.2, 1.1, .1, lining)
+        clerk = i in (0, 4)                 # forge, workbench and bank are things of their own: they stand free in their bays
+        if clerk:
+            box(x, 1.7, .55, 4, .9, .94, stone, bevel=.05, hard=True)
+            box(x, 1.7, 1.06, 4.2, 1.1, .1, lining)
         rack(x-1.4, -3.4, .08, 0, 2.6, seed=i)
         case(x+1.5, -3.4, .08, 1.4, .9, 1.7+.2*(i % 2), c)
         letters(name, x, 5.27, H+.1, .62, 0, white)
         light(x, 1.4, H-.12)
-        with fine():
-            for k in range(3):
-                box(x-1.2+k*1.1, 1.75, 1.3, .5, .4, .36, (blue, ivory, ochre)[(k+i) % 3], bevel=.03)
-            box(x+1.6, 1.6, 1.35, .5, .06, .36, screen)
+        if clerk:
+            with fine():
+                for k, at in enumerate((-1.75, 1.15)):      # at the ends: one sees who stands behind it
+                    box(x+at, 1.75, 1.3-.06*k, .5, .4, .36-.12*k, (blue, ivory, ochre)[(k+i) % 3], bevel=.03)
+                box(x+1.75, 1.6, 1.35, .5, .06, .36, screen)
+        else:
+            box(x, .7, .09, 3.6, 2.4, .02, dark)
+            with fine():
+                for s in (-1.75, 1.75):
+                    box(x+s, .7, .105, .1, 2.4, .012, ochre)
     for x in (-10, 0, 10):
         vent(x, -1, H+.3, 2.6, 1.8)
 

@@ -90,7 +90,9 @@ The server keeps a **job**: `id`, faction, cargo, from, to, the way, when it lef
 The cases leave the store when it is made and are in exactly one place all the time: the store, the
 job, the truck's hold, a wreck, somebody's bag.
 
-- **Nobody near** (700 m): it is a point that moves along its road.
+- **Nobody near** (700 m): it is a point that moves along its road. Where two roads of a place end apart
+  (a capital's at its ring), it goes from one to the other along the place's own streets that are 6 m wide or
+  more. `at` on the wire counts the roads only: there it stands at the end of the first.
 - **Somebody near**: it is a truck (`vehicle.truck.neutral`) and a rover 22 m ahead of it, two people
   in each, on the right side of the same road, at the same point. It stops for people and vehicles on the
   road and drives round them; where people shut the road it creeps on after 20 s, on a side with no vehicle in it; vehicles across both lanes stop it. Shot at, or with an
@@ -165,7 +167,7 @@ making and using is caught up, and trucks go on from where they were.
 | `0x0030` `pledge` | `{"npc","join":true}` or `{"npc","join":false}` | `{"faction","standing"}`. `out_of_range`, `wrong_npc`, `standing`, `too_soon`, `already` |
 | `0x0031` `freight` | `{"place","good","qty"}`: above 0 buys, below 0 sells, 0 asks. `"vehicle"` in place of the bag: its hold | `{"stock","holds","buy","sell","cases","inventory","credits"}`, the prices of the next case, how many it was, and `hold` of the vehicle if one was named. `out_of_range`, `not_yours`, `enemy`, `no_stock`, `no_room`, `no_money`, `not_owned` |
 | `0x0032` `draw` | `{"place","vehicle":<def>}` | `{"entity"}`: a loaner on a free `bay`. `out_of_range`, `enemy`, `short`, `no_bay`, `one_only` |
-| `0x0033` `respawn_at` | `{"place"}`, while dead; `""` for the nearest safe place. A member who has said nothing after the usual 5 s gets 10 s more | `{}`. `enemy`, `out`, `cut`, `not_dead` |
+| `0x0033` `respawn_at` | `{"place"}`, while dead; `""` for the capital of one's faction, for a guest the nearest safe place. A member who has said nothing after the usual 5 s gets 10 s more | `{}`. `enemy`, `out`, `cut`, `not_dead` |
 | `0x0034` `faction_store` | `{"npc"}` or `{"npc","item","qty"}` | `{"rows":[{"item","qty","price","rank"}],"inventory","credits"}`, `rank` the standing it takes |
 
 ## In a site's file
@@ -179,7 +181,9 @@ making and using is caught up, and trucks go on from where they were.
 - **The garrison** is who `people` puts there as `npc.<faction>.guard` or `npc.<faction>.gunner`. After a capture the
   same number of the new owner's stand in the same places. At a crossing they are `npc.raider.guard` and
   `npc.raider.gunner`.
-- Banners and marks that change with the owner are pieces whose id has `.banner` or `.flag` in it. All else stays.
+- What changes with the owner: pieces whose id has `.banner` or `.flag` in it, and in every other piece the
+  nodes `mark.*` ([FRONTIER.md](FRONTIER.md) "The building kit"). The client does it alone, from `owner` of the `war`
+  message; all else stays.
 
 ## Slices
 
@@ -192,6 +196,16 @@ making and using is caught up, and trucks go on from where they were.
 | W5 | capture, garrisons, flags, NPC attacks | W2, sites with `capture` |
 | W6 | respawning, drawing and repairing | W5 |
 | C | the client: map with places, ways and trucks; the bar; counter, recruiter, store and respawn screens | the wire above |
+
+## The tour
+
+`SA_TOUR=1 go test ./internal/server -run TestTour -v` uses the whole planet as a player does, with the
+server's own simulation and the shipped files: a truck and a rover on every road in both directions; every
+way a convoy takes through every place, metre by metre; a walk from every road's end to the capture point,
+the counter, the bays and a capital's services, and back; every respawn; a drive out of every bay. It names
+what is wrong with the piece, the place and the metres east and north of its middle. `SA_TOUR=A4,X2` asks for
+some places or roads (`C5-C1`). Without `SA_TOUR`, as in CI, it is one town and one road. Run it for a place
+after every change to its site.
 
 ## Criteria
 

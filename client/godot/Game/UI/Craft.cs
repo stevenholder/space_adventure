@@ -34,7 +34,14 @@ namespace SpaceAdventure.Game.UI
         /// <summary>A recipe's station; an older server sends none, which is Phase 12's bench.</summary>
         public static string StationOf(RecipeDef r) => string.IsNullOrEmpty(r?.Station) ? "bench" : r.Station;
 
-        /// <summary>A recipe's skill; an older server sends none, which is Phase 12's Engineering.</summary>
+        public static bool Qualified(RecipeDef r, Func<string,int> level) =>
+            level(SkillOf(r)) >= r.Level && (r.Rank == 0 || level(r.Specialist) >= r.Rank);
+
+        public static string Requirements(Defs defs, RecipeDef r) =>
+            SkillLabel(SkillName(defs,SkillOf(r)),r.Level) +
+            (r.Rank == 0 ? "" : " + " + SkillLabel(SkillName(defs,r.Specialist),r.Rank));
+
+        /// <summary>Core skill. Older servers default to Engineering.</summary>
         public static string SkillOf(RecipeDef r) => string.IsNullOrEmpty(r?.Skill) ? "engineering" : r.Skill;
 
         /// <summary>
@@ -113,6 +120,8 @@ namespace SpaceAdventure.Game.UI
                 }
             string skill = SkillOf(r);
             if (level(skill) < (r?.Level ?? 0)) v.Reason = "NEEDS " + SkillLabel(skillName(skill), r.Level);
+            else if (r?.Rank > 0 && level(r.Specialist) < r.Rank)
+                v.Reason = "NEEDS " + SkillLabel(skillName(r.Specialist), r.Rank);
             else if (missing)
             {
                 v.MissingMaterials = true;
@@ -441,6 +450,15 @@ namespace SpaceAdventure.Game.UI
         /// <summary>Set by a station with a queue strip above the recipes, which needs the height.</summary>
         internal bool Short;
         private bool _readyOnly;
+        public bool Starter;
+        public void SelectHand(string id)
+        {
+            _station = "hand";
+            _selection = id;
+            _readyOnly = ShowAll = false;
+            _scroll = 0;
+        }
+
         private string _selection;
         private string _station;
         private int _scroll;
@@ -469,8 +487,9 @@ namespace SpaceAdventure.Game.UI
             body.AddChild(opts);
 
             var rows = ShowAll && station == "hand" ? new List<RecipeDef>(defs.Recipes ?? new()) : CraftRules.For(defs.Recipes, station);
+            if (Starter) rows.RemoveAll(r => !WorkshopPlan.StarterRecipe(r));
             bool Ready(RecipeDef r) => CraftRules.StationOf(r) == station && Verdict(r).Ok;
-            rows = CraftRules.Ranked(rows, Ready, r => _skills.Level(CraftRules.SkillOf(r)) >= r.Level);
+            rows = CraftRules.Ranked(rows, Ready, r => CraftRules.Qualified(r,_skills.Level));
             if (_readyOnly) rows.RemoveAll(r => !Ready(r));
             if (rows.Count == 0)
             {
@@ -543,9 +562,11 @@ namespace SpaceAdventure.Game.UI
             var label = FrontierHud.Line(selected.Name,23);
             label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             title.AddChild(label);
-            string skill = CraftRules.SkillName(defs,CraftRules.SkillOf(selected));
-            title.AddChild(FrontierPanel.Label($"{CraftRules.SkillLabel(skill,selected.Level)}   •   {CraftRules.Seconds(selected.Seconds * count)}   •   ×{result.Qty * count}",16,Styles.Amber));
-            if (defs.Item(result.Item)?.Desc is { Length: > 0 } desc)
+            if (selected.Rank > 0)
+                title.AddChild(FrontierPanel.Label(CraftRules.Requirements(defs,selected),14,Styles.Shield));
+            string skill = selected.Rank > 0 ? "" : CraftRules.Requirements(defs,selected) + "   •   ";
+            title.AddChild(FrontierPanel.Label($"{skill}{CraftRules.Seconds(selected.Seconds * count)}   •   ×{result.Qty * count}",16,Styles.Amber));
+            if ((defs.Vehicle(result.Vehicle)?.Desc ?? defs.Item(result.Item)?.Desc) is { Length: > 0 } desc)
             {
                 var about = FrontierPanel.Label(desc,16,Styles.Dust);
                 about.AutowrapMode = TextServer.AutowrapMode.WordSmart;

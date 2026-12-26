@@ -59,7 +59,7 @@ func TestLoad(t *testing.T) {
 		t.Fatal("Payload is not valid JSON")
 	}
 	if len(reg.Payload) >= MaxPayload {
-		t.Errorf("Payload is %d bytes, want < %d (128 KiB)", len(reg.Payload), MaxPayload)
+		t.Errorf("Payload is %d bytes, want < %d (256 KiB)", len(reg.Payload), MaxPayload)
 	}
 
 	var decoded map[string]json.RawMessage

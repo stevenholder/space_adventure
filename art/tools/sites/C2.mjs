@@ -74,7 +74,7 @@ for (const [id, e, n, y] of [
 ]) t.set(id, e, n, y);
 const homes = t.put.filter((p) => /cottage/.test(p.id));
 homes.forEach((p, i) => { for (const [id, x, z] of [["planter_tree", 8, 1.6], [["dyerack", "bales_low", "cart", "stall"][i % 4], -8, 1 + (i % 3)]]) { const [a, b] = turn(p.yaw, x, z); t.set(id, p.east + a, p.north + b, id === "dyerack" ? 90 : 180, { must: false }); } });
-for (const l of t.lines) if (l.width > 6) for (const [i, [e, n, , yaw]] of along(l.points, 21).entries()) if (Math.hypot(e, n) < 122) { const s = i % 2 ? 1 : -1, [x, z] = turn(yaw, s * (l.width / 2 + 1), 0); t.set("lamp", e + x, n + z, yaw - s * 90, { road: 0.3, must: false }); }
+for (const l of t.lines) if (l.width > 6) for (const [i, [e, n, , yaw]] of along(l.points, 21).entries()) if (Math.hypot(e, n) < 122) { const s = i % 2 ? 1 : -1, [x, z] = turn(yaw, s * (l.width / 2 + 1), 0); if (Math.hypot(e + x - 44.5, n + z - 94.5) > 4) t.set("lamp", e + x, n + z, yaw - s * 90, { road: 0.3, must: false }); }
 for (const [e, n] of [[36, 45.4], [72, 45.4], [108, 45.4], [54, 66.4], [90, 66.4], [126, 66.4], [54, 24.4], [92, 24.4]]) t.set("lantern", e, n, 180, { must: false });
 for (const [e, n, , yaw] of along([[164, -24], [122, -40], [104, -66], [84, -86], [70, -104], [58, -130]], 11)) for (const s of [1, -1]) { const [x, z] = turn(yaw, s * (6.4 + 2 * t.rnd()), 0); t.tryAdd("rocks", e + x, n + z, Math.floor(360 * t.rnd()), t.top(e + x, n + z) - 0.9 - 0.4 * t.rnd(), 0.2, 1); }
 t.green([[["rocks"], 4.6, 12]], { reach: 165, edge: 0.4 });
@@ -92,8 +92,8 @@ t.walks([
   ["trader", [[34, 9], [46, 9]]], ["steward", [[35, -8], [47, -8]]], ["runner", [[58, 18], [84, 18], [100, 17]]], ["custodian", [[56, 42], [80, 42]]], ["botanist", [[60, 63.6], [98, 63.6]]], ["courier", [[25, -24], [16, -28], [15, -40]]], ["surveyor", [[100, -50], [100, -38]]],
 ], H);
 t.garrison([
-  ["guard", 8, -44, 200], ["guard", 9.4, 8, 180], ["gunner", -21.5, 11.4, 180, 4.88], ["guard", -44, 5, 180], ["gunner", -80, 16, 200, 9.38], ["guard", 30, -61, 180],
-  ["guard", -56, 30.6, 180, 0.08], ["guard", -66, 28, 180, 5.08], ["guard", -8, 57, 0], ["gunner", 58, -39, 200, 6.98],
+  ["guard", 8, -44, 200], ["guard", 9.4, 8, 180], ["gunner", -21.5, 11.4, 180, 4.88], ["guard", -44, 5, 180], ["gunner", -79, 4.5, 200, 9.3], ["guard", 30, -61, 180],
+  ["guard", -56.2, 32.4, 180, 0.08], ["guard", -66, 28, 180, 5.08], ["guard", -8, 57, 0], ["gunner", 58, -39, 200, 6.98],
 ]);
 t.mark("capture", t.the("loom", "capture"));
 t.mark("counter", t.the("dispatch", "work.1"));

@@ -89,7 +89,7 @@ t.garrison([
   ["guard", ...at("checkpoint", "post.0")], ["guard", ...at("rampart_steps", "post.0", 1)], ["guard", ...at("rampart_steps", "post.0", 2)],
   ["gunner", ...at("relay", "post.0")], ["guard", ...at("control", "post.1")], ["guard", ...at("seedvault", "post.0")],
   // out of sight
-  ["guard", -4.6, -28.6, 180, 0.08], ["gunner", -14.4, -17.4, 330, 4], ["guard", -8, 21, 200, 0.08], ["guard", 27.4, -29, 340, 0.08],
+  ["guard", -7.5, -29, 180, 0.08], ["gunner", -14.4, -17.4, 330, 4], ["guard", -8, 21, 200, 0.08], ["guard", 24.6, -26, 340, 0.08],
 ]);
 t.mark("capture", t.the("seedvault", "capture"));
 t.mark("counter", t.the("desk", "work.0"), 0, 2.4);

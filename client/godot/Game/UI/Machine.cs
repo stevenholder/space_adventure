@@ -483,8 +483,7 @@ namespace SpaceAdventure.Game.UI
             foreach (RecipeDef r in served)
             {
                 string id = r.Id;
-                string skill = CraftRules.SkillOf(r);
-                bool locked = _skills != null && _skills.Level(skill) < r.Level;
+                bool locked = _skills != null && !CraftRules.Qualified(r,_skills.Level);
                 var row = Styles.Row(8);
                 var slot = new ItemSlot { Defs = defs, Icons = _icons, Static = true, Item = Defs.DisplayId(r.Output?.Item ?? "", r.Output?.Skin), Qty = r.Output?.Qty ?? 1 };
                 slot.Scale = new Vector2(0.6f, 0.6f);
@@ -495,7 +494,7 @@ namespace SpaceAdventure.Game.UI
                 text.AddChild(Styles.Display_(r.Name, 13, locked ? Styles.Dust : Styles.Cream));
                 text.AddChild(Styles.Display_($"{CraftRules.TierOf(r)}  ·  {CraftRules.Seconds(r.Seconds)}  ·  {InputsText(defs, r)}", 10, Styles.Dust));
                 row.AddChild(Styles.Grow(text));
-                row.AddChild(Styles.Display_(CraftRules.SkillLabel(CraftRules.SkillName(defs, skill), r.Level), 11, locked ? Styles.Danger : Styles.Amber));
+                row.AddChild(Styles.Display_(CraftRules.Requirements(defs,r), 11, locked ? Styles.Danger : Styles.Amber));
                 if (OnTree != null) row.AddChild(Styles.Button("TREE", false, () => OnTree(r)));
                 var qb = Styles.Button("QUEUE", false, () => Queue(id, Qty));
                 qb.Disabled = locked || State.jobs.Count >= MachineRules.QueueMax;

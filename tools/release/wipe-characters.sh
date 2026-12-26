@@ -24,7 +24,7 @@
 # a migration added it, and somebody has to say which list it belongs in.
 set -euo pipefail
 
-WIPED='player structure training vehicle mesh_party mesh_inbox mesh_transfer'
+WIPED='market_trade market_lot player structure training vehicle mesh_party mesh_inbox mesh_transfer'
 KEPT='account web_session schema_version conversion mesh_host mesh_place'
 
 CTX='' NS=space-adventure DIR='' EXPECT=''
@@ -120,6 +120,12 @@ DELETE FROM structure;
 DELETE FROM training;
 DELETE FROM player;
 DO $$ BEGIN
+  IF to_regclass('market_trade') IS NOT NULL THEN
+    DELETE FROM market_trade;
+  END IF;
+  IF to_regclass('market_lot') IS NOT NULL THEN
+    DELETE FROM market_lot;
+  END IF;
   IF to_regclass('vehicle') IS NOT NULL THEN
     DELETE FROM vehicle;
   END IF;

@@ -203,6 +203,14 @@ func (s *Server) skillsCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	}
 }
 
+// trainWeapon is called only for NPC hits. Damage beyond the NPC's
+// remaining health does not count toward proficiency.
+func (c *client) trainWeapon(reg *defs.Registry, item string, hit sim.Hit) {
+	if sk := reg.Specialty("weapon", item); sk != nil && hit.Damage > hit.Overkill {
+		c.awardLocked(sk.ID, int64(hit.Damage-hit.Overkill))
+	}
+}
+
 // skillLevel reads one skill's level off a player row.
 func skillLevel(p *store.Player, skill string) int {
 	return skills.LevelForXP(p.Skills.XP[skill])
@@ -272,19 +280,18 @@ func synergyBonusFor(reg *defs.Registry, p *store.Player, what, where, target st
 // without an identity lock. The movement step applies effMult's identity for
 // any that are still 0/1.0.
 func (s *Server) refreshSkillMults(c *client) {
-	var sp, dr, fl, dm, le, lp, rr float64
+	var sp, dr, fl, le, lp, rr float64
 	c.ident.Mutate(func(p *store.Player) {
 		sp = efficacyMult(s.reg, p, "athletics")
 		dr = efficacyMult(s.reg, p, "driving")
 		fl = efficacyMult(s.reg, p, "piloting")
-		dm = efficacyMult(s.reg, p, "marksmanship")
 		le = efficacyBonus(s.reg, p, "scavenging") + synergyBonus(s.reg, p, "loot_extra_roll", "")
 		lp = le + synergyBonus(s.reg, p, "loot_extra_roll", "poi")
 		rr = kindBonus(s.reg, p, "recon", "discovery_range")
 	})
 	s.mu.Lock()
 	c.sprintMult, c.driveMult, c.flightMult = sp, dr, fl
-	c.damageMult, c.lootExtra, c.lootExtraPOI = dm, le, lp
+	c.lootExtra, c.lootExtraPOI = le, lp
 	c.reconRange = rr
 	s.mu.Unlock()
 }
