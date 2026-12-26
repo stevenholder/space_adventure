@@ -283,6 +283,8 @@ const paved = t.put.filter((p) => t.isFloor(p) && !/walk_|lock|stage/.test(p.id)
 const ground = arg("ground") ? heights(arg("ground")) : (e, n) => t.height(e, n);
 const flat = (e, n, by) => { const h = [[0, 0], [by, 0], [-by, 0], [0, by], [0, -by]].map(([a, b]) => ground(e + a, n + b)); return Math.max(...h) - Math.min(...h) < by * 0.9 && Math.min(...h) > -3.5; };
 const open = (e, n, by) => (Math.hypot(e, n) > 142 + by || (Math.hypot(e, n) > 101.5 + by && Math.hypot(e, n) < 120.4 - by)) && !paved.some(([p, r]) => Math.abs(p.east - e) < r + by && Math.abs(p.north - n) < r + by) && t.toRoad(e, n) > by && !(n < -226) && flat(e, n, by + 1);
+// Two places of the map lie at the foot of the city, with the way to one of them (sites/hamlet-09.json, farm-18.json).
+for (const [e, n, r] of [[-231, 291, 34], [-222, 322, 30], [-364, -21, 32], [-368, 0, 8], ...along([[-243, 168], [-241, 196], [-237, 232], [-231, 291]], 6).map(([a, b]) => [a, b, 6])]) t.keep.push({ e, n, r });
 const planted = [], grow = (id, e, n, room) => {
   if (!open(e, n, room) || t.keep.some((k) => k.r && Math.hypot(e - k.e, n - k.n) < room + 5) || planted.some((q) => Math.hypot(q[0] - e, q[1] - n) < q[2] + room)) return false;
   const h = Math.round((ground(e, n) - 0.05) * 100) / 100, near = { id: t.full("planter_tree"), east: e, north: n, yaw: 0, height: h };

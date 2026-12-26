@@ -1,9 +1,10 @@
 # Part of frontier_assembly.py: the bridge, the filter gardens, terraces, and the small things of a street.
 
 tarmac = fk.paint('Road deck', '8b8d8a', tex='tarmac')
-rock = fk.paint('Mossy rock', 'b9b6a6', .92, tex='tarmac', span=6)
+rock = fk.paint('Mossy rock', 'c4c0b0', tex='granite', span=5)
+bank_rock = fk.paint('Bank rock', '8f877f', tex='granite', span=5)       # as dark as the planet's own cliffs
 cast = fk.paint('Cast shell', 'f0eadb', .5)
-green = fk.paint('Rock moss', '5b7038', tex='leaves')
+green = fk.paint('Rock moss', '86a052', tex='leaves')
 foam = fk.paint('White water', 'dfeeea', .5, alpha=.82)
 steel = fk.paint('Gate steel', '2b7160', .55, .3, tex='plate')
 
@@ -150,12 +151,45 @@ def crossing(foot, sluices):
     spot('capture', 0, -9.8, .15, 0)
 
 
+def lean(fall):
+    """Lower the piece towards +X by fall per metre: its road goes downhill. Posts and walls stay upright."""
+    for bm in [fk.sk.bm, *fk._marks.values()]:
+        for v in bm.verts:
+            v.co.z -= fall*v.co.x
+    a = math.atan(fall)/2
+    for s in fk._solids:
+        s['center'][1] = round(s['center'][1]+fall*s['center'][0], 4)       # the game's X is our -X
+        if s['half'][0] > 1 and s['quat'][3] == 1:
+            s['quat'] = [0., 0., round(math.sin(a), 6), round(math.cos(a), 6)]
+    for p in fk._points:
+        p['pos'][1] = round(p['pos'][1]+fall*p['pos'][0], 3)
+
+
 @piece('Intake bridge: 108 m of road and walkways over the river on three arches, with a service walk below', 30000)
 def bridge(): crossing(-24, True)
 
 
 @piece('The same bridge on piers of 40 m, for a gorge', 30000)
-def bridge_tall(): crossing(-40, False)
+def bridge_tall():
+    crossing(-40, False)
+    # The bank to the east lies further back: a slab over to it.
+    a, b = 54, 58.2
+    m, w = (a+b)/2, b-a
+    cap(rect(m, 0, w, 13), 0, tarmac)
+    lay(rect(m, 0, w, 13), -1.2, 0)
+    for k in sides:
+        cap(rect(m, k*9.95, w, 5.9), .15, pave)
+        lay(rect(m, k*9.75, w, 6.5), -1.2, .15)
+        box(m, k*6.75, .0, w, .5, .34, stone, bevel=.04)
+        box(m, k*13.1, -.4, w, .5, 1.8, shell, bevel=.05)
+        rail([(a, k*13.0), (b, k*13.0)], .5, ochre, .75, 3, hard=False)
+        solid(m, k*13.1, .7, w, .4, 1.1)
+    d = math.radians(5.7)                                         # and the road's end dips into the ground
+    c = Vector((b, 0, 0))+Vector((math.cos(d), 0, -math.sin(d)))*2.4+Vector((-math.sin(d), 0, -math.cos(d)))*.4
+    box(c.x, 0, c.z, 4.8, 13, .8, tarmac, roll=5.7, hard=True)
+    face([(b, -13, .15), (b, 13, .15), (b, 13, -2.4), (b, -13, -2.4)], stone, (1, 0, 0))
+    cap(rect(m, 0, w, 26), -1.2, shade, False)
+    lean(1.01/108)
 
 
 def bed_(x, y, z, w, d, turn=0., kind='bough', high=.75, every=.62):
@@ -511,26 +545,27 @@ def canopy():
         s.solid(0, 0, 0, .76, 1.9, 2.0)
 
 
-@piece('Checkpoint for a road of 13 m: a booth on an island and two lanes with raised arms', 4000)
+@piece('Checkpoint for a road of 13 m: a booth at the side, raised arms at both, nothing in the lanes', 4000)
 def checkpoint():
-    isle = round_rect(0, 0, 2.6, 9, 1.2, 1)
+    X = 6.0                                              # trucks keep right and fill the road to 3.3 m from its middle
+    isle = round_rect(X, 0, 2.6, 9, 1.2, 1)
     skirt(isle, [(0, -.5), (0, .25)], stone)
     cap(isle, .25, pave)
     lay(isle, -.5, .25)
-    hut = round_rect(0, -1.2, 2.5, 3.6, .9, 1)
-    way_ = Opening(0, 1, 1.45, .25, 2.75)
+    hut = round_rect(X, -1.2, 2.5, 3.6, .45, 1)       # tight corners: a flat front as wide as its door
+    way_ = Opening(X, 1, 1.45, .25, 2.75)
     wall(hut, .25, 3.3, .25, shell, plaster, [way_]+ribbon(hut, 1.3, 2.6, [way_], 'open'), glass, frame)
     lip(hut, 3.3, .3, .5)
     cap(grow(hut, -.02), 3.32, moss)
     cap(hut, 3.05, ceil, False)
     lay(hut, 3.05, 3.5)
     for k in sides:
-        x = k*1.0
-        block(x, 2.6, .25, 1.25, .5, .5, jade, bevel=.05)
-        bar((x, 2.6, 1.1), (k*2.6, 2.6, 5.9), .09, shell, 6)
+        x, z = k*4.95, .25 if k > 0 else -.3
+        block(x, 2.6, z, 1.25, .5, .5, jade, bevel=.05)
+        bar((x, 2.6, 1.1), (x+k*.5, 2.6, 6.6), .09, shell, 6)
         for i in range(3):
             a = (.3+.25*i)
-            bar((x+k*1.6*a, 2.6, 1.1+4.8*a), (x+k*1.6*(a+.1), 2.6, 1.1+4.8*(a+.1)), .11, ochre, 6)
+            bar((x+k*.5*a, 2.6, 1.1+5.5*a), (x+k*.5*(a+.1), 2.6, 1.1+5.5*(a+.1)), .11, ochre, 6)
         # Walls beside the road that a truck passes and a rifle does not.
         block(k*8.1, 0, -.6, 1.9, 1.0, 5, shell, bevel=.1)
         box(k*8.1, 0, 1.96, 1.1, 5.1, .14, jade)
@@ -539,10 +574,13 @@ def checkpoint():
             face([(k*8.1, -1.6, 5.4), (k*8.1, .4, 5.3), (k*8.1, .4, 4.1), (k*8.1, -1.6, 4.2)], jade, (1, 0, 0))
             face([(k*8.12, -1.6, 5.4), (k*8.12, .4, 5.3), (k*8.12, .4, 4.1), (k*8.12, -1.6, 4.2)], jade, (-1, 0, 0))
         bar((k*8.1, -1.65, 1.9), (k*8.1, -1.65, 5.6), .06, metal, 6)
+    block(-5.6, -1.2, -.6, 1.05, .5, 3.4, stone, bevel=.06)      # low cover across the road from the booth
     with fine():
-        box(0, -1.2, 2.98, .9, 1.6, .06, strip)
-    spot('post.0', 0, -.9, .25, 0)
-    spot('post.1', 6.9, 3.2, 0, 0)
+        box(X, -1.2, 2.98, .9, 1.6, .06, strip)
+        for y in (-3, -1, 1, 3):                                 # studs in the road's middle: flush
+            box(0, y, .02, .3, .3, .04, warm)
+    spot('post.0', X, -.9, .25, 0)
+    spot('post.1', -6.7, 3.2, 0, 0)
 
 
 @piece('Sign post with the plaque of the owner', 500)
@@ -667,7 +705,63 @@ def square():
 
 # ---- rock ----------------------------------------------------------------------------------------
 
-def stoneform(x, y, z, w, d, h, seed_=0, cuts=3, flat=.0, mossy=.62):
+def crusted(bm, base, covers, near=.2):
+    """A rock (triangles) into the piece: smooth but for its real edges, with moss or lichen that ends in a line
+    of its own and not along the triangles. covers: (finish, value(place, normal)): over 0 it grows, the first wins."""
+    bm.normal_update()
+    at = [(v.co.copy(), v.normal.copy()) for v in bm.verts]
+    tris, half = [tuple(v.index for v in f.verts) for f in bm.faces], {}
+
+    def between(i, j, t=.5):
+        k = (min(i, j), max(i, j), round(t if i < j else 1-t, 3))
+        if k not in half:
+            half[k] = len(at)
+            at.append((at[i][0].lerp(at[j][0], t), at[i][1].lerp(at[j][1], t).normalized()))
+        return half[k]
+    done_ = []
+    for color, value in covers:
+        rest, known = [], {}
+
+        def worth(i):
+            if i not in known:
+                known[i] = value(*at[i])
+            return known[i]
+
+        def split(t, deep):
+            long = max((at[a][0]-at[b][0]).length for a, b in zip(t, t[1:]+t[:1]))
+            v = [worth(i) for i in t]
+            if deep and long > near*2 and (min(v) < 0 < max(v) or min(map(abs, v)) < long*.12):
+                a, b, c = t
+                ab, bc, ca = between(a, b), between(b, c), between(c, a)
+                for q in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)):
+                    split(q, deep-1)
+                return
+            up = [x > 0 for x in v]
+            if all(up) or not any(up):
+                (done_ if up[0] else rest).append((color, t) if up[0] else t)
+                return
+            k = next(i for i in range(3) if up.count(up[i]) == 1)              # the corner that is alone
+            a, b, c = t[k], t[(k+1) % 3], t[(k+2) % 3]
+            p = between(a, b, min(.95, max(.05, worth(a)/(worth(a)-worth(b)))))
+            q = between(a, c, min(.95, max(.05, worth(a)/(worth(a)-worth(c)))))
+            for r in ((a, p, q),):
+                (done_ if up[k] else rest).append((color, r) if up[k] else r)
+            for r in ((p, b, c), (p, c, q)):
+                (rest if up[k] else done_).append(r if up[k] else (color, r))
+        for t in tris:
+            split(t, 1 if len(bm.faces) > 600 else 2)
+        tris = rest
+    corner = {}
+    for color, t in done_+[(base, t) for t in tris]:
+        for i in t:
+            if i not in corner:
+                corner[i] = fk.sk.bm.verts.new(at[i][0])
+        if len({*t}) == 3:
+            f = fk.sk.bm.faces.new([corner[i] for i in t])
+            f.material_index, f.smooth = list(fk.sk.materials).index(color), True
+
+
+def stoneform(x, y, z, w, d, h, seed_=0, cuts=3, mossy=.62, base=None):
     """A boulder: a ball squared off, roughened, faceted; moss on what looks up."""
     import bmesh
     from mathutils import noise
@@ -682,11 +776,7 @@ def stoneform(x, y, z, w, d, h, seed_=0, cuts=3, flat=.0, mossy=.62):
         p *= 1+n
         p.z = max(p.z, -.75)
         v.co = Vector((x+p.x*w/2, y+p.y*d/2, z+p.z*h/2))
-    bm.normal_update()
-    for f in bm.faces:
-        c = f.calc_center_median()
-        up = f.normal.z+noise.noise(c*.6+o)*.35
-        face([v.co for v in f.verts], green if up > mossy else rock, f.normal)
+    crusted(bm, base or rock, [(green, lambda q, n: n.z-mossy+.02+.4*noise.noise(q*.6+o)+.2*noise.noise(q*2.3+o))])
     bm.free()
 
 
@@ -708,13 +798,13 @@ def rock_b():
         plant(x, y, -.05, .5, ('fern', 'bough')[x > 0], 2)
 
 
-@piece('Falls: a ledge of rock over which water drops 14 m', 5000)
+@piece('Falls: a ledge of rock over which water drops 14 m', 7500)
 def falls():
     # The lip is at 0, behind it (-Y) the land; the river runs in front, 14 m down.
     rows = ((-2.2, -1.6, 13, 5, 4.4, 5), (0, -1.0, 6, 5, 3.0, 6), (-5.4, .4, 4.6, 4.4, 9, 7), (5.6, .4, 4.8, 4.6, 8, 8), (-3.4, 1.0, 3.2, 3.6, 5, 9))
     for i, (x, y, z, w, d, h, s) in enumerate(((0, -2.6, -4.2, 13, 5.5, 9, 5), (-5.6, -.6, -8.6, 6, 5.4, 12, 6), (5.8, -.8, -9.2, 6, 5, 12, 7),
                                                (0, -1.6, -11.2, 9, 5, 9, 8), (-3.2, 1.8, -13.4, 3.6, 3.2, 4, 9), (3.6, 2.1, -13.6, 3.2, 3, 3.6, 10))):
-        stoneform(x, y, z, w, d, h, s, 3 if i < 4 else 2, mossy=.72)
+        stoneform(x, y, z, w, d, h, s, 3 if i < 4 else 2, mossy=.72, base=bank_rock)
         solid(x, y, z-.2, w*.8, d*.8, h*.92)
     w = 3.1
     line = [(-3.6, .34), (-.6, .3), (.3, .1), (.75, -.9), (1.15, -4), (1.5, -8), (1.9, -13.4)]
@@ -735,10 +825,64 @@ def falls():
         plant(x*1.1, y+.5, z-.2, .6, 'fern', 3)
 
 
-@piece('A ledge of mossy rock for a river bank, 10 m long, 12 m high', 3000)
+@piece('A ledge of mossy rock for a river bank, 10 m long, 12 m high', 4000)
 def crag():
     for x, y, z, w, d, h, s in ((-2.4, -1.6, -5.2, 8, 6, 12.6, 11), (3.2, -1.2, -7, 6.4, 5.4, 11, 12), (.6, 1.4, -10.4, 5.4, 4, 6.4, 13)):
-        stoneform(x, y, z, w, d, h, s, 3 if s < 13 else 2, mossy=.66)
+        stoneform(x, y, z, w, d, h, s, 3 if s < 13 else 2, mossy=.66, base=bank_rock)
         solid(x, y, z-.2, w*.8, d*.8, h*.92)
     for x, y, z in ((-3, -.6, .5), (3, -.8, -2.0), (.8, 1.6, -7.6)):
         tuft(x, y, z, .9)
+
+
+# ---- where a yard ends -------------------------------------------------------------------------------
+def verge_(w, d):
+    """Between a road and a yard: X along the road, its edge at 0, the yard towards +Y. Flat enough to drive over."""
+    cap(rect(0, d/2, w, d-.3), .012, moss)
+    for i in range(int(w/1.5)):                          # the coping along the road, flush, a joint every metre and a half
+        x = -w/2+.75+1.5*i
+        z = .045+rng.uniform(-.006, .006)
+        face([(x-.72, .02, z), (x+.72, .02, z), (x+.72, .42, z), (x-.72, .42, z)], shell if i % 4 else jade, (0, 0, 1))
+        face([(x-.72, .02, -.3), (x+.72, .02, -.3), (x+.72, .02, z), (x-.72, .02, z)], shell, (0, -1, 0))
+    rows = max(1, int((d-.5)/1.1))
+    y = .5
+    for r_ in range(rows):                               # slabs that thin out from both sides, moss between
+        x, deep = -w/2, (d-.5)/rows
+        while x < w/2-.3:
+            l = min(rng.choice((1.1, 1.5, 2.1, 2.6)), w/2-x)
+            mid = min(r_, rows-1-r_)
+            if l > .5 and rng.random() < (.82, .6, .46)[min(mid, 2)]:
+                z, q = .035+rng.uniform(-.008, .008), .05
+                face([(x+q, y+q, z), (x+l-q, y+q, z), (x+l-q, y+deep-q, z), (x+q, y+deep-q, z)], rng.choice((pave, pave, stone, slate)), (0, 0, 1))
+            elif rng.random() < .75:
+                plant(x+l/2, y+deep/2+rng.uniform(-.2, .2), .01, .26, rng.choice(('fern', 'fern', 'lupin')), 2, rng.uniform(.22, .4))
+            x += l
+        y += deep
+    solid(0, d/2, -.13, w, d, .3)
+
+
+@piece('Verge between a road and a yard, 24 by 6 m: a flush coping, slabs that thin out, moss and low fern', 2600)
+def verge_long(): verge_(24, 6)
+
+
+@piece('Verge between a road and a yard, 12 by 6 m', 1400)
+def verge(): verge_(12, 6)
+
+
+@piece('Verge between a road and a yard, 6 by 6 m', 800)
+def verge_half(): verge_(6, 6)
+
+
+@piece('Verge between a road and a yard, 6 by 2.5 m', 500)
+def verge_slim(): verge_(6, 2.5)
+
+
+@piece('Stepping slabs in moss, 5 m across', 500)
+def verge_patch():
+    cap(round_(0, 0, 2.5, 12), .012, moss)
+    for i in range(9):
+        a, q = i*2.39996, 2.0*math.sqrt((i+.4)/9)
+        x, y, s_ = q*math.cos(a), q*math.sin(a), rng.uniform(.34, .5)
+        z = .035+rng.uniform(-.008, .008)
+        face([(x-s_, y-s_*.8, z), (x+s_, y-s_*.8, z), (x+s_, y+s_*.8, z), (x-s_, y+s_*.8, z)], rng.choice((pave, stone, slate)), (0, 0, 1))
+        plant(x*1.05+.6, y*1.05+.4, .01, .25, 'fern', 2, rng.uniform(.2, .35))
+    solid(0, 0, -.13, 4.4, 4.4, .3)

@@ -698,6 +698,7 @@ func TestWarTick(t *testing.T) {
 		f.mu.Lock()
 		all := slices.SortedFunc(maps.Values(f.clients), func(a, b *client) int { return int(a.id) - int(b.id) })
 		if len(all) != 40 {
+			f.mu.Unlock() // or closing the server waits for ever
 			t.Fatalf("tick %d: %d players are left", i, len(all))
 		}
 		for k, c := range all {

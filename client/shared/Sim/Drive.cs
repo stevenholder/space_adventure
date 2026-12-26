@@ -55,6 +55,7 @@ namespace SpaceAdventure.Sim
                                  Collide.HullSphere[] hull = null, DriveNumbers row = null)
         {
             DriveNumbers d = row ?? DriveNumbers.Common;
+            t = t.ForWheels(); // with the water that carries it
             throttle = Sanitise(throttle);
             steer = Sanitise(steer);
 
@@ -68,6 +69,7 @@ namespace SpaceAdventure.Sim
                 h = Tangential(Quat.Rotate(s.Quat, new Vec3(0, 1, 0)), up);
             h = h.Normalized();
             Wheels w = Wheels.Of(pos, up, s.Quat, s.Grounded, t);
+            bool wasGrounded = s.Grounded, wet = t.Under(pos) > 0, floats = wet && Water.Afloat(t, pos);
 
             // 3: steer, grounded only. Positive steer = toward local +X =
             // negative rotation about up (right-hand rule).
@@ -78,7 +80,10 @@ namespace SpaceAdventure.Sim
             // pointed downhill (drive.go step 4): past drive_slope_max uphill
             // throttle is refused, downhill still works, so a rover parked on
             // a scarp can always drive off it. Reverse at half accel.
-            if (s.Grounded && throttle != 0 && w.DriveAllowed(t, up, h, throttle))
+            // In water no slope refuses, and what floats goes only to the nearer
+            // shore (Water.cs).
+            if (floats && throttle != 0 && !Water.Allows(t, pos, h, throttle)) throttle = 0;
+            if (s.Grounded && throttle != 0 && (wet || w.DriveAllowed(t, up, h, throttle)))
             {
                 double a = (throttle < 0 ? d.Accel * 0.5 : d.Accel) * EffMult(effMult);
                 if (d.Brake > 0 && throttle * Vec3.Dot(vel, h) < 0) a = d.Brake * EffMult(effMult);
@@ -112,9 +117,9 @@ namespace SpaceAdventure.Sim
             // 7: clamp tangential speed.
             double vr = Vec3.Dot(vel, up);
             Vec3 vt = vel - up * vr;
-            double l = vt.Length;
-            if (l > d.Vmax)
-                vel = vt * (d.Vmax / l) + up * vr;
+            double l = vt.Length, most = floats ? Math.Min(d.Vmax, Water.AfloatVmax) : d.Vmax;
+            if (l > most)
+                vel = vt * (most / l) + up * vr;
 
             // 8: integrate.
             pos += vel * dt;
@@ -144,6 +149,15 @@ namespace SpaceAdventure.Sim
             else if (s.Grounded || onBox)
             {
                 pos = u * r; n = t.SurfaceNormal(u); s.Grounded = true;
+                if (wet) h = h - u * (Vec3.Dot(h, n) / Vec3.Dot(n, u)); // as on a box (drive.go)
+            }
+            // 9a: water too deep for its wheels stops it at its edge (drive.go 9a).
+            if (!floats && !onBox && Water.EntersDeep(t, s.Pos, pos, wet && w.OnBox))
+            {
+                pos = s.Pos; vel = Vec3.Zero; s.Grounded = wasGrounded;
+                u = pos.Normalized();
+                n = wasGrounded ? w.Normal : u;
+                if (wasGrounded) h = h - u * (Vec3.Dot(h, n) / Vec3.Dot(n, u));
             }
             double rad = Vec3.Dot(vel, u);
             if (s.Grounded && rad < 0) vel -= u * rad;

@@ -5,9 +5,10 @@
  * node art/tools/sites/A6.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
-const t = new Town("A6", "assembly", { r: 140, floor: ["yard", "yard_half", "pad"], seed: 606 });
+const t = new Town("A6", "assembly", { r: 140, floor: ["verge_long", "verge", "verge_half", "verge_slim", "verge_patch", "yard", "yard_half", "pad"], seed: 606 });
 t.probe = "fir_b";
 t.pad(-70, -58, 86, 46, 0);
 t.pad(-22, 51, 34, 60, 2.4);                               // the shoulder that the footpath runs along, over the crane yard
@@ -71,4 +72,5 @@ t.mark("capture", t.the("freight", "capture"));
 t.mark("counter", t.the("desk", "work.0"), 0, 2.4);
 t.nodes.push({ def: "node.resin", east: -84, north: 52, grade: 2 }, { def: "node.carbon", east: 92, north: 34, grade: 2 });
 
+edges(t, { most: 900 });
 process.exit(t.finish("art/tools/sites/A6.mjs", [0, 0], arg("force")));

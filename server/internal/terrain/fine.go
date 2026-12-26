@@ -95,6 +95,8 @@ func (g *Fine) WaterAt(d Vec) float64 {
 // g, and the coarse lattice of the wire is taken from it.
 func WithFine(g *Fine, seed uint64, datum, sea float64) *Field {
 	f := &Field{Seed: seed, datum: datum, Sea: sea, Fine: g}
+	f.bodies = &Field{Seed: seed, datum: datum, Sea: sea, Fine: g, draught: BodyDraught}
+	f.wheels = &Field{Seed: seed, datum: datum, Sea: sea, Fine: g, draught: WheelDraught}
 	for face := range NumFaces {
 		for row := range FaceGrid {
 			for col := range FaceGrid {
@@ -104,18 +106,6 @@ func WithFine(g *Fine, seed uint64, datum, sea float64) *Field {
 		}
 	}
 	return f
-}
-
-// WaterDepth is how deep the water is at p's direction, 0 on dry land and over a deck.
-func (f *Field) WaterDepth(d Vec) float64 {
-	if f.Deck != nil || f.Fine == nil {
-		return 0
-	}
-	w := f.Fine.WaterAt(d)
-	if w == 0 {
-		return 0
-	}
-	return math.Max(0, w-f.Fine.Sample(d))
 }
 
 // pack writes a square of heights as what a plane through the neighbours misses,

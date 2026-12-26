@@ -131,18 +131,20 @@ def girder(a, b, drop, n, s=.45, c=iron, start=0, web=.6, up=(0, 0, 1), webs=sid
                     beam(p+v*s*.8+off*k, q-v*s*.8+off*k, s*web*.8, s*web*.8, c)
 
 
+def square(h):
+    return [(-h, -h), (h, -h), (h, h), (-h, h)]
+
+
 def slashes(x, y, z, s, turn=0, c=bone, back=None):
-    """Twin rising slashes, on whatever looks towards turn: they change with the owner."""
+    """Twin rising slashes, on whatever looks towards turn: only the square that they stand in. The client
+    draws the owner's emblem in it (client/godot/Game/KitMarks.cs), so that it changes hands with the place."""
     r = fk._turned(turn)
     n, u = r @ Vector((0, 1, 0)), r @ Vector((-1, 0, 0))
     o = Vector((x, y, z))
-    with mark('sign'):
-        if back:
-            box(*(o-n*.06), s*2.7, .12, s*2.5, back, turn)
-        for i in sides:
-            m = i*.48*s
-            pts = [(m-.68*s, -.9*s), (m-.2*s, -.9*s), (m+.68*s, .9*s), (m+.2*s, .9*s)]
-            face([o+n*.03+u*p+Vector((0, 0, q)) for p, q in pts], c, n)
+    if back:
+        box(*(o-n*.06), s*2.7, .12, s*2.5, back, turn)
+    with mark('emblem'):
+        face([o+n*.03+u*p+Vector((0, 0, q)) for p, q in square(1.2*s)], c, n)
 
 
 def lantern(x, y, z, turn=0, reach=.5):
@@ -3195,9 +3197,8 @@ def pad():
     ring = lambda r, w, c, on=1., z=.135: [face([(q*math.cos(t), q*math.sin(t), z) for q, t in ((r-w/2, math.tau*i/n), (r+w/2, math.tau*i/n), (r+w/2, math.tau*(i+on)/n), (r-w/2, math.tau*(i+on)/n))], c, (0, 0, 1)) for i in range(n)]
     ring(12.4, .8, ochre)
     ring(9.6, .3, bone, .6)
-    for i in sides:
-        a = i*2.2
-        face([(a-2.7, -4.2, .135), (a-.6, -4.2, .135), (a+2.7, 4.2, .135), (a+.6, 4.2, .135)], bone, (0, 0, 1))
+    with mark('emblem'):
+        face([(x, y, .135) for x, y in square(5.6)], bone, (0, 0, 1))
     for i in range(12):
         a = math.tau*(i+.5)/12
         box(12.4*math.cos(a), 12.4*math.sin(a), .18, .36, .36, .14, lamp)

@@ -35,7 +35,7 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Strap (`mat.strap`) | 2 | bench | chemistry | 1 | 2 | Leather ×1 |
 | Fabric Weave (`mat.weave`) | 1 | bench | chemistry | 1 | 3 | Polymer ×1, Leather ×1 |
 
-## Component (22)
+## Component (26)
 
 | Output | Qty | Station | Skill | Lvl | s | Inputs |
 |---|---|---|---|---|---|---|
@@ -53,6 +53,10 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Visor (`comp.visor`) | 1 | bench | engineering | 1 | 5 | Lens ×1, Casing ×1 |
 | Drill Head (`comp.drillhead`) | 1 | bench | engineering | 1 | 5 | Blade Blank ×1, Gear ×1 |
 | Motor (`comp.motor`) | 1 | bench | engineering | 1 | 5 | Gear ×2, Spring ×1 |
+| Cargo Rack (requires vehicles 3) (`comp.rack`) | 1 | bench | engineering | 3 | 10 | Iron Rod ×3, Steel Plate ×2 |
+| Load Suspension (requires vehicles 10) (`comp.suspension`) | 1 | bench | engineering | 3 | 10 | Spring ×4, Gear ×2, Iron Rod ×2 |
+| Freight Bay (requires shipbuilding 3) (`comp.bay`) | 1 | bench | engineering | 3 | 10 | Steel Plate ×4, Casing ×3 |
+| Cargo Controller (requires shipbuilding 10) (`comp.controller`) | 1 | bench | engineering | 3 | 10 | Circuit ×4, Power Cell ×2, Lens ×1 |
 | Chassis (`comp.chassis`) | 1 | bench | engineering | 1 | 8 | Iron Rod ×4, Steel Plate ×2 |
 | Hull Section (`comp.hull`) | 1 | bench | engineering | 1 | 8 | Steel Plate ×4, Casing ×2 |
 | Engine (`comp.engine`) | 1 | bench | engineering | 3 | 8 | Cooled Tube ×2, Gear ×2, Power Cell ×1 |
@@ -62,7 +66,7 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Panel (`comp.panel`) | 1 | bench | engineering | 1 | 5 | Steel Plate ×2, Casing ×1 |
 | Machine Core (`comp.machinecore`) | 1 | bench | engineering | 3 | 8 | Gear ×2, Circuit ×1 |
 
-## Final (84)
+## Final (92)
 
 | Output | Qty | Station | Skill | Lvl | s | Inputs |
 |---|---|---|---|---|---|---|
@@ -104,6 +108,8 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Drill Mk II (`tool.drill.mk2`) | 1 | bench | engineering | 3 | 16 | Drill Head ×1, Motor ×1, Hand Drill ×1 |
 | Breach Kit (`tool.breach`) | 1 | bench | engineering | 10 | 16 | Drill Head ×1, Motor ×1, Avionics ×1 |
 | Crude Drill (`tool.drill.crude`) | 1 | hand | smithing | 1 | 6 | Scrap ×4, Sorted Parts ×2 |
+| Field SMG (requires gunsmith 3) (`weapon.smg.field`) | 1 | assembler | engineering | 3 | 30 | Receiver ×2, Barrel ×1, Stock ×1, Grip Frame ×1, Emitter ×1 |
+| Field Pulse Rifle (requires gunsmith 10) (`weapon.pulse.field`) | 1 | assembler | engineering | 3 | 30 | Receiver ×2, Barrel ×1, Stock ×1, Grip Frame ×1, Emitter ×1 |
 | Iron Chest Plate (`armor.plate.iron`) | 1 | assembler | engineering | 5 | 24 | Armor Plating ×2, Padding ×1, Harness ×1 |
 | Bulwark Helm (`armor.helmet.bulwark`) | 1 | assembler | engineering | 5 | 18 | Armor Plating ×1, Padding ×1, Visor ×1 |
 | Bulwark Plate (`armor.suit.bulwark`) | 1 | assembler | engineering | 10 | 32 | Armor Plating ×4, Padding ×2, Harness ×2, Power Core ×1 |
@@ -129,6 +135,8 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Quick Magazine (`att.mag.quick`) | 1 | bench | engineering | 3 | 12 | Magazine Body ×1, Grip Frame ×1 |
 | AP Cell (`ammo.cell.ap`) | 20 | hand | chemistry | 3 | 4 | Power Cell ×1, Steel ×1 |
 | Hollow Cell (`ammo.cell.hp`) | 20 | hand | chemistry | 3 | 4 | Power Cell ×1, Polymer ×1 |
+| Field Workbench (`structure.fieldbench`) | 1 | hand | construction | 1 | 5 | Scrap ×6 |
+| Kiln (`structure.kiln`) | 1 | bench | construction | 1 | 8 | Scrap ×8 |
 | Workbench (`structure.bench`) | 1 | hand | construction | 1 | 10 | Frame ×1, Panel ×1 |
 | Forge (`structure.forge`) | 1 | bench | construction | 3 | 15 | Frame ×1, Panel ×2 |
 | Chest (`structure.chest`) | 1 | bench | construction | 1 | 8 | Panel ×2 |
@@ -139,6 +147,10 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Dock Site (`site.dock`) | 1 | bench | construction | 10 | 30 | Frame ×4, Panel ×4 |
 | Rover (`vehicle.rover`) | 1 | dock | construction | 5 | 30 | Chassis ×1, Wheel Set ×1, Engine ×1 |
 | Scout Ship (`ship.v1`) | 1 | dock | construction | 10 | 60 | Hull Section ×4, Engine ×2, Power Core ×1, Avionics ×1 |
+| Freight Rover (`vehicle.hauler`) | 1 | dock | construction | 1 | 40 | Chassis ×1, Wheel Set ×1, Engine ×1, Cargo Rack ×1 |
+| Heavy Rover (`vehicle.heavy`) | 1 | dock | construction | 1 | 40 | Chassis ×1, Wheel Set ×1, Engine ×1, Cargo Rack ×1, Load Suspension ×1 |
+| Freight Scout (`ship.hauler`) | 1 | dock | construction | 1 | 75 | Hull Section ×4, Engine ×2, Power Core ×1, Avionics ×1, Freight Bay ×1 |
+| Heavy Freighter (`ship.heavy`) | 1 | dock | construction | 1 | 75 | Hull Section ×4, Engine ×2, Power Core ×1, Avionics ×1, Freight Bay ×1, Cargo Controller ×1 |
 | Buggy (`vehicle.buggy.neutral`) | 1 | dock | construction | 3 | 20 | Chassis ×1, Wheel Set ×1, Motor ×1 |
 | Rivet Buggy (`vehicle.buggy.rivet`) | 1 | dock | construction | 3 | 20 | Chassis ×1, Wheel Set ×1, Motor ×1 |
 | Lumen Buggy (`vehicle.buggy.lumen`) | 1 | dock | construction | 3 | 20 | Chassis ×1, Wheel Set ×1, Motor ×1 |
@@ -191,6 +203,8 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Drill Mk II | Iron Ore 16, Carbon 7 |
 | Breach Kit | Iron Ore 8, Copper Ore 4, Carbon 3.5, Resin 2, Silica Sand 2, Crystal 2, Sulfur 1 |
 | Crude Drill | Scrap 10 |
+| Field SMG | Iron Ore 12, Scrap 6, Carbon 4.5, Copper Ore 4, Resin 3, Sulfur 2.5, Silica Sand 2, Crystal 2, Ice 1 |
+| Field Pulse Rifle | Iron Ore 12, Scrap 6, Carbon 4.5, Copper Ore 4, Resin 3, Sulfur 2.5, Silica Sand 2, Crystal 2, Ice 1 |
 | Iron Chest Plate | Iron Ore 9, Hide 8, Carbon 4, Resin 2, Sulfur 1 |
 | Bulwark Helm | Hide 5, Iron Ore 4, Resin 3, Scrap 3, Carbon 2, Silica Sand 2, Crystal 2, Sulfur 1.5 |
 | Bulwark Plate | Iron Ore 19, Hide 16, Carbon 10.5, Copper Ore 6, Resin 5, Sulfur 4.5, Ice 1 |
@@ -216,6 +230,8 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Quick Magazine | Iron Ore 4, Scrap 3, Carbon 1, Resin 1, Sulfur 0.5 |
 | AP Cell | Carbon 2, Copper Ore 2, Iron Ore 2, Sulfur 1 |
 | Hollow Cell | Copper Ore 2, Sulfur 1.5, Carbon 1, Resin 1 |
+| Field Workbench | Scrap 6 |
+| Kiln | Scrap 8 |
 | Workbench | Iron Ore 10, Carbon 3, Scrap 3, Resin 1, Sulfur 0.5 |
 | Forge | Iron Ore 14, Scrap 6, Carbon 5, Resin 2, Sulfur 1 |
 | Chest | Iron Ore 8, Scrap 6, Carbon 4, Resin 2, Sulfur 1 |
@@ -226,6 +242,10 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Dock Site | Iron Ore 40, Carbon 12, Scrap 12, Resin 4, Sulfur 2 |
 | Rover | Iron Ore 14, Scrap 6, Carbon 5, Resin 2, Sulfur 2, Ice 2, Copper Ore 2 |
 | Scout Ship | Iron Ore 41, Carbon 24.5, Scrap 24, Copper Ore 14, Resin 11, Sulfur 9.5, Ice 5, Silica Sand 2, Crystal 2 |
+| Freight Rover | Iron Ore 21, Carbon 7, Scrap 6, Resin 2, Sulfur 2, Ice 2, Copper Ore 2 |
+| Heavy Rover | Iron Ore 29, Carbon 8, Scrap 6, Resin 2, Sulfur 2, Ice 2, Copper Ore 2 |
+| Freight Scout | Iron Ore 49, Scrap 33, Carbon 28.5, Resin 14, Copper Ore 14, Sulfur 11, Ice 5, Silica Sand 2, Crystal 2 |
+| Heavy Freighter | Iron Ore 49, Scrap 33, Carbon 30.5, Copper Ore 26, Resin 18, Sulfur 15, Ice 5, Silica Sand 4, Crystal 4 |
 | Buggy | Iron Ore 13, Scrap 6, Carbon 3, Resin 2, Sulfur 1 |
 | Rivet Buggy | Iron Ore 13, Scrap 6, Carbon 3, Resin 2, Sulfur 1 |
 | Lumen Buggy | Iron Ore 13, Scrap 6, Carbon 3, Resin 2, Sulfur 1 |

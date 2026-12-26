@@ -6,9 +6,10 @@
  * node art/tools/sites/A2.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
-const t = new Town("A2", "assembly", { r: 190, floor: ["yard", "yard_half", "pad", "lake", "boom"], seed: 202 });
+const t = new Town("A2", "assembly", { r: 190, floor: ["verge_long", "verge", "verge_half", "verge_slim", "verge_patch", "yard", "yard_half", "pad", "lake", "boom"], seed: 202 });
 const LAKE = 5.9, DEEP = -8.2, DAM = 66;
 
 // ---- the ground: the town flat, a bank round the lake, a shelf behind the weir, a gorge ------------------------------
@@ -49,7 +50,7 @@ t.add("weir", 72, DAM, 180, 0, { with: "dam" });
 t.add("weir_steps", 104, DAM, 180, 0, { with: "dam" });
 for (let i = 0; i < 6; i++) t.add("lake", -82 + 36 * i, 90, 0, LAKE + 0.05, { with: "dam" });
 for (let i = 0; i < 13; i++) t.add("boom", -92 + 16 * i, 110 + 1.6 * Math.sin(i * 1.3), 4 * Math.sin(i * 1.9), LAKE, { with: "dam" });
-t.add("bridge_track", 113.4, 5, 97.5, 0);
+t.add("bridge_track", 113.4, 7.5, 102.2, 0);
 
 // ---- what the water drives ------------------------------------------------------------------------------------------------
 t.add("turbines", -22, 8, 270, 0, { with: "dam" });
@@ -74,7 +75,7 @@ for (const [id, e, n, y] of [
   ["low_wall", -50, -32, 0], ["low_wall", -28, -32, 0], ["crates", -20, -36, 10], ["crates", -20, -62, 100], ["cart", -20.4, -52, 0], ["bench", 4, -36, 0], ["bed", -4, -34.6, 0], ["bed", 9, -34.6, 0], ["island", 12, -58, 90], ["low_wall", 14, -32, 90],
   ["low_wall", 28, -12, 90], ["low_wall", 35, 6, 0], ["planter", 34, -4, 0], ["maple", 38, -5, 40], ["bench", 34, -9.6, 180], ["low_wall", 54, -12, 90], ["awning", 34, 24, 180], ["stall", 34, 19, 180], ["stall", 41, 19, 180], ["crates", 46, 20, 90], ["stall", 48, 25, 270],
   ["low_wall", 27, 30, 90], ["low_wall", 27, 45, 90], ["crates", 30, 55, 0], ["low_wall", 40, 34, 0], ["railing", 53, 46, 270], ["bench", 49.6, 30, 270], ["tank_ball", 88, -13, 0], ["pipe_run", 78, 15, 0], ["pipe_run", 66, 14, 0], ["pipe_run", 92, -4, 90],
-  ["low_wall", 101, -12, 7], ["crates", 100, -5, 90], ["low_wall", 122, 22, 97], ["low_wall", 108, 19, 97], ["crates", 104, -30, 10], ["low_wall", 120, -14, 90],
+  ["low_wall", 97, -13, 7], ["crates", 100, -5, 90], ["low_wall", 122, 22, 97], ["low_wall", 108, 19, 97], ["crates", 104, -30, 10], ["low_wall", 120, -14, 90],
   ["potting", -72, 30, 90], ["bed", -72, 22, 90], ["bed", -72, 14, 90], ["crates", -73, 6, 90], ["low_wall", -72, -6, 90], ["tank", -122, 32, 0], ["crates", -79, 13, 0], ["low_wall", -100, 11, 0], ["cart", -84, 13, 90], ["pipe_run", -118, 47, 90], ["drying", 44, -72, 0], ["bench", 73.3, -66.8, 0], ["bench", 101.8, -63.2, 180],
   ["planter", 73.3, -46, 0], ["planter", 101.9, -46, 0], ["cart", 40, -61, 80], ["low_wall", 38, -48, 90], ["glasshouse", 60, -36, 90], ["glasshouse", 78, -36, 90], ["bed", 92, -34, 0], ["bed", 92, -38, 0], ["bed", 98, -34, 0], ["potting", 70, -29.6, 0],
   ["banner", -74, -62, 60], ["banner", -56, -26.4, 0], ["banner", -56, -58, 30], ["banner", -118, 4, 290], ["banner", -73, -13, 300], ["banner", -57.4, 24, 270], ["banner", 28, -28, 180], ["banner", 14.6, -44, 200], ["banner", 30, -62, 160], ["banner", 125, 24, 60], ["banner", 105, 28, 40], ["banner", 118, -8, 90], ["banner", 53.6, -28, 120],
@@ -113,4 +114,5 @@ t.mark("capture", t.the("turbines", "capture"));
 t.mark("counter", t.the("desk", "work.0"), 0, -2.2);
 t.nodes.push({ def: "node.ore.copper", east: 142, north: 34, grade: 2 }, { def: "node.crystal", east: 150, north: -38, grade: 2 }, { def: "node.carbon", east: -40, north: -104, grade: 2 }, { def: "node.resin", east: -140, north: -60, grade: 2 }, { def: "node.silica", east: 56, north: -108, grade: 2 });
 
+edges(t, { most: 900 });
 process.exit(t.finish("art/tools/sites/A2.mjs", [0, -21], arg("force")));

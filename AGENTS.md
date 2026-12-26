@@ -17,6 +17,8 @@ this repo.
 | Contract for moves, shown actions and dragging, being built (#496) | `docs/MOVES.md` |
 | Contract for the 5 km Contested Frontier, being built (#128) | `docs/FRONTIER.md` |
 | Contract for its supply war, being built (#547) | `docs/FRONTIER-WAR.md` |
+| Contract for freight from the home worlds to the Frontier, not built yet (#547) | `docs/INTERPLANETARY.md` |
+| Contract for planets that turn, day and night, being built (#742) | `docs/SOLAR-SYSTEM.md` |
 | Contract for player limits and queues, not built yet (#483) | `docs/PLAYER-LIMITS.md` |
 | Evidence per phase up to 2026-12, commands, traps (history; new evidence goes in the pull request) | `docs/QA-STATUS.md` |
 | Current state and open items | `docs/HANDOFF.md` |

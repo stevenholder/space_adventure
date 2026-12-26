@@ -154,6 +154,12 @@ namespace SpaceAdventure.Sim
         /// <summary>The move beside walking (Moves.cs), the ticks left of a slide or roll and before the next, and its direction.</summary>
         public byte Move, MoveTicks, MoveWait;
         public Vec3 MoveTo;
+
+        /// <summary>How deep the feet are under water, 0 over it: what the last step found. Not carried.</summary>
+        public double Water;
+
+        /// <summary>In water that carries the body, or nearly.</summary>
+        public readonly bool Swims => Water > Sim.Water.SwimDepth && Move != Sim.Move.Climb;
     }
 
     /// <summary>Decoded `terrain` message (PROTOCOL 0x000A). f64 internally.</summary>

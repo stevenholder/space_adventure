@@ -16,6 +16,7 @@ import (
 
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
+	"space-adventure/server/internal/skills"
 	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/terrain"
 )
@@ -148,8 +149,31 @@ func TestPvPGateBothEnds(t *testing.T) {
 		return vitalsOf(s, cb).Health
 	}
 	bpos := beside(s, cpos, f, 3)
-	if h := shoot(cpos, bpos); h >= sim.PlayerMaxHealth {
+	rookie := shoot(cpos, bpos)
+	if h := rookie; h >= sim.PlayerMaxHealth {
 		t.Fatalf("contested shot: Ana at %d, want hurt", h)
+	}
+	ca.ident.Mutate(func(p *store.Player) {
+		p.Skills.XP = map[string]int64{"marksmanship": skills.PointsForLevel(99), "rifles": skills.PointsForLevel(99)}
+	})
+	s.refreshSkillMults(ca)
+	if veteran := shoot(cpos, bpos); veteran != rookie {
+		t.Fatalf("same PvP rifle shot left %d health at level 1 and %d at 99", rookie, veteran)
+	}
+	field, err := sim.NewInstance(s.reg, "weapon.pulse.field", "", "Gunsmith", sim.BaseQuality)
+	if err != nil {
+		t.Fatal(err)
+	}
+	give(ca, field)
+	ca.ident.Mutate(func(p *store.Player) { p.Equipped[slotPrimary] = field })
+	if hp := shoot(cpos, bpos); hp != rookie {
+		t.Fatalf("field rifle PvP health %d, standard %d", hp, rookie)
+	}
+	s.mu.Lock()
+	xp := ca.xpPending["rifles"]
+	s.mu.Unlock()
+	if xp != 0 || ca.ident.Snapshot().Skills.XP["rifles"] != skills.PointsForLevel(99) {
+		t.Fatal("PvP trained rifle proficiency")
 	}
 	safeA := ground(s, spawn.Add(f.Scale(5)))
 	if h := shoot(safeA, beside(s, safeA, f, 3)); h != sim.PlayerMaxHealth {

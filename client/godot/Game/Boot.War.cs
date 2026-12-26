@@ -369,11 +369,17 @@ public partial class Boot
 
         var assets = new AssetRegistry(new StandardMaterial3D());
         string dir = System.IO.Path.Combine(assets.Root ?? "", "structs");
-        string[] bare = !System.IO.Directory.Exists(dir) ? ["no structs"] : System.IO.Directory.GetFiles(dir, "*.glb")
-            .Where(f => System.IO.Path.GetFileName(f).Split('_', 2) is { Length: 2 } n && KitFlags.Is($"struct.{n[0]}.{n[1]}"))
-            .Where(f => KitFlags.ClothOf(KitTown.Header(System.IO.File.ReadAllBytes(f), out _)).Sheet == null).ToArray();
-        check($"war: every kit's flags and banners have a cloth{(bare.Length == 0 ? "" : ": not " + string.Join(", ", bare))}", bare.Length == 0);
-
+        (string id, KitMarks marks)[] all = !System.IO.Directory.Exists(dir) ? [] : System.IO.Directory.GetFiles(dir, "*.glb")
+            .Select(f => (f, n: System.IO.Path.GetFileNameWithoutExtension(f).Split('_', 2))).Where(q => q.n.Length == 2 && Factions.All.Contains(q.n[0])).Select(q =>
+            {
+                byte[] file = System.IO.File.ReadAllBytes(q.f);
+                var doc = KitTown.Header(file, out int body);
+                return ($"struct.{q.n[0]}.{q.n[1]}", KitTown.Marks($"struct.{q.n[0]}.{q.n[1]}", file, doc, body));
+            }).ToArray();
+        string[] bare = all.Where(q => KitFlags.Is(q.id) && !q.marks.Any).Select(q => q.id).ToArray();
+        check($"war: every kit's flags and banners have a cloth{(bare.Length == 0 ? "" : ": not " + string.Join(", ", bare))}", all.Length > 0 && bare.Length == 0);
+        string[] plain = Factions.All.Where(f => all.Count(q => q.id.StartsWith($"struct.{f}.") && !KitFlags.Is(q.id) && q.marks.Any) < 5).ToArray();
+        check($"war: signs and banners on every kit's buildings change with the owner{(plain.Length == 0 ? "" : ": not " + string.Join(", ", plain))}", plain.Length == 0);
         string[] codes = ["out_of_range", "wrong_npc", "standing", "too_soon", "already", "not_yours", "enemy", "no_stock", "no_room", "no_money", "not_owned", "short", "no_bay", "one_only", "out", "cut", "not_dead", "no_war", "not_here"];
         string[] mute = codes.Where(c => WarRefusals.Text(c) == c).ToArray();
         check($"war: each refusal of the contract has words{(mute.Length == 0 ? "" : ": not " + string.Join(", ", mute))}", mute.Length == 0);

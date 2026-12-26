@@ -46,6 +46,21 @@ namespace SpaceAdventure.Game.UI
                 var img = new Image();
                 if (img.LoadPngFromBuffer(File.ReadAllBytes(file)) == Error.Ok) tex = ImageTexture.CreateFromImage(img);
             }
+            // Specialist builds share their base models until they have dedicated icons.
+            if (tex == null)
+            {
+                string shared = itemId switch {
+                    "structure.fieldbench" => "structure.bench", "structure.kiln" => "structure.forge",
+                    "mat.parts" => "mat.gear",
+                    "weapon.pulse.field" => "weapon.pulse", "weapon.smg.field" => "weapon.smg",
+                    "comp.rack" => "comp.panel", "comp.suspension" => "comp.wheels",
+                    "comp.bay" => "comp.hull", "comp.controller" => "comp.avionics",
+                    "vehicle.hauler" or "vehicle.heavy" => "vehicle.rover",
+                    "ship.hauler" or "ship.heavy" => "ship.v1",
+                    _ => null
+                };
+                if (shared != null) tex = Get(shared);
+            }
             _cache[itemId] = tex;
             return tex;
         }
@@ -582,32 +597,36 @@ namespace SpaceAdventure.Game.UI
         /// <summary>What a skill's efficacy does, in play (server/skillsengine.go and its callers). "!" = caveat.</summary>
         private static string SkillEffect(string id, string kind) => kind switch
         {
-            "damage_mult" => "Multiplies the damage of every shot you land.",
+            "reload_speed" => "Shortens reloads after magazine attachments. Shot damage is independent of skill.",
             "sprint_mult" => "Multiplies your sprint speed. Walking is unchanged.",
             "drive_mult" => "Multiplies rover acceleration. Top speed and grip are unchanged.",
             "flight_mult" => "Multiplies ship thrust, normal and boosted. Top speed is unchanged.",
             "loot_extra_roll" => "The chance an enemy you kill drops its loot a second time.",
             "buy_discount" => "Cuts every shop price.",
-            "discovery_range" => "!For now, points of interest are discovered within a fixed 84 m.",
+            "discovery_range" => "Extends the range at which you discover a location for the first time.",
             "gather_speed" => id == "salvaging" ? "Shortens the time to salvage a wreck (never below 1 s)."
                 : "Shortens the time to drill iron and copper ore (never below 1 s).",
+            "craft_speed" => "Reduces production time on recipes trained by this skill.",
             "craft_extra" => "The chance a craft makes one extra item. Not for single items such as tools.",
             _ => "",
         };
 
         /// <summary>How each skill earns XP (server/data/skills.json `awards`, nodes.json, recipes.json).</summary>
-        private static string SkillTraining(string id) => id switch
+        internal static string SkillTraining(string id) => id switch
         {
             "marksmanship" => "landing shots. 2 XP per point of damage, 40 per kill, 400 for the Warlord.",
             "athletics" => "sprinting. 1 XP per 10 m.",
             "driving" => "driving a rover. 1 XP per 10 m.",
             "piloting" => "flying a ship. 1 XP per 10 m, and 50 for a landing after 3 s or more in the air.",
             "scavenging" => "picking items up off the ground. 10 XP each.",
-            "commerce" => "trading at shops. 1 XP per 5 credits bought, sold or bought back.",
+            "commerce" => "trading at shops. Earn 1 XP per 5 credits spent or earned, excluding buybacks.",
             "recon" => "reaching a point of interest for the first time (250 XP) and finishing scout missions (100 XP).",
             "mining" => "drilling ore.",
             "salvaging" => "salvaging wrecks.",
-            "engineering" => "crafting at a bench. The recipe's XP for every item made.",
+            "engineering" => "making components such as Frames and assembling equipment.",
+            "smithing" => "sorting Scrap by hand, then smelting ore and making metal parts.",
+            "chemistry" => "making Cell Powder, ammunition and medicines.",
+            "construction" => "building workshop equipment, storage and vehicles.",
             _ => "using it.",
         };
 
@@ -686,7 +705,7 @@ namespace SpaceAdventure.Game.UI
             int mag = (w?.Magazine ?? 0) + (mod?.Magazine ?? 0);
             double range = (w?.MaxRange ?? 0) + (mod?.MaxRange ?? 0);
             double fStart = (w?.FalloffStart ?? 0) + (mod?.FalloffStart ?? 0), fEnd = (w?.FalloffEnd ?? 0) + (mod?.FalloffEnd ?? 0);
-            double dmg = baseDmg * (1 + Bonus("marksmanship"));
+            double dmg = baseDmg;
             string falloff = w != null && fEnd > 0
                 ? $"Full damage out to {fStart:0} m, then falls off evenly to {(w.FalloffMin * 100):0}% at {fEnd:0} m."
                 : "Full damage at any distance in range.";
@@ -731,7 +750,7 @@ namespace SpaceAdventure.Game.UI
             {
                 "Damage per hit, at close range.",
                 $"Weapon {w.Damage}" + (mod?.Damage != 0 && mod != null ? $" + {modName} {mod.Damage}" : "")
-                    + $", × {Lv("marksmanship")} (+{Pct(Bonus("marksmanship"))}) = {dmg:0.#}.",
+                    + ". Marksmanship changes reload time only.",
                 falloff,
                 w != null ? $"{w.DamageType}, pen {w.Pen:0.#}: against armor of a higher class, the shot is stopped." : "",
             });
@@ -789,6 +808,7 @@ namespace SpaceAdventure.Game.UI
             if (defs.Skills != null)
                 foreach (var s in defs.Skills)
                 {
+                    if (s.Specialization != null) continue;
                     int level = _skills.Level(s.Id);
                     long xp = _skills.XP.TryGetValue(s.Id, out long x) ? x : 0;
                     var tip = new Tip { Title = $"{s.Name}  ·  level {level}" };

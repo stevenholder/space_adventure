@@ -1,0 +1,556 @@
+[
+  {
+    "key": "tidemark",
+    "city": "Lantern Reach",
+    "side": "BREAKWATER COMPACT",
+    "tone": "#81ddff",
+    "land": [
+      "#697f78",
+      "#9fafa0",
+      "#d2d0b9",
+      "#f6f2de"
+    ],
+    "places": [
+      [
+        "Glasswake",
+        -121,
+        24,
+        "Silica strand"
+      ],
+      [
+        "Cold Sound",
+        -40,
+        -17,
+        "Ice landing"
+      ],
+      [
+        "Kettle Rock",
+        39,
+        28,
+        "Iron shelf"
+      ],
+      [
+        "Bell Skerry",
+        112,
+        -20,
+        "Copper survey"
+      ]
+    ],
+    "sport": "Coastal tender",
+    "shops": [
+      "Drift landing",
+      "Brine works",
+      "Coil house",
+      "Outer quay"
+    ],
+    "angles": [
+      149,
+      194,
+      285,
+      343
+    ],
+    "flow": [
+      [
+        "Ice baskets",
+        "Thaw check",
+        "Cold lockers",
+        "Insulated cart"
+      ],
+      [
+        "Melt tank",
+        "Filters",
+        "Coolant fill",
+        "Cold store"
+      ],
+      [
+        "Copper feed",
+        "Wire draw",
+        "Coil test",
+        "Sealed reels"
+      ]
+    ],
+    "focus": "ICE  /  COOLANT     +     COPPER  /  WIRING",
+    "routes": [
+      [
+        "Coldchain Pier",
+        "Ice • sheltered tender",
+        [
+          [
+            0,
+            242
+          ],
+          [
+            0,
+            330
+          ],
+          [
+            35,
+            430
+          ],
+          [
+            185,
+            515
+          ],
+          [
+            200,
+            600
+          ]
+        ]
+      ],
+      [
+        "Foam Glass",
+        "Silica • east jetty",
+        [
+          [
+            242,
+            0
+          ],
+          [
+            325,
+            0
+          ],
+          [
+            450,
+            5
+          ],
+          [
+            535,
+            105
+          ],
+          [
+            600,
+            200
+          ]
+        ]
+      ],
+      [
+        "Anchor Steps",
+        "Iron • cliff lift",
+        [
+          [
+            -242,
+            0
+          ],
+          [
+            -320,
+            0
+          ],
+          [
+            -445,
+            45
+          ],
+          [
+            -545,
+            140
+          ],
+          [
+            -700,
+            200
+          ]
+        ]
+      ],
+      [
+        "South Bell",
+        "Copper • tide gate",
+        [
+          [
+            0,
+            -242
+          ],
+          [
+            0,
+            -330
+          ],
+          [
+            -55,
+            -470
+          ],
+          [
+            -50,
+            -615
+          ],
+          [
+            0,
+            -700
+          ]
+        ]
+      ]
+    ]
+  },
+  {
+    "key": "cinderbank",
+    "city": "Hearthfall",
+    "side": "KILN LEAGUE",
+    "tone": "#ffa77b",
+    "land": [
+      "#814538",
+      "#be6b46",
+      "#e7aa6c",
+      "#ffe4af"
+    ],
+    "places": [
+      [
+        "Oxide Crown",
+        -123,
+        22,
+        "Iron benches"
+      ],
+      [
+        "Wire Cut",
+        -42,
+        -15,
+        "Copper face"
+      ],
+      [
+        "Yellow Steps",
+        41,
+        30,
+        "Sulfur basin"
+      ],
+      [
+        "Coke Spur",
+        124,
+        -18,
+        "Carbon cut"
+      ]
+    ],
+    "sport": "Bench hauler",
+    "shops": [
+      "Rim scale",
+      "Three stacks",
+      "Press hall",
+      "Trestle yard"
+    ],
+    "angles": [
+      222,
+      165,
+      112,
+      36
+    ],
+    "flow": [
+      [
+        "Ore scales",
+        "Grade racks",
+        "Hopper",
+        "Ore cart"
+      ],
+      [
+        "Iron feed",
+        "Smelter",
+        "Steel line",
+        "Billet rack"
+      ],
+      [
+        "Billet check",
+        "Roll mill",
+        "Plate gauge",
+        "Plate stack"
+      ]
+    ],
+    "focus": "IRON  /  STEEL     +     CARBON  /  CELL LINE",
+    "routes": [
+      [
+        "South Bowl",
+        "Iron • pit switchback",
+        [
+          [
+            0,
+            -242
+          ],
+          [
+            0,
+            -310
+          ],
+          [
+            -72,
+            -367
+          ],
+          [
+            96,
+            -420
+          ],
+          [
+            -45,
+            -474
+          ],
+          [
+            30,
+            -510
+          ]
+        ]
+      ],
+      [
+        "Cable Shelf",
+        "Copper • ridge viaduct",
+        [
+          [
+            -242,
+            0
+          ],
+          [
+            -330,
+            0
+          ],
+          [
+            -452,
+            102
+          ],
+          [
+            -585,
+            38
+          ],
+          [
+            -690,
+            52
+          ],
+          [
+            -800,
+            0
+          ]
+        ]
+      ],
+      [
+        "Saffron Cut",
+        "Sulfur • graded ramp",
+        [
+          [
+            242,
+            0
+          ],
+          [
+            325,
+            0
+          ],
+          [
+            440,
+            98
+          ],
+          [
+            605,
+            74
+          ],
+          [
+            716,
+            180
+          ],
+          [
+            800,
+            100
+          ]
+        ]
+      ],
+      [
+        "Black Bench",
+        "Carbon • conveyor",
+        [
+          [
+            0,
+            242
+          ],
+          [
+            0,
+            328
+          ],
+          [
+            -102,
+            405
+          ],
+          [
+            -17,
+            510
+          ],
+          [
+            0,
+            600
+          ]
+        ]
+      ]
+    ]
+  },
+  {
+    "key": "ilex",
+    "city": "Ringwood",
+    "side": "CANOPY ASSEMBLY",
+    "tone": "#8de4bd",
+    "land": [
+      "#28645d",
+      "#4e9266",
+      "#96b96e",
+      "#e6dbab"
+    ],
+    "places": [
+      [
+        "Amber Reach",
+        -119,
+        20,
+        "Resin grove"
+      ],
+      [
+        "Prism Scar",
+        -38,
+        -17,
+        "Crystal ridge"
+      ],
+      [
+        "Char Fen",
+        39,
+        28,
+        "Carbon beds"
+      ],
+      [
+        "Mirror Bank",
+        124,
+        -16,
+        "Silica bar"
+      ]
+    ],
+    "sport": "Canopy carrier",
+    "shops": [
+      "Orchard gate",
+      "Filter court",
+      "Prism lab",
+      "East petals"
+    ],
+    "angles": [
+      118,
+      68,
+      12,
+      310
+    ],
+    "flow": [
+      [
+        "Resin bowls",
+        "Sample desk",
+        "Shade racks",
+        "Sealed cart"
+      ],
+      [
+        "Silica feed",
+        "Glass kiln",
+        "Cooling bed",
+        "Glass rack"
+      ],
+      [
+        "Glass check",
+        "Lens tools",
+        "Light test",
+        "Lens cases"
+      ]
+    ],
+    "focus": "SILICA  /  GLASS     +     CRYSTAL  /  OPTICS",
+    "routes": [
+      [
+        "Sap Landing",
+        "Resin • forest path",
+        [
+          [
+            -242,
+            0
+          ],
+          [
+            -320,
+            0
+          ],
+          [
+            -485,
+            88
+          ],
+          [
+            -640,
+            90
+          ],
+          [
+            -795,
+            218
+          ],
+          [
+            -800,
+            350
+          ]
+        ]
+      ],
+      [
+        "Prism Point",
+        "Crystal • ridge lift",
+        [
+          [
+            242,
+            0
+          ],
+          [
+            350,
+            0
+          ],
+          [
+            450,
+            -72
+          ],
+          [
+            565,
+            -173
+          ],
+          [
+            700,
+            -150
+          ],
+          [
+            850,
+            -150
+          ]
+        ]
+      ],
+      [
+        "Reed Span",
+        "Carbon • raised bridge",
+        [
+          [
+            0,
+            -242
+          ],
+          [
+            0,
+            -310
+          ],
+          [
+            85,
+            -415
+          ],
+          [
+            37,
+            -535
+          ],
+          [
+            0,
+            -700
+          ]
+        ]
+      ],
+      [
+        "Glass Crossing",
+        "Silica • wetland viaduct",
+        [
+          [
+            0,
+            242
+          ],
+          [
+            0,
+            318
+          ],
+          [
+            90,
+            428
+          ],
+          [
+            196,
+            495
+          ],
+          [
+            300,
+            600
+          ]
+        ]
+      ]
+    ]
+  }
+]

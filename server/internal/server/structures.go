@@ -541,7 +541,7 @@ func (s *Server) placeLocked(c *client, item string, take func() error) (id uint
 	f = terrain.Normalize(f)
 	dir := terrain.Normalize(body.Add(f.Scale(placeReach)))
 	target := dir.Scale(s.terrain.SampleRadius(dir))
-	if !s.roomForLocked(target, f, placeRuleFor(it), c) {
+	if s.terrain.WaterDepth(dir) > sim.SwimDepth || !s.roomForLocked(target, f, placeRuleFor(it), c) {
 		return 0, "", reasonNoRoom
 	}
 	if err := take(); err != nil {

@@ -1196,13 +1196,10 @@ def clinic():
     for y in (-8.4, 0, 8.4):
         pier(-15, y, -1.5, H+.2, 270, 1.2, 1.2)
     box(5.2, 4.1, 7.55, 20, .3, .55, blue)
-    # The mark of the house: a pale cross on cobalt over the bay and by the door.
-    with mark('sign'):
-        for x, y, z, k in ((-5.1, 10.45, 6, .7), (5.4, 4.32, 7.3, 0)):
-            if k:
-                box(x, 9.5, z+.3, 2, .2, 2, blue, bevel=.04)
-                box(x, 9.65, z+.3, 1.4, .1, .4, white)
-                box(x, 9.65, z+.3, .4, .1, 1.4, white)
+    # The mark of the house, whoever holds the town: a pale cross on cobalt over the bay.
+    box(-5.1, 9.5, 6.3, 2, .2, 2, blue, bevel=.04)
+    box(-5.1, 9.65, 6.3, 1.4, .1, .4, white)
+    box(-5.1, 9.65, 6.3, .4, .1, 1.4, white)
     letters('CLINIC', 6, 9.02, 3.35, .9, 0, blue)
     lamps(-14, 8, H+1.2, 0, .7)
     bed(6, 7.6, 14.4, 8.6, 4.2, seed=3)

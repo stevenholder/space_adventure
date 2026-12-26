@@ -1,10 +1,30 @@
 # Haven • World and crossing atlas
 
+[Master world design](Master.html) · [Implementation roadmap](MASTER.md#implementation-roadmap) · [Markdown edition](MASTER.md)
+
 [Explore the offline atlas](Explore.html) · [Planet](Planet.webp) · [Haven as built](../../HAVEN.md)
 
-Design proposal for [#193](https://github.com/stevenholder/space_adventure/issues/193). The atlas brings together 122 paintings and 60 maps and plans. Use the paintings for materials, sightlines and silhouettes. Use the plans for proposed dimensions. Keep the generated references outside runtime imports and the CC0 manifest.
+Design proposal for [#193](https://github.com/stevenholder/space_adventure/issues/193). The atlas brings together 185 paintings, 79 maps and plans and three colour sheets. Use the paintings for materials, sightlines and silhouettes. Use the plans for proposed dimensions. Keep the generated references outside runtime imports and the CC0 manifest.
 
 All three approaches protect the starter roads and leave recruitment optional. The host keeps the crossing owner, work order, stock, queued vehicles and the next dispatch between sessions. A supplied neighbor can send an NPC recovery crew even on an empty server. Players can move more freight or complete a job early. Loss of a post affects services on its route. Keep starter housing, trade and the three recruiters available.
+
+## Weather, lighting and planetary atmosphere
+
+[Haven Port through the day](Explore.html#atmosphere) · [Regional comparisons](Explore.html#sky-weather) · [Night sky and orbit](Explore.html#sky-orbit) · [Lighting notes and palettes](atmosphere/README.md)
+
+![The ringed world above Haven Port](atmosphere/rings.webp)
+
+## Persistent warfare and logistics
+
+[Compare battlefronts](Explore.html#warfare) · [Alliance routes](warfare/alliance-lines.webp) · [Freehold routes](warfare/freehold-lines.webp) · [Dispatch rules and field notes](warfare/README.md)
+
+![Filter convoy on the road to Sluice Nine](warfare/column.webp)
+
+## People and Life on Haven
+
+[Follow a day on Haven](Explore.html#people) · [Faction crews](Explore.html#life-compact) · [Freehold](Explore.html#life-ferry) · [After hours](Explore.html#life-square) · [Occupations and vehicle notes](people/README.md)
+
+![The first bus out of Haven Port](people/bus.webp)
 
 ## Orbital training station
 
@@ -17,6 +37,12 @@ All three approaches protect the starter roads and leave recruitment optional. T
 [Board the station](Explore.html#station) · [Deck guide](station/guide-plan.webp) · [Flight deck](station/flight-plan.webp) · [Interiors and field notes](station/README.md)
 
 ![Haven Station in orbit](station/approach.webp)
+
+## Wilderness and roads
+
+[Explore eight habitats](Explore.html#wilderness) · [Biome index](wilderness/biomes.webp) · [Road finder](wilderness/Routes.html) · [Basin roads](wilderness/inner-roads.webp) · [Freehold roads](wilderness/outer-roads.webp) · [Field guide](wilderness/README.md)
+
+![North causeway through the meadows](wilderness/basin.webp)
 
 ## Starter areas
 
@@ -133,6 +159,10 @@ The 168 × 12 m causeway runs north from the Compact shore. Fixed 60 m approache
 | [Breaker](breaker.webp) | Follow the rear ramp to the cave or watch skiffs leave below the hoist. A missed fuel delivery reduces the next launch group. |
 
 **First test.** Queue an ambulance while a tall launch waits west of the portal. A blocked sensor must hold the lift. An interrupted cycle keeps road gates closed until the deck is confirmed locked. Check rejoining mid-cycle, a player on the moving deck, a skiff under the span and a shore evacuation while the controls are lost. Boat operation and lift controls are proposed mechanics.
+
+## Reading and updating the master design
+
+Open Master.html for the illustrated offline reader and the overlay of game origins and atlas pins. Project source links in the reader point to the audited GitHub revision. The chapter itself and its images work offline. Edit MASTER.md first. From this directory in a checkout, run `node placement.cjs` to compare the six sites, then `node book.cjs` with marked 15.0.12 available to rebuild the reader. Review the placement table whenever the zone data or the survey changes.
 
 ## Placement and source
 

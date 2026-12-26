@@ -16,7 +16,9 @@ public partial class FrontierHud
     internal string Flight;
     /// <summary>At the controls of a ship with its own instruments: no crosshair and no weapon over them.</summary>
     internal bool Instruments;
-    internal readonly record struct SurfaceGoal(string Title, string Action, string Detail, int Count = 0, int Total = 0);
+    internal bool PanelOpen;
+    internal bool Driver, Pilot, EnginesOff;
+    internal readonly record struct SurfaceGoal(string Title, string Action, string Detail, int Count = 0, int Total = 0, string Category = "H A V E N");
     internal SurfaceGoal SurfaceTask;
     private bool surfacePlay;
     private List<(string name,double bearingRad)> sites;
@@ -55,10 +57,10 @@ public partial class FrontierHud
         float at = cx + Mathf.Clamp(turn * step, -212, 212);
         string text = turn < -84 ? "‹  " + target.name : turn > 84 ? target.name + "  ›" : target.name;
         DrawColoredPolygon([new(at, 59), new(at+6, 65), new(at, 71), new(at-6, 65)], Cyan);
-        float w = Mathf.Min(448, Width(text, 16) + 30);
+        float w = Mathf.Min(448, Width(text, 18) + 30);
         float start = Mathf.Clamp(at - w/2, cx-224, cx+224-w);
         Plate(start, 77, w, 32);
-        Text(start+15, 99, text, 16, Cyan, w-30);
+        Text(start+15, 99, text, 18, Cyan, w-30);
     }
 
     /// <summary>From the bottom of the screen to the top of the health plate, and of the one on it when the load is too heavy.</summary>
@@ -68,46 +70,60 @@ public partial class FrontierHud
     {
         font=GetThemeDefaultFont();
         var center=Size/2;
-        DrawServices();
-        SurfaceCompass(center.X);
-        DrawWar(center.X);
-        if (!Instruments) Reticle(center);
+        if (!PanelOpen)
+        {
+            DrawServices();
+            SurfaceCompass(center.X);
+            DrawWar(center.X);
+            if (!Instruments) Reticle(center);
+        }
         float bottom=Size.Y-38;
-        float y=bottom-108;
-        Plate(40,y,351,108,true);
-        Text(62,y+31,"HEALTH",18,White);
-        Text(302,y+31,$"{Health.value} / {Health.max}",17,Cyan);
+        float heightVitals=PanelOpen ? 66 : 108;
+        float y=bottom-heightVitals;
+        Plate(40,y,351,heightVitals);
+        bool critical = Health.max>0 && Health.value < .30 * Health.max;
+        var color = critical ? new Color(GameUI.Short) : Cyan;
+        string hp = $"{Health.value} / {Health.max}";
+        Text(62,y+32,critical ? "LOW HEALTH" : "HEALTH",19,critical ? color : White);
+        Text(370-Width(hp,22),y+32,hp,22,color);
         Bar(62,y+46,310,20,(int)Math.Ceiling(20.0*Health.value/Math.Max(1,Health.max)),
-            Health.value<30 ? new Color("ff8063") : Cyan);
-        Text(62,y+87,Credits<0 ? "— CR" : $"{Credits:N0} CR",18,Gold);
+            color);
+        float topRight = Size.X < 1570 ? 190 : 116;
+        float left = Size.X - 478;
+        if (PanelOpen)
+        {
+            if (Notice.priority) Message(Notice.text, Gold);
+            return;
+        }
+        Text(62,y+88,Credits<0 ? "— CR" : $"{Credits:N0} CR",20,Gold,144);
         string mass=$"{Carry.kg:0.#} / {Carry.cap:0.#} kg";
-        Text(370-Width(mass,18),y+87,mass,18,Carry.load==0?Muted:Gold);
+        Text(370-Width(mass,19),y+88,mass,19,Carry.load==0?Muted:Gold);
         if (Carry.load>0)
         {
             Plate(40,y-54,351,44,true);
             Text(62,y-26,Carry.load==1?"OVERLOADED   /   No sprint":"PINNED   /   Drop or store gear",18,Gold);
         }
 
-        if (!Instruments) DrawWeapon(y);
+        if (Driver || Pilot) DrawControls(bottom);
+        else if (!Instruments) DrawWeapon(y);
 
-        float topRight = Size.X < 1570 ? 190 : 116;
-        float left = Size.X - 478;
         var goal = SurfaceTask;
         if (!string.IsNullOrEmpty(goal.Title))
         {
-            var lines = Wrap(goal.Action, 19);
-            float height = 141 + lines.Count * 25;
+            var lines = Wrap(goal.Action, 20);
+            var hints = Wrap(goal.Detail ?? "",18);
+            float height = 116 + lines.Count * 27 + hints.Count * 24;
             Plate(left, topRight, 438, height, true);
             float x = left + 24;
-            Text(x, topRight + 32, "H A V E N", 16, Gold);
+            Text(x, topRight + 32, goal.Category, 17, Gold,212);
             string badge = goal.Total > 0 ? $"{goal.Count}  /  {goal.Total}" : $"[{Binds.Name(Binds.Of("journal"))}] Journal";
             Text(x + 390 - Width(badge, 17), topRight + 32, badge, 17, Gold);
             Text(x, topRight + 71, goal.Title, 27, White, 390);
             if (goal.Total > 0) Bar(x, topRight + 88, 394, goal.Total, goal.Count, Gold);
             else DrawLine(new(x, topRight + 88), new(x + 390, topRight + 88), Rail, 2);
             float lineY = topRight + 121;
-            foreach (string line in lines) { Text(x, lineY, line, 19, White, 390); lineY += 25; }
-            Text(x, lineY, goal.Detail, 17, Cyan, 390);
+            foreach (string line in lines) { Text(x, lineY, line, 20, White, 390); lineY += 27; }
+            foreach (string line in hints) { Text(x, lineY, line, 18, Cyan, 390); lineY += 24; }
             topRight += height + 8;
         }
 
@@ -120,27 +136,67 @@ public partial class FrontierHud
             for (int i = 0; i < lines.Count; i++) Text(left + 24, topRight + 29 + 24*i, lines[i], 18, tint, 390);
             topRight += h + 8;
         }
-        Message(Flight, Cyan);
+        if (!Pilot && !Driver) Message(Flight, Cyan);
         Message(Notice.text, Notice.priority ? Gold : White);
+    }
+
+    private void DrawControls(float bottom)
+    {
+        float x=Size.X-478, y=bottom-(Pilot ? 184 : 132);
+        Plate(x,y,438,bottom-y,true);
+        string title = Pilot ? "PILOT" : "DRIVER";
+        string info = Pilot && EnginesOff ? "ENGINES OFF" :
+            string.IsNullOrEmpty(Flight) ? (Pilot ? "Flight controls" : "Ground controls") :
+            Flight;
+        Text(x+20,y+30,title,18,Gold);
+        Text(x+120,y+30,info,19,Pilot && EnginesOff ? Gold : Cyan,302);
+        DrawLine(new(x+20,y+43),new(x+418,y+43),Rail,2);
+        void Hint(int col,int line,string label,string id,string other=null)
+        {
+            float left=x+20+col*202, top=y+52+line*42;
+            string keys=Binds.Name(Binds.Of(id));
+            if (other!=null) keys+=" / "+Binds.Name(Binds.Of(other));
+            float width=Mathf.Clamp(Width(keys,17)+20,44,104);
+            DrawRect(new(left,top,width,32),Rail);
+            Text(left+8,top+22,keys,17,White,width-14);
+            Text(left+width+9,top+22,label,18,Muted,185-width);
+        }
+        if (Pilot)
+        {
+            Hint(0,0,"Thrust","ship_forward","ship_back");
+            Hint(1,0,"Yaw","ship_left","ship_right");
+            Hint(0,1,"Lift","ship_up","ship_down");
+            Hint(1,1,"Roll","ship_roll_left","ship_roll_right");
+            Hint(0,2,"Engines","ship_power");
+            Hint(1,2,"Boost","ship_boost");
+        }
+        else
+        {
+            Hint(0,0,"Drive","forward","back");
+            Hint(1,0,"Steer","left","right");
+            Hint(0,1,"Exit","interact");
+            Hint(1,1,"Map","map");
+        }
     }
 
     private void DrawWeapon(float y)
     {
         float right=Size.X-391;
         Plate(right,y,351,108);
-        Text(right+20,y+32,Ammo.item??"",21,White,206);
+        string count=$"{Ammo.mag}  /  {Ammo.reserve}";
+        Text(right+20,y+32,Ammo.item??"",22,White,Ammo.armed ? 299-Width(count,23) : 308);
         if (Ammo.armed)
         {
-            string count=$"{Ammo.mag}  /  {Ammo.reserve}";
-            Text(right+331-Width(count,22),y+32,count,22,Gold);
+            Text(right+331-Width(count,23),y+32,count,23,Ammo.mag==0 ? new Color(GameUI.Short) : Gold);
             int capacity=Math.Max(1,Ammo.capacity);
             int ticks=Math.Min(30,capacity);
             Bar(right+20,y+46,312,ticks,(int)Math.Ceiling((double)ticks*Ammo.mag/capacity),Gold);
         }
         else DrawLine(new(right+20,y+50),new(right+330,y+50),Rail,2);
         float x1=right+20;
-        x1+=Keycap(x1,y+65,Binds.Name(Binds.Of("bags")),false)+9;
-        Text(x1,y+87,"Backpack",17,White);
+        bool reload = Ammo.armed && Ammo.mag==0 && Ammo.reserve>0;
+        x1+=Keycap(x1,y+65,Binds.Name(Binds.Of(reload ? "reload" : "bags")),reload)+9;
+        Text(x1,y+87,reload ? "Reload" : "Backpack",18,White);
         x1=right+187;
         x1+=Keycap(x1,y+65,Binds.Name(Binds.Of("journal")),false)+9;
         Text(x1,y+87,"Journal",17,White);

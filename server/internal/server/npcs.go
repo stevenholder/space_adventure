@@ -208,6 +208,7 @@ func (s *Server) stepNPCs(tick uint32) {
 		// leashing, a wander leg in PATROL when the member wanders, still
 		// otherwise. Full speed unless the wander leg slows it.
 		n.steer.Speed = arch.MoveSpeed
+		n.steer.Swims = state == ai.StateLeash // else it would stand at the far shore for good
 		if state != ai.StatePatrol || n.wander <= 0 {
 			n.clearLeg() // leaving PATROL for any reason drops the leg
 		}
@@ -382,7 +383,7 @@ func (s *Server) pickWanderPoint(post [3]float64, r float64) ([3]float64, bool) 
 		th := 2 * math.Pi * s.rng.Float64()
 		p := terrain.Vec(post).Add(east.Scale(d * math.Cos(th))).Add(north.Scale(d * math.Sin(th)))
 		dir := terrain.Normalize(p)
-		if !s.terrain.Walkable(dir) {
+		if !s.terrain.Walkable(dir) || s.terrain.Drowned(dir) {
 			continue
 		}
 		return [3]float64(dir.Scale(s.terrain.SampleRadius(dir))), true

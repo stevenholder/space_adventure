@@ -79,7 +79,8 @@ type dumpLine struct {
 	Pos      [3]float64 `json:"pos"`
 	Vel      [3]float64 `json:"vel"`
 	Grounded bool       `json:"grounded"`
-	Move     uint8      `json:"move"` // sim.MoveNone, MoveCrouch, ...
+	Move     uint8      `json:"move"`            // sim.MoveNone, MoveCrouch, ...
+	Water    float64    `json:"water,omitempty"` // how deep the feet are, m
 }
 
 func runDump(args []string) error {
@@ -189,6 +190,7 @@ func runDump(args []string) error {
 				Vel:      state.Vel,
 				Grounded: state.Grounded,
 				Move:     state.Move,
+				Water:    state.Water,
 			}); err != nil {
 				return fmt.Errorf("dump: %w", err)
 			}

@@ -26,10 +26,84 @@ async function check() {
   await require("./freehold/verify.cjs")();
   await require("./neutral/verify.cjs")();
   await require("./starter/verify.cjs")();
+  await require("./wilderness/verify.cjs")();
   await require("./station/verify.cjs")();
   await require("./training/verify.cjs")();
   await require("./port/verify.cjs")();
   await require("./bases/verify.cjs")();
+  const gallery = fs.readFileSync("Explore.html", "utf8");
+  const atmosphere = require("./atmosphere/sheets.cjs");
+  const notes = fs.readFileSync("atmosphere/README.md", "utf8");
+  const studies = atmosphere
+    .flat()
+    .map(([id]) => id)
+    .filter((id) => id !== "port");
+  const sheets = ["cycle-sheet", "weather-sheet", "sky-sheet"];
+  assert.equal(new Set(studies).size, 17);
+  for (const id of [...studies, ...sheets]) {
+    const file = id + ".webp",
+      src = "atmosphere/" + file;
+    const meta = await sharp(src).metadata();
+    assert.equal(meta.format, "webp");
+    assert(meta.width >= 1500 && meta.height >= 850, src);
+    assert(
+      gallery.includes('href="' + src + '"') &&
+        notes.includes("](" + file + ")"),
+      file,
+    );
+    if (!sheets.includes(id))
+      assert(gallery.includes('src="' + src + '"'), file);
+  }
+  for (const [, base] of gallery.matchAll(/data-base="([^"]+)"/g))
+    assert(fs.existsSync(base), base);
+  console.log("17 atmosphere studies and three colour sheets verified");
+  const fieldNotes = fs.readFileSync("warfare/README.md", "utf8");
+  const fronts = ["narrows", "iron", "sluice"];
+  const charts = [
+    "alliance-lines",
+    "freehold-lines",
+    ...fronts.flatMap((id) => [id + "-lines", id + "-states"]),
+  ];
+  const scenes = [
+    "dispatch",
+    "column",
+    "ambush",
+    "rig",
+    "relief",
+    "spill",
+    ...fronts.flatMap((id) =>
+      ["raid", "repair", "open"].map((state) => id + "-" + state),
+    ),
+  ];
+  for (const id of [...charts, ...scenes]) {
+    const file = id + ".webp";
+    const src = "warfare/" + file;
+    const meta = await sharp(src).metadata();
+    assert.equal(meta.format, "webp");
+    if (charts.includes(id))
+      assert.deepEqual([meta.width, meta.height], [2400, 1800]);
+    else assert(meta.width >= 1500 && meta.height >= 850, src);
+    assert(
+      gallery.includes('src="' + src + '"') &&
+        gallery.includes('href="' + src + '"'),
+      src,
+    );
+    assert(fieldNotes.includes("](" + file + ")"), file);
+  }
+  console.log("8 logistics charts and 15 battlefront paintings verified");
+  const guide = fs.readFileSync("people/README.md", "utf8");
+  const paintings = fs.readdirSync("people").filter((f) => f.endsWith(".webp"));
+  assert.equal(paintings.length, 15);
+  for (const file of paintings) {
+    const src = "people/" + file;
+    const meta = await sharp(src).metadata();
+    assert.equal(meta.format, "webp");
+    assert(meta.width >= 1500 && meta.height >= 850, src);
+    assert(gallery.includes('src="' + src + '"'), src);
+    assert(gallery.includes('href="' + src + '"'), src);
+    assert(guide.includes("](" + file + ")"), file);
+  }
+  console.log("15 People and Life studies verified");
   const photos = [
     "Planet",
     "port",

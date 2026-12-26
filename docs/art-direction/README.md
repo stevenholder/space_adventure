@@ -14,6 +14,16 @@ Open the galleries with the neighboring folders intact. For HUD image export and
 
 Explore the [faction-neutral collection](Faction-Neutral-v1/README.md) for shared equipment, armor, weapons, ships, vehicles, civilian buildings and the story of a spare crate handle.
 
+Explore [ancient alien civilizations](Ancient-Civilizations-v1/README.md) for relic equipment, armor, weapons, ships, vehicles, ruins and the disputed history of a trade route.
+
+Visit [three ancient worlds](Ancient-Worlds-v1/README.md) for reconstructions of the Nacre Courts, Cinder Archive and Choir of Glass, including their inhabitants, cities, wildlife, technology and guardians.
+
+Explore the [wildlife atlas](World-Wildlife-v1/README.md) for twenty illustrated species across the five existing worlds, field signs, resource ideas and verified herd drops.
+
+Explore the [Scientists](Scientists-v1/README.md) for field instruments, expedition armor, weapons, ships, vehicles, observatories and a mystery in the convoy logs.
+
+Explore the [Salvagers](Salvagers-v1/README.md) for recovery tools, wreck suits, weapons, ships, vehicles, reclaimed buildings and a liner that became a neighborhood.
+
 Explore the [Mercenary Company](Mercenary-Company-v1/README.md) for field equipment, guard armor, weapons, ships, vehicles, duty stations and a dispute over who pays for a late relief crew.
 
 Explore the [Traders’ League](Traders-League-v1/README.md) for merchant equipment, escort armor, weapons, ships, vehicles, markets and a dispute over the last space on a delivery cart.

@@ -1,7 +1,19 @@
 # Sunward Divide / Contested Frontier
 ## World design • 5 km radius
 
+Follow the [home station handoff](../homes/stations/README.md) and [offline station gallery](../homes/stations/index.html) from the capital lifts through Tidemark, Cinderbank and Ilex to their outbound freighters.
+
+Use the [home-world industrial atlas](../homes/README.md) and [offline map viewer](../homes/index.html) for Tidemark, Cinderbank and Ilex. Start visual blockout at Lantern Reach and keep the 60-cell economy pilot at Hearthfall. Survey proposed routes before enabling deliveries.
+
+Use the [home manufacturing and equipment issue plan](HOME-MANUFACTURING-OPUS.md) for gathering, recipe costs, finished lots and eligibility tests across the three home worlds.
+
+Follow the [interplanetary implementation and playtesting plan](INTERPLANETARY-SUPPLY-OPUS.md) for home shipments, orbital transfers and receipt at all six depots.
+
+Start with the [master implementation and faction balance plan](SUPPLY-WAR-MASTER-OPUS.md) for shared tests, simultaneous play on all three fronts and world-wide comparisons.
+
 Use the [Stillwater corridor implementation and playtest plan](STILLWATER-CORRIDOR-OPUS.md) to follow supplies from Moraine through Sailbank, Beacon and Buoy to the bridge.
+
+Follow the [League corridor from Cuttings to Spindle](SPINDLE-CORRIDOR-OPUS.md) and the [Assembly corridor from Lichen to Reed Gate](REED-GATE-CORRIDOR-OPUS.md) for the other two fronts.
 
 Follow each camp load through the [twelve town processing facilities](processing/README.md). The [town works gallery](processing/index.html) shows the buildings, conversion and onward depot routes.
 

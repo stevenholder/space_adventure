@@ -5,6 +5,7 @@
 // does not move.
 
 using System;
+using System.Linq;
 using Godot;
 
 namespace SpaceAdventure.Game.UI
@@ -358,7 +359,14 @@ namespace SpaceAdventure.Game.UI
         }
 
         /// <summary>Phase 13: STOCK or BUYBACK, WoW's two tabs.</summary>
+        internal Action OpenMarket;
         private bool _buybackTab, _affordable;
+        private string query = "";
+        private int sort;
+        internal bool Editing => Open && Box.GetViewport().GuiGetFocusOwner() is LineEdit line && Box.IsAncestorOf(line);
+
+        internal static bool Matches(string name,string kind,string slot,string phrase) =>
+            $"{name} {kind} {slot}".Contains(phrase.Trim(),StringComparison.OrdinalIgnoreCase);
         /// <summary>The rig's tab switch.</summary>
         public void ShowBuyback(bool on) { _buybackTab = on; if (Open) Rebuild(); }
 
@@ -366,12 +374,13 @@ namespace SpaceAdventure.Game.UI
         {
             long credits = _character.Credits;
             var head = Styles.Row(8);
-            head.AddChild(FrontierPanel.Button("STOCK", !_buybackTab, () => { _buybackTab = false; Rebuild(); }));
-            head.AddChild(FrontierPanel.Button("BUYBACK", _buybackTab, () => { _buybackTab = true; Rebuild(); }));
+            head.AddChild(FrontierPanel.Button("Player market",false,() => OpenMarket?.Invoke()));
+            head.AddChild(FrontierPanel.Button("Stock", !_buybackTab, () => { _buybackTab = false; Rebuild(); }));
+            head.AddChild(FrontierPanel.Button("Buyback", _buybackTab, () => { _buybackTab = true; Rebuild(); }));
             if (!_buybackTab)
                 head.AddChild(FrontierPanel.Button("Affordable only", _affordable, () => { _affordable = !_affordable; _scrollAt = 0; Rebuild(); }));
             head.AddChild(Styles.Grow(new Control()));
-            head.AddChild(FrontierPanel.Label(credits < 0 ? "— cr" : $"{credits} CR", 20, Styles.Amber));
+            head.AddChild(FrontierPanel.Label(credits < 0 ? "— CR" : $"{credits:N0} CR", 22, Styles.Amber));
             body.AddChild(head);
             body.AddChild(Styles.Gap(4));
 
@@ -379,9 +388,20 @@ namespace SpaceAdventure.Game.UI
             var stock = _interact.Stock;
             if (stock != null)
             {
+                var filters = Styles.Row(8);
+                body.AddChild(filters);
+                var search = new LineEdit { Text=query, PlaceholderText="Find item, type or slot",MaxLength=60 };
+                GameUI.Search(search);
+                filters.AddChild(Styles.Grow(search));
+                var order = new OptionButton();
+                foreach (var title in new[]{"Shop order","Lowest price","Highest price","Name"}) order.AddItem(title);
+                order.Selected=sort;
+                order.ItemSelected += value=> { sort=(int)value; _scrollAt=0; Rebuild(); };
+                filters.AddChild(order);
+                var count = GameUI.Text(filters,"",GameUI.Ice,17);
                 // Ten items of stock at 76 px each outrun a 720p frame: the
                 // list scrolls inside a fixed height, the wallet stays put.
-                var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 504), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+                var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 480), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
                 _scrollBox = scroll;
                 VScrollBar bar = scroll.GetVScrollBar();
                 int want = _scrollAt;
@@ -397,7 +417,14 @@ namespace SpaceAdventure.Game.UI
                 var list = Styles.Column(8);
                 list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 scroll.AddChild(list);
-                foreach (var e in stock)
+                var shown = sort switch {
+                    1 => stock.OrderBy(e=>e.price),
+                    2 => stock.OrderByDescending(e=>e.price),
+                    3 => stock.OrderBy(e=>_character.Defs.ItemName(e.Display)),
+                    _ => stock.AsEnumerable()
+                };
+                var cards = new System.Collections.Generic.List<(Control card,string name,string kind,string slot)>();
+                foreach (var e in shown)
                 {
                     // Phase 29: a skinned row is the base item in that look: drawn as the skin, bought with it.
                     string item = e.Display;
@@ -411,7 +438,7 @@ namespace SpaceAdventure.Game.UI
                     bool soldOut = daily == "sold out today";
                     if (_affordable && (!canAfford || soldOut)) continue;
                     Control buy = canAfford && !soldOut
-                        ? FrontierPanel.Button("Buy", true, () => { _send(_interact.BuyCmd(_nextSeq(), e.item, price, e.skin)); Rebuild(); })
+                        ? FrontierPanel.Button("Buy 1", true, () => { _send(_interact.BuyCmd(_nextSeq(), e.item, price, e.skin)); Rebuild(); })
                         : FrontierPanel.Label(soldOut ? "Sold out" : $"Need {price - credits} CR", 15, Styles.Dust);
                     int bulk = Interaction.BulkQty(defs.Item(e.item)?.StackMax ?? 1, price, credits, e.daily, _interact.DailyLeftFor(e));
                     if (bulk > 0 && !soldOut)
@@ -421,7 +448,7 @@ namespace SpaceAdventure.Game.UI
                         both.AddChild(FrontierPanel.Button($"{bulk} for {bulk * price} CR", false, () => { _send(_interact.BuyCmd(_nextSeq(), e.item, price, e.skin, bulk)); Rebuild(); }));
                         buy = both;
                     }
-                    var priceLab = FrontierPanel.Label($"{price} CR", 17, canAfford ? Styles.Amber : Styles.Dust);
+                    var priceLab = FrontierPanel.Label($"{price:N0} CR", 20, canAfford ? Styles.Amber : Styles.Dust);
                     priceLab.CustomMinimumSize = new Vector2(96, 0);
                     priceLab.HorizontalAlignment = HorizontalAlignment.Right;
                     Control priceCol = priceLab;
@@ -434,12 +461,30 @@ namespace SpaceAdventure.Game.UI
                         col.AddChild(left);
                         priceCol = col;
                     }
-                    list.AddChild(FrontierPanel.Card(Styles.Rarity(defs.ItemRarity(item)), slot,
-                        defs.ItemName(item) + (owned ? "  ·  worn" : ""),
-                        defs.Item(item)?.Desc ?? "", priceCol, buy));
+                    var def = defs.Item(item);
+                    int held = _character.Inventory?.Where(st=>st.Display==item).Sum(st=>st.IsInstance ? 1 : st.qty) ?? 0;
+                    var card = FrontierPanel.Card(Styles.Rarity(defs.ItemRarity(item)), slot,
+                        defs.ItemName(item) + (owned ? "  ·  equipped" : held > 0 ? $"  ·  own {held}" : ""),
+                        def?.Desc ?? "", priceCol, buy);
+                    if (canAfford && credits>=0 && !soldOut) buy.TooltipText=$"After buying one    {(credits-price):N0} CR";
+                    list.AddChild(card);
+                    cards.Add((card,defs.ItemName(item),def?.Kind,def?.Slot));
                 }
-                if (_affordable && list.GetChildCount() == 0)
-                    list.AddChild(FrontierPanel.Label("Nothing available at this balance. Show all stock to compare prices.", 16, Styles.Dust));
+                var empty = GameUI.Text(list,"",GameUI.Soft,18,true);
+                void Filter()
+                {
+                    int n=0;
+                    foreach (var row in cards)
+                    {
+                        row.card.Visible = Matches(row.name,row.kind,row.slot,query);
+                        if (row.card.Visible) n++;
+                    }
+                    count.Text=$"{n} / {stock.Length}";
+                    empty.Visible=n==0;
+                    empty.Text=_affordable ? "No matches within budget. Clear search or turn off Affordable only." : "No matches. Try a shorter item name.";
+                }
+                search.TextChanged += value=> { query=value; _scrollAt=scroll.ScrollVertical=0; Filter(); };
+                Filter();
                 body.AddChild(scroll);
             }
             if (!string.IsNullOrEmpty(_interact.Status))
@@ -457,7 +502,7 @@ namespace SpaceAdventure.Game.UI
             list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             scroll.AddChild(list);
             if (entries == null || entries.Length == 0)
-                list.AddChild(FrontierPanel.Label("nothing sold yet", 12, Styles.Dust));
+                GameUI.Text(list,"No sales this session. Right-click a backpack item to sell it.",GameUI.Soft,18,true);
             else
                 for (int i = entries.Length - 1; i >= 0; i--)
                 {
@@ -469,18 +514,19 @@ namespace SpaceAdventure.Game.UI
                     bool canAfford = _character.Credits < 0 || _character.Credits >= e.price;
                     Control back = canAfford
                         ? FrontierPanel.Button("Buy back", true, () => { _send(_interact.BuybackCmd(_nextSeq(), e)); Rebuild(); })
-                        : FrontierPanel.Label("—", 12, Styles.Dust);
+                        : FrontierPanel.Label($"Need {e.price-_character.Credits:N0} CR", 17, Styles.Danger);
                     var priceLab = FrontierPanel.Label($"{e.price} CR", 17, canAfford ? Styles.Amber : Styles.Dust);
                     priceLab.CustomMinimumSize = new Vector2(60, 0);
                     priceLab.HorizontalAlignment = HorizontalAlignment.Right;
                     list.AddChild(FrontierPanel.Card(Styles.Rarity(defs.ItemRarity(item)), slot,
                         defs.ItemName(item) + (e.qty > 1 ? $"  ×{e.qty}" : ""),
-                        "sold this session  ·  the shop's price, no markup", priceLab, back));
+                        e.IsInstance ? $"{Net.Defs.QualityTier(e.quality)} quality {e.quality}   ·   Durability {e.dur} / {e.dur_max}" :
+                        $"Sold this session   ·   {e.price / (double)Math.Max(1,e.qty):N2} CR each", priceLab, back));
                 }
             body.AddChild(scroll);
             if (!string.IsNullOrEmpty(_interact.Status)) Line(body, _interact.Status, Styles.Dust);
             body.AddChild(Styles.Gap(4));
-            Line(body, "twelve most recent sales  ·  gone when you log out  ·  F closes", Styles.Dust, 11);
+            GameUI.Text(body,"Last 12 sales at the original price. Buy them back before logging out.",GameUI.Soft,17,true);
         }
 
         /// <summary>
@@ -519,11 +565,7 @@ namespace SpaceAdventure.Game.UI
 
         protected static VBoxContainer Section(HBoxContainer parent, string title)
         {
-            var frame = new PanelContainer();
-            frame.AddThemeStyleboxOverride("panel", FrontierPanel.Surface("102938", "35566a", 18));
-            parent.AddChild(Styles.Grow(frame));
-            var column = Styles.Column(8);
-            frame.AddChild(column);
+            var column = GameUI.Card(parent,18);
             column.AddChild(FrontierPanel.Heading(title));
             return column;
         }

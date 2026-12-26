@@ -29,6 +29,12 @@ export const KITS = {
     rims: [["rimlong", 4], ["rim", 2], ["rimhalf", 1]],                      // times six metres
     kerb: "kerb",                                                            // goes where a shoulder brings its own
   },
+  assembly: {
+    slabs: { yard: [8, 8], yard_half: [8, 4] },
+    round: { pad: 11 },
+    shoulders: [["verge_long", 24, 6], ["verge", 12, 6], ["verge_half", 6, 6], ["verge_slim", 6, 2.5]],
+    patches: [["verge_patch", 2.6, 0.45]],
+  },
 };
 const last = (id) => id.split(".").at(-1), S = 0.5, OPEN = 0, SLAB = 1, ROAD = 2, DONE = 3;
 

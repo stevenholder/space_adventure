@@ -1,5 +1,9 @@
 # Life aboard the Frontier stations
 
+Follow the [home station handoff](../../homes/stations/README.md) and [offline station gallery](../../homes/stations/index.html) from the capital lifts through Tidemark, Cinderbank and Ilex to their outbound freighters.
+
+Use the [interplanetary implementation and playtesting plan](../INTERPLANETARY-SUPPLY-OPUS.md) to test pier transfers alongside passenger service.
+
 Open the [offline gallery](index.html). Select a room to compare the factions, then try 70, 150 and 230 seconds to see successive boarding waves. The night and suspended service controls preview alternative shifts. Select any plate to enlarge it.
 
 The 40 WebPs cover three public deck plans, eighteen room plans, fifteen paired views, three freight plans and a [shared freight study](freight-triptych.webp). Use the plans for placement and the paintings for light, materials, faces and gestures. A painted atrium, window or extra ship does not define playable geometry.

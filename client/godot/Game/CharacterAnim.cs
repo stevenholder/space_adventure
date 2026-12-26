@@ -128,7 +128,7 @@ namespace SpaceAdventure.Game
         private const float FallSink = 0.3f;
 
         private readonly Node3D _model;
-        private readonly Transform3D _rest;
+        private Transform3D _rest;
         private double _fellAt = -1;
 
         /// <summary>
@@ -318,6 +318,33 @@ namespace SpaceAdventure.Game
             _model.Transform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(_swung)) * _rest.Basis, _rest.Origin);
         }
 
+        /// <summary>
+        /// How far the feet are under water, m (docs/FRONTIER.md "Water"), -1 until somebody has looked. Over
+        /// Water.SwimDepth the body swims: prone at the surface with the crawl's
+        /// arms, or upright, treading. The dead and the downed lie at the surface.
+        /// </summary>
+        public float Water = -1;
+        /// <summary>A prone swimmer's back, a lying body and an upright one's feet, m under the surface; how far a prone one lies behind its place, so that its head stays there.</summary>
+        internal const float ProneIn = 0.27f, LyingIn = 0.3f, UprightIn = (float)Sim.Water.BodyDraught, ProneBack = 0.6f;
+        private const float StrokeRate = 1.3f;
+        internal bool Swims => Water > Sim.Water.SwimDepth && Move != Sim.Move.Climb;
+        private Vector3? _home;
+
+        /// <summary>Metres to draw the body over its place, by how it lies in the water.</summary>
+        internal static float Lift(float water, bool swims, bool lying, bool prone) =>
+            lying ? Mathf.Max(water - LyingIn, 0f) : !swims ? 0f : water - (prone ? ProneIn : UprightIn);
+
+        /// <summary>Moves the drawn body to the surface, or back onto its feet.</summary>
+        private void Float(bool lying, bool prone, float dt)
+        {
+            if (_model == null || (_home == null && Water <= 0f)) return;
+            Vector3 home = _home ??= _rest.Origin;
+            Vector3 to = home + new Vector3(0, Lift(Water, Swims, lying, prone), 0) + (prone ? _rest.Basis.Z.Normalized() * ProneBack : Vector3.Zero);
+            _rest.Origin = _rest.Origin.DistanceTo(to) < .002f ? to : _rest.Origin.Lerp(to, 1f - Mathf.Exp(-8f * dt));
+            _model.Position = _rest.Origin;
+            if (Water <= 0f && _rest.Origin == home) _home = null;
+        }
+
         /// <summary>The gait the last Drive chose (0 idle, 1 walk, 2 sprint).</summary>
         public int Gait => _gait;
 
@@ -378,14 +405,16 @@ namespace SpaceAdventure.Game
         {
             float dt = Mathf.Max((float)Clock.Dt, 0f);
             bool dashing = !dead && !downed && Move > Sim.Move.Crouch && HasMove(Move);   // slide, roll or climb: the clip has the whole body
-            Swing(dashing && Move != Sim.Move.Climb ? move : null, dt);
+            bool swims = Swims && !dead && !downed && !dashing, prone = swims && _player.HasAnimation("crawl") && speed > (_current == "crawl" ? CrawlOff : 2 * CrawlAt);
+            Float(dead || downed, prone, dt);
+            Swing(prone || (dashing && Move != Sim.Move.Climb) ? move : null, dt);
             bool dragging = Dragging && !dead && !downed && _player.HasAnimation("drag") && _player.HasAnimation("drag_idle");
-            bool stepping = !dead && !downed && !dashing && !dragging && !_inAir && GaitFor(speed, _gait) > 0 && Clock.Now >= _flinchUntil;
-            _turns?.Look(dead || downed || dragging ? 0f : Pitch, Armed && !Class.StartsWith("_melee"), dt);
+            bool stepping = !dead && !downed && !dashing && !dragging && !swims && !_inAir && GaitFor(speed, _gait) > 0 && Clock.Now >= _flinchUntil;
+            _turns?.Look(dead || downed || dragging || swims ? 0f : Pitch, Armed && !swims && !Class.StartsWith("_melee"), dt);
             if (_turns?.Acts is ActLayer acts)
             {
                 acts.Holding = !Armed ? ActLayer.Hands.Free : Class == "_melee" ? ActLayer.Hands.Left : ActLayer.Hands.Hold;
-                if (dead || downed || dashing || dragging) acts.Stop();
+                if (dead || downed || dashing || dragging || swims) acts.Stop();
             }
             bool back = _turns != null && _turns.Aim(stepping ? move : null, dt);
             if (downed && !dead && HasDownedClips)
@@ -434,6 +463,15 @@ namespace SpaceAdventure.Game
                 _flinchUntil = 0;
                 if (d != _current) _player.Play(d, _current is "drag" or "drag_idle" ? Fade : 0.3);
                 _current = d;
+                return;
+            }
+            if (swims && _player.HasAnimation("fall") && (prone || _player.HasAnimation("crawl")))
+            {
+                string stroke = prone ? "crawl" : "fall";
+                _player.SpeedScale = Mathf.Lerp(_player.SpeedScale, prone ? StrokeRate : 0.6f, 1f - Mathf.Exp(-RateEase * dt));
+                (_flinchUntil, _inAir, _airFor, _gait) = (0, false, 0f, 0);
+                if (stroke != _current) _player.Play(stroke, 0.35);
+                _current = stroke;
                 return;
             }
             bool fall = !_player.HasAnimation("die") && _model != null;

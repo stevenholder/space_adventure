@@ -101,6 +101,7 @@ namespace SpaceAdventure.Game
         private double Phase32ReloadPressed()
         {
             double rt = _character.PrimaryWeapon?.ReloadTime ?? 0;
+            rt *= _skills.ReloadFactor(_character.Defs);
             _reloadPressedAt = Clock.Now;
             _reloadUntil = Clock.Now + (rt > 0 ? rt : 2.0);
             return rt;

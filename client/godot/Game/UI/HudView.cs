@@ -287,13 +287,20 @@ namespace SpaceAdventure.Game.UI
         internal List<FrontierHud.Service> Services => _field.Services;
         /// <summary>Whether a body is a friend, an enemy or neither; null for one that takes no side.</summary>
         internal System.Func<EntityView, Stance?> Side;
+        public void SetPanelOpen(bool open) => _field.PanelOpen = open;
         public void SetVitals(int health, int maxHealth) => _field.Health=(health,maxHealth);
         public void SetAmmo(int mag,int reserve,bool armed,string item,int capacity) =>
             _field.Ammo=(mag,reserve,armed,item,capacity);
         internal void SetGoal(FrontierHud.SurfaceGoal goal) => _field.SurfaceTask = goal;
         public void SetBanner(string text,bool priority) => _field.Notice=(text,priority);
         public void SetFlight(string line) => _field.Flight=line;
-        public void SetInstruments(bool on) => _field.Instruments=on;
+        public void SetInstruments(bool on,bool driver,bool pilot,bool enginesOff)
+        {
+            _field.Instruments=on;
+            _field.Driver=driver;
+            _field.Pilot=pilot;
+            _field.EnginesOff=enginesOff;
+        }
         public void SetVersion(string text)
         {
             if (_version.Text != text) _version.Text=text;

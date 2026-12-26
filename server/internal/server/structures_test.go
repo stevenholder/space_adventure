@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
@@ -600,5 +601,72 @@ func TestKickRemovesStructures(t *testing.T) {
 	rows := waitRows(t, st, func(r []store.Structure) bool { return len(r) == 1 })
 	if rows[0].ID != "a1" {
 		t.Fatalf("rows %+v", rows)
+	}
+}
+
+func TestStarterWorkshop(t *testing.T) {
+	reg, err := defs.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		item, station string
+		scrap         int
+	}{{"structure.fieldbench", "hand", 6}, {"structure.kiln", "bench", 8}} {
+		r := reg.Recipes["recipe."+tc.item]
+		if r.Station != tc.station || r.Level != 1 || len(r.Inputs) != 1 || r.Inputs[0].Item != "mat.scrap" || r.Inputs[0].Qty != tc.scrap {
+			t.Fatalf("starter recipe: %+v", r)
+		}
+	}
+	// Reachability at level one, without copper, public facilities or a vendor.
+	have := map[string]bool{"mat.scrap": true, "mat.ore.iron": true, "mat.carbon": true, "mat.sulfur": true, "mat.resin": true}
+	for changed := true; changed; {
+		changed = false
+		for _, r := range reg.Recipes {
+			id := r.Output.Item
+			station := map[string]string{"bench": "structure.fieldbench", "forge": "structure.kiln"}[r.Station]
+			if id == "" || have[id] || r.Level > 1 || (r.Station != "hand" && (!have[station] || !starterAllows(station, r))) {
+				continue
+			}
+			ready := true
+			for _, in := range r.Inputs {
+				ready = ready && have[in.Item]
+			}
+			if ready {
+				have[id], changed = true, true
+			}
+		}
+	}
+	for _, id := range []string{"structure.bench", "structure.chest", "tool.drill.crude", "ammo.cell"} {
+		if !have[id] {
+			t.Errorf("%s unreachable", id)
+		}
+	}
+}
+
+func TestStarterStationLimits(t *testing.T) {
+	for _, tc := range []struct{ station, allowed, blocked string }{
+		{"structure.fieldbench", "structure.kiln", "structure.forge"},
+		{"structure.kiln", "mat.powder", "mat.ingot.copper"},
+	} {
+		t.Run(tc.station, func(t *testing.T) {
+			db := openTestStore(t)
+			token, _, _ := structureRows(t, db)
+			s, url := newStrictWorld(t, db, false)
+			a, c := joinToken(t, s, url, token)
+			pos, f := flatSpot(t, s)
+			standAt(s, c, pos, f, sim.Vec{})
+			give(c, store.Stack{Item: tc.station, Qty: 1})
+			id := placedID(t, a.cmdOK(t, 1, protocol.OpPlace, fmt.Sprintf(`{"item":"%s"}`, tc.station)))
+			standAt(s, c, pos, f, aimLook(pos, placeTarget(s, pos, f)))
+			give(c, store.Stack{Item: "mat.scrap", Qty: 8}, store.Stack{Item: "mat.sulfur", Qty: 1}, store.Stack{Item: "mat.carbon", Qty: 1})
+			order := func(item string) string {
+				return fmt.Sprintf(`{"npc":%d,"recipe":"recipe.%s","qty":1}`, id, item)
+			}
+			if why := refusal(t, a.cmd(t, 2, protocol.OpCraft, order(tc.blocked))); why != "wrong_station" {
+				t.Fatalf("restricted order: %s", why)
+			}
+			a.cmdOK(t, 3, protocol.OpCraft, order(tc.allowed))
+		})
 	}
 }

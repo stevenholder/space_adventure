@@ -181,7 +181,9 @@ making and using is caught up, and trucks go on from where they were.
 - **The garrison** is who `people` puts there as `npc.<faction>.guard` or `npc.<faction>.gunner`. After a capture the
   same number of the new owner's stand in the same places. At a crossing they are `npc.raider.guard` and
   `npc.raider.gunner`.
-- Banners and marks that change with the owner are pieces whose id has `.banner` or `.flag` in it. All else stays.
+- What changes with the owner: pieces whose id has `.banner` or `.flag` in it, and in every other piece the
+  nodes `mark.*` ([FRONTIER.md](FRONTIER.md) "The building kit"). The client does it alone, from `owner` of the `war`
+  message; all else stays.
 
 ## Slices
 
@@ -204,6 +206,12 @@ the counter, the bays and a capital's services, and back; every respawn; a drive
 what is wrong with the piece, the place and the metres east and north of its middle. `SA_TOUR=A4,X2` asks for
 some places or roads (`C5-C1`). Without `SA_TOUR`, as in CI, it is one town and one road. Run it for a place
 after every change to its site.
+
+`-run TestTourApproaches` measures the nine crossings from both sides: what a truck of the war takes from the
+capital, and what a player's truck takes to the counter and to the capture point, and says where one side is
+over a tenth behind. A crossing without a site is measured by the war's truck only.
+
+What the factions make of it, measured: [FRONTIER-BALANCE.md](FRONTIER-BALANCE.md).
 
 ## Criteria
 

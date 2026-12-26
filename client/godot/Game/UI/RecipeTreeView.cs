@@ -24,7 +24,7 @@ namespace SpaceAdventure.Game.UI
         public RecipeTree.Node Tree { get; private set; }
 
         public RecipeTreeView(Control root, Character character, SkillSheet skills)
-            : base(root, "Recipe tree", 1240, 0.06f, 0.335f)
+            : base(root, "Recipe tree", 1340, 0.08f, 0.5f, category:"W O R K S H O P    /    PLANNING")
         {
             _character = character;
             _skills = skills;
@@ -47,24 +47,25 @@ namespace SpaceAdventure.Game.UI
             SetTitle($"Recipe tree  ·  {Recipe.Name}");
 
             var head = Styles.Row(10);
-            head.AddChild(Styles.Display_($"{Recipe.Name}  ×{Tree.Need}".ToUpperInvariant(), 18, Styles.Rarity(defs.ItemRarity(Tree.Item))));
-            string skill = CraftRules.SkillOf(Recipe);
-            bool locked = _skills != null && _skills.Level(skill) < Recipe.Level;
-            head.AddChild(Styles.Display_($"{CraftRules.TierOf(Recipe)}  ·  {CraftRules.MadeAt(defs, Recipe)}", 13, Styles.Shield));
+            head.AddChild(FrontierPanel.Label($"{Recipe.Name}  ×{Tree.Need}".ToUpperInvariant(), 18, Styles.Rarity(defs.ItemRarity(Tree.Item))));
+            bool locked = _skills != null && !CraftRules.Qualified(Recipe,_skills.Level);
+            head.AddChild(FrontierPanel.Label($"{CraftRules.TierOf(Recipe)}  ·  {CraftRules.MadeAt(defs, Recipe)}", 18, Styles.Shield));
             head.AddChild(Styles.Grow(new Control()));
-            head.AddChild(Styles.Display_(CraftRules.SkillLabel(CraftRules.SkillName(defs, skill), Recipe.Level), 13, locked ? Styles.Danger : Styles.Amber));
+            head.AddChild(FrontierPanel.Label(CraftRules.Requirements(defs,Recipe), 18, locked ? Styles.Danger : Styles.Amber));
             body.AddChild(head);
 
             string missing = RecipeTree.MissingPath(defs, Tree);
-            var miss = Styles.Display_(missing == "" ? "you carry everything this needs" : missing, 13, missing == "" ? Styles.Good : Styles.Danger);
+            var miss = FrontierPanel.Label(missing == "" ? "you carry everything this needs" : missing, 18, missing == "" ? Styles.Good : Styles.Danger);
             miss.AutowrapMode = TextServer.AutowrapMode.Word;
             miss.CustomMinimumSize = new Vector2(1180, 0);
             body.AddChild(miss);
             body.AddChild(Styles.Gap(6));
 
-            var cols = Styles.Row(10);
-            int n = Math.Max(1, Tree.Inputs.Count);
-            float colW = (1190f - 10f * (n - 1)) / n;
+            var scroll = new ScrollContainer { CustomMinimumSize=new(0,600) };
+            var cols = new GridContainer { Columns = Math.Clamp(Tree.Inputs.Count,1,3) };
+            cols.AddThemeConstantOverride("h_separation",10);
+            cols.AddThemeConstantOverride("v_separation",10);
+            float colW = 1260f / cols.Columns - 26;
             foreach (RecipeTree.Node input in Tree.Inputs)
             {
                 var col = Styles.Column(2);
@@ -72,7 +73,7 @@ namespace SpaceAdventure.Game.UI
                 col.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
                 foreach (RecipeTree.Node node in RecipeTree.Flatten(input)) col.AddChild(NodeRow(defs, node, colW));
                 var wrap = new PanelContainer();
-                var sb = new StyleBoxFlat { BgColor = new Color(Styles.Steel, 0.6f), BorderColor = input.Short ? Styles.Danger : Styles.Good,
+                var sb = new StyleBoxFlat { BgColor = new Color("132638"), BorderColor = new Color(input.Short ? "a85e52" : "519b89"),
                     ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 6, ContentMarginBottom = 6 };
                 sb.SetBorderWidthAll(2);
                 wrap.AddThemeStyleboxOverride("panel", sb);
@@ -80,9 +81,10 @@ namespace SpaceAdventure.Game.UI
                 wrap.AddChild(col);
                 cols.AddChild(wrap);
             }
-            body.AddChild(cols);
+            scroll.AddChild(cols);
+            body.AddChild(scroll);
             body.AddChild(Styles.Gap(6));
-            Line(body, "have / need from your bag, any grade  ·  a node you hold enough of is not expanded  ·  raws are gathered or bought", Styles.Dust, 11);
+            GameUI.Text(body,"Have / need counts all grades. Gather raw materials on Haven or buy them from players.    Esc    Back",GameUI.Soft);
         }
 
         /// <summary>One node: indent, a dot, have/need, the name; under it the tier and where it is made.</summary>
@@ -91,20 +93,20 @@ namespace SpaceAdventure.Game.UI
             int indent = Math.Max(0, node.Depth - 1) * 14;
             var row = Styles.Row(6);
             row.AddChild(new Control { CustomMinimumSize = new Vector2(indent, 0), MouseFilter = Control.MouseFilterEnum.Ignore });
-            Color c = node.Short ? Styles.Danger : Styles.Good;
+            Color c = new Color(node.Short ? GameUI.Short : GameUI.Good);
             var dot = new ColorRect { Color = c, CustomMinimumSize = new Vector2(7, 7), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore };
             row.AddChild(dot);
             var text = Styles.Column(0);
             var top = Styles.Row(6);
-            top.AddChild(Styles.Display_($"{node.Have}/{node.Need}", 13, c));
-            var name = Styles.Display_(node.Name, 13, node.Depth <= 1 ? Styles.Cream : new Color(Styles.Cream, 0.9f));
-            name.ClipText = true;
-            name.CustomMinimumSize = new Vector2(Math.Max(40, width - indent - 70), 0);
+            top.AddChild(FrontierPanel.Label($"{node.Have}/{node.Need}", 18, c));
+            var name = FrontierPanel.Label(node.Name, 18, node.Depth <= 1 ? Styles.Cream : new Color(Styles.Cream, 0.9f));
+            name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            name.CustomMinimumSize = new Vector2(Math.Max(40, width - indent - 116), 0);
             top.AddChild(name);
             text.AddChild(top);
-            string where = node.Raw ? "raw  ·  gathered" : $"{node.Tier}  ·  {CraftRules.StationName(defs, node.Station)}";
-            text.AddChild(Styles.Display_(where, 10, node.Raw ? Styles.Amber : Styles.Dust));
-            row.AddChild(text);
+            string where = node.Raw ? WorkshopUI.Source(defs,node.Item) : $"{node.Tier}  ·  {CraftRules.StationName(defs, node.Station)}";
+            GameUI.Text(text,where,node.Raw ? GameUI.Gold : GameUI.Soft,17,true);
+            row.AddChild(Styles.Grow(text));
             return row;
         }
     }

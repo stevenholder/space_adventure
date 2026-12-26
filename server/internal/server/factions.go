@@ -248,12 +248,16 @@ func sideOf(def string) string {
 }
 
 // foe is whether NPCs of side attack c, who stands on safe ground or not. Who hurt
-// one of theirs is hunted there too, as Colony Guards do. Under s.mu.
+// one of theirs is hunted there too, and on safe ground so is every aggressor, as
+// Colony Guards do; but not one of their own back from the war. Under s.mu.
 func (s *Server) foe(side string, c *client, safe bool) bool {
 	if c.foeUntil[side] > s.tickNo {
 		return true
 	}
 	f := s.factionOf(c)
+	if safe && side != raiders && s.aggressor(c) && (f != side || c.outlawUntil > s.tickNo) {
+		return true
+	}
 	return !safe && (side == raiders || f != "" && f != side || c.allies.With[side] < hostileBelow)
 }
 
@@ -295,9 +299,13 @@ func (s *Server) provoked(c *client, n *npcAI) {
 	}
 }
 
-// hurtMember is a hurting c: the guards of c's faction near c turn on a. Under s.mu.
+// hurtMember is a hurting c: the guards of c's faction near c turn on a, and it is
+// no war if they are not of two factions. Under s.mu.
 func (s *Server) hurtMember(a, c *client) {
-	side := s.factionOf(c)
+	side, own := s.factionOf(c), s.factionOf(a)
+	if side == "" || side == own {
+		a.outlawUntil = a.aggressorUntil
+	}
 	if !s.sided || side == "" || s.foe(side, c, false) {
 		return
 	}

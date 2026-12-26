@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haven • Master world design and roadmap</title>
+<style>
+*{box-sizing:border-box}
+html{background:#102028;color:#fff1d7;font:18px/1.65 "Segoe UI",sans-serif;scroll-padding-top:24px}
+body{margin:0 auto;max-width:1500px;padding:4vw;display:grid;grid-template-columns:285px minmax(0,1fr);gap:4vw}
+nav{align-self:start;position:sticky;top:24px;max-height:90vh;overflow:auto}
+nav a{display:block;border-bottom:1px solid #39535c;padding:10px 0;text-decoration:none;font-size:16px}
+a{color:#94dfd4;text-underline-offset:.2em}
+a:hover,a:focus,nav a[aria-current],.tag,strong{color:#ffcb83}
+.tag,nav b{font:700 15px/2 Consolas,monospace;letter-spacing:.15em}
+h1,h2,h3{font:normal clamp(36px,4vw,64px)/1.1 Georgia;margin:1em 0 .5em}
+h1{font-size:clamp(74px,10vw,144px);margin:8px 0}
+h2{padding-top:.6em;border-top:1px solid #53717c}
+h3{font-size:31px}
+p,li{max-width:78ch;color:#d0e0df}
+li{margin:.75em 0}
+p:has(img),figure{margin:32px 0;max-width:none}
+img,svg{width:100%;display:block}
+svg text{paint-order:stroke;stroke:#10252f;stroke-width:5px}
+figcaption{font-size:15px;padding:12px;background:#19333d}
+.grid{overflow:auto}
+table{border-collapse:collapse;font-size:16px;line-height:1.5;width:100%;min-width:620px}
+th,td{padding:14px;text-align:left;vertical-align:top;border-bottom:1px solid #3b5963}
+td:first-child,th{color:#ffcb83}
+th,tr:nth-child(even){background:#19333d}
+code{font-size:.92em;overflow-wrap:anywhere}
+@media(max-width:980px){body{display:block}nav{position:static;display:flex;flex-wrap:wrap;gap:0 14px;margin-bottom:30px}nav a{font-size:14px;padding:5px 0}nav b{width:100%}html{font-size:16px}}
+@media print{nav{display:none}body{display:block;padding:0}html{font-size:11pt}*{color:#111!important;background:white!important}svg text{stroke:none}img,svg{max-height:36vh;object-fit:contain}h2,h3{break-after:avoid}figure,tr{break-inside:avoid}table{font-size:9pt;min-width:0}.grid{overflow:visible}}
+</style>
+<nav aria-label="Book chapters"><b>SUNWARD DIVIDE</b><a href="Explore.html">← Explore the atlas</a><a href="#playable-baseline">01　Playable baseline</a><a href="#a-pilots-first-day">02　A pilot’s first day</a><a href="#planet-and-placement">03　Planet and placement</a><a href="#people-and-territory">04　People and territory</a><a href="#persistent-warfare">05　Persistent warfare</a><a href="#landscape-and-atmosphere">06　Landscape and atmosphere</a><a href="#implementation-roadmap">07　Implementation roadmap</a><a href="#first-playable-test">08　First playable test</a><a href="#source-register">09　Source register</a><a href="MASTER.md">Markdown source ↗</a></nav>
+<main><div class="tag">MASTER WORLD DESIGN</div><h1>Haven</h1>
+<p><strong>Sunward Divide · First shared world · Design baseline 1</strong></p>
+<p><a href="Explore.html">Interactive atlas</a> · <a href="#implementation-roadmap">Implementation roadmap</a> · <a href="#first-playable-test">First playable test</a> · <a href="#source-register">Source register</a></p>
+<p><img loading="lazy" src="people/bus.webp" alt="A pilot arriving at the Haven Port bus stop"></p>
+<p>Haven is where a pilot first sees another player doing useful work. A new arrival should be able to earn a living, build a home and choose companions before deciding whether to pledge to a faction. Further out, the same skills that pay for a drill can keep a village supplied. A returning player should recognise what changed while they were away.</p>
+<p><strong>Build next.</strong> Fit one road and one delivery to the existing world. Start at the Haven Port landing, try a shift at Canopy, meet a driver at Reedmarket and help reopen Sluice Nine. Bring the empty truck back. Only expand to the other crossings once two people can finish that loop, leave during a repair and return to the same job.</p>
+<p><strong>How to read this document.</strong> <em>Built</em> means present in the game source at <code>a878e53d</code>. <em>Shared</em> means a system exists elsewhere in the game and still needs Haven integration. <em>Proposed</em> covers the atlas additions and the delivery order below. This is a design baseline for <a href="https://github.com/stevenholder/space_adventure/issues/193">#193</a>. The game design document governs shipped rules. Deployment status is outside this audit.</p>
+<h2 id="playable-baseline">Playable baseline</h2>
+<div class="grid" tabindex="0"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Built or shared</th>
+<th>Proposed work</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Arrival</td>
+<td>Private training, qualification or skip, boarding and distinct shared landing positions. The old 150 m starter world has retired.</td>
+<td>Improve the sightline from training to the port. Preserve earned equipment, skip grants and existing character migration.</td>
+</tr>
+<tr>
+<td>Haven Port</td>
+<td>Neutral services, market, boards, fabrication, residents, watchtowers, landing field, cargo area and a buildable common.</td>
+<td>Extend the waterfront and housing around the working core. Connect shift changes to deliveries.</td>
+</tr>
+<tr>
+<td>Starter country</td>
+<td>Four board jobs, salvage, mining and one herd of six Green Blobs. The scrapyard and camp are existing sites.</td>
+<td>Fit the surveyed trails and interiors. Add cues to existing objectives before adding new mission types.</td>
+</tr>
+<tr>
+<td>Bases</td>
+<td>Three staffed settlements with transport, services, paths and animated machinery.</td>
+<td>Give each a trial, a local recruiter and two forward posts. Make selected handoffs affect stock.</td>
+</tr>
+<tr>
+<td>Travel</td>
+<td>Four configured surface ports. Shuttles serve the bases and orbit. Ships, vehicles, hangars and market transactions have existing game systems.</td>
+<td>Survey surface routes, stops, turning bays and queues for the proposed bus, freight and boat services.</td>
+</tr>
+<tr>
+<td>Haven Station</td>
+<td>Public landing deck, five landing targets, shuttle service and return flight. The walk ends at Arrivals.</td>
+<td>Open the interior in stages. The training station remains a separate private session.</td>
+</tr>
+<tr>
+<td>Conflict</td>
+<td>Planet-wide protection against PvP and contested drops. The Frontier has faction standing, supply jobs, convoys, capture and persistence.</td>
+<td>Build a Haven-specific alliance against Freehold NPCs. All three crossing districts, Freehold economy and changing front lines are proposals.</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td>Seeded spherical terrain, coast, local water effects, shared star field and galactic band.</td>
+<td>Fit eight habitats, seven additional wildlife studies, a local solar cycle and weather that changes visibility.</td>
+</tr>
+</tbody></table></div>
+<p>The six Haven zone files are <code>relay</code>, <code>outpost</code>, <code>camp</code>, <code>compact</code>, <code>league</code> and <code>assembly</code>. In this data, <strong>outpost means the old scrapyard</strong>. The atlas has 33 named route destinations. Do not create a second copy of the six existing sites or treat every destination as a settlement.</p>
+<h2 id="a-pilots-first-day">A pilot’s first day</h2>
+<h3>From the station to a first sale</h3>
+<ol>
+<li><strong>Private introduction.</strong> At the <a href="Explore.html#training">training habitat</a>, look through the south windows, salvage a motor, use the bench and qualify on the range. Keep a separate boarding confirmation after a skip. The proposed maintenance deck adds background activity without another tutorial gate.</li>
+<li><strong>Arrival.</strong> Step off the shuttle, face the amber arch and let a moving porter show the path to <a href="Explore.html#hp-arrival">Beacon Square</a>. Vex handles starter work, Oru opens the full board and Mira trades. F opens the local interaction. J opens the journal. Map pins and mission acceptance remain separate.</li>
+<li><strong>Make a choice.</strong> East, recover scrap from three wrecks 24–30 m away. West, mine iron, copper, carbon and crystal 23–31 m away. South, leave room for a first structure on the common. North, read departures beyond the shuttle gate. Keep both gate paths clear of freight queues.</li>
+<li><strong>Try a trade.</strong> Sell a surplus stack or work toward a tool. First Scrap consumes ten scrap. Starting with nothing, a Crude Drill takes another ten through two Sorted Parts and four remaining scrap. Make both budgets visible before the first turn-in.</li>
+<li><strong>Choose a crew.</strong> Visit by shuttle or by road. Preview the shift and its consequences, then let the player leave, work independently or speak to a recruiter. A faction is useful but optional. The Contested Frontier is the later, explicit step into player conflict.</li>
+</ol>
+<div class="grid" tabindex="0"><table>
+<thead>
+<tr>
+<th>Current job</th>
+<th>Completion and pay</th>
+<th>What the environment must teach</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>First Scrap</td>
+<td>Deliver 10 scrap for 180 credits</td>
+<td>Red-striped engines yield scrap. The suspended bundle is scenery.</td>
+</tr>
+<tr>
+<td>Pest Control</td>
+<td>Accept before killing four marked blobs for 200 credits</td>
+<td>The herd is about 80 m west. A player can avoid the hunt.</td>
+</tr>
+<tr>
+<td>Lost Freight</td>
+<td>Deliver 10 scrap for 200 credits</td>
+<td>The northeast tower leads to salvage. A visit, waybill or special case is not required by the fetch check.</td>
+</tr>
+<tr>
+<td>Silent relay</td>
+<td>Scout the northwest camp for 75 credits, with a ten-minute cooldown</td>
+<td>Show the discovery cue on approach. Keep exploration of the wrecks optional.</td>
+</tr>
+</tbody></table></div>
+<p>Use the <a href="Explore.html#starter">starter survey</a> for resource approaches. The proposed yard cab, bunk, weigh station and relay ruins can deepen exploration without shifting a resource or changing what satisfies a job.</p>
+<h3>A port that stays useful</h3>
+<p><img loading="lazy" src="atmosphere/shower.webp" alt="The port under afternoon rain"></p>
+<p>The <a href="port/city.webp">city plan</a> keeps passengers and freight on different sides of the lifts. Preserve the four personal landing positions, the shuttle approaches, the foundry and the open common. Test the walk between the ramps with a stopped cart and the 13.5 m turning circle unobstructed.</p>
+<p>Build <strong>Tide Quay</strong> when Net End can supply a fish stall. Use handcarts inside the core. Let <strong>Sunstep Terraces</strong> overlook the walk home and keep the common free for players. <strong>Assembly Court</strong> belongs to the colonists. Its desks explain all three careers. Recruitment belongs at the bases. Housing art establishes residential life without implying a new apartment ownership system.</p>
+<p>At <a href="Explore.html#station">Haven Station</a>, keep pad 02 for the public shuttle and the other four targets available to existing storage and flight operations. Beyond Arrivals, open the public market and return route first, then the clinic, homes, operations and service spaces. Test a full deck before opening another room. Preserve the deck altitude of 3,850 m and the separate sector handoffs at 1,350 m outbound and 1,250 m inbound.</p>
+<h2 id="planet-and-placement">Planet and placement</h2>
+<p><img loading="lazy" src="wilderness/biomes.webp" alt="Haven’s two equal-area survey views and habitat index"></p>
+<p><strong>Built.</strong> Haven has a 1,500 m radius and seed 19308. The relay’s 4,713 m safety radius covers even the antipode. Keep this protection on the entire surface, including rebel country. Open space follows its own rules.</p>
+<p><strong>Proposed.</strong> The basin accounts for 24% of surface area, the shifting fronts 12% and Freehold reach 64%, including water. These shares describe influence. Patrols concentrate along roads and depots. A lost bridge changes services and traffic without transferring an entire hemisphere. Civilian homes and independent camps remain distinct from military objectives.</p>
+<h3>Fit the map to the game</h3>
+<p>The <a href="Explore.html#world">globe</a> and <a href="wilderness/Routes.html">road finder</a> explain relationships. The district drawings refine local roads. For existing sites, start with the <strong>game zone origin</strong>, then fit the local approach. The strategic illustration preserves approximate range much better than bearing.</p><figure><svg viewBox="0 0 980 800" role="img" aria-label="Locations plotted around the port. Circles are game origins and diamonds are atlas positions. Offsets are in the placement table." text-anchor="middle" font-size="24" fill="#fff1d7"><rect width="980" height="800" fill="#10252f"/><circle cx="490" cy="420" r="150" fill="none" stroke="#43606b" stroke-dasharray="5 7"/><circle cx="490" cy="420" r="300" fill="none" stroke="#43606b" stroke-dasharray="5 7"/><circle cx="490" cy="420" r="450" fill="none" stroke="#43606b" stroke-dasharray="5 7"/>
+ <path d="M490 50V678 M12 420H968" stroke="#43606b"/><path d="M490 420 L490 420" stroke="#ffbf77" stroke-width="4"/>
+ <path d="M490 408 l12 12 -12 12 -12 -12Z" stroke="#ffbf77" stroke-width="3" fill="none"/>
+ <circle cx="490" cy="420" r="7" fill="#78e0d5"/>
+ <text x="490" y="465">Haven Port</text>
+ <text x="490" y="491" fill="#ffbf77" font-size="20">0.0 m</text><path d="M579 331 L599 357" stroke="#ffbf77" stroke-width="4"/>
+ <path d="M579 319 l12 12 -12 12 -12 -12Z" stroke="#ffbf77" stroke-width="3" fill="none"/>
+ <circle cx="599" cy="357" r="7" fill="#78e0d5"/>
+ <text x="706" y="327">Scrapyard</text>
+ <text x="706" y="353" fill="#ffbf77" font-size="20">108.0 m</text><path d="M380 310 L358 337" stroke="#ffbf77" stroke-width="4"/>
+ <path d="M380 298 l12 12 -12 12 -12 -12Z" stroke="#ffbf77" stroke-width="3" fill="none"/>
+ <circle cx="358" cy="337" r="7" fill="#78e0d5"/>
+ <text x="280" y="317">Silent Relay</text>
+ <text x="280" y="343" fill="#ffbf77" font-size="20">115.2 m</text><path d="M490 60 L490 60" stroke="#ffbf77" stroke-width="4"/>
+ <path d="M490 48 l12 12 -12 12 -12 -12Z" stroke="#ffbf77" stroke-width="3" fill="none"/>
+ <circle cx="490" cy="60" r="7" fill="#78e0d5"/>
+ <text x="614" y="50">Breakwater</text>
+ <text x="614" y="76" fill="#ffbf77" font-size="20">0.4 m</text><path d="M787 717 L854 630" stroke="#ffbf77" stroke-width="4"/>
+ <path d="M787 705 l12 12 -12 12 -12 -12Z" stroke="#ffbf77" stroke-width="3" fill="none"/>
+ <circle cx="854" cy="630" r="7" fill="#78e0d5"/>
+ <text x="844" y="555">Canopy</text>
+ <text x="844" y="581" fill="#ffbf77" font-size="20">315.2 m</text><path d="M172 738 L100 645" stroke="#ffbf77" stroke-width="4"/>
+ <path d="M172 726 l12 12 -12 12 -12 -12Z" stroke="#ffbf77" stroke-width="3" fill="none"/>
+ <circle cx="100" cy="645" r="7" fill="#78e0d5"/>
+ <text x="124" y="570">Kiln</text>
+ <text x="124" y="596" fill="#ffbf77" font-size="20">330.3 m</text>
+ <text x="82" y="55">North ↑</text>
+ <text x="490" y="754" font-size="20">500 m rings   /   Distance from port</text></svg>
+ <figcaption>● Game origin　 ◇ Strategic atlas pin　 /　 The line joins two versions of the same site.</figcaption></figure>
+<div class="grid" tabindex="0"><table>
+<thead>
+<tr>
+<th>Site</th>
+<th>Game zone</th>
+<th>Surface arc from port</th>
+<th>Atlas pin separation</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Haven Port</td>
+<td>relay</td>
+<td>0 m</td>
+<td>0.0 m</td>
+</tr>
+<tr>
+<td>Old scrapyard</td>
+<td>outpost</td>
+<td>420 m NE</td>
+<td>108.0 m</td>
+</tr>
+<tr>
+<td>Silent Relay</td>
+<td>camp</td>
+<td>520 m NW</td>
+<td>115.2 m</td>
+</tr>
+<tr>
+<td>Breakwater</td>
+<td>compact</td>
+<td>1,200 m N</td>
+<td>0.4 m</td>
+</tr>
+<tr>
+<td>Canopy</td>
+<td>assembly</td>
+<td>1,400 m SE</td>
+<td>315.2 m</td>
+</tr>
+<tr>
+<td>Kiln</td>
+<td>league</td>
+<td>1,500 m SW</td>
+<td>330.3 m</td>
+</tr>
+</tbody></table></div>
+<p>Each offset measures the surface arc between the strategic pin and its game origin. Run <code>node placement.cjs</code> in this directory from a checkout to reproduce the comparison. The overlay in the offline reader shows why matching a trip length is insufficient.</p>
+<ol>
+<li>At the mast, east is −X, north is +Z and up is +Y. Convert a normalised direction to atlas longitude with <code>atan2(−x, y)</code> and latitude with <code>asin(z)</code>. Rotate each remote compound into its own local tangent plane.</li>
+<li>Pin the six built origins. Preserve gate, ramp, lift, interaction and collision positions. Refit the last bends to the gates. Keep the original survey as a reference layer and record the fitted route separately.</li>
+<li>Sample the same quantised terrain the client receives. Check tide edges, scatter rocks, gradients, loaded turns and stopping room in both directions. Preserve the northern causeway and eastern ford. The original centreline lengths omit grade, waiting and movement inside compounds.</li>
+<li>Check walking and driving separately. With all three decks closed, the survey still connects pedestrians by the Iron Pass cable stairs. A truck cannot use that path or the Skerry ferry. Recheck these claims once the routes are fitted.</li>
+</ol>
+<h2 id="people-and-territory">People and territory</h2>
+<h3>Three factions in a loose alliance</h3>
+<p>The colonists run the port. The Compact, League and Assembly share the defence of the roads while pursuing different interests. Every faction has fighters, traders, builders and pilots. Its first shift teaches a value and a trade without locking the player into a profession.</p>
+<div class="grid" tabindex="0"><table>
+<thead>
+<tr>
+<th>Base and existing work</th>
+<th>Proposed trial and forward footprint</th>
+<th>Why a player might hesitate</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="Explore.html#compact">Breakwater Compact</a> · cobalt, square collars, paired beacons. Rescue quay, triage, chart room and timed launch hoist.</td>
+<td>Carry a cold case to <strong>Lifeline</strong>. <strong>Fog Bell</strong> reports the channel. Choose between an ambulance and a launch.</td>
+<td>A rescue checkpoint can become a permanent inspection post.</td>
+</tr>
+<tr>
+<td><a href="Explore.html#league">Kiln League</a> · vermilion, diagonal braces. Three furnace halls, quarry, conveyor and freight yard.</td>
+<td>Fit a bearing for the <strong>Axle</strong> recovery rig. <strong>Red Cut</strong> supplies the new section. Trace metal from quarry to repair.</td>
+<td>The yard that fixes the road can set the toll.</td>
+</tr>
+<tr>
+<td><a href="Explore.html#assembly">Canopy Assembly</a> · jade, curved shells, ring sensors. Lagoon, glasshouses, survey bridge and spillways.</td>
+<td>Trace a cloudy sample to a blocked channel. <strong>High Leaf</strong> receives the report and <strong>Spore</strong> prepares filters.</td>
+<td>Control of the survey data gives the council influence over access to water.</td>
+</tr>
+</tbody></table></div>
+<p><strong>Shared recruitment.</strong> The existing pledge handler expects a recruiter, range check and explicit join or leave choice. The six Haven zone files currently place no recruiters. Add an accessible desk at each base and retain the existing standing rules. Leaving costs 30 standing with the former faction and starts a 24-hour wait before the next pledge. Explain consequences before confirmation. Visiting, taking a sample, helping a rival crew or boarding a shuttle never changes membership. A returning faction member keeps their identity while helping the other crews here.</p>
+<h3>Civilian life and the economy</h3>
+<p><img loading="lazy" src="people/pump.webp" alt="Workers handling a filter beside the Reedmarket truck"></p>
+<p>Use the <a href="Explore.html#people">people studies</a> to give each activity a beginning, middle and return. The current porter, rigger and courier routines are useful staging. Their visible props, the crane transfer and conveyor loads are scenery. A real shipment needs an authoritative owner before it can affect stock.</p>
+<div class="grid" tabindex="0"><table>
+<thead>
+<tr>
+<th>Neutral site</th>
+<th>Repeatable work</th>
+<th>How the place changes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="Explore.html#nc-reed">Reedmarket</a></td>
+<td>Take a used filter from the morning flatboat to the pump shop. Load a clean one through the yellow door.</td>
+<td>A dry cartridge returns if the road closes. A wet return reaches the lower tray after service.</td>
+</tr>
+<tr>
+<td><a href="Explore.html#nc-net">Net End</a></td>
+<td>Ice the catch and lend a clean insulated case to the clinic.</td>
+<td>Empty cases ride the coast bus home. A clinic shortage leaves a visible gap in the rack.</td>
+</tr>
+<tr>
+<td><a href="Explore.html#nc-clay">Clay Camp</a></td>
+<td>Test a fired liner and release a batch to the League.</td>
+<td>Unsent rings stack beside the market. The Kiln bypass keeps local trade moving.</td>
+</tr>
+<tr>
+<td><a href="Explore.html#nc-herd">Herd Rest</a></td>
+<td>Count the herd at the ford and help the nursery with the last calf.</td>
+<td>Pack the water trailer last. Folded grass and wheel marks lead to the next pitch.</td>
+</tr>
+</tbody></table></div>
+<p>Keep ordinary goods in the existing crafting, bank and player-market systems. Treat issued mission freight as tracked cargo. Prevent a decorative case or a carried contract load from becoming a second saleable item. Pay a driver, scout or repairer once for a recorded contribution. Set reward sizes after comparing completion time and income against the starter jobs. Keep the first four jobs available even during a shortage.</p>
+<h3>Freehold country</h3>
+<p><a href="Explore.html#fh-keel">The Keel</a> decides which front gets the next shipment. <a href="Explore.html#fh-yard">Switchyard</a> assigns a carrier. Breaker fuels skiffs, Ash Camp supports quarry patrols and Spillway sends tankers. Follow the truck back through the scales to understand a raid. A successful interruption delays a departure. It leaves the settlement, its population and the wider Freehold intact.</p>
+<p><strong>Civilian network.</strong> Saltwake packs mineral cakes, Bristlefold sends wool and Driftbank receives fish and salvage. Dustgate weighs loads, Cairn Relay confirms arrivals and Skerry Light guides the ferry. Glass Run, Ember Downs and Hollow Mile give walkers routes and landmarks away from the road. Check the <a href="freehold/territory.webp">Freehold plans</a> before placing patrols. A charcoal mantle and mustard band suggest duty. Use explicit combat state to determine hostility. Keep traders, families and bystanders distinct from combatants.</p>
+<h2 id="persistent-warfare">Persistent warfare</h2>
+<p><img loading="lazy" src="warfare/column.webp" alt="The filter convoy approaching Sluice Nine"></p>
+<p><strong>What a player learns.</strong> Control, working equipment and freight access are separate. A player who recovers the tower can leave a repair for someone else. A driver can have as much effect as a fighter. The result is legible from a pump, an empty rack or a returning bus even with the map closed.</p>
+<div class="grid" tabindex="0"><table>
+<thead>
+<tr>
+<th>Front</th>
+<th>Raid or loss</th>
+<th>Conditions for reopening</th>
+<th>Civilian proof</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="Explore.html#war-sluice">Sluice Nine</a> · 108 m</td>
+<td>Spillway tanker arrives. Stage the truck 110 m west. Leave the inspection walk above the spray.</td>
+<td>Secure the tower, deliver the coupling to the separate pump house and complete the test.</td>
+<td>Three jets return. Filters arrive, the clinic restocks and the yellow door truck comes home.</td>
+</tr>
+<tr>
+<td><a href="Explore.html#war-iron">Iron Pass</a> · 144 m</td>
+<td>A wreck blocks a lane. If Axle falls, call a rig from Kiln.</td>
+<td>Secure the switch house, tow east, seat the Red Cut section and check the joints. Keep the lower walk clear.</td>
+<td>Clay liners leave the market. One section rack stays empty until fabrication finishes.</td>
+</tr>
+<tr>
+<td><a href="Explore.html#war-narrows">The Narrows</a> · 168 m</td>
+<td>Breaker skiffs cut the buoy line. Hold both gates and move patients ashore.</td>
+<td>Clear the road before raising the 48 m centre span. Let the launch pass, lower the deck and verify both locks.</td>
+<td>Ambulance first, then the bus. The clinic returns empty cases to Net End.</td>
+</tr>
+</tbody></table></div>
+<h3>What the server remembers</h3>
+<ol>
+<li><strong>Dispatch.</strong> Reserve stock once. Associate one shipment with its origin, destination, carrier, crew, load and route progress. A vehicle already on the road cannot answer a second call.</li>
+<li><strong>Delay.</strong> Keep the same load when a convoy is blocked, raided or handed from NPC to player. Deduct one reserve per missed dispatch window. Record which window was processed. At zero, withdraw the exposed crew to the last supplied post.</li>
+<li><strong>Recovery.</strong> Track control, service condition, queue order, work stage and material custody separately for each crossing. A supplied neighbour can send an NPC crew while the server runs with no players. Reuse a claimed job if a player disconnects. Recheck occupancy before resuming machinery.</li>
+<li><strong>Receipt.</strong> Acknowledge delivery once. Apply the stock change, reward and visible consequence together. Repeated confirmation or reconnect cannot create extra cargo or pay. Return the vehicle and refill the origin rack on its own schedule.</li>
+</ol>
+<p>Keep the <a href="warfare/alliance-lines.webp">alliance routes</a> and <a href="warfare/freehold-lines.webp">Freehold network</a> independent of personal inventory and faction choice. The Frontier already separates strategic jobs from nearby vehicles and crews. Reuse that split. Its world-file loading, terrain radius assumptions and hostility rules need explicit Haven handling.</p>
+<p><strong>Safety boundary.</strong> The existing server checks safe ground in both player targeting and NPC rivalry. A Freehold raid needs a narrowly scoped NPC encounter rule for Haven. Test both targeting and damage. Preserve protections against PvP, contested drops and theft throughout Haven. Never shrink the relay safety radius to make a battle start. Crossing closures affect freight while the three base routes and recruitment desks stay reachable.</p>
+<h2 id="landscape-and-atmosphere">Landscape and atmosphere</h2>
+<p><img loading="lazy" src="atmosphere/weather-sheet.webp" alt="Weather across the eight habitat studies"></p>
+<p>A player should recognise a route in bad weather by two independent cues. Pair colour with shape, spacing or movement. Start with the Canopy road and the reed trestle. Reuse the vegetation, wind and wet-surface treatments wherever their silhouettes still read.</p>
+<div class="grid" tabindex="0"><table>
+<thead>
+<tr>
+<th>Region</th>
+<th>Route cue and changing conditions</th>
+<th>Wildlife study</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Estuary meadows</td>
+<td>Blue posts in pairs above tidal fog. Keep a sightline to the next bend.</td>
+<td>Green Blob, already present west of the port</td>
+</tr>
+<tr>
+<td>North Sound</td>
+<td>Cliff arch and pennants between waves of spray</td>
+<td>Shellback grazer</td>
+</tr>
+<tr>
+<td>Lantern wetlands</td>
+<td>Raised boards above low mist, amber reeds and luminous ripples</td>
+<td>Lantern grazer</td>
+</tr>
+<tr>
+<td>Cinder Rim</td>
+<td>Twin buttresses behind ash, truck lamps in the cut</td>
+<td>Shale browser</td>
+</tr>
+<tr>
+<td>Mistwood</td>
+<td>Jade arches and reflective rails through waterfall spray</td>
+<td>Copper-wing glider</td>
+</tr>
+<tr>
+<td>Southern highlands</td>
+<td>Windsock and grass moving ahead of a rain band</td>
+<td>Browshield grazer</td>
+</tr>
+<tr>
+<td>Brine Sea</td>
+<td>Wreck rib against a white salt wall, paired wind pumps</td>
+<td>Salt skater</td>
+</tr>
+<tr>
+<td>Basalt uplands</td>
+<td>Relay light above frosted hollows and geothermal steam</td>
+<td>Skylight moth</td>
+</tr>
+</tbody></table></div>
+<p>Use the <a href="Explore.html#atmosphere">six port views</a> to test the same route from predawn to midnight. Keep the arch, forge and pad edge distinct. Derive local light from the shared star direction and local up. A shower can arrive independently of the clock. Preserve the seeded galactic band through <a href="Explore.html#sky-orbit">ascent and orbital night</a>. The ringed world is an art reference. Validate angular scale against the existing system before rendering it.</p>
+<p>Use lighting and audio to warn of changing visibility. Offer subdued lightning. In the first release, weather has no supply penalty. A change of sky should never imply a lost crossing. Test the three jets, the lift gates and the red braces in poor light at player height.</p>
+<h2 id="implementation-roadmap">Implementation roadmap</h2>
+<p><strong>Recommended sequence.</strong> Finish H0–H4 as one playable route. H1 and H2 can proceed independently after the survey. H3 joins them. H4 is the first release candidate for playtesting. Start the two further fronts only when Sluice Nine survives an interrupted delivery. These are local planning labels under #193. They leave the project’s numbered phases and release decisions intact.</p>
+<div class="grid" tabindex="0"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Depends on</th>
+<th>Smallest deliverable</th>
+<th>Exit condition</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>H0 · Measure</td>
+<td>Current build</td>
+<td>Preserve the opening and survey six anchors</td>
+<td>Two fresh arrivals and a returning pilot can find services. Record actual door, lift and road endpoints.</td>
+</tr>
+<tr>
+<td>H1 · Fit the road</td>
+<td>H0</td>
+<td>Canopy, Reedmarket, both forward posts and one static Sluice Nine crossing</td>
+<td>A driver and walker reach the turnout in both directions. A stopped truck leaves room to dismount.</td>
+</tr>
+<tr>
+<td>H2 · Offer work</td>
+<td>H0</td>
+<td>Canopy sample trial and explicit pledge conversations at all three bases</td>
+<td>A guest can decline, assist and leave. A member can return without changing standing by visiting.</td>
+</tr>
+<tr>
+<td>H3 · Deliver</td>
+<td>H1 + H2</td>
+<td>One filter order, two collection routes, one accountable receipt and empty return</td>
+<td>Solo, two-player and unattended runs each conserve stock across a restart.</td>
+</tr>
+<tr>
+<td>H4 · Interrupt</td>
+<td>H3</td>
+<td>One Spillway tanker, one raid, one repair and three visible crossing states</td>
+<td>Pass the first playable test below. A lost post never enables PvP or cuts starter access.</td>
+</tr>
+<tr>
+<td>H5 · Repeat with steel</td>
+<td>H4</td>
+<td>Kiln trial, Clay Camp, Axle, Red Cut, Ash Camp and Iron Pass</td>
+<td>Recover a wreck during a restart. Fit a replacement once. Keep the cable stairs open.</td>
+</tr>
+<tr>
+<td>H6 · Repeat at sea</td>
+<td>H4</td>
+<td>Compact trial, Net End, Fog Bell, Lifeline, Breaker and the Narrows</td>
+<td>Stop a lift for occupancy, rejoin while elevated, evacuate by shore and release the ambulance first.</td>
+</tr>
+<tr>
+<td>H7 · Connect the far side</td>
+<td>H5 + H6</td>
+<td>Keel decisions, Switchyard freight and the three depot feeds</td>
+<td>A delayed load changes one front. No duplicate local dispatch survives the handover to the regional system.</td>
+</tr>
+<tr>
+<td>H8 · Complete the world</td>
+<td>H4 onward by district</td>
+<td>Civilian circuits, port growth, off-road habitats and station interiors</td>
+<td>Each addition has a working round trip, a visual state change and a return path to the existing game.</td>
+</tr>
+</tbody></table></div>
+<h3>First work packages</h3>
+<p><strong>H0 • Establish the baseline.</strong> Record an unassisted run from training and a skipped run. Log time to the first useful interaction, first sale, first base visit and first return. Capture missed turns, blocked doorways, drill confusion and waiting time separately. Survey positions on the seeded terrain and export the road endpoints for review. Keep the old database migration test in the suite.</p>
+<p><strong>H1 • Build the route in rough geometry.</strong> Begin at the existing Canopy landing. Fit the shuttle road to Reedmarket, the market road via High Leaf and the filter run via Spore to the same west turnout. Give the crown trail a distinct entrance. Include the east apron and a short Spillway approach so the tanker can be seen from the bend. Model the deck, stairs, inspection walk, tower and pump house at survey scale. Test the longest intended truck before dressing the road. Keep the first gate operable with a simple obstruction.</p>
+<p><strong>H2 • Separate service from allegiance.</strong> Add a sample handoff to the low counter, glasshouse comparison and survey desk. Issue a filter order for Spore. Give the other two bases a reachable recruiter while their full trials wait for H5 and H6. Reuse the journal, board and pledge interface. Show the price of leaving and time until the next pledge. Confirm by explicit action and test a second command after reconnect.</p>
+<p><strong>H3 • Model one load.</strong> First write the shared contract for shipment identity, work order, receipt, route revision and persistence. Add a deterministic model test before rendering a truck. Use one driver from Reedmarket and one filter source at Spore. Materialise vehicles near observers and retain strategic progress elsewhere. Attach the visible filter, update the clinic rack on receipt and send the empty truck back. Count every unit in store, reserved, carried, consumed or lost. Require the totals to balance.</p>
+<p><strong>H4 • Add pressure.</strong> Test the NPC targeting matrix in isolation. Then connect Spillway, the west hold, the two control locations and the coupling delivery. Build only the state-dependent props first, including the tower flag, queue barriers, crane, three jets and empty rack. Check the first player’s view before commissioning the full village kit.</p>
+<h3>Second production pass</h3>
+<ul>
+<li><strong>H5 and H6.</strong> Reuse the dispatch model. Keep each physical task distinct. At Iron Pass persist the wreck, tow connection, bay and section identity. At the Narrows persist the lift, stops, launch and ordered queue. Model deck riders and stop sensors before exposing the lift to players.</li>
+<li><strong>H7.</strong> Replace temporary local depot schedules one at a time. Begin with Switchyard to Spillway, then connect the other depots and the Keel. Add the scales and radio relay before filling out Saltwake, Bristlefold and Driftbank. Simulate distant freight without spawning a full crew at every site.</li>
+<li><strong>H8.</strong> Start the civilian pass with a cold case going from Net End to Tide Quay and a worker returning to Sunstep. Add Herd Rest and its move between pitches. Pair Skerry Light with the passenger ferry, then finish the three off-road destinations. Expand public Arrivals only after another working interior has demonstrated safe passenger flow. Leave the training maintenance deck optional.</li>
+<li><strong>Art throughout.</strong> Prototype one sign, one resident shift and one weather change with each route. Produce reusable road edges, handrails, doors, trade fixtures, cargo sockets and workwear before unique facades. Reserve the larger vehicle fleet, full wildlife behaviours and planet-wide weather simulation for measured demand. Keep the concept WebPs out of runtime imports.</li>
+</ul>
+<h3>Engineering boundaries</h3>
+<div class="grid" tabindex="0"><table>
+<thead>
+<tr>
+<th>Owner of the change</th>
+<th>Start from</th>
+<th>Protect or resolve before expansion</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Terrain and placement</td>
+<td><code>server/data/haven/zones</code>, <code>server/internal/terrain/haven.go</code>, starter and base surveys</td>
+<td>Keep existing zone IDs, flattening, spawn clearance, harvest access and player structures. Review the actual transmitted height field.</td>
+</tr>
+<tr>
+<td>Missions and standing</td>
+<td><code>missions.json</code>, <code>missions.go</code>, <code>factions.go</code>, current interaction UI</td>
+<td>Define trial completion and recruiter placement separately. Keep guest and pledged saves compatible.</td>
+</tr>
+<tr>
+<td>Freight and encounters</td>
+<td><code>server/internal/war</code> and <code>war.go</code>, <code>convoy.go</code>, <code>factions.go</code>, <code>softdeath.go</code> in <code>server/internal/server</code></td>
+<td>Remove assumptions about Frontier radius, sided world data and mutual hostility at the integration boundary. Keep Frontier regression tests green.</td>
+</tr>
+<tr>
+<td>Storage and networking</td>
+<td>Existing host save path, store migrations and protocol</td>
+<td>Define wire and schema changes first. Test an old database, retrying commands, interrupted saves and one authority per shipment. Keep Haven and Frontier state isolated.</td>
+</tr>
+<tr>
+<td>Client and art</td>
+<td>Godot terrain, <code>Sky.cs</code>, <code>HavenCoast.cs</code>, <code>CanopyFalls.cs</code>, <code>KilnConveyor.cs</code>, <code>BreakwaterHoist.cs</code></td>
+<td>Share clock and state with the host. Check animated scenery against collision. Test each cue with markers off, on foot and from a vehicle.</td>
+</tr>
+</tbody></table></div>
+<h2 id="first-playable-test">First playable test</h2>
+<p><img loading="lazy" src="warfare/sluice-repair.webp" alt="The coupling arrives while the pump remains shut"></p>
+<p>Start with two pilots. Repeat solo with NPCs filling the other roles. For the unattended test, disconnect both pilots at the interruption and observe recovery on the running server. Use <strong>two filter reserves</strong> for this test fixture. The final tuning value remains open.</p>
+<ol>
+<li>In the two-pilot run, one qualifies and one skips. Land separately. Turn in First Scrap and make a drill from separate stock. Verify the board, bank, market and common remain available.</li>
+<li>Take the existing shuttle to Canopy. Finish the sample trial. One pilot declines membership. Both can see the order. Send one to Reedmarket and one through Spore. Meet at the turnout.</li>
+<li>Trigger a Freehold interruption. Hold the vehicles. Verify a player cannot damage another player or cause a contested drop. A rebel can threaten the convoy without targeting neutral residents. Leave the route to the base open.</li>
+<li>Miss two dispatches. Observe reserves move from two to one to zero exactly once per window. Withdraw to High Leaf. Retake the tower, leave the pump offline and save with the coupling in transit.</li>
+<li>Restart and reconnect in reverse order. Check the same carrier, missing stock, held queue and dry gates. Deliver and install the coupling. Test the pump. Three jets return before freight is released. Repeat the receipt and verify a single stock credit and payout.</li>
+<li>Return to Reedmarket. Find the empty truck and the used filter. Revisit the clinic. Repeat with no players nearby and verify a supplied neighbour dispatches recovery without an orphaned job. Check that unrelated fronts retain their own progress.</li>
+</ol>
+<p><strong>Stop and fix</strong> any duplicated cargo, unsafe player interaction, inaccessible core service, stranded passenger or job that cannot finish after reconnect. Before expanding, compare median and slowest journey times, queue delay, missed turns and time to recovery with H0. Measure host tick time, active entities and bytes per client with zero, one and two observers. Use the existing project performance budget and record machine and build details with the results.</p>
+<h3>Decisions to make from playtests</h3>
+<div class="grid" tabindex="0"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Starting position</th>
+<th>Evidence that should change it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>How long should a supply failure last?</td>
+<td>Make recovery visible on a return trip and allow NPC relief.</td>
+<td>Repeated visits find either no change or no usable work. Compare player and unattended recovery.</td>
+</tr>
+<tr>
+<td>When should recruiting appear?</td>
+<td>Keep the recruiter reachable before and after a trial. Explain the choice after useful work.</td>
+<td>New pilots believe joining is required or miss the option entirely.</td>
+</tr>
+<tr>
+<td>What should happen during downtime?</td>
+<td>Keep empty running servers active. For the first prototype, pause missed-window consumption while the host is offline.</td>
+<td>A time-skip design becomes necessary when the wider economy requires elapsed-time parity. Define a bounded catch-up policy before changing saves.</td>
+</tr>
+<tr>
+<td>When is another art pass justified?</td>
+<td>Finish one route at player height in daylight, rain and darkness.</td>
+<td>A field test identifies a specific unreadable landmark, missing interaction or inaccessible route.</td>
+</tr>
+</tbody></table></div>
+<h2 id="source-register">Source register</h2>
+<p>The <a href="README.md">atlas index</a> links the paintings, editable plans and placement data. For the most useful implementation references, start here.</p>
+<ul>
+<li><strong>Opening</strong> · <a href="training/README.md">Private training</a>, <a href="station/README.md">public station</a>, <a href="port/README.md">port</a>, <a href="starter/README.md">starter areas</a> and <a href="bases/README.md">three bases</a>.</li>
+<li><strong>Surface</strong> · <a href="neutral/README.md">Neutral communities</a>, <a href="freehold/README.md">Freehold</a>, <a href="wilderness/README.md">wilderness</a>, <a href="people/README.md">people</a> and <a href="atmosphere/README.md">atmosphere</a>.</li>
+<li><strong>Logistics</strong> · <a href="warfare/README.md">Dispatch rules</a>, <a href="sluice-works.webp">Sluice Nine</a>, <a href="iron-works.webp">Iron Pass</a> and <a href="narrows-works.webp">the Narrows</a>.</li>
+<li><strong>Project contracts</strong> · <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/docs/GDD.md">Game design</a>, <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/docs/HAVEN.md">Haven as built</a>, <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/docs/ROADMAP.md">phase plan</a>, <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/docs/SHUTTLE.md">shuttle</a>, <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/docs/FRONTIER-WAR.md">Frontier supply war</a>, <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/docs/PROTOCOL.md">protocol</a> and <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/docs/visual/ART_BIBLE.md">art bible</a>.</li>
+<li><strong>Game sources</strong> · <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/server/data/haven/planets.json">Haven data</a>, <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/server/data/haven/system.json">transport</a>, <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/server/data/haven/missions.json">jobs</a>, <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/server/data/haven/wildlife.json">wildlife</a>, <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/server/internal/server/factions.go">recruitment and hostility</a>, <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/server/internal/server/war.go">war adapter</a> and <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/server/internal/server/convoy.go">convoys</a>.</li>
+<li><strong>Regression starting points</strong> · <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/server/internal/server/haven_test.go">World and protection</a>, <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/server/internal/server/haven_return_test.go">arrival and return</a>, <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/server/internal/server/haven_port_test.go">port</a>, <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/server/internal/server/ferry_test.go">ferries</a>, <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/server/internal/server/station_test.go">station</a> and <a href="https://github.com/stevenholder/space_adventure/blob/a878e53d/server/internal/server/warplay_test.go">Frontier jobs</a>.</li>
+</ul>
+<p>Run <code>node verify.cjs</code> in the atlas with Sharp available to check the art and surveys. Run <code>go test ./internal/terrain ./internal/server ./internal/war</code> from the server directory for the broader simulation suites. Check traffic and collisions separately in a playable build.</p>
+</main>
+<script>
+const chapters=[...document.querySelectorAll('h2')]
+function markChapter(){
+ const current=chapters.filter(h=>h.getBoundingClientRect().top<=90).at(-1)
+ for(const a of document.querySelectorAll('nav a[href^="#"]')){
+ if(a.hash==='#'+current?.id)a.setAttribute('aria-current','location')
+ else a.removeAttribute('aria-current')
+ }
+}
+addEventListener('scroll',markChapter)
+markChapter()
+</script></html>

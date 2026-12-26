@@ -61,6 +61,7 @@ type cmdWorld struct {
 	Up         sim.Vec
 	Look       sim.Vec
 	Eye        float64 // over Pos; 0 is a standing body's
+	Swims      bool    // no throw and no reload (docs/FRONTIER.md "Water")
 	// Throw launches a thrown charge from the player's hand along Look
 	// (use.go). Takes s.mu itself. Nil in fixtures that never throw.
 	Throw   func(item string, t defs.Throw)
@@ -357,8 +358,8 @@ func handleCmd(now time.Time, req protocol.Cmd, w cmdWorld) protocol.CmdResult {
 
 	case protocol.OpInventory:
 		return reply(protocol.StatusOK, encodeJSON(map[string]any{
-			"bench":     progressOf(w.Player.BenchOrder, now),
-			"forge":     progressOf(w.Player.ForgeOrder, now),
+			"bench":     progressOf(w.Player.BenchOrder, now, workshopLimit(w.Player)),
+			"forge":     progressOf(w.Player.ForgeOrder, now, workshopLimit(w.Player)),
 			"credits":   w.Player.Credits,
 			"inventory": w.Player.Inventory,
 			"equipped":  w.Player.Equipped,
@@ -372,11 +373,16 @@ func handleCmd(now time.Time, req protocol.Cmd, w cmdWorld) protocol.CmdResult {
 		if w.Ent == nil {
 			return refuse("refused")
 		}
+		if w.Swims {
+			return refuse("swimming")
+		}
 		wp, ok := sim.WeaponWith(w.Reg, w.Player)
 		if !ok {
 			return refuse(sim.ReasonNotOwned)
 		}
 
+		// Apply proficiency once to a copy, after folding the magazine attachment.
+		wp.ReloadTime *= reloadFactor(w.Reg, w.Player)
 		// Magazine is read and written under s.mu, as fireLocked does.
 		capacity := wp.Magazine
 		var mag, reserve int
@@ -522,6 +528,9 @@ func handleCmd(now time.Time, req protocol.Cmd, w cmdWorld) protocol.CmdResult {
 					return refuse("out_of_range")
 				}
 				station = st.Item.Station
+				if !body.Collect && known && !starterAllows(st.Item.ID, r) {
+					return refuse("wrong_station")
+				}
 				if station == "" {
 					station = "chest"
 				}
@@ -547,7 +556,7 @@ func handleCmd(now time.Time, req protocol.Cmd, w cmdWorld) protocol.CmdResult {
 			if w.Collected != nil {
 				w.Collected(taken)
 			}
-			return reply(protocol.StatusOK, encodeJSON(map[string]any{station: progressOf(*slot, now), "collected": taken[0].Recipe, "orders": len(taken)}))
+			return reply(protocol.StatusOK, encodeJSON(map[string]any{station: progressOf(*slot, now, workshopLimit(w.Player)), "collected": taken[0].Recipe, "orders": len(taken)}))
 		}
 		if !known {
 			return refuse(sim.ReasonUnknownRecipe)
@@ -566,7 +575,7 @@ func handleCmd(now time.Time, req protocol.Cmd, w cmdWorld) protocol.CmdResult {
 			if err := startBench(w.Reg, w.Player, r, body.Qty, pick, now, w.BenchBonus); err != nil {
 				return refuseErr(err)
 			}
-			return reply(protocol.StatusOK, encodeJSON(map[string]any{station: progressOf(*slot, now)}))
+			return reply(protocol.StatusOK, encodeJSON(map[string]any{station: progressOf(*slot, now, workshopLimit(w.Player))}))
 		}
 		if w.Craft == nil {
 			return refuse("busy")

@@ -65,6 +65,7 @@ const (
 	modeGround mode = iota
 	modeSlide
 	modeAir
+	modeSwim // in water that is over swim_depth (water.go)
 )
 
 // State is the per-entity movement state (GDD "State"). Nothing else is
@@ -81,6 +82,10 @@ type State struct {
 	MoveTicks uint8
 	MoveWait  uint8
 	MoveTo    Vec
+
+	// Water is how deep the feet are under water, 0 over it: what the last Step
+	// found. It is not carried, every Step looks for itself.
+	Water float64
 }
 
 // Input is one tick of command state (GDD "Input"), exactly the fields of
@@ -129,6 +134,7 @@ func SpawnState(t *terrain.Field) State { return SpawnStateAt(t, terrain.SpawnDi
 // SpawnStateAt is SpawnState on the ground under dir (a safe zone's origin:
 // the Phase 31 respawn).
 func SpawnStateAt(t *terrain.Field, dir Vec) State {
+	t = t.ForBodies()
 	up := terrain.Normalize(dir)
 	pos := up.Scale(t.SampleRadius(up))
 	look := tangential(Vec{1, 0, 0}, up)
@@ -187,10 +193,16 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	}
 	look = terrain.Normalize(look)
 
-	t = t.At(s.Pos) // a deck's floor, or the planet
+	t = t.At(s.Pos).ForBodies() // a deck's floor, or the planet with its water
 
 	// 2. Frame and facing.
 	up := terrain.Normalize(s.Pos)
+	under := t.Under(s.Pos)
+	if under > terrain.BodyDraught+MaxStep { // put down under water: it comes up
+		s.Pos = up.Scale(t.SampleRadius(up))
+		under = t.Under(s.Pos)
+	}
+	s.Water = under
 	look = clampLook(look, up, s.Facing)
 	tang := look.Sub(up.Scale(look.Dot(up)))
 	if tang.Len() >= FacingHold {
@@ -203,7 +215,9 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	// 3. Mode (from the state carried in).
 	inContact := s.Pos.Len()-t.SampleRadius(up) <= GroundSnap
 	mode := modeAir
-	if s.Grounded {
+	if under > SwimDepth {
+		mode, sprint, aim = modeSwim, false, false
+	} else if s.Grounded {
 		mode = modeGround
 	} else if inContact {
 		mode = modeSlide
@@ -211,9 +225,10 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 
 	// 4. Acceleration.
 	wish := s.Facing.Scale(my).Add(right.Scale(mx))
-	stepMove(s, in.ActionMask, in.Load, wish, up, mode, sprint, jump, in.Colliders)
+	stepMove(s, in.ActionMask, in.Load, wish, up, mode, sprint, jump, in.Colliders, t)
 	if s.Move == MoveClimb {
 		s.climb(up)
+		s.Water = t.Under(s.Pos)
 		return look
 	}
 	hasTarget := wish.Len() > EpsDeg
@@ -234,12 +249,20 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 		} else if sprint {
 			speed = SprintSpeed * effMult(in.SprintMult)
 		}
+		if mode == modeSwim {
+			speed = math.Min(speed, SwimSpeed)
+		} else if under > 0 {
+			speed *= Wading(under)
+		}
 		target = terrain.Normalize(wish).Scale(speed * loadMult)
 	}
 	switch mode {
 	case modeGround:
 		if s.Dashing() {
 			s.dash(up)
+			if under > 0 {
+				s.Vel = s.Vel.Scale(Wading(under))
+			}
 			jump = false
 		} else if in.Load == LoadHeld {
 			s.Vel = in.Tow
@@ -248,6 +271,11 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 		} else {
 			s.Vel = s.Vel.Scale(math.Exp(-FrictionGround * dt))
 		}
+	case modeSwim:
+		if in.Load == LoadHeld {
+			target = in.Tow
+		}
+		s.swim(target, up, dt)
 	case modeSlide:
 		n := t.SurfaceNormal(up)
 		g := up.Scale(-Gravity)
@@ -288,13 +316,14 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	up = terrain.Normalize(s.Pos)
 	s.Pos, s.Vel, s.Grounded = ResolveColliders(s.Pos, s.Vel, up, s.Grounded, in.Colliders,
 		func(d [3]float64) float64 { return t.SampleRadius(Vec(d)) })
-	seatTops(s, pOld, high, mode == modeGround, in.Colliders, t, dt)
+	seatTops(s, pOld, high, mode == modeGround || mode == modeSwim, in.Colliders, t, dt)
 	if t.Deck != nil {
 		t.Deck.Keep(&s.Pos, &s.Vel, BodyRadius)
 	}
 	if s.Dashing() && tangential(s.Vel, terrain.Normalize(s.Pos)).Len() < MoveStopped {
 		s.EndMove() // something stopped it
 	}
+	s.Water = t.Under(s.Pos)
 	return look
 }
 

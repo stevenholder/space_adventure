@@ -180,3 +180,68 @@ func TestSmallPostsChooseTheirFoes(t *testing.T) {
 	}
 	t.Logf("%d posts", len(tried))
 }
+
+// In all three capitals an aggressor is shot at wherever a new player joins, buys or
+// banks: at each of the seven services stands one, for ten seconds at most. Who has
+// done nothing stands there unharmed for three.
+func TestCapitalGuardsActAgainstAggressors(t *testing.T) {
+	s, all := onFrontier(t, 1)
+	c := all[0]
+	c.with("", nil)
+	for zone, side := range map[string]string{"watch": "compact", "crossing": "league", "vigil": "assembly"} {
+		at := map[string]sim.Vec{}
+		s.mu.Lock()
+		for _, e := range s.world.Ents {
+			who, ok := strings.CutPrefix(e.Def, "npc.")
+			if !ok || zoneAt(s, e.Pos) != zone {
+				continue
+			}
+			switch who {
+			case "quartermaster", "bank", "workbench", "forge", "dispatcher", side + ".recruiter", side + ".quartermaster":
+				p := sim.Vec(e.Pos)
+				at[who] = p.Add(sim.Vec(forwardOf(e.Quat)).Scale(2.2)) // before the counter
+			}
+		}
+		s.mu.Unlock()
+		if len(at) != 7 {
+			t.Errorf("%s has %d of the seven services", zone, len(at))
+		}
+		for who, p := range at {
+			for _, guilty := range []bool{false, true} {
+				s.mu.Lock()
+				if !s.safeAt([3]float64(p)) {
+					t.Errorf("%s: %s is not in the safe zone", zone, who)
+				}
+				for _, o := range s.npcAI { // all are at their posts again, and have seen nobody
+					if vecDist(o.ent.Pos, [3]float64(p)) < 150 {
+						o.ent.Pos, o.brain, o.ranged = o.brain.Post, ai.Brain{Post: o.brain.Post}, ai.RangedState{}
+					}
+				}
+				c.vitals.Health, c.aggressorUntil = 100, 0
+				if guilty {
+					s.markAggressor(c)
+				}
+				s.mu.Unlock()
+				hurt, ticks, most := false, 0, 60
+				if guilty {
+					most = 200
+				}
+				for ; ticks < most && !hurt; ticks++ {
+					s.mu.Lock()
+					c.entity.State.Pos, c.entity.State.Vel, c.vitals.InvulnTicks = p, sim.Vec{}, 0
+					s.mu.Unlock()
+					heard(t, s, all)
+					s.tick()
+					s.mu.Lock()
+					hurt = c.vitals.Health < 100
+					s.mu.Unlock()
+				}
+				if hurt != guilty {
+					t.Errorf("%s, at the %s: an aggressor: %t, shot at: %t", zone, who, guilty, hurt)
+				} else if guilty {
+					t.Logf("%s, at the %s: shot after %.1f s", zone, who, float64(ticks)/sim.TickHz)
+				}
+			}
+		}
+	}
+}

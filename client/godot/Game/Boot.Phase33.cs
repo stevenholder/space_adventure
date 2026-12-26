@@ -32,6 +32,36 @@ namespace SpaceAdventure.Game
 {
     public partial class Boot
     {
+        private CraftingHandbook _handbook;
+        private double _nextWorkshopUpdate;
+        private FrontierHud.SurfaceGoal _workshopGoal;
+
+        private FrontierHud.SurfaceGoal? WorkshopGoal()
+        {
+            if (ModalOpen || _map.Open || _hud.Dead || _selfDowned || _seat != 0) return null;
+            if (_handbook?.Tracking != true) return _skillsView?.Goal();
+            if (Clock.Now >= _nextWorkshopUpdate)
+            {
+                _workshopGoal = _handbook.Goal();
+                _nextWorkshopUpdate = Clock.Now + .4;
+            }
+            return _workshopGoal;
+        }
+
+        private EntityView WorkshopSource()
+        {
+            if (!_map.Open || _handbook?.Tracking != true || string.IsNullOrEmpty(_handbook.NodeId)) return null;
+            EntityView best = null;
+            float distance = float.PositiveInfinity;
+            foreach (var v in _views.All)
+            {
+                if (v.Type != EntityType.Node || v.Label != _handbook.NodeId || v.Depleted || v.Root == null) continue;
+                float d = v.Root.GlobalPosition.DistanceSquaredTo(_camera.GlobalPosition);
+                if (d < distance) { best = v; distance = d; }
+            }
+            return best;
+        }
+
         private MachineView _machineView;
         private RecipeTreeView _treeView;
         private double _machinePollAt;
@@ -42,6 +72,15 @@ namespace SpaceAdventure.Game
 
         private void Phase33Init()
         {
+            _handbook = new CraftingHandbook(_character, _skills, s => _views.OrderAt(s),
+                (recipe, runs) => {
+                    _bagsView.Craft.SelectHand(recipe.Id);
+                    _bagsView.Craft.SetQty(recipe.Id,runs);
+                    _locker?.Craft?.Invoke();
+                }, () => _missionLog.State.TryGetValue("mission.first_scrap", out var job) && job.active);
+            _handbook.Icons = _icons;
+            _skillsView.OnTrack = _handbook.Untrack;
+            _handbook.OnTrack = () => { _skillsView.Untrack(); _nextWorkshopUpdate = 0; };
             _treeView = new RecipeTreeView(_ui.Root, _character, _skills);
             _machineView = new MachineView(_ui.Root, _character, _skills, _icons, NextCmdSeq, b => _net.Send(b), () => Clock.Now)
             {
@@ -359,6 +398,9 @@ namespace SpaceAdventure.Game
                 && GradeRules.Of(defs, new ItemStack { item = "mat.ore.iron", qty = 1, grade = 3 }) == 3
                 && GradeRules.Of(defs, new ItemStack { item = "ammo.cell", qty = 9, grade = 2 }) == 0
                 && GradeRules.Badge(3) == "G3" && GradeRules.Badge(0) == "");
+            var lot = Newtonsoft.Json.JsonConvert.DeserializeObject<MarketView.Lot>(
+                "{\"price\":100000,\"stack\":{\"item\":\"mat.ore.iron\",\"qty\":32,\"grade\":4}}");
+            Check("market: price is per unit and grade survives",lot.Total == 3200000 && lot.stack.grade == 4);
             Check("grade: wallet JSON carries grade", Newtonsoft.Json.JsonConvert.DeserializeObject<WalletResult>(
                 "{\"inventory\":[{\"item\":\"mat.ore.iron\",\"qty\":5,\"grade\":3},{\"item\":\"mat.ore.iron\",\"qty\":10}]}").inventory is ItemStack[] inv
                 && inv.Length == 2 && inv[0].grade == 3 && inv[1].grade == 0);
@@ -371,6 +413,105 @@ namespace SpaceAdventure.Game
 
             // The tree: the real data when the checkout has it, else a cut-down chain.
             Defs real = LoadServerDefs(out string from);
+            if (from == "server/data")
+            {
+                var construction = Proficiency.Tree(real,"construction");
+                Check("skills: first unlock and queue milestones",Proficiency.Focus(construction,1) == 2 &&
+                    construction.Find(n => n.Level == 2).Recipes.Exists(r => r.Output.Item == "structure.smelter") &&
+                    Proficiency.WorkshopLimit(14) == 5 && Proficiency.WorkshopLimit(15) == 6 &&
+                    Proficiency.WorkshopLimit(99) == 10 && Proficiency.Focus(construction,99) == 99);
+                foreach (var recipe in real.Recipes)
+                    if (!Proficiency.Tree(real,recipe.Skill).Exists(m => m.Level == recipe.Level && m.Recipes.Contains(recipe)))
+                        Check("skills: recipe gate " + recipe.Id,false);
+                var field = real.Recipes.Find(r => r.Id == "recipe.weapon.smg.field");
+                var heavy = real.Recipes.Find(r => r.Id == "recipe.ship.heavy");
+                Check("manufacturing: both gates on field gun",field != null &&
+                    !CraftRules.Qualified(field,id => id == "gunsmith" ? 2 : 99) &&
+                    !CraftRules.Qualified(field,id => id == "engineering" ? 2 : 99) &&
+                    CraftRules.Qualified(field,_ => 3));
+                Check("manufacturing: bought modules need no training",heavy != null &&
+                    CraftRules.Qualified(heavy,_ => 1) &&
+                    new WorkshopPlan(real,"ship.heavy",heavy,1,id => id.StartsWith("comp.") || id == "mat.core" ? 10 : 0).Next == heavy);
+                var testSheet = new SkillSheet { Loaded = true };
+                var levels = new Defs { Skills = new List<SkillDef> {
+                    new() { Id = "marksmanship", Efficacy = new() { Kind = "reload_speed", PerLevel = .001 } }
+                } };
+                var branch = new SkillDef { Id = "rifles", Specialization = new() {
+                    Activity = "weapon", Items = new() { "weapon.pulse" }, Ranks = new() {
+                        new() { Level = 1, Percent = 3, Name = "Basic upkeep" },
+                        new() { Level = 3, Percent = 2, Name = "Field maintenance" }
+                    }
+                } };
+                levels.Skills.Add(branch);
+                var ranks = Proficiency.Tree(levels,branch.Id);
+                Check("specializations: rank preview and focus",ranks.Count == 2 && Proficiency.Focus(ranks,1) == 3 &&
+                    ranks[1].Summary.Contains("2% loss") && branch.Specialization.At(2).Percent == 3 &&
+                    branch.Specialization.At(3).Percent == 2 && Proficiency.Branch(levels,"weapon","weapon.pulse") == branch &&
+                    Proficiency.Branch(levels,"industry","weapon.pulse") == null);
+                testSheet.XP["rifles"] = SkillCurve.PointsForLevel(99);
+                Check("skills: starting reload",testSheet.ReloadFactor(levels) == 1);
+                testSheet.XP["marksmanship"] = SkillCurve.PointsForLevel(99);
+                Check("skills: veteran reload",System.Math.Abs(testSheet.ReloadFactor(levels)-.902) < 1e-9);
+                var cells = RecipeTree.RecipeFor(real,"ammo.cell");
+                var plan = new WorkshopPlan(real,"ammo.cell",cells,60,_ => 0);
+                Check("handbook: 60 cells from six scrap and one each sulfur and carbon",
+                    plan.Gather.Count == 3 && plan.Gather["mat.scrap"] == 6 &&
+                    plan.Gather["mat.sulfur"] == 1 && plan.Gather["mat.carbon"] == 1);
+                var queued = new WorkshopPlan(real,"ammo.cell",cells,60,id => id == "mat.parts" ? 2 : 0,
+                    station => station == "forge" ? new BenchOrder { Recipe = "recipe.mat.powder", Units = 1 } : null);
+                Check("handbook: take queued powder instead of mining again",
+                    queued.Gather.Count == 0 && queued.Collect != null);
+                var gun = new WorkshopPlan(real,"weapon.sidearm",RecipeTree.RecipeFor(real,"weapon.sidearm"),1,_ => 0);
+                Check("handbook: three springs share two batches",gun.Steps.FindAll(s => s.recipe.Output.Item == "mat.spring").Count == 2);
+                var book = new CraftingHandbook(new Character { Defs = real },new SkillSheet(),s => null,(r,n) => {},() => false);
+                var page = new VBoxContainer();
+                book.Fill(page);
+                Check("handbook: starter page and search",page.GetChildCount() == 3);
+                bool Tap(string text)
+                {
+                    foreach (var b in AssetRegistry.Descendants<Button>(page))
+                        if (b.Text == text) { b.EmitSignal(BaseButton.SignalName.Pressed); return true; }
+                    return false;
+                }
+                Check("handbook: pin and follow through placement",Tap("Pin to HUD") && book.Goal().Title == "Field Workbench" && book.NodeId == "node.wreck");
+                book.Placed("structure.fieldbench");
+                Check("handbook: the next goal is a kiln",book.Goal().Title == "Kiln");
+                book.Placed("structure.kiln");
+                Check("handbook: kiln leads to a batch of cells",book.Goal().Total == 30 && book.NodeId == "node.sulfur");
+                Check("handbook: navigate materials and machines",Tap("Materials") && Tap("Scrap") && Tap("Stations") && Tap("Assembler"));
+                var search = page.GetChild<HBoxContainer>(0).GetChild<LineEdit>(0);
+                search.EmitSignal(LineEdit.SignalName.TextChanged, "pulse rifle");
+                Check("handbook: search finds the rifle",Tap("Pulse Rifle"));
+                Check("handbook: return from an ingredient guide with the original batch target",
+                    Tap("Start") && Tap("+") && Tap("Guide") && Tap("← Back") && Tap("Pin to HUD") &&
+                    book.Goal().Title == "Field Workbench" && book.Goal().Total == 2);
+                Check("workshop: source distinguishes raw and manufactured ingredients",
+                    WorkshopUI.Source(real,"mat.scrap").Contains("Salvage Yard") &&
+                    WorkshopUI.Source(real,"mat.powder").Contains("Kiln"));
+                var owner = new Character { Defs=real };
+                owner.OnWallet("""{"inventory":[{"item":"mat.scrap","qty":12}]}""");
+                var kit = new CraftList(owner,new SkillSheet(),null,()=>1,_=>{});
+                var bench = RecipeTree.RecipeFor(real,"structure.fieldbench");
+                kit.SetQty(bench.Id,2);
+                Check("workshop: ready to craft two benches",WorkshopUI.Status(kit.Verdict(bench))=="Ready");
+                kit.SetQty(bench.Id,3);
+                Check("workshop: shortage counts units across batches",WorkshopUI.Status(kit.Verdict(bench))=="Missing 6");
+                var counter = new VBoxContainer();
+                kit.Fill(counter,"bench",1,()=>{});
+                var find = counter.GetChild<HBoxContainer>(0).GetChild<LineEdit>(1);
+                bool HasPulser()
+                {
+                    foreach (var button in AssetRegistry.Descendants<Button>(counter))
+                        if (button.Text=="Pocket Pulser") return true;
+                    return false;
+                }
+                find.EmitSignal(LineEdit.SignalName.TextChanged,"receiver");
+                Check("workshop: search by direct component",HasPulser());
+                find.EmitSignal(LineEdit.SignalName.TextChanged,"no such recipe");
+                Check("workshop: empty search hides stale craft actions",!HasPulser());
+                counter.Free();
+                page.Free();
+            }
             RecipeDef pulse = real.Recipes.Find(x => x.Id == "recipe.weapon.pulse");
             RecipeTree.Node tree = pulse == null ? null : RecipeTree.Build(real, pulse, 1, _ => 0);
             List<RecipeTree.Node> leaves = tree == null ? new List<RecipeTree.Node>() : RecipeTree.Leaves(tree);
@@ -407,7 +548,7 @@ namespace SpaceAdventure.Game
             RecipeDef ingot = real.Recipes.Find(x => x.Id == "recipe.mat.ingot.iron");
             Check("machine: the smelter serves iron ingots, not the rifle", smelter != null && ingot != null && smelter.ServesRecipe(ingot) && !smelter.ServesRecipe(pulse));
             Check("vendor: a capped row says what today leaves", Interaction.DailyLeftOf("{\"credits\":1,\"daily_left\":12}") == 12 && Interaction.DailyLeftOf("{\"credits\":1}") == null);
-            Check("wire: a server frame may be 128 KiB (defs outgrew 64)", Wire.MaxServerMessageSize == 128 * 1024 && Wire.MaxServerMessageSize > Wire.MaxMessageSize);
+            Check("wire: a server frame may be 256 KiB (manufacturing catalog)", Wire.MaxServerMessageSize == 256 * 1024 && Wire.MaxServerMessageSize > Wire.MaxMessageSize);
             Phase33LinkChecks(Check, real);
         }
 
@@ -471,6 +612,9 @@ namespace SpaceAdventure.Game
                     if (io is Newtonsoft.Json.Linq.JArray ia) foreach (var t in ia) { var it = t.ToObject<ItemDef>(); d.Items[it.Id] = it; }
                     else if (io is Newtonsoft.Json.Linq.JObject iob) foreach (var kv in iob) { var it = kv.Value.ToObject<ItemDef>(); it.Id = kv.Key; d.Items[kv.Key] = it; }
                     d.Recipes = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText(recipes))["recipes"].ToObject<List<RecipeDef>>();
+                    var nodes = System.IO.Path.Combine(dir,"nodes.json");
+                    if (System.IO.File.Exists(nodes))
+                        d.Nodes = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText(nodes))["nodes"].ToObject<List<NodeDef>>();
                     from = "server/data";
                     return d;
                 }

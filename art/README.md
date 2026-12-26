@@ -590,13 +590,14 @@ eye is 40 cm away.
   `frontier_common.py` is the example (`struct.common.shed` is a work building that passes every check).
 - `export()` writes `structs/<kit>_<key>.glb`, `.solids.json` beside it (solids and points, in the game's
   frame) and, over 2,000 triangles, `struct.<kit>.<key>.lod1`, a model and a manifest row of its own.
-  What is drawn inside `with fine():` is left out of it. `with mark('flag'):` makes the node `mark.flag`.
+  What is drawn inside `with fine():` is left out of it. `with mark('flag'):` makes the node `mark.flag`,
+  which changes with the owner (docs/FRONTIER.md "Marks"); `mark('emblem')` wants one square face, its colour the emblem's.
 - `tools/bpy/frontier_wild.py [-- piece ...]` is the kit of the small places (`struct.wild.*`, because
   `struct.field.*` is taken by the old landing field): 130 pieces. Caves are a line of cross-sections
   (`cave([(x, y, half width, height), ...])`); a cave and a bunker carry their own hill, so they stand on
   level ground. `@piece(text, (suffix, colours...), ...)` makes one piece in several colours.
 - `tools/sites/places.mjs` writes the small places of the frontier (`server/data/frontier/sites/<kind>-NN.json`,
-  383 files; not to be edited by hand). Each kind has four to six arrangements (`KINDS`); a place takes the one
+  388 files; not to be edited by hand). Each kind has four to six arrangements (`KINDS`); a place takes the one
   that fits its slope and ways best and that its neighbours do not have. `special.mjs` holds the
   ones made one by one, `small.mjs` the helpers on top of `town.mjs`, `places.draw.json` which
   arrangement and draw to take where the first stood badly. Order: `--ground` measures the bare ground (again after any
@@ -604,7 +605,7 @@ eye is 40 cm away.
   ids or kinds; `-m` lists what found no room), then `--check` looks at all on the finished ground: nothing buried,
   floating or in the water, a way in from the road and to every door, people on floors, budgets.
   The checker is not part of `npm test`, as it needs Go and two minutes.
-- `tools/bpy/frontier_tex.py` draws the fourteen tiling sheets (`art/tex/frontier_*.jpg`) that all of them
+- `tools/bpy/frontier_tex.py` draws the tiling sheets (`art/tex/frontier_*.jpg`) that all of them
   share by uri; a finish tints one (`paint('Harbour concrete', 'cfc6b4', tex='concrete')`). UVs are in
   metres, and a wall sheet is one storey high. The client draws these models as imported (`pbr`).
 - `tools/bpy/frontier_curve.py` is for round buildings: an outline of short straight sides (`arc`,

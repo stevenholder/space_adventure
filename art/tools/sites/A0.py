@@ -68,7 +68,7 @@ cut.append(dict(polygon=[[e+WIDE, n] for e, n in middle]+[[-240, -372], [-268, -
 add('bridge', -290, 0, 180, 0)
 add('checkpoint', -364, 0, 90, 0)
 EAST = math.degrees(math.atan2(110, 33))         # the road to Spore, over the planet's own river
-add('bridge_tall', 348, 26.7, EAST+90, 0)
+add('bridge_tall', 348, 26.7, EAST+90, -.5)               # it falls to the east as the generator's road does, a metre in all
 add('checkpoint', 279, 5.6, 72, 0)
 
 
@@ -598,13 +598,13 @@ walk('runner', (60, 0), (92, 0), (116, 0))
 walk('runner', (-20, -66), (0, -72), (0, -96), (0, -112))
 walk('surveyor', (0, 118), (0, 131), (3, 180), (-3, 230))
 walk('surveyor', (0, -131), (-3, -180), (3, -230))
-walk('runner', (62, -10), (62, -52), (30, -64))
-walk('runner', (-62, -20), (-60, -56), (-30, -64))
+walk('runner', (62, -10), (62, -52), (28, -62.8))
+walk('runner', (-62, -20), (-60, -56), (-28, -62.8))
 walk('botanist', (-28, 252), (-96, 252), (-160, 250))
 walk('runner', (58, 262), (108, 256), (156, 240), (196, 205))
 walk('runner', (110, -302), (152, -268), (206, -236))
 walk('tech', (-236, -16), (-240, -30), (-236, -50))
-walk('runner', (-240, 9.5), (-290, 9.5), (-330, 9.5))
+walk('runner', (-240, 8.8), (-290, 9.5), (-330, 9.5))
 for e, n, yaw in ((-372, 7.6, 270), (-372, -7.6, 270)):      # before the west gate, one at each side of the road
     people.append(dict({'def': GUARD}, east=e, north=n, height=round(site.ground(e, n), 2), yaw=yaw))
 people.append(dict({'def': GUARD}, east=59, north=43, height=.08, yaw=270))   # in the terminal, in sight of the recruiter and the quartermaster: it is safe ground

@@ -1,5 +1,7 @@
 # Supply depots • From convoy to outpost
 
+Use the [interplanetary implementation and playtesting plan](../INTERPLANETARY-SUPPLY-OPUS.md) to verify imported cargo at all six depots.
+
 For finished supplies arriving from town, see the [twelve processing facilities](../processing/README.md) and [production preview](../processing/index.html).
 
 For the earlier stage of production see [raw freight from camps to towns](../camps/README.md). Towns process raw cases before distributing supplies.

@@ -59,6 +59,10 @@ namespace SpaceAdventure.Game
             }
         }
 
+        public double ReloadFactor(Defs defs) =>
+            defs.Skills?.Find(s => s.Id == "marksmanship")?.Efficacy?.Kind == "reload_speed"
+                ? 1 - System.Math.Min(.1, EfficacyBonus(defs,"marksmanship")) : 1;
+
         /// <summary>(level−1)·per_level for a roster skill; 0 untrained or unknown.</summary>
         public double EfficacyBonus(Defs defs, string id)
         {

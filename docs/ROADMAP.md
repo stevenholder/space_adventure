@@ -1,5 +1,59 @@
 # Roadmap
 
+**Shared game UI (defaults chosen, open to review).** Playtest reading
+health against bright skies, finding rebound vehicle keys, comparing shop
+prices, finishing a tracked job and planning an unlock from Skills.
+Check long labels and large counters at smaller window sizes.
+
+**Personal tabs (defaults chosen, open to review).** B opens Backpack.
+Eight labeled icon tabs on the right switch the main view. Inventory search, sorting
+and comparison pins last until the panel closes. Playtest finding worn
+gear and comparing two copies of the same weapon at different qualities.
+
+**Workshop interface (defaults chosen, open to review).** Craft ranks
+available recipes first. Handbook tracks a total output goal, and Queues
+shows personal workbench and forge orders. Playtest the first workbench,
+finding raw inputs for a two-batch order, and collecting finished items
+while another order runs.
+
+**Demand and trade history.** Funded whole-lot requests, seller delivery,
+refunds and buyer pickup join the local market. The Demand view shows
+seven days of real sales and compares production costs against bids.
+Playtest time to first fulfillment, grade availability and the usefulness
+of the margin estimate. See [Player marketplace](GDD.md#player-marketplace).
+
+**Player market.** Local shopkeepers support persistent whole-lot offers,
+offline sales, cancellations and proceeds collection. Compare asking
+prices by quality and unit cost. Playtest listing volume, price dispersion
+and shipping between markets before considering fees or order matching.
+See [Player marketplace](GDD.md#player-marketplace).
+
+**Specialist manufacturing.** Gunsmiths, vehicle builders and shipbuilders
+unlock recipes at levels 3 and 10. Anyone can use transferred gear or
+assemble the four freight models from purchased modules. Playtest the
+scrap repair costs and freight capacities against shipping demand.
+See [Specialist manufacturing](GDD.md#specialist-manufacturing).
+
+**Specializations — playtest defaults.** Four weapon branches improve
+repairs and five trades reduce production time. Test repair savings over
+a weapon's lifetime and compare apprentice and master production costs
+per hour. Review rank pacing before adding more benefits. See
+[Skills and unlocks](GDD.md#skills-and-unlocks).
+
+**Skills and unlocks — defaults chosen, open to review.** Keep the 13
+classless skills and existing XP. Marksmanship now cuts reload duration
+by 0.1% per level after level one, with no shot damage multiplier.
+Construction raises bench and forge capacity at 15, 30, 50, 75 and 99.
+Compare equal-loadout PvP and workshop throughput in playtests. Existing
+recipe requirements remain in place. See [Skills and unlocks](GDD.md#skills-and-unlocks).
+
+**Starter workshop and crafting handbook — defaults chosen, open to review.**
+The Field Workbench costs six Scrap and the Kiln eight. Both use existing
+station art and personal trays. The first project leads to 30 Energy Cells.
+One session pin tracks a bag target and the local map highlights a source.
+See the production chain in [GDD](GDD.md). Balance the first session with
+First Scrap active as well as without the mission.
+
 **#128 • Contested Frontier expansion.** Steven selected a 5,000 m radius
 for `conflict`, and it is built: [FRONTIER](FRONTIER.md), [the war](FRONTIER-WAR.md). Keep Haven, faction homes and system distances unchanged.
 See the [atlas, scale migration and first playable route](visual/frontier/START-HERE.md).
@@ -23,6 +77,9 @@ first shared world with a neutral port, optional jobs,
 planet-wide PvP protection and three settlement sites. Follow with multiplayer
 contract tests and voluntary recruitment. The proposed system adds three
 faction worlds, one conflict planet and playable space around one star.
+The [Haven implementation roadmap](visual/haven/MASTER.md#implementation-roadmap)
+proposes fitting the Canopy road and testing one persistent Sluice Nine
+delivery before extending the other fronts. These are local planning steps.
 
 **#276 Colonist detail — defaults chosen, open to review.** The two playable
 Body A meshes can use up to 15,000 triangles each to preserve the sculpt
@@ -2999,7 +3056,17 @@ Built behind the mesh, which production runs since #455.
 | Safety | homes safe everywhere; an outpost 110 m around, the rest of the contested planet open PvP | no safe ground there |
 | Inside a station | Haven Station's hangar in each faction's own hull | an inside for each |
 | Shuttles | the pairing of Haven's lines, every 4 minutes, free | one maker for all |
-| Sunlight | the sun never stands lower than 25 degrees under a sky | dark sides, or planets that turn |
+| Sunlight | the sun never stands lower than 25 degrees under a sky, until a world turns ([SOLAR-SYSTEM](SOLAR-SYSTEM.md)) | dark sides |
+
+## Planets that turn (#742, decided 2026-12-25)
+
+The owner decided: the planets turn, with day and night; a full day is 90 minutes;
+nights are moonlit; Haven first; night changes no rule. The planets go round the sun
+together for now. Orbits of their own come later (#743), for worlds that are closer or
+further and freight that takes less or more time. Contract, defaults and slices:
+[SOLAR-SYSTEM](SOLAR-SYSTEM.md). The largest default to review: Haven Station comes down
+from 3,850 m to 1,000 m over the port, as the other worlds' stations, so that it turns
+with Haven.
 
 ## Factions on the frontier (#547 slice W1, 2026-12-25; defaults chosen, open to review)
 
@@ -3040,6 +3107,14 @@ everything but the capitals can be lost). Rules in `docs/GDD.md` "The supply war
 The owner approved building the planet of `docs/visual/frontier`, and the decisions, the order of work and
 the shared contract are in [FRONTIER](FRONTIER.md). It is the place `conflict` since the owner's
 approval of the switch; what stood on the small planet is not lost (FRONTIER, "In place of the small planet").
+
+Owner, 2026-12-25: the work follows the
+[master plan of the supply war](visual/frontier/SUPPLY-WAR-MASTER-OPUS.md) in its order, with measurements before
+any balance number changes. The new planet takes the place of `conflict` after the simulated balance runs have
+passed, and then with the owner's approval. The three [capital freight yards](visual/frontier/aprons/README.md) are
+built after the three supply corridors work.
+The [freight from the home worlds](INTERPLANETARY.md) follows the ground baseline, the Compact's route first; Haven
+Lock's yard is built with its fourth slice. What it does to the economy is not decided.
 
 ## Moves, shown actions and dragging (#496, decided 2026-12-25; defaults open to review)
 

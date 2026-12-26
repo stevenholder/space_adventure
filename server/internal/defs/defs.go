@@ -19,10 +19,8 @@ import (
 )
 
 // MaxPayload is the wire cap on the `defs` message body — one message,
-// 128 KiB since Phase 33 (docs/PROTOCOL.md, `defs`: the four-tier tree took
-// it past the old 64 KiB; server-to-client messages may be up to 128 KiB,
-// client-to-server stays 64 KiB).
-const MaxPayload = 128 * 1024
+// 256 KiB including the frame type, matching protocol.MaxServerMessageSize.
+const MaxPayload = 256 * 1024
 
 // Weapon is a weapon's rule table (docs/GDD.md, "Weapons").
 type Weapon struct {
@@ -114,15 +112,16 @@ type Melee struct {
 
 // Item is one row of the item table (server/data/items.json).
 type Item struct {
-	ID       string  `json:"id"`
-	Name     string  `json:"name"`
-	Kind     string  `json:"kind"`
-	Slot     string  `json:"slot,omitempty"`
-	Asset    string  `json:"asset,omitempty"`
-	Rarity   string  `json:"rarity,omitempty"` // Phase 8: common…legendary; absent reads as common
-	StackMax int     `json:"stack_max"`
-	Weapon   *Weapon `json:"weapon,omitempty"`
-	Melee    *Melee  `json:"melee,omitempty"`
+	WeaponBase string  `json:"weapon_base,omitempty"` // field variants inherit combat rules from an earlier item
+	ID         string  `json:"id"`
+	Name       string  `json:"name"`
+	Kind       string  `json:"kind"`
+	Slot       string  `json:"slot,omitempty"`
+	Asset      string  `json:"asset,omitempty"`
+	Rarity     string  `json:"rarity,omitempty"` // Phase 8: common…legendary; absent reads as common
+	StackMax   int     `json:"stack_max"`
+	Weapon     *Weapon `json:"weapon,omitempty"`
+	Melee      *Melee  `json:"melee,omitempty"`
 	// Phase 11.7: the character panel reads these. desc is the tooltip
 	// line; armor cuts incoming damage (sim.Mitigate, GDD "Equipment").
 	Desc  string `json:"desc,omitempty"`
@@ -344,15 +343,17 @@ type Node struct {
 // Station (hand|bench|forge) and lands Output; Level gates and XP lands in
 // Skill.
 type Recipe struct {
-	ID      string    `json:"id"`
-	Name    string    `json:"name"`
-	Level   int       `json:"level"`
-	Skill   string    `json:"skill"`
-	Station string    `json:"station"`
-	Seconds float64   `json:"seconds"`
-	Inputs  []ItemQty `json:"inputs"`
-	Output  ItemQty   `json:"output"`
-	XP      int64     `json:"xp"`
+	Specialist string    `json:"specialist,omitempty"`
+	Rank       int       `json:"rank,omitempty"`
+	ID         string    `json:"id"`
+	Name       string    `json:"name"`
+	Level      int       `json:"level"`
+	Skill      string    `json:"skill"`
+	Station    string    `json:"station"`
+	Seconds    float64   `json:"seconds"`
+	Inputs     []ItemQty `json:"inputs"`
+	Output     ItemQty   `json:"output"`
+	XP         int64     `json:"xp"`
 	// Tier (Phase 33) is the output's tier, "final" for anything untiered.
 	Tier string `json:"tier,omitempty"`
 }
@@ -455,10 +456,11 @@ type Mission struct {
 
 // Skill is one roster row (server/data/skills.json, Phase 11).
 type Skill struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Reserved bool   `json:"reserved,omitempty"`
-	Efficacy struct {
+	Specialization *Specialization `json:"specialization,omitempty"`
+	ID             string          `json:"id"`
+	Name           string          `json:"name"`
+	Reserved       bool            `json:"reserved,omitempty"`
+	Efficacy       struct {
 		Kind     string  `json:"kind"`
 		PerLevel float64 `json:"per_level"`
 	} `json:"efficacy,omitempty"`
@@ -1078,6 +1080,13 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		}
 	}
 	for _, it := range itemsF.Items {
+		if it.WeaponBase != "" {
+			base := reg.Items[it.WeaponBase]
+			if base.Weapon == nil || it.Weapon != nil || it.Slot != base.Slot || !it.Unique {
+				return nil, fmt.Errorf("invalid weapon base for %s", it.ID)
+			}
+			it.Weapon, it.Slots, it.Weight, it.DurMax = base.Weapon, base.Slots, base.Weight, base.DurMax
+		}
 		if it.Weapon != nil {
 			w := *it.Weapon
 			applyWeaponDefaults(&w)
@@ -1165,6 +1174,9 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		return nil, err
 	}
 	if err := auditUnique(reg); err != nil {
+		return nil, err
+	}
+	if err := reg.prepareSpecializations(); err != nil {
 		return nil, err
 	}
 	if err := auditArtisan(reg); err != nil {

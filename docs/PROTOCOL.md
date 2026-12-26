@@ -33,9 +33,44 @@ Exactly one message per WebSocket message — the transport already preserves
 message boundaries, so the frame carries no length prefix and the payload runs
 to the end of the message.
 
-Max message size: 64 KiB client → server; 128 KiB server → client (Phase
-33: the `defs` message passed 64 KiB, ~72 KiB with the production tree). A
+Messages may be up to 64 KiB client → server and 256 KiB server → client. A
 message that exceeds its direction's cap closes the connection (code 1009).
+
+## Player marketplace
+
+`0x0035` market is a command at a shop NPC. All requests supply `npc`
+and `action`. The server determines the character and place instance.
+
+- `browse` accepts optional `search`, `product` (exact base ID), `kind`,
+  `sort` (unit, total, quality or latest), `mine`, `affordable` and zero-based
+  `page`. The response contains up to eight `lots`, `more` and the seller's
+  eligible `fleet`. Public fields are `id, seller, price, stack, mine, sold`
+  and optional `port`. Vehicle rows use a display stack with hull health.
+- `list` takes `item, uid, grade, qty, price` or `vehicle, qty:1, price`.
+  The server takes the actual inventory stack or stored vehicle into
+  escrow. Price is per unit. The whole listing trades together.
+- `buy`, `cancel` and `claim` take the immutable listing `id` and quoted
+  unit `price`. A successful mutation returns `credits, inventory`.
+  Refresh after mutations. A lost race or stale price returns
+  `lot_unavailable`. The buyer receives the goods and the seller collects
+  from a sold row. Each transition shares the wallet and vehicle transaction.
+
+- `browse` with `bids:true` reads open buy orders, highest unit price first.
+  `mine:true` includes both sides and completed rows. `bid` identifies an
+  order. For bids, `sold` indicates a delivery ready for pickup. A pending
+  bid uses a stack without a UID with minimum `grade`, `quality` and
+  `dur` where applicable.
+- `order` takes `item,qty,price` and optional `quality` or `grade`.
+  `fill` supplies `id,price,item,qty` and the chosen `uid,grade` or
+  `vehicle`. `refund` and `collect` take `id,price`. Wallet, escrow,
+  inventory, vehicle ownership and execution log commit together.
+- Browse replies include `stats` keyed by product with `wanted, funded,
+  bid, ask, volume, value, days`. The first four reflect open orders and
+  listings. The last three cover seven UTC dates including today.
+  `days` holds seven volume-weighted prices oldest first, zero for a gap.
+  `history` with `product` returns up to 12 `sales` with unit `price`,
+  `units`, `time` in Unix milliseconds and `rating` (quality, grade × 20
+  or hull percent). No character identifiers appear in price history.
 
 ## Message types
 
@@ -225,6 +260,11 @@ Constants:
   Phase 11: `0x000E` `skills` `{}` — the whole sheet:
   `{"xp":{"<skill>":<n>...},"levels":{"<skill>":<L>...},"discovered":["<zone>"...]}`.
   Levels derive from XP through the curve both ends compute (GDD "Skills").
+  Specializations use the same sheet and XP events. A skill in defs may
+  include `specialization` with `activity` (`weapon` or `industry`), `items`
+  (resolved base item or vehicle IDs) and `ranks` (ascending objects with
+  `level`, `name`, `percent`). Percent means maximum durability lost per
+  repair for weapons or remaining build time saved for industry.
   Phase 12 (GDD "Phase 12 — the artisan loop"):
   `0x000F` `shop_sell` `{"npc": <entity_id>, "item": "<id>", "qty": <n>}` —
   (Phase 29: `{"npc", "uid"}` for one instance) — the mirror of `shop_buy`; pays `floor(qty × value × sell_rate × (1 +
@@ -485,7 +525,7 @@ swings, a player's thrown charge — lands only when the attacker AND the
 victim stand in contested space on that tick (positions now, never
 rewound). Friendly fire is on there: a party is no filter. A player who
 hurts another player, or a guard, is an AGGRESSOR for 60 s; `npc.guard`
-targets only aggressors standing in a safe zone. PvP pays no XP.
+targets only aggressors standing in a safe zone (in a capital of the frontier the faction's guards do). PvP pays no XP.
 
 No version bump: flag `0x20`, the two events, the three opcodes and the
 `security` key were all reserved or additive; an old client ignores them
@@ -835,12 +875,12 @@ Bodies per opcode:
 | `shop_buy` | `{"npc": <entity_id>, "item":"weapon.pulse", "qty":1}` — Phase 29: optional `"skin":"dune"` picks that stock row | `{"credits":750,"inventory":[{"item":"weapon.pulse","qty":1,"uid":17,…}]}` — a unique item lands as `qty` new instances, quality 50, no maker |
 | `equip` | `{"slot":"primary","item":"weapon.pulse"}` — slot is one of `defs.equip_slots`; an `accessory` item fits `accessory1`/`accessory2`; an empty `item` (and no `uid`) clears the slot (Phase 11.7). Phase 29: `{"slot","uid"}` wears that instance; an `item` naming a unique def picks one: the one already in that slot, else the first not worn elsewhere | `{"equipped":{"primary":{"item":"weapon.pulse","qty":1,"uid":17,…}, …}}` — the WHOLE worn map, every slot; Phase 29: slot → the worn stack/instance object (was slot → item id) |
 | `inventory` | `{}` | `{"credits":750,"inventory":[…],"equipped":{…}}` |
-| `reload` | `{}` | `{"magazine":30,"reserve":90}` — Phase 32: plus `"reload_time":2` (the effective seconds, attachments in) and `"ammo":"ammo.cell"` (the type loaded). The reload is a CHANNEL: every `fire` before `reload_time` has passed is dropped (a weapon switch cancels it). The reserve is the chosen ammo type only: none of it carried = refused `no_ammo`, never another type. A magazine above the current capacity (a magazine attachment came off) is clamped and the surplus goes back to the bag, with no channel |
+| `reload` | `{}` | `{"magazine":30,"reserve":90}` — Phase 32: plus `"reload_time":2` (effective seconds after attachments and Marksmanship) and `"ammo":"ammo.cell"` (the type loaded). The reload is a CHANNEL: every `fire` before `reload_time` has passed is dropped (a weapon switch cancels it). The reserve is the chosen ammo type only: none of it carried = refused `no_ammo`, never another type. Refused `swimming` in deep water, as is a `use` that throws (docs/FRONTIER.md "Water"). A magazine above the current capacity (a magazine attachment came off) is clamped and the surplus goes back to the bag, with no channel |
 | `shop_sell` (Phase 12) | `{"npc": <entity_id>, "item":"mat.ore.iron", "qty":4}` — Phase 29: `{"npc","uid"}` sells one instance (refused `equipped` if worn); an `item` naming a unique def sells unworn instances only | `{"credits":762,"inventory":[…]}` — same shape as `shop_buy`; each sold stack/instance becomes a buyback row |
 | `gather` (Phase 12) | `{"node": <entity_id>}` | `{"node":1048577,"duration":2.85,"hand":false}` — `hand` (Phase 22) is the bare-hands channel |
 | `gather_cancel` (Phase 12) | `{}` | `{}` (refused `not_gathering` if no channel is running) — Phase 22: ends a craft too |
 | `use` (Phase 13) | `{"item":"consumable.medkit"}` | `{"item":"consumable.medkit","effect":{"health":100},"cooldown":8}` |
-| `craft` (basic bench) | `{"npc":42,"recipe":"recipe.weapon.sidearm","qty":1}` | `{"bench":{"Recipe":"recipe.weapon.sidearm","Units":1,"Duration":8,"Remaining":8,"Queue":[{"Recipe":…,"Units":…,"Duration":…,"Remaining":…}],"Limit":5}}` in seconds. The first object is the oldest order in the table; `Queue` (absent when empty) holds the ones behind it, in order, and `Limit` is how many may be unfinished. Orders run one after the other: `Remaining` counts to that order's own end, waiting included, and 0 means it is finished and stored. Inventory includes the same private field or null. Inputs for the whole batch are reserved on acceptance. Movement and disconnect do not interrupt the orders. No craft_end events. Refused `queue_full` (`Limit` orders unfinished) and `table_full` (the table holds 40 stacks, finished and on order). |
+| `craft` (basic bench) | `{"npc":42,"recipe":"recipe.weapon.sidearm","qty":1}` | `{"bench":{"Recipe":"recipe.weapon.sidearm","Units":1,"Duration":8,"Remaining":8,"Queue":[{"Recipe":…,"Units":…,"Duration":…,"Remaining":…}],"Limit":5}}` in seconds. The first object is the oldest order in the table; `Queue` (absent when empty) holds the ones behind it, in order, and `Limit` is how many may be unfinished (5 to 10 according to Construction level). Orders run one after the other: `Remaining` counts to that order's own end, waiting included, and 0 means it is finished and stored. Inventory includes the same private field or null. Inputs for the whole batch are reserved on acceptance. Movement and disconnect do not interrupt the orders. No craft_end events. Refused `queue_full` (`Limit` orders unfinished) and `table_full` (the table holds 40 stacks, finished and on order). |
 | `craft` (forge) | `{"npc":43,"recipe":"recipe.mat.ingot.iron","qty":2}` | Same queue rules as a bench, with a separate `forge` field in craft and inventory replies. Collect at any forge with `{"npc":43,"collect":true}`. The reply carries only `forge`. |
 | `craft` (collect) | `{"npc":42,"collect":true}` | `{"bench":null,"collected":"recipe.weapon.sidearm","orders":1}` at any reachable basic table. Takes every finished order that fits the bag, each whole or not at all; `orders` is how many, `collected` the recipe of the first, and `bench` what stays in the table (null when empty). The recipes' `xp` lands here. Refused `not_ready` when nothing is finished, or the bag's own reason when nothing fits. |
 | `craft` (other stations and hand) | `{"npc": <entity_id> \| 0, "recipe":"recipe.mat.parts", "qty":3}` | `{"recipe":"recipe.mat.parts","qty":3,"duration":1}` — `duration` is ONE unit's seconds × (1 − the recipe skill's `craft_speed` and its synergies), floored at 0.5. Units run back to back: a unit's inputs leave the bag when it starts (the first with this reply), its output and the recipe's `xp` (in the recipe's `skill`) land when it ends, each as a `craft_end` event; a stackable output may land one extra (`craft_extra`, Engineering). Moving 0.5 m, a hit, death, disconnecting or `gather_cancel` ends it, the running unit's inputs returned. Refusals in order: `out_of_range` (a `bench`/`forge` recipe: the NPC must be in reach; status 5 if `npc` names nothing; a `hand` recipe ignores `npc`), `busy` (any channel running), `unknown_recipe`, `wrong_station` (the recipe's `station` is not the NPC's kind, or `npc` 0 for a station recipe), `bad_qty`, `locked` (below `level` in the recipe's `skill`), `missing_materials` (for the first unit), `no_space` (its output, once its inputs are out) |
@@ -1024,10 +1064,10 @@ arrives** — the same rule as `terrain`, for the same reason: it has no data to
 do it with. One source of truth, shipped, rather than a copy of the same JSON
 checked into the client.
 
-Like `terrain`, it is one message and therefore capped — at 128 KiB since
-Phase 33 (the server → client cap; it was 64 KiB, and the four-tier recipe
-tree took the payload to ~72 KiB). It is a known, bounded place where
-chunking becomes necessary later — not a surprise to discover at runtime.
+The manufacturing catalog pushed Frontier past 128 KiB. The single
+`defs` frame now has a 256 KiB limit. Deploy matching clients and gateways.
+Recipes can additionally carry `specialist` (industry skill ID) and `rank`
+(minimum skill level). Both gates apply when starting production only.
 Phase 33 adds, all optional: an item's `tier` (`raw` | `refined` | `part` |
 `component`; absent = a final item), a machine item's `machine`
 `{"serves":[stations],"tiers":[...],"skills":[...]}`, a recipe's `tier`

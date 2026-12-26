@@ -5,9 +5,10 @@
  * node art/tools/sites/A4.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
-const t = new Town("A4", "assembly", { r: 190, floor: ["yard", "yard_half", "pad", "boardwalk", "boardwalk_bend", "boardwalk_tee"], seed: 404 });
+const t = new Town("A4", "assembly", { r: 190, floor: ["verge_long", "verge", "verge_half", "verge_slim", "verge_patch", "yard", "yard_half", "pad", "boardwalk", "boardwalk_bend", "boardwalk_tee"], seed: 404 });
 t.allow = [/^checkpoint .* stands on a road/];
 t.probe = "fir_b";
 t.pad(-132, -74, 130, 106, 0);
@@ -86,4 +87,5 @@ t.mark("capture", t.the("market", "capture"));
 t.mark("counter", t.the("desk", "work.0"), 0, -2.2);
 t.nodes.push({ def: "node.resin", east: -146, north: 40, grade: 2 }, { def: "node.resin", east: 144, north: 40, grade: 2 }, { def: "node.carbon", east: -90, north: -100, grade: 2 }, { def: "node.silica", east: 90, north: -100, grade: 2 }, { def: "node.crystal", east: 0, north: 134, grade: 2 });
 
+edges(t, { most: 900 });
 process.exit(t.finish("art/tools/sites/A4.mjs", [0, 0], arg("force")));

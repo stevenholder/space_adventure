@@ -467,7 +467,7 @@ Implementers treat this as spec — every value is named, unit'd, and justified:
 | `normal_eps` | 2 | deg | finite-difference offset for the surface normal — ~5 m at the surface, ~1.5 grid cells, so the slope test is not kink-noisy |
 | `wall_tol` | 1e-3 | m | bisection tolerance for wall contact — 1 mm, far below the 5 % conformance tolerance |
 | `eps_degen` | 1e-6 | — | numeric-degeneracy threshold for direction normalization (unit-vector dot products) |
-| `eye_height` | 1.7 | m | camera offset above the foot position; the server's shots, NPC sight and look checks start there too. Crouched 1.1, sliding or rolling 0.8 |
+| `eye_height` | 1.7 | m | camera offset above the foot position; the server's shots, NPC sight and look checks start there too. Crouched 1.1, sliding or rolling 0.8, swimming 0.2 over the water |
 | `near_clip` | 0.05 | m | first-person near plane (client only); a default 0.1 m slices through the player's own chest when looking straight down — see "First-person body" |
 | `far_clip` | 10,000 | m | first-person far plane (client only): the horizon is 71 m away, the rest is for the station and the worlds in the sky |
 | `capsule_radius` | 0.4 | m | body collision radius, declared now so M1 prop collision and M2 vehicle collision have a number; M1 terrain collision uses the foot point and must not use this |
@@ -1134,6 +1134,28 @@ Edge cases already settled: backward thrust is `accel · 0.5` under the same
 speed); the same fixed-step semi-implicit integrator and replay reconciliation
 apply, with orientation normalized every step.
 
+## Water (#541)
+
+Only a place with a world file has water (docs/FRONTIER.md "Water": the rules in words and the defaults).
+Both sims take it from the file each tick; nothing is on the wire. `under` is metres of water over the feet,
+0 on dry land and on anything that stands over the water.
+
+| Name | Value | What |
+|---|---|---|
+| `swim_depth` | 1.0 m | deeper than this a body swims (mode SWIM), and a ground vehicle does not drive |
+| wading | `1 - 0.5 x under` | of every speed on foot, NPCs too |
+| `dash_depth` | 0.5 m | no slide or roll in more |
+| `swim_speed`, `swim_accel`, `swim_drag` | 2.0 m/s, 8 m/s^2, 3 1/s | overweight x 0.75, dragging 1.6 m/s, downed `crawl_speed` |
+| `swim_climb` | 0.5 m | the highest edge over the water that jump gets a swimmer onto |
+| `body_draught` | 1.5 m | how far under the feet of a floating body are: the eyes, at 1.7, are 0.2 over it |
+| `wheel_draught` | 1.0 m | the same for wheels and a ship's gear |
+| `afloat_vmax` | 2.0 m/s | a ground vehicle that fell into deep water |
+
+The ground a body or a vehicle meets is `max(ground, water - draught)`, so every rule for contact, falling and
+walls is the one for the ground. SWIM: the tangential velocity goes toward the wish at `swim_accel`, or fades with
+`swim_drag`; there is no jump, sprint, crouch, roll or slide. Hits: a swimmer can be hit up to 0.3 m over the water.
+A ship is landed only where the water is at most 1.0 m deep.
+
 ## Phase 5 — space regime, landing, ownership
 
 The flight model above is used as written ("The flight model — M2 context"
@@ -1562,15 +1584,17 @@ listed here adds it here first.
 
 | token | hex | used for |
 |---|---|---|
-| `ink` | `#10131A` | outlines, text on light, the notch cut |
-| `slate` | `#1B2029` | panel background (at 92% opacity over the world) |
-| `steel` | `#2A3140` | raised elements, input fields, bar troughs |
-| `cream` | `#E8E2D0` | primary text |
-| `dust` | `#9AA08E` | secondary text, disabled |
-| `amber` | `#FFAE19` | THE accent: credits, highlights, active edges, crits |
-| `danger` | `#FF4A3D` | health, damage numbers, destructive buttons |
-| `shield` | `#3FC1FF` | shield/energy, info |
-| `good` | `#7FD18A` | confirmations, gains |
+| `ink` | `#091422` | base panel and text on light backgrounds |
+| `slate` | `#122537` | raised cards and fields |
+| `steel` | `#30465D` | bar troughs and keycaps |
+| `edge` | `#3D5871` | dividers and outlines |
+| `cream` | `#F4F8FF` | primary text |
+| `dust` | `#C1CEDE` | supporting text |
+| `amber` | `#FFCA78` | credits, selections, primary actions and crits |
+| `danger` | `#FF4A3D` | damage and hazards |
+| `short` | `#FFAC94` | low health and missing resources |
+| `shield` | `#80DCFF` | information and progress |
+| `good` | `#94EDC4` | confirmations and gains |
 
 Rarity ramp (border band on item cards, name tint in lists):
 `common #B8B8A8` → `uncommon #4FD15C` → `rare #3FA9FF` →
@@ -1578,21 +1602,19 @@ Rarity ramp (border band on item cards, name tint in lists):
 
 ### Panel construction
 
-- Background `slate` @ 92%, border **3 px `ink`**, and when the panel is
-  active/focused an inner **1 px `amber`** edge.
+- Place raised cards on dark ink panels. Use a thin edge and an amber
+  rail on selected rows. Pair the color with a label or a pointer.
 - One corner (top-right by default) carries a **12 px notch cut** — the
   silhouette that says "this game" at a glance.
-- Panels tilt TOWARD their screen edge (the comic lean): **−2° on the
-  left side, +2° on the right, 0° for centered elements** like the
-  compass strip. Text inside stays unskewed past ±4° reading sizes.
-- Section headers: ALL CAPS, +8% letterspacing, `dust`, over a 2 px
-  `ink` rule.
+- Keep text level and align related values in columns. Use short cyan
+  section headings with a divider above dense groups of controls.
 
 ### Typography
 
 Display face: one vendored OFL font (condensed, chunky — headers, big
-numbers, damage popups). Body: the engine default sans. Sizes: body 14,
-header 16, HUD numerals 22, damage numbers 18 (crit 26).
+numbers, damage popups). Use the engine sans for reading. Target 18 px
+body copy, 16 px captions, 22–28 px headings and HUD numerals, and
+18 px damage numbers (26 px for critical hits).
 
 ### Combat feedback
 
@@ -2556,12 +2578,69 @@ Vehicles are then **crafted at the dock** and leave the shop.
 - **Not in 24.** Walls, plots, territory, more buildings; a second dock;
   anyone else's vehicles on your pad.
 
+### Field interface
+
+While browsing panels, keep a compact health readout and clear the
+objective and weapon plates. In play, show the tracked goal and the next
+step. Drivers and pilots see their mapped controls. The Vehicles tab
+groups location, access, cargo and seats above the control reference.
+Shop stock supports search by name, type or slot and sorting by price.
+The journal pairs remaining work with rewards. Skills show current
+proficiency separately from the selected unlock and its training options.
+
+### Backpack and equipment
+
+B opens the backpack with the character, equipped slots and quick slots.
+The right-hand tabs switch between Backpack, Outfit, Vehicles, Skills,
+Stats, Craft, Handbook and Queues. Escape closes the recipe tree first,
+returns from a tab to the backpack and then closes
+it. Shops, containers, loot and training keep their contextual layouts.
+
+Search by name, slot or maker. Filters and sorting affect only the view.
+Select a piece to compare with the equipped item for its slot. Pin a
+carried piece to compare it with another for that slot. The lower line
+shows the reference value and signed change. Gun values include fitted
+mods and ammunition. Armor class reflects quality and wear. Use Equip,
+right-click or drag to a compatible slot. Right-click worn gear to remove
+it. Changes still go through the server and identify individual items.
+
 ### The production chain — tiers, grades, machines (Phase 33)
 
-Phase 22 made every item craftable; Phase 33 makes it a **chain**. Every
-weapon, armour piece, tool, vehicle, station and structure is built from
-**components**; nothing final is made straight from materials, and the
-quartermaster stops selling what the chain makes. The full generated tree
+**Craft and Handbook.** Search by recipe or ingredient. Ready in Craft
+checks skills and carried inputs for the chosen batch count. All stations
+also shows recipes that need a visit to the named station. Max selects
+as many batches as the bag can supply, up to ten. The handbook list checks
+one batch. The detail page compares the full recipe bill with your bag,
+then calculates what remains to gather for your total goal after existing
+stock, intermediate outputs and queued orders. Guide opens an ingredient
+page, and Back returns to the previous batch count.
+
+**Queues.** The backpack shows personal workbench and forge orders,
+remaining time to pickup for each job, and completed orders. Use Take all
+at the corresponding station. Automated machines keep their own queues.
+Manage jobs and transfers there. Input counts compare a machine's local
+buffer with the selected job cost before linked storage supplies it.
+
+**Starter workshop.** An account can gather Scrap from wrecks by hand.
+Six Scrap make a Field Workbench by hand in five seconds. Place it, then
+queue a Kiln there for eight Scrap and eight seconds. Both recipes require
+Construction 1. Each station uses the existing bench or forge queue and
+collection rules. The Field Workbench takes level 1 bench orders. The Kiln
+takes level 1 forge orders except Copper Ingot, Wiring and Focus Crystal.
+Public stations remain available. The full Workbench opens higher-level
+orders, including the Forge at Construction 3.
+
+**Backpack → Handbook.** The Start list leads from salvage to a personal
+workshop. Pinning one Field Workbench advances the tracked goal to a Kiln
+on successful placement and then to 30 Energy Cells when the Kiln is placed.
+The session pin takes priority over mission hints until removed. The planner
+counts bag stock across grades, tray orders and reusable batch surplus. It
+does not assume bonus rolls, remote storage or unattended machine output.
+A tracked raw highlights the nearest available matching node in view on
+the local chart. Location tips describe Haven. The ten Scrap needed for
+First Scrap should be delivered before spending them on the workshop.
+
+Most finished goods are built from **components**. The full generated tree
 (every recipe by tier, and the raw bill of every final) is
 `docs/RECIPE-TREE.md`, written by `tools/gen_recipes.py` beside
 `recipes.json` and checked by `--check`. Defaults chosen 2026-12-20, open
@@ -2570,8 +2649,8 @@ to review.
 **Tiers (items.json `tier`).** raw → refined → part → component → final
 (untiered). A refined recipe takes raws or refined; a part takes refined;
 a component takes parts; a final takes components — except consumables,
-ammo and the crude drill (the `basic` list: bootstrap gear stays
-hand-made from scraps) and a unique extra (the mk2 drill eats a drill).
+ammo, the crude drill, the Field Workbench, the Kiln and a unique extra
+(the mk2 drill eats a drill).
 Built today: 10 raws (iron ore, copper ore, crystal, scrap, hide + carbon,
 silica, sulfur, resin, ice), 11 refined (iron ingot, copper ingot, steel,
 glass, polymer, wiring, leather, salvaged parts, powder, coolant, focus
@@ -2579,8 +2658,7 @@ crystal), 12 parts (plate, rod, gear, spring, tube, lens, circuit, power
 cell, casing, strap, blade blank, weave), 22 components (receiver, barrel,
 stock, grip frame, emitter, magazine body, edge, plating, padding,
 harness, visor, drill head, motor, chassis, hull section, engine, reactor
-= the Power Core, avionics, wheel set, frame, panel, machine core); 98
-recipes. A rifle is receiver + barrel + stock + grip + emitter; a pistol
+= the Power Core, avionics, wheel set, frame, panel, machine core), and 131 recipes. A rifle is receiver + barrel + stock + grip + emitter; a pistol
 receiver + barrel + grip + magazine. Rarity scales component counts
 (epic ×2), channel seconds (×1/2/3/4) and the level gate (common 1,
 uncommon 3, rare 5, epic 10 — was 1/5/10/15, which put the first rifle
@@ -2725,7 +2803,7 @@ the planet's sun), then STATS, then SKILLS. **B** opens the backpack: a
   weapon numbers (damage, rpm, rounds, range) or armor value; stack;
   the item's `desc` line; the move hint.
 - **STATS** are the numbers the game computes, never invented ones:
-  health, armor (sum of worn `armor.value`), damage (weapon × Marksmanship),
+  health, armor (sum of worn `armor.value`), damage (weapon, ammo and fitted gear),
   fire rate, sprint (× Athletics), rover/ship bonus, loot rolls, buy
   prices, discovery range, credits, bag. **SKILLS**: the ten, with level.
 - Panels stack. C and B are meant to be open together (that is what
@@ -3018,6 +3096,123 @@ points to allocate — what you did is what you are. Levels both scale
 numbers (efficacy) and open doors (unlocks), some skills feed each
 other (declared synergies), and the whole sheet is the character.
 
+### Player marketplace
+
+Open a shopkeeper's counter and choose **Player market**. Persistent
+characters trade within their current place and instance. Each listing
+stays available while the seller is offline. There is no expiry or fee.
+All prices use whole credits, from 1 to 1,000,000,000 per unit. The whole
+lot and the wallet after collection must each fit 2,147,483,647 credits.
+
+- **Demand** ranks the local catalog by credits reserved in open orders,
+  units wanted, seven-day sales volume, highest bid or estimated margin.
+  Skill ready checks the core and specialist gates for the base recipe.
+  Select a product to see its recipe, batch count, available inputs,
+  highest bid and lowest ask. The price chart covers seven UTC dates
+  including today. Each point is credits traded divided by units sold.
+  Gaps mean no sales. Recent trades lists up to twelve actual executions.
+  History starts when migration 022 goes live. Aggregates combine all
+  grades, skins and conditions for one base item.
+- **Estimated margin** is per output unit. Take the average funded bid
+  weighted by units and subtract the direct inputs at their lowest asking
+  prices divided by the recipe yield. Missing bids or input quotes leave
+  it blank. Check available quantities, whole lots and required quality
+  before making a batch. This estimate excludes labor and freight.
+- **Buy orders** hold the buyer's credits upfront. From Demand choose a
+  product, quantity, unit price and minimum grade or quality if relevant.
+  A request is for one stack, one instance or one stored vehicle, any
+  skin. Gear must have at least 90% of new durability at the requested
+  quality. Vehicles must have at least 90% hull. A seller selects the
+  exact goods and confirms the whole delivery for immediate payment.
+  Fitted parts go with the item. Matching is manual. The buyer can cancel
+  an open order for a full refund or collect a filled delivery later.
+- **Browse** searches for the item, seller, maker or fitted attachment.
+  Filter by category or affordability and sort by unit price, total,
+  quality or recency. Compare this item shows the same base item across
+  grades and skins. Select an offer to inspect wear, maker, attachments
+  and total cost. Confirm to buy the whole lot.
+- **Sell** lists unequipped inventory and empty owned vehicles stored
+  at a port. Choose the quantity from a single stack and set a price per
+  unit. Up to three current low asks help price the listing. Confirming
+  moves the goods into escrow. Issued undersuits, body bags, faction
+  freight, loans and deployed assets cannot be listed.
+- **My trades** shows completed trades first. Collect each sale once or cancel an
+  open offer to reclaim the goods. Inventory and fleet limits apply.
+  A purchased vehicle stays at its storage port and is locked to the new
+  owner. Equipment retains its identity, attachments, grade, quality and
+  wear. Manufacturer skills never gate purchase or use.
+
+### Skills and unlocks
+
+The Skills key (K by default) opens a tree for each skill. Recipe and
+gathering nodes come from the current definitions. A skill gate governs
+making an item or gathering a resource. A player can use equipment made
+by somebody else. Proficiency previews show cumulative bonuses at selected
+levels. They do not add gates. Click a recipe to open its Handbook page,
+or track one level target on the HUD. A skill pin and a crafting pin
+replace each other. Neither changes XP or mission progress.
+
+**Specializations.** Open K → Specializations. The four weapon families and
+five trades each start at level 1 with zero XP. Core XP is preserved. Train
+as many branches as desired and select a rank to see its benefit, remaining
+XP and training recipes. Ranks activate automatically. Only the highest
+earned rank in the matching branch applies.
+
+- Rifles, Submachine guns, Precision rifles and Sidearms gain 1 XP per
+  point of NPC health removed by a shot, excluding overkill. Player hits
+  grant none. Skins share the base weapon's branch. Repairs by that player
+  lower maximum durability by 3%, 2% and 1% at levels 1, 3 and 10. Further
+  levels record experience. These branches leave combat stats unchanged.
+- Gunsmithing, Armor crafting, Munitions, Vehicle building and Shipbuilding
+  earn the recipe's core XP again in one matching trade per completed
+  batch. Multiple outputs or bonus items give no extra XP. Queues and
+  offline machines credit the same player as core XP. Matching recipes
+  take 0%, 4%, 8%, 12%, 16%, 20% and 25% less time at levels 1, 3, 10,
+  25, 50, 75 and 99. Apply to the remaining time after core bonuses,
+  before the existing 0.5 second minimum and world time scaling.
+
+Marksmanship changes reload duration after magazine attachments. Multiply
+by `1 − min(0.10, 0.001 × (level − 1))`. A level 99 rifle reload takes
+1.804 seconds instead of 2.0 before rounding up to the next server tick.
+Shot damage is independent of skill in PvP and PvE. Range, hit location,
+weapon, ammo, equipment and armor still matter.
+
+Construction levels 15, 30, 50, 75 and 99 each add one unfinished order
+to each personal workshop queue, starting from five. A Field Workbench
+shares the workbench queue and a Kiln shares the forge queue. The 40-stack
+tray limit, machines and isolated training orders are unchanged.
+
+#### Specialist manufacturing
+
+The maker needs Engineering 3 and the listed industry level at job start.
+The assembler checks its queuer. The workbench checks the player starting
+the order. Transferring the output carries no skill requirement. Buyers
+can equip and repair field weapons and use purchased modules immediately.
+
+| Trade | Level 3 | Level 10 | Station |
+|---|---|---|---|
+| Gunsmithing | Field SMG | Field Pulse Rifle | Assembler |
+| Vehicle building | Cargo Rack | Load Suspension | Workbench or Assembler |
+| Shipbuilding | Freight Bay | Cargo Controller | Workbench or Assembler |
+
+Field weapons take scrap for repairs at every quality. They share the
+base model, attachment slots, weight, wear rules and combat profile of
+the Scrap SMG and Pulse Rifle respectively. Quality, condition, ammo and
+attachments still have their usual effects. The maker's specialist level
+provides no combat bonus.
+
+At a dock, Construction 1 can assemble freight models using the normal
+Rover or Scout Ship bill plus the modules below. Modules are consumed
+during construction. Existing vehicles cannot be retrofitted. Each model
+uses its base vehicle's handling, seats, protection and appearance.
+
+| Dock build | Additional modules | Hold |
+|---|---|---|
+| Freight Rover | Cargo Rack | 550 kg |
+| Heavy Rover | Cargo Rack and Load Suspension | 700 kg |
+| Freight Scout | Freight Bay | 600 kg |
+| Heavy Freighter | Freight Bay and Cargo Controller | 800 kg |
+
 ### The roster
 
 Thirteen skills. Seven train in Phase 11 against verbs the game already
@@ -3027,7 +3222,7 @@ Phase 22's refinery (Construction greyed until Phase 23).
 
 | skill | trains by | efficacy (per level, linear to 99) | unlocks (data-driven) |
 |---|---|---|---|
-| **Marksmanship** | damage dealt (2 XP/point), kills (+40, warlord +400) | +0.4% weapon damage | future weapon tiers |
+| **Marksmanship** | damage dealt (2 XP/point), kills (+40, warlord +400) | −0.1% reload duration | all weapons usable at level 1 |
 | **Athletics** | metres sprinted (1 XP/10 m), jumps landed (1 XP) | +0.15% sprint speed | — |
 | **Driving** | metres driven as the driver (1 XP/10 m) | +0.3% rover accel | future vehicle tiers |
 | **Piloting** | metres flown as pilot (1 XP/10 m), clean landings (+50) | +0.3% ship handling | future ship tiers |
@@ -3260,7 +3455,7 @@ time, and how many are next and stored, on a fixed instrument panel.
 
 | parameter | value | note |
 |---|---|---|
-| `bench_queue` | 5 | unfinished batches per pilot and station kind |
+| `bench_queue` | 5–10 | unfinished batches per pilot and station kind, based on Construction |
 | `bench_store` | 40 | item stacks a table holds, finished and on order together; an empty table takes a batch of any size |
 
 `bench_store` is a default chosen, open to review. Both are the basic table's:
@@ -3587,7 +3782,7 @@ creatures, wildlife, target dummies or vehicles — takes `headshot_mult` from a
 hit whose point lies within the top `head_zone` = **0.30 m** of its hitbox
 height, measured along the VICTIM's own rewound up from its rewound feet (the
 crown cap above the height counts as head). Damage is
-`round(damage · falloff · marksmanship · headshot_mult)` — the multiplier
+`round(damage · falloff · headshot_mult)` — the multiplier
 after falloff, before rounding. Player hitscan shots only: melee, bursts and
 NPC fire never headshot. The `hit` event carries a headshot flag (PROTOCOL
 `hit` flags).
@@ -3786,7 +3981,7 @@ instead).
 REPAIR tab): costs the item's `repair` material — derived at load from its
 recipe's biggest input (not the core) at half the quantity, × the fraction
 worn, rounded up, at least 1 — restores `dur` to full and lowers `dur_max`
-by 3 % (rounded, at least 1). An item is repaired until it is not worth it.
+by 3 % by default (rounded, at least 1). Weapon proficiency can reduce this to 2 % or 1 %. An item is repaired until it is not worth it.
 
 **Starter repair (loop polish 2, 2026-12-20).** Vendor starter gear (an
 item some shop stocks: the sidearm, the Scout set, the pack, the tools —
@@ -3794,7 +3989,7 @@ defs `vendor`) and any instance of Crude or Standard quality (≤ 40) repair
 with **scrap** instead: `repair_basic` = Scrap × 2 per unit of the item's
 derived material (a steel plate is about three raw units, scrap one), × the
 fraction worn, rounded up, at least 1. Fine and better crafted gear keeps
-the derived rule above (steel plate for most metal). The dur_max −3 % rule
+the derived rule above (steel plate for most metal). The durability loss calculation
 is the same for both. The REPAIR tab says what it needs and what you have
 ("needs 2 Scrap · you have 0 · pull scrap off any wreck").
 
@@ -4460,8 +4655,12 @@ On the Contested Frontier (a planet with a world file), and nowhere else:
   below −25 with theirs, on sight. Everybody else they leave alone until that
   one hurts one of theirs, or a member with a guard within 60 m: then for 60 s.
   **Raiders attack everybody.**
-- **Never in a safe zone**, which are the three capitals; only who hurt a
-  guard or a member is hunted into one, for those 60 s.
+- **In a safe zone**, which are the three capitals, they leave even their
+  faction's foes alone. They act there as Colony Guards do: against an
+  **aggressor**, and against who hurt a guard or a member, for those 60 s. One of
+  their own who only hurt members of another faction is no aggressor to them: that
+  is the war. (Default chosen, open to review.) At each service of a capital a
+  guard has whoever stands there in sight.
 - **Guards of different factions, and raiders, fight each other.** Each looks
   twice a second for the nearest rival it sees within its aggro radius. An NPC
   killed by an NPC is dead at once and pays nobody.

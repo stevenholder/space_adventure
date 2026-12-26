@@ -234,6 +234,7 @@ namespace SpaceAdventure.Game
         private HudView _hudView;
         private CombatFeed _combatFeed;
         private ShopView _shopView;
+        private MarketView _marketView;
         private BenchView _benchView; // Phase 12
         private ChestView _chestView; // Phase 23
         private DeliverView _deliverView; // Phase 24
@@ -267,7 +268,7 @@ namespace SpaceAdventure.Game
         private readonly List<(string, int, int, bool, bool, string)> _framesScratch = new List<(string, int, int, bool, bool, string)>();
 
         private bool ModalOpen => _locker != null || _lootView?.Open == true ||
-            (_shopView?.Open ?? false) || (_bagsView?.Open ?? false) ||
+            (_marketView?.Open ?? false) || (_shopView?.Open ?? false) || (_bagsView?.Open ?? false) ||
             (_sheetView?.Open ?? false) ||
             (_journalView?.Open ?? false) || (_partyView?.Open ?? false) ||
             (_skillsView?.Open ?? false) || (_gameMenu?.Open ?? false) ||
@@ -1045,6 +1046,12 @@ namespace SpaceAdventure.Game
             _icons = new Icons(_assets.Root);
             GarageReady(); // Boot.Vehicles.cs
             _shopView = new ShopView(_ui.Root, _character, _interact, _icons, NextCmdSeq, b => _net.Send(b));
+            _marketView = new MarketView(_ui.Root,_character,_interact,_icons,NextCmdSeq,b => _net.Send(b));
+            _shopView.OpenMarket = () => {
+                CloseLocker();
+                _shopView.Show(false);
+                _marketView.Enter();
+            };
             _benchView = new BenchView(_ui.Root, _character, _skills, _icons, NextCmdSeq, b => _net.Send(b)) { Table = s => _views.OrderAt(s) };
             _emoteView = new EmoteView(_ui.Root, SendEmote);
             _lootView = new LootView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
@@ -1071,6 +1078,15 @@ namespace SpaceAdventure.Game
             _partyView = new PartyView(_ui.Root, _partyState, () => _character.Defs?.Places, NearbyPlayers, NextCmdSeq, b => _net.Send(b));
             _partyFrames = new PartyFrames(_ui.Root);
             _skillsView = new SkillsView(_ui.Root, _skills, _character);
+            _skillsView.RefreshTab = () => { if (_locker?.InSkills == true) _locker.Refresh(); };
+            _skillsView.OpenRecipe = recipe => {
+                CloseAllPanels();
+                _handbook.SelectRecipe(recipe);
+                ToggleLocker(false);
+                _locker.Handbook();
+            };
+            _marketView.Skills = _skills;
+            _marketView.Plan = _skillsView.OpenRecipe;
             _skillsFeed = new SkillsFeed(_ui.Root);
             Phase31Init(); // Boot.Phase31.cs: the downed screen, security tag, plates, the cone's downed prompt
             Phase33Init(); // Boot.Phase33.cs: the machine panel, the recipe tree
@@ -1295,11 +1311,13 @@ namespace SpaceAdventure.Game
             // old "Esc frees the cursor" latch is gone.
             if (_input.Pressed(Key.Escape))
             {
-                if (_locker?.Inspecting == true || _locker?.InSection == true) _locker.Show(false);
+                if (_treeView?.Open == true) _treeView.Show(false);
+                else if (_locker?.Inspecting == true || _locker?.InSection == true) _locker.Show(false);
                 else ToggleGameMenu();
             }
             LeavingFrame(); // Boot.Leaving.cs
-            _input.Muted |= _gameMenu.Open || _settingsView.Open || _controlsView.Open || _leaveView.Open;
+            _input.Muted |= _marketView.Open || _gameMenu.Open || _settingsView.Open || _controlsView.Open || _leaveView.Open
+                || _shopView.Editing || (_locker != null && GetViewport().GuiGetFocusOwner() is LineEdit);
             if (_input.Pressed(Key.F3)) _hud.DebugOpen = !_hud.DebugOpen;
             if (_input.Pressed(Binds.Of("map"))) _map.Toggle();
             // R reloads when a gun is worn; the server would refuse otherwise,
@@ -1314,7 +1332,7 @@ namespace SpaceAdventure.Game
             }
             ReturnKeys(); // Boot.War.cs
             ShipKeys(); // ShipControls.cs
-            if (!Piloting && _input.Pressed(Binds.Of("reload")) && !_selfDowned && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null)
+            if (!Piloting && _input.Pressed(Binds.Of("reload")) && !_selfDowned && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null && !SwimsInstead("reload"))
             {
                 _net.Send(Character.ReloadCmd(NextCmdSeq()));
                 // Cosmetic and local, like the muzzle flash: the arms time
@@ -1329,7 +1347,11 @@ namespace SpaceAdventure.Game
             _hotbarView.Shift = (Hotbar.ShiftRow && _input.Held(Binds.Of("sprint"))) || _rigShift;
             foreach (Key k in Hotbar.Keys) // a pilot's keys fly, and the gestures are numbered
                 if (!Piloting && !_emoteView.Open && _input.Pressed(k)) FireHotbar(Hotbar.SlotFor(k, _hotbarView.Shift));
-            if (_input.Pressed(Binds.Of("bags"))) ToggleLocker(false);
+            if (_input.Pressed(Binds.Of("bags")))
+            {
+                if (_skillsView.Open) _skillsView.Show(false);
+                ToggleLocker(false);
+            }
             if (_input.Pressed(Binds.Of("journal")))
             {
                 if (_journalView.Open) _journalView.Show(false);
@@ -1409,14 +1431,14 @@ namespace SpaceAdventure.Game
             if (_seat == 0)
             {
                 Vector3 eye = Frame.Draw(state.Pos);
-                float eyeHeight = (float)Sim.Move.Eye(state.Move);   // the server measures from there
+                float eyeHeight = (float)Sim.Move.Eye(state);   // the server measures from there
                 eye += Frame.Up(eye) * eyeHeight;
                 _interact._selfId = _net.EntityId;
                 _interact.Update(eye, Frame.ToGodot(li.Look), eyeHeight);
             }
             // An NPC's panel closes when you walk away from the NPC (GDD
             // `ui_close_dist`): the shop and the bench are somebody's counter.
-            if (_interact.ShopOpen && OutOfCounterRange(_interact.ShopNpc)) { _interact.CloseShop(); _shopView.Show(false); }
+            if (_interact.ShopOpen && OutOfCounterRange(_interact.ShopNpc)) { _interact.CloseShop(); _shopView.Show(false); _marketView.Show(false); }
             if (_benchView.Open && _benchView.Bench != 0 && OutOfCounterRange(_benchView.Bench)) _benchView.Show(false);
             else if (_chestView.Open && _chestView.Chest != 0 && OutOfCounterRange(_chestView.Chest, _chestView.HoldCap > 0 ? HoldCloseDist : CounterCloseDist)) _chestView.Show(false);
             // A site's panel also closes the moment the site becomes the dock (its id despawns first).
@@ -1514,19 +1536,24 @@ namespace SpaceAdventure.Game
             // (in past walk + 0.5, out under walk), and no grounded test: a
             // bump in the ground flickered the pose for a frame.
             double hs = HorizontalSpeed(body);
-            _sprintPose = _seat == 0 && body.Move == Sim.Move.None && (li.ActionMask & Net.Action.Sprint) != 0
+            _sprintPose = _seat == 0 && !body.Swims && body.Move == Sim.Move.None && (li.ActionMask & Net.Action.Sprint) != 0
                 && hs > Rules.WalkSpeed + (_sprintPose ? 0.0 : 0.5);
             _viewModel.Sprinting = _sprintPose;
             float clear = _rigLowered ? 0f
                 : _seat == 0 ? ViewModel.Blocked(_camera.GlobalPosition, -_camera.GlobalBasis.Z, ViewModel.Reach, _colliders, _terrain)
                 : float.PositiveInfinity;
             _viewModel.Tick(_fps.LookDelta, (float)body.Vel.Length, (float)delta, aiming, clear, Frame.ToGodot(body.Vel),
-                _seat == 0 && !body.Grounded ? (float)Vec3.Dot(body.Vel, body.Pos.Normalized()) : null);
+                _seat == 0 && !body.Grounded && !body.Swims ? (float)Vec3.Dot(body.Vel, body.Pos.Normalized()) : null);
             // Footsteps: one per stride while on foot and on the ground.
-            if (_seat == 0 && body.Grounded && body.Vel.Length > 0.5 && !Sim.Move.Dashing(body.Move))
+            if (_seat == 0 && body.Grounded && !body.Swims && body.Vel.Length > 0.5 && !Sim.Move.Dashing(body.Move))
             {
                 _stepDist += (float)(body.Vel.Length * delta);
-                if (_stepDist > (body.Vel.Length > CharacterAnim.SprintAt ? 1.0f : 0.75f)) { _stepDist = 0; _sfx.OwnStep(_stepN++); }
+                if (_stepDist > (body.Vel.Length > CharacterAnim.SprintAt ? 1.0f : 0.75f)) 
+                {
+                    _stepDist = 0;
+                    if (body.Water > 0.1) _sfx.Wade();
+                    else _sfx.OwnStep(_stepN++);
+                }
             }
             _fx.Tick();
 
@@ -1565,7 +1592,7 @@ namespace SpaceAdventure.Game
             if (_breaching) { _net.Send(Encode.Cmd(NextCmdSeq(), Op.GatherCancel, "{}")); return; }
             if (Phase31Swallows()) return; // downed, or F on a downed body (Phase31Frame holds it)
             if (WarInteract()) return; // Boot.War.cs
-            if (_interact.ShopOpen) { _interact.CloseShop(); _shopView.Show(false); return; }
+            if (_interact.ShopOpen) { _interact.CloseShop(); _shopView.Show(false); _marketView.Show(false); return; }
             if (_benchView.Open) { _benchView.Show(false); return; }
             if (_chestView.Open) { _chestView.Show(false); return; }
             if (_deliverView.Open) { _deliverView.Show(false); return; }
@@ -1666,7 +1693,7 @@ namespace SpaceAdventure.Game
 
         /// <summary>Right mouse aims, only while the world has the pointer (a free cursor's right-click belongs to the bags and the hotbar).</summary>
         private string _lastHeld = "", _rigHeld;
-        private bool AimHeld(bool captured) => _rigAim || (CanShoot && Swung == null && _input.RightButtonHeld && captured);
+        private bool AimHeld(bool captured) => _rigAim || (CanShoot && !(_seat == 0 && _predictor.State.Swims) && Swung == null && _input.RightButtonHeld && captured);
 
         private static double HorizontalSpeed(State st)
         {
@@ -1776,7 +1803,11 @@ namespace SpaceAdventure.Game
                 (float)li.MoveX, (float)li.MoveY,
                 (float)li.Look.X, (float)li.Look.Y, (float)li.Look.Z,
                 (ushort)li.ActionMask, _seq));
-            if (Sim.Move.HandsBusy(_predictor.State.Move)) return;   // no shot or swing in a roll or a climb
+            if (Sim.Move.HandsBusy(_predictor.State))   // no shot or swing in a roll, a climb or the water
+            {
+                if (li.FirePressed && _viewModel.Armed && _seat == 0) SwimsInstead(Swung != null ? "swing" : "shoot");
+                return;
+            }
 
             // Nothing happens without a weapon: the server drops a `fire`
             // from an unarmed player outright, and a muzzle flash anyway is a
@@ -2221,6 +2252,7 @@ namespace SpaceAdventure.Game
                 {
                     CmdResult r = Decode.CmdResult(frame.Reader);
                     _hud.OnCmdResult(r);
+                    if (r.Opcode == Op.Market) _marketView.Result(r);
                     WarResult(r);
                     if (r.Ok && (r.Opcode == Op.Inventory || r.Opcode == Op.ShopBuy || r.Opcode == Op.ShopSell || r.Opcode == Op.ShopBuyback || r.Opcode == Op.Craft
                         || r.Opcode == Op.Place || r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake || r.Opcode == Op.Deliver || r.Opcode == Op.Drop || r.Opcode == Op.Repair || r.Opcode == Op.MissionTurnin)) _character.OnWallet(r.Body);
@@ -2274,7 +2306,7 @@ namespace SpaceAdventure.Game
                         if (_journalView.Open) _journalView.Rebuild();
                     }
                     if (r.Opcode == Op.Skills && r.Ok) _skills.OnSheet(r.Body);
-                    if (r.Opcode is Op.ShopBuy or Op.ShopBuyback or Op.Inventory or Op.Equip or Op.Use or Op.Place or Op.Drop or Op.Loot or Op.ChestPut or Op.ChestTake or Op.ShopSell or Op.Craft or Op.Skills)
+                    if (r.Opcode is Op.ShopBuy or Op.ShopBuyback or Op.Inventory or Op.Equip or Op.Use or Op.Place or Op.Drop or Op.Loot or Op.ChestPut or Op.ChestTake or Op.ShopSell or Op.Craft or Op.Skills or Op.Market)
                         _locker?.Refresh();
                     if (_skillsView.Open) _skillsView.Rebuild();
                     if (_shopView.Open) _shopView.Rebuild();
@@ -2389,11 +2421,18 @@ namespace SpaceAdventure.Game
             switch (name)
             {
                 case "bags": case "backpack": ToggleLocker(false); break;
+                case "bag-skills": ToggleLocker(false); _locker.Skills(); break;
+                case "queues": ToggleLocker(false); _locker.Queues(); break;
                 case "sheet": case "character": ToggleLocker(true); break;
                 case "map": _map.Toggle(); break;
                 case "journal": OpenJournal(); break;
                 case "party": _partyView.Show(true); break;
                 case "skills": ToggleSkills(); break;
+                case "demand": _marketView.DemandDemo(); break;
+                case "market": _marketView.Demo(); break;
+                case "market-sell": _marketView.Demo(true); break;
+                case "industry": _skillsView.ShowBranch("gunsmith"); ToggleSkills(); break;
+                case "specialties": _skillsView.ShowBranch("rifles"); ToggleSkills(); break;
                 case "debug": _hud.DebugOpen = true; break;
                 case "menu": _gameMenu.Show(true); break;
                 case "bench": case "forge":
@@ -2401,6 +2440,7 @@ namespace SpaceAdventure.Game
                     if (_locker == null) ToggleLocker(false);
                     break;
 
+                case "handbook": if (_locker == null) ToggleLocker(false); _locker.Handbook?.Invoke(); break;
                 case "craft": if (_locker==null) ToggleLocker(false); _locker.Craft?.Invoke(); break;
                 case "stats": if (_locker==null) ToggleLocker(false); _locker.Stats?.Invoke(); break;
                 case "vehicles": if (_locker==null) ToggleLocker(false); _locker.Vehicles(); break;
@@ -2418,6 +2458,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         private void UpdateHudView()
         {
+            _hudView.SetPanelOpen(ModalOpen || _map.Open);
             _hudView.SetVitals(_hud.Health, 100);
             _hudView.SetDeath(_hud.Dead && !Returning ? _hud.RespawnIn : -1);
             WarFrame();
@@ -2440,7 +2481,7 @@ namespace SpaceAdventure.Game
             }
             else _hudView.SetCrosshair(0f, 1f, (float)Clock.Dt);
             bool instruments = Piloting && _views.TryGet(_seatVehicle, out EntityView flown) && ScoutBody.Showing(flown);
-            _hudView.SetInstruments(instruments);
+            _hudView.SetInstruments(instruments,SeatKind == EntityType.Vehicle && _seat == 1,Piloting,_enginesOff);
             _hotbarView.Hidden = Piloting;
             _hotbarView.Refresh(Clock.Now);
             if (_channelEnd > 0)
@@ -2516,12 +2557,13 @@ namespace SpaceAdventure.Game
 
             // The shop view mirrors Interaction's state: stock arriving opens
             // it, CloseShop (or a despawned NPC) closes it.
-            if (_interact.ShopOpen && !_shopView.Open)
+            if (_interact.ShopOpen && !_shopView.Open && !_marketView.Open)
             {
                 _shopView.Show(true);
                 if (_locker == null) ToggleLocker(false);
             }
             if (!_interact.ShopOpen && _shopView.Open) _shopView.Show(false);
+            if (!_interact.ShopOpen && _marketView.Open && !_marketView.Preview) _marketView.Show(false);
 
             // The world prompt (E · talk) belongs to the world: with a panel
             // open it sat on top of the shop it had just opened.
@@ -2542,7 +2584,7 @@ namespace SpaceAdventure.Game
 
             double now = Clock.Now;
             string payout = null;
-            _hudView.SetGoal(HavenHint());
+            _hudView.SetGoal(WorkshopGoal() ?? HavenHint());
             if (ServerNoticeUp)
                 _hudView.SetBanner(_serverNotice, true);
             else if (BerthBanner() is { } berth)
@@ -2695,7 +2737,7 @@ namespace SpaceAdventure.Game
                 if (_views.TryGet(_seatVehicle, out EntityView car) && car.Cockpit?.Showing == true) { _hudView.SetFlight(null); return; }
                 // The rover's line: speed from the predicted rover we steer.
                 bool driver = _seat == 1 && _rover.Ready;
-                _hudView.SetFlight(driver ? $"{_rover.State.Vel.Length * 3.6,5:F0} km/h   DRIVER" : "PASSENGER");
+                _hudView.SetFlight(driver ? $"{_rover.State.Vel.Length * 3.6:F0} km/h" : _seat == 1 ? null : "PASSENGER");
                 return;
             }
             if (SeatKind != EntityType.Ship) { _hudView.SetFlight(null); return; }
@@ -2723,7 +2765,7 @@ namespace SpaceAdventure.Game
             double alt = p.Length - ground.SampleRadius(p.Normalized());
             string air = ground.Deck != null ? "DECK " : space ? "SPACE" : "ATMO ";
             _hudView.SetFlight(pilot
-                ? $"{v.Length,6:F1} m/s   alt {System.Math.Round(alt) + 0.0,5:F0} m   {air}   PILOT"
+                ? $"{v.Length:F1} m/s   alt {System.Math.Round(alt) + 0.0:F0} m   {air}"
                 : $"alt {System.Math.Round(alt) + 0.0,5:F0} m   {air}   PASSENGER");
         }
 
@@ -2746,6 +2788,8 @@ namespace SpaceAdventure.Game
         /// <summary>Everything on the map: the live entities and the sites.</summary>
         private IEnumerable<MapMarker> MapMarkers()
         {
+            if (WorkshopSource() is { } source)
+                yield return new MapMarker(Frame.Site(source.Root), EntityType.Target, "Craft  /  " + _character.Defs.Node(source.Label)?.Name, "craft");
             foreach (MapMarker m in OwnMapMarkers()) yield return m;
             foreach (var m in _views.Markers())
                 yield return m.Type is EntityType.Npc or EntityType.Node ? new MapMarker(m.Pos,m.Type,"",m.Icon,m.Dim) : m;
@@ -2818,6 +2862,12 @@ namespace SpaceAdventure.Game
         /// <summary>K: the skills panel, refreshed from the server each time it opens.</summary>
         private void ToggleSkills()
         {
+            if (_locker?.Skills != null && !_locker.Paired && _locker.Chest == null)
+            {
+                if (_locker.InSkills) _locker.Show(false);
+                else _locker.Skills();
+                return;
+            }
             bool open = !_skillsView.Open;
             _skillsView.Show(open);
             if (open)
@@ -3064,7 +3114,7 @@ namespace SpaceAdventure.Game
             if (OpenBag(v)) return; // Phase 31: a dropped bag, take only
             if (OpenMachine(v)) return; // Phase 33: a production machine
             string station = UI.CraftRules.StationOfStructure(_character.Defs, v.Def);
-            if (station != "") { OpenStation(v.Id, station); return; }
+            if (station != "") { OpenStation(v.Id, station, v.Def); return; }
             _chestView.OpenOn(v.Id);
             _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
         }
@@ -3102,6 +3152,7 @@ namespace SpaceAdventure.Game
                 case Op.Place:
                     try { _lastPlaced = (uint?)Newtonsoft.Json.Linq.JObject.Parse(r.Body)["structure"] ?? 0; }
                     catch (Newtonsoft.Json.JsonException) { }
+                    _handbook?.Placed(StructureRules.LastPlaceItem);
                     _interact.Notice = "placed";
                     _noticeUntil = Clock.Now + 2;
                     if (_bagsView.Open) _bagsView.Rebuild();
@@ -3167,8 +3218,9 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>Phase 22: opens the station panel on a bench or forge NPC and refreshes what it counts against.</summary>
-        private void OpenStation(uint npc, string station)
+        private void OpenStation(uint npc, string station, string structure = "")
         {
+            _benchView.List.Starter = structure is "structure.fieldbench" or "structure.kiln";
             _benchView.Bench = npc;
             _benchView.Station = station;
             _benchView.Status = "";
@@ -3381,6 +3433,30 @@ namespace SpaceAdventure.Game
                 PilotName = () => CharacterView.SheetName(_views.LabelOf(_net.EntityId),_character.Name),
                 Chest = _chestView.Open ? _chestView : null,
                 Close = CloseLocker,
+                Queues = () => {
+                    _locker.ShowSection("Production queues",body => {
+                        GameUI.Text(body,"Orders continue while you are away. Each timer shows time until pickup.",GameUI.Ice,20);
+                        var tables = Styles.Row(16);
+                        body.AddChild(tables);
+                        foreach (string station in new[] { "bench","forge" })
+                        {
+                            var card = GameUI.Card(tables,16);
+                            card.AddChild(new QueueStrip {
+                                Station = station=="bench" ? "Workbench" : "Forge",
+                                Table = () => _views.OrderAt(station), Defs=_character.Defs, Icons=_icons,
+                                Capacity=Proficiency.WorkshopLimit(_skills.Level("construction"))
+                            });
+                        }
+                        GameUI.Text(body,"Use Take all at a matching station to collect. Public stations are in Haven Port’s Foundry.",GameUI.Paper,19,true);
+                        GameUI.Text(body,"Open each automated machine to manage its own jobs, inputs and output storage.",GameUI.Soft,18,true);
+                    });
+                    _net.Send(Character.RefreshCmd(NextCmdSeq()));
+                    _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
+                },
+                Skills = () => {
+                    _locker.ShowSection("Skills & unlocks", _skillsView.FillTab);
+                    _net.Send(Encode.Cmd(NextCmdSeq(), Op.Skills, "{}"));
+                },
                 Equip = (st,slot) => _net.Send(_character.EquipCmd(NextCmdSeq(),slot,st)),
                 Remove = slot => _net.Send(_character.UnequipCmd(NextCmdSeq(),slot)),
                 Drop = st => _net.Send(GradeRules.DropCmd(NextCmdSeq(),st,st.qty)),
@@ -3401,9 +3477,16 @@ namespace SpaceAdventure.Game
                     _locker.ShowSection("Craft by hand", body => {
                         if (HavenWorkshopHint(false) is { Length: > 0 } hint)
                             body.AddChild(FrontierHud.Line(hint, 17, true));
-                        _bagsView.Craft.Fill(body,"hand",0,()=>_locker?.Refresh());
+                        _bagsView.Craft.Workshop(body,(item,runs) => {
+                            _handbook.SelectItem(item,runs);
+                            _locker?.Handbook?.Invoke();
+                        });
                     });
                     _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
+                },
+                Handbook = () => {
+                    _locker.ShowSection("Crafting handbook", _handbook.Fill);
+                    _net.Send(Encode.Cmd(NextCmdSeq(), Op.Skills, "{}"));
                 },
                 Vehicles = () => _locker.ShowSection("Your vehicles", _garage.Fill)
             };
@@ -3426,7 +3509,7 @@ namespace SpaceAdventure.Game
         private void CloseAllPanels()
         {
             CloseLocker();
-            foreach (ModalView m in new ModalView[] { _lootView, _sheetView, _bagsView, _shopView, _journalView, _partyView, _skillsView, _gameMenu, _benchView, _settingsView, _chestView, _deliverView, _controlsView, _emoteView, _leaveView })
+            foreach (ModalView m in new ModalView[] { _lootView, _sheetView, _bagsView, _shopView, _marketView, _journalView, _partyView, _skillsView, _gameMenu, _benchView, _settingsView, _chestView, _deliverView, _controlsView, _emoteView, _leaveView })
                 if (m != null && m.Open) m.Show(false);
             Phase33Close();
             Phase32Close();
@@ -3900,6 +3983,13 @@ namespace SpaceAdventure.Game
                     + "{\"item\":\"weapon.pulse\",\"qty\":1,\"uid\":-8,\"quality\":72,\"dur\":90,\"dur_max\":100,\"maker\":\"Kade\",\"skin\":\"dune\",\"mods\":[]},"
                     + "{\"item\":\"ammo.cell\",\"qty\":90}],\"equipped\":{\"primary\":{\"item\":\"weapon.pulse\",\"qty\":1,\"uid\":-8,\"quality\":72,\"dur\":90,\"dur_max\":100,\"maker\":\"Kade\",\"skin\":\"dune\",\"mods\":[]}}}");
                 var shown29 = c29.BagShown();
+                var stacks = new System.Collections.Generic.List<ItemStack>(c29.Inventory);
+                Check("backpack: find maker and preserve exact instance",
+                    EquipmentLocker.OrganizeBag(d29,stacks,"kAde",1,0).Single().uid == -8);
+                Check("backpack: sort quality, wear and quantity without moving the original stacks",
+                    EquipmentLocker.OrganizeBag(d29,stacks,"",0,2)[0].uid == -8 &&
+                    EquipmentLocker.OrganizeBag(d29,stacks,"",5,5).Single().uid == -8 &&
+                    EquipmentLocker.OrganizeBag(d29,stacks,"",0,3)[0].qty == 90 && stacks[0].uid == 7);
                 string eq29 = Encoding.UTF8.GetString(c29.EquipCmd(1, "primary", "weapon.pulse"));
                 Check("instances: two rifles, only the worn one (by uid) is off the bag, equip sends a uid",
                     c29.Primary == "weapon.pulse.dune" && c29.EquippedInst["primary"].maker == "Kade" && c29.Count("weapon.pulse") == 2
@@ -3929,6 +4019,12 @@ namespace SpaceAdventure.Game
         private static void BindChecks(Action<string, bool> Check)
         {
             Binds.Reset();
+            Check("shop: item, type and slot search ignores case and outer spaces",
+                ShopView.Matches("Pulse Rifle","weapon","primary"," PULSE ") &&
+                ShopView.Matches("Pulse Rifle","weapon","primary","Weapon") &&
+                ShopView.Matches("Pulse Rifle","weapon","primary","PRIMARY") &&
+                ShopView.Matches("Pulse Rifle","weapon","primary","") &&
+                !ShopView.Matches("Pulse Rifle","weapon","primary","helmet"));
             Check("binds: defaults are WASD, F interacts, 1 is hotbar 1", Binds.Of("forward") == Key.W && Binds.Of("left") == Key.A
                 && Binds.Of("interact") == Key.F && UI.Hotbar.Keys[0] == Key.Key1 && UI.Hotbar.SlotFor(Key.Q, false) == 5);
             Binds.Set("interact", Key.E);

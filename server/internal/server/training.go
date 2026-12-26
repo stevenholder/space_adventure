@@ -209,7 +209,7 @@ func trainingRecipes(reg *defs.Registry) []defs.Recipe {
 }
 
 func (r *trainingRoom) reply(c *client, reset bool, text string) {
-	v := stationView{Training: r.state, Order: progressOf(r.state.Order, c.srv.stationNow()), Reset: reset, Replay: r.replay, X: r.x, Z: r.z,
+	v := stationView{Training: r.state, Order: progressOf(r.state.Order, c.srv.stationNow(), benchQueue), Reset: reset, Replay: r.replay, X: r.x, Z: r.z,
 		Loaded: r.loaded, Reserve: r.reserve, Busy: r.busy, Module: r.module, Notice: text, Duration: r.duration}
 	if reset {
 		reg := c.srv.reg

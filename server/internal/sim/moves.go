@@ -42,6 +42,9 @@ const (
 
 // HitHeight is the height of the hit capsule of a body that stands `stand` tall.
 func (s *State) HitHeight(stand float64) float64 {
+	if s.Swims() {
+		return math.Min(stand, s.Water+swimHead)
+	}
 	switch s.Move {
 	case MoveCrouch:
 		return math.Min(stand, crouchHeight)
@@ -53,6 +56,9 @@ func (s *State) HitHeight(stand float64) float64 {
 
 // EyeHeight is where the body sees and shoots from, over its feet.
 func (s *State) EyeHeight() float64 {
+	if s.Swims() {
+		return s.Water + swimEye
+	}
 	switch s.Move {
 	case MoveCrouch:
 		return crouchEye
@@ -80,8 +86,8 @@ func (s *State) MoveFlags() uint8 {
 // Dashing: a slide or a roll runs, and it moves the body.
 func (s *State) Dashing() bool { return s.Move == MoveSlide || s.Move == MoveRoll }
 
-// HandsBusy: no shot and no swing, a roll or a climb has the hands.
-func (s *State) HandsBusy() bool { return s.Move == MoveRoll || s.Move == MoveClimb }
+// HandsBusy: no shot and no swing, a roll, a climb or the water has the hands.
+func (s *State) HandsBusy() bool { return s.Move == MoveRoll || s.Move == MoveClimb || s.Swims() }
 
 // EndMove stands the body up; after a slide or a roll the wait starts.
 func (s *State) EndMove() {
@@ -94,7 +100,7 @@ func (s *State) EndMove() {
 // stepMove decides this tick's move (docs/MOVES.md, "Crouch, slide, roll").
 // wish is the direction asked for, any length; sprint and jump are what is
 // left of those bits after aim and load.
-func stepMove(s *State, mask uint16, load uint8, wish, up Vec, m mode, sprint, jump bool, cs []protocol.Collider) {
+func stepMove(s *State, mask uint16, load uint8, wish, up Vec, m mode, sprint, jump bool, cs []protocol.Collider, t *terrain.Field) {
 	if !s.Dashing() && s.MoveWait > 0 {
 		s.MoveWait--
 	}
@@ -108,14 +114,21 @@ func stepMove(s *State, mask uint16, load uint8, wish, up Vec, m mode, sprint, j
 		}
 		s.EndMove()
 	}
+	if m == modeSwim { // the one move it has is out of the water
+		s.EndMove()
+		if jump {
+			s.tryClimb(up, cs, s.Water+SwimClimb, t)
+		}
+		return
+	}
 	if s.Dashing() {
-		if s.MoveTicks > 0 && m == modeGround && !(s.Move == MoveSlide && jump) {
+		if s.MoveTicks > 0 && m == modeGround && s.Water <= DashDepth && !(s.Move == MoveSlide && jump) {
 			return
 		}
 		s.EndMove()
 	}
 	crouch := mask&ActionCrouch != 0
-	if m == modeGround && s.MoveWait == 0 && load == LoadFree {
+	if m == modeGround && s.MoveWait == 0 && load == LoadFree && s.Water <= DashDepth {
 		if mask&ActionRoll != 0 {
 			s.Move, s.MoveTicks, s.MoveTo = MoveRoll, RollTicks, s.Facing
 			if wish.Len() > EpsDeg {
@@ -128,7 +141,7 @@ func stepMove(s *State, mask uint16, load uint8, wish, up Vec, m mode, sprint, j
 			return
 		}
 	}
-	if m == modeGround && jump && s.tryClimb(up, cs) {
+	if m == modeGround && jump && s.tryClimb(up, cs, ClimbMax, nil) {
 		return
 	}
 	switch {
@@ -153,17 +166,23 @@ func (s *State) dash(up Vec) {
 
 // tryClimb begins a climb when a ledge is in front of a body on the ground:
 // the highest box or tread top over the point climb_reach ahead, between
-// climb_min and climb_max over the feet and no steeper than max_slope, with
-// room for the chest sphere on the way up, across and there.
-func (s *State) tryClimb(up Vec, cs []protocol.Collider) bool {
+// climb_min and most over the feet and no steeper than max_slope, with
+// room for the chest sphere on the way up, across and there. bank is the ground of
+// a swimmer, for whom that is a ledge too.
+func (s *State) tryClimb(up Vec, cs []protocol.Collider, most float64, bank *terrain.Field) bool {
 	at := s.Pos.Add(s.Facing.Scale(ClimbReach))
 	high := 0.0
+	if bank != nil {
+		if h := bankAhead(at, bank); h <= most {
+			high = h
+		}
+	}
 	for i := range cs {
 		n, top, ok := topFace(&cs[i], at, up)
 		if !ok || n.Dot(up) < math.Cos(MaxSlope) {
 			continue
 		}
-		if h := top.Sub(at).Dot(n) / n.Dot(up); h >= ClimbMin && h <= ClimbMax && h > high && overTop(&cs[i], at.Add(up.Scale(h))) {
+		if h := top.Sub(at).Dot(n) / n.Dot(up); h >= ClimbMin && h <= most && h > high && overTop(&cs[i], at.Add(up.Scale(h))) {
 			high = h
 		}
 	}
