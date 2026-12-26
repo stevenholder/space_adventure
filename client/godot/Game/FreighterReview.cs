@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Godot;
+using SpaceAdventure.Net;
+using SpaceAdventure.Sim;
 
 namespace SpaceAdventure.Game;
 
@@ -12,12 +14,12 @@ internal partial class FreighterReview : Node3D
     public string Folder, Asset;
     private readonly Camera3D eye = new() { Near = .05f, Far = 4000, Current = true };
     private Node3D near, far;
-    private readonly Node3D people = new(), load = new();
+    private readonly Node3D people = new(), load = new(), lots = new();
     private int frame;
 
     // In the vehicle's frame: +Z ahead, +X to the left of who looks ahead. Moved: the parts at their .end.
-    // Load: the heaviest piece in its place. Far: the second level of detail.
-    private readonly record struct View(string Name, Vector3 Eye, Vector3 Target, float Fov, bool Moved = false, bool Load = false, bool Far = false);
+    // Load: with sealed lots, on a lift a heavy piece in their place. Far: the second level of detail.
+    private readonly record struct View(string Name, Vector3 Eye, Vector3 Target, float Fov, bool Moved = false, bool Load = false, bool Far = false, bool Lots = false);
     private static readonly View[] Lift = {
         new("01-ahead", new(-34, 6, 40), new(0, 5.5f, 0), 46),
         new("02-stern", new(27, 7, -47), new(0, 5, -4), 48),
@@ -33,6 +35,10 @@ internal partial class FreighterReview : Node3D
         new("12-300m", new(-190, 25, 232), new(0, 5, 0), 20),
         new("13-300m-lod1", new(-190, 25, 232), new(0, 5, 0), 20, Far: true),
         new("14-ahead-lod1", new(-34, 6, 40), new(0, 5.5f, 0), 46, Far: true),
+        new("15-lots", new(-7, 1.7f, -21), new(1.5f, 1.6f, -4), 70, true, Lots: true),
+        new("16-lots-near", new(-4.6f, 1.7f, -9.5f), new(.3f, .7f, -14.6f), 55, true, Lots: true),
+        new("17-lots-mark", new(4.4f, 1.5f, .8f), new(0, .7f, 5), 50, true, Lots: true),
+        new("18-heavy", new(-7.5f, 2.6f, -15), new(0, 1.7f, -4), 70, true, true),
     };
     private static readonly View[] Carrier = {
         new("01-ahead", new(-62, 20, 138), new(0, 3, 40), 50),
@@ -52,6 +58,7 @@ internal partial class FreighterReview : Node3D
         new("15-300m-lod1", new(-245, 45, 180), new(0, 5, 0), 34, Far: true),
         new("16-ahead-lod1", new(-62, 20, 138), new(0, 3, 40), 50, Far: true),
         new("17-hold-lod1", new(5, 1.7f, -70), new(-1, 4.6f, 10), 75, Far: true),
+        new("18-lots", new(-6, 1.7f, 55), new(1, 1, 66), 70, Load: true),
     };
     private View[] views;
     private bool line;
@@ -90,12 +97,18 @@ internal partial class FreighterReview : Node3D
         foreach (float x in line ? new[] { 1.1f, -1.1f } : new[] { .85f, -.85f })
             Stand(line ? new(x, 16.52f, 71) : new(x, 13.05f, 10.5f), 0, "sit_drive");
         AddChild(load);
-        foreach (float z in line ? new float[] { 32, 64 } : new float[] { -5 })
-            load.AddChild(new MeshInstance3D
-            {
-                Mesh = new Godot.BoxMesh { Size = line ? new(24, 8, 12) : new(12, 8, 24) }, Position = new(0, 4, z),
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("c9c2b4"), Roughness = .8f },
-            });
+        AddChild(lots);
+        void Lot(Node3D under, string slot, string kind, int crates)
+        {
+            CargoHold.Place(line ? "carrier" : "lift", slot, out double x, out double z);
+            var at = new Node3D { Position = new((float)x, 0, (float)z), RotationDegrees = new(0, line && crates == 0 ? 90 : 0, 0) };
+            under.AddChild(at);
+            LotPallet.Build(at, new LotRow { Class = kind, Qty = crates, Serial = crates == 0 ? "1" : "" }, assets);
+        }
+        foreach (string slot in line ? new[] { "A", "C", "E" } : new[] { "A" })
+            if (line && slot != "E") foreach (var (n, kind, crates) in new[] { (1, "ammo", 6), (2, "armor", 6), (3, "weapon", slot == "A" ? 6 : 4) }) Lot(load, slot + n, kind, crates);
+            else Lot(load, slot, "", 0);
+        if (!line) foreach (var (slot, kind, crates) in new[] { ("A1", "ammo", 6), ("A2", "weapon", 5), ("A3", "armor", 4) }) Lot(lots, slot, kind, crates);
     }
 
     private void Stand(Vector3 at, float yaw, string clip) =>
@@ -132,7 +145,7 @@ internal partial class FreighterReview : Node3D
             (near.Visible, far.Visible) = (!view.Far, view.Far);
             Pose(near, view.Moved);
             Pose(far, view.Moved);
-            load.Visible = view.Load;
+            (load.Visible, lots.Visible) = (view.Load, view.Lots);
             eye.Fov = view.Fov;
             eye.LookAtFromPosition(view.Eye, view.Target, Vector3.Up);
             GetNode<Node3D>("floor").Visible = !line && view.Eye.Y > -2;

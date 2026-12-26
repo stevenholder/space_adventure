@@ -115,6 +115,11 @@ cut short, a scene that is unloaded or a client that joins in the middle changes
 [ships](visual/frontier/fleet/README.md), the [piers](visual/frontier/interiors/README.md) and the
 [yards](visual/frontier/aprons/README.md); a cradle is at most 12 × 24 × 8 m, and its way 16 × 10 m clear.
 
+A lot is `struct.freight.lot.<class>`: a pallet of 2.4 × 1.1 m, its long side along X, with six crates two high, at most 1.5 m; it shows as
+many crates as `qty` says. Its class can be told by the crates' shape and mark as well as by the seal's colour. A heavy piece is
+`struct.freight.heavy`, 4.4 × 12 × 2.8 m along Z, on `struct.home.cradle`: along the lift, across the freighter. From afar
+both and the two ships are drawn as their `.lod1` (`Game/Cargo.cs`).
+
 **The piers of the home stations** (#759) are `pieces` of the stations' rows ([WORLDS](WORLDS.md) "Stations"). A part that moves is a
 piece of its own, drawn in its pose at rest; `HavenStation.Part(station, name)` gives its node. X is +124 at Tidemark and
 Ilex, −140 at Cinderbank; "out" is the side that looks away from the station.

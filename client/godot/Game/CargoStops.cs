@@ -47,7 +47,7 @@ public partial class Boot
 }
 
 /// <summary>The lots drawn at one stop: each has its place for as long as it is there.</summary>
-internal sealed class LotRack(AssetRegistry assets, bool flat)
+internal sealed class LotRack(AssetRegistry assets)
 {
     private readonly Dictionary<string, Node3D> _drawn = new();
 
@@ -66,7 +66,7 @@ internal sealed class LotRack(AssetRegistry assets, bool flat)
             var pallet = new Node3D { Transform = at };
             under.AddChild(pallet);
             _drawn[lot.Id] = pallet;
-            LotPallet.Build(pallet, lot, assets, flat);
+            LotPallet.Build(pallet, lot, assets);
         }
     }
 }
@@ -88,7 +88,7 @@ internal sealed class CargoYard
 
     internal CargoYard(IReadOnlyList<KitTown.Part> parts, AssetRegistry assets, Sfx sfx)
     {
-        (_parts, _sfx, _rack) = (parts, sfx, new LotRack(assets, flat: false));
+        (_parts, _sfx, _rack) = (parts, sfx, new LotRack(assets));
         _platform = parts.First(p => p.Name == "hoist");
         _hall = _platform.Rest.TranslatedLocal(new Vector3(0, 0, -2)); // it rests 2 m out from the hall's middle
     }
@@ -160,7 +160,7 @@ internal sealed class CargoPier
 
     internal CargoPier(Node3D station, AssetRegistry assets, Sfx sfx)
     {
-        (Station, _sfx, _rack) = (station, sfx, new LotRack(assets, flat: false));
+        (Station, _sfx, _rack) = (station, sfx, new LotRack(assets));
         Moves Of(params string[] names) => new() { Nodes = names.SelectMany(n => HavenStation.Part(station, n)).Select(n => (n, n.Transform)).ToArray() };
         (_lift, _carrier) = (Of("gate.lift.1", "gate.lift.2"), Of("gate.carrier.1", "gate.carrier.2"));
         (_collar1, _collar2, _clamps) = (Of("collar.1"), Of("collar.2"), Of("clamp.1", "clamp.2"));

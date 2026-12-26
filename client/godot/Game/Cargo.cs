@@ -52,6 +52,7 @@ internal sealed partial class CargoBody : Node3D
     private readonly Dictionary<string, Node3D> _drawn = new();
     private List<Part> _doors, _left, _right, _gear;
     private AssetRegistry _assets;
+    private Node3D _near, _far;
     private string _mover = "";
     private char _side;
     private Sfx _sfx;
@@ -65,7 +66,9 @@ internal sealed partial class CargoBody : Node3D
         if (v.Root.GetNodeOrNull<CargoBody>(Id) is CargoBody old) return old;
         var body = new CargoBody { Name = Id, _assets = assets, _sfx = sfx, _mover = CargoHold.Mover(v.Label), _side = CargoHold.SideOf(v.Label) };
         v.Root.AddChild(body);
-        List<Part> all = Parts(v.Model);
+        body._near = v.Model;
+        assets.Attach(v.Label + ".lod1", v.Root, far => { body._far = far; far.Visible = false; });
+        List<Part> all = Parts(v.Model).Concat(Parts(body._far)).ToList();
         List<Part> Named(string name) => all.Where(p => p.Name.StartsWith(name)).ToList();
         (body._doors, body._left, body._right, body._gear) = (Named("part.door"), Named("part.hatch.l"), Named("part.hatch.r"), Named("part.gear"));
         for (int i = 0; AssetRegistry.FindNode(v.Model, $"engine.{i}") is Node3D at; i++) body.Engine(at);
@@ -94,13 +97,17 @@ internal sealed partial class CargoBody : Node3D
     {
         ShaderMaterial paint = HavenCoast.Paint(EngineGlow.Glow);
         _flames.Add(paint);
-        at.AddChild(new MeshInstance3D
+        // Not under the model's node: that one is hidden from afar, the flame is not.
+        var nozzle = new Node3D();
+        AddChild(nozzle);
+        nozzle.GlobalTransform = at.GlobalTransform;
+        nozzle.AddChild(new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new(6, 6) }, MaterialOverride = paint,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(-Vector3.One * 60, Vector3.One * 120),
         });
         var lamp = new OmniLight3D { LightColor = new Color("8fdcff"), OmniRange = 26, LightEnergy = 0, ShadowEnabled = false };
-        at.AddChild(lamp);
+        nozzle.AddChild(lamp);
         _lamps.Add(lamp);
     }
 
@@ -130,7 +137,15 @@ internal sealed partial class CargoBody : Node3D
         if (_seen && stands != _stood) _sfx.PlayAt("shuttle.hatch", ToGlobal(new Vector3(0, 3, _mover == "lift" ? -20 : 0)), 3);
         (_stood, _seen) = (stands, true);
         if (_turn != lots.Turn) Load(lots);
+        if (_far != null && GetViewport()?.GetCamera3D() is Camera3D eye)
+        {
+            bool far = Afar(_mover, GlobalPosition.DistanceTo(eye.GlobalPosition), _far.Visible);
+            (_near.Visible, _far.Visible) = (!far, far);
+        }
     }
+
+    /// <summary>Whether a ship so far off is drawn with few triangles; `now`: it is already, and stays so until one is a good deal nearer.</summary>
+    internal static bool Afar(string mover, float away, bool now) => away > (mover == "lift" ? 130 : 240) * (now ? .9f : 1);
 
     /// <summary>The hold as the last message has it: whoever is told nothing sees it empty.</summary>
     private void Load(LotBook lots)
@@ -145,7 +160,9 @@ internal sealed partial class CargoBody : Node3D
         foreach (LotRow l in aboard.Values)
         {
             if (_drawn.ContainsKey(l.Id) || !CargoHold.Place(_mover, l.Slot, out double x, out double z)) continue;
-            var pallet = new Node3D { Position = new Vector3((float)x, 0, (float)z) };
+            // A heavy piece lies along the lift, and across the freighter.
+            bool across = l.Serial != "" && _mover == "carrier";
+            var pallet = new Node3D { Position = new Vector3((float)x, 0, (float)z), RotationDegrees = new Vector3(0, across ? 90 : 0, 0) };
             AddChild(pallet);
             _drawn[l.Id] = pallet;
             LotPallet.Build(pallet, l, _assets);
@@ -173,33 +190,78 @@ internal sealed partial class CargoBody : Node3D
 /// <summary>A lot as it is seen: up to six sealed crates on a pallet, or one covered heavy piece on its cradle.</summary>
 internal static class LotPallet
 {
-    private static readonly Dictionary<string, Color> Seals = new() { ["ammo"] = new("d9a441"), ["armor"] = new("5b8fd6"), ["weapon"] = new("c4574a") };
+    private const string Kinds = "struct.freight.lot.", Heavy = "struct.freight.heavy", Cradle = "struct.home.cradle";
+    private const float Few = 30, Gone = 300; // from how far with few triangles, and from how far not at all
+    private static readonly Dictionary<(string, int), ArrayMesh> Made = new();
 
-    /// <summary>`flat`: six crates side by side, as on a floor with room; else two high and as deep as a rack.</summary>
-    internal static void Build(Node3D at, LotRow lot, AssetRegistry assets, bool flat = true)
+    internal static void Build(Node3D at, LotRow lot, AssetRegistry assets)
     {
-        if (lot.Serial != "")
-        {
-            // ponytail: a covered block on the cradle until there are folded ships and tanks to load.
-            const string cradle = "struct.home.cradle";
-            if (assets.Has(cradle)) assets.Attach(cradle, at, _ => { });
-            else Box(at, new Vector3(4.6f, .5f, 11), new Vector3(0, .5f, 0), new Color("c9a23a"));
-            Box(at, new Vector3(4.4f, 2.8f, 12), new Vector3(0, .75f + 1.4f, 0), new Color("4a5258"));
-            return;
-        }
-        Box(at, new Vector3(2.4f, .16f, flat ? 1.8f : 1.1f), new Vector3(0, .08f, 0), new Color("6d5a3c"));
-        Color seal = Seals.GetValueOrDefault(lot.Class, Colors.White);
-        for (int i = 0; i < lot.Qty && i < 6; i++)
-        {
-            var place = new Vector3((i % 3 - 1) * .78f, .16f + .32f + (flat ? 0 : i / 3 * .66f), flat ? (i / 3 - .5f) * .84f : 0);
-            Box(at, new Vector3(.72f, .64f, .76f), place, new Color("5f6a70"));
-            Box(at, new Vector3(.74f, .1f, .78f), place + Vector3.Up * .14f, seal);
-        }
+        if (lot.Serial == "") { Stand(at, Kinds + lot.Class, (int)lot.Qty, 0, assets); return; }
+        Stand(at, Cradle, 0, 0, assets);
+        Stand(at, Heavy, 0, .75f, assets);
     }
 
-    private static void Box(Node3D at, Vector3 size, Vector3 place, Color color) => at.AddChild(new MeshInstance3D
+    private static void Stand(Node3D at, string asset, int crates, float up, AssetRegistry assets)
     {
-        Mesh = new Godot.BoxMesh { Size = size }, Position = place, VisibilityRangeEnd = 300,
-        MaterialOverride = new StandardMaterial3D { AlbedoColor = color, Roughness = .7f, Metallic = .2f },
-    });
+        bool two = assets.Has(asset + ".lod1");
+        foreach (bool far in two ? new[] { false, true } : new[] { false })
+            if (Mesh(asset + (far ? ".lod1" : ""), crates, assets) is ArrayMesh mesh)
+                at.AddChild(new MeshInstance3D
+                {
+                    Mesh = mesh, Position = new Vector3(0, up, 0),
+                    VisibilityRangeBegin = far ? Few : 0, VisibilityRangeEnd = far || !two ? Gone : Few,
+                });
+    }
+
+    /// <summary>One mesh of a model with so many of its crates (part.crate.1 to 6): lots that are alike share it, and are drawn together.</summary>
+    internal static ArrayMesh Mesh(string asset, int crates, AssetRegistry assets)
+    {
+        if (Made.TryGetValue((asset, crates), out ArrayMesh made)) return made;
+        var stage = new Node3D();
+        assets.Attach(asset, stage, _ => { });
+        var skins = new Dictionary<Material, SurfaceTool>();
+        foreach (MeshInstance3D mi in AssetRegistry.Descendants<MeshInstance3D>(stage))
+        {
+            Transform3D pose = Transform3D.Identity;
+            int crate = 0;
+            for (Node n = mi; n != stage; n = n.GetParent())
+            {
+                if (n is Node3D by) pose = by.Transform * pose;
+                if (((string)n.Name).StartsWith("part_crate_")) crate = ((string)n.Name)["part_crate_".Length..].ToInt();
+            }
+            if (crate > crates) continue;
+            for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+            {
+                Material skin = mi.GetActiveMaterial(i);
+                if (!skins.TryGetValue(skin, out SurfaceTool tool)) skins[skin] = tool = new SurfaceTool();
+                tool.AppendFrom(mi.Mesh, i, pose);
+            }
+        }
+        foreach (var (skin, tool) in skins)
+        {
+            tool.SetMaterial(skin);
+            made = tool.Commit(made);
+        }
+        stage.Free();
+        return Made[(asset, crates)] = made;
+    }
+
+    /// <summary>-selftest: every lot has its model, near and far, and a crate less is less to draw.</summary>
+    internal static void Checks(System.Action<string, bool> check)
+    {
+        var assets = new AssetRegistry(null);
+        int Faces(string asset, int crates) => Mesh(asset, crates, assets)?.GetFaces().Length / 3 ?? 0;
+        foreach (string kind in new[] { "ammo", "armor", "weapon" })
+        {
+            int[] near = Enumerable.Range(0, 7).Select(n => Faces(Kinds + kind, n)).ToArray();
+            int far = Faces(Kinds + kind + ".lod1", 6);
+            Aabb box = Mesh(Kinds + kind, 6, assets)?.GetAabb() ?? default;
+            check($"cargo: a lot of {kind} has one crate more for each it holds ({string.Join(" ", near)} triangles, {far} far off)",
+                near[0] > 0 && Enumerable.Range(1, 6).All(n => near[n] - near[n - 1] == near[1] - near[0] && near[n] > near[n - 1]) && far > 0 && far < near[6] / 2);
+            check($"cargo: a lot of {kind} lies along X and fits a rack", box.Position.Y > -.01f && box.End.Y is > 1.1f and < 1.5f && box.Size.X is > 2.3f and < 2.41f && box.Size.Z < 1.15f);
+        }
+        check("cargo: a heavy piece has its model near and far, and its cradle", Faces(Heavy, 0) > Faces(Heavy + ".lod1", 0) && Faces(Heavy + ".lod1", 0) > 0 && Faces(Cradle, 0) > 0);
+        check("cargo: a ship goes to few triangles at a distance, and back only when one is nearer", CargoBody.Afar("lift", 131, false) && CargoBody.Afar("lift", 120, true)
+            && !CargoBody.Afar("lift", 120, false) && !CargoBody.Afar("lift", 116, true) && !CargoBody.Afar("carrier", 200, false));
+    }
 }

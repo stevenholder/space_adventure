@@ -93,6 +93,7 @@ namespace SpaceAdventure.Game
             Check("repair: a full item costs nothing", UI.BenchView.RepairCost(def, new ItemStack { uid = 1, dur = 100, dur_max = 100 }).Qty == 0);            ArmorAttachChecks(Check); // gap fixes, Boot.Gaps.cs
             ShuttleBody.Checks(Check); // Shuttle.cs
             CargoBody.Checks(Check); // Cargo.cs
+            LotPallet.Checks(Check);
             ScoutBody.Checks(Check); // Scout.cs
         }
     }
