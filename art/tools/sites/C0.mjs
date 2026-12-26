@@ -224,7 +224,7 @@ const ringed = [];
 for (const r of [151, 152]) for (let a = 0; a < 360; a += 2.5) {
   const id = ["home", "villa", "row", "home", "villa"][ringed.length % 5], [e, n] = at(a, r);
   if (!t.onPad(...at(a, r + 6), 1) && r + 6 > 156) continue;
-  if (t.tryAdd(id, e, n, a + 180, 0, 2.2, 1.2)) ringed.push(a);
+  if (t.tryAdd(id, e, n, a + 180, 0.1, 2.2, 1.2)) ringed.push(a);
 }
 t.keepDoors();
 if (arg("grow")) {
@@ -258,6 +258,7 @@ for (let i = 0; i < 48; i++) {
 }
 
 // ---- streets dressed: lamps, trees, benches, signs, heather --------------------------------------------------------------------------
+for (const p of t.put.filter((p) => /terrace_steps/.test(p.id))) t.keep.push({ r: 7.4, e: p.east, n: p.north });   // no lamp in a stair
 for (const s of [-1, 1]) for (let e = -90; e <= 88; e += 16) t.tryAdd((e + 90) % 32 ? "lamp" : "lantern", e + 4, s * 8.6, s > 0 ? 180 : 0, 0, 0.2, 0.5);
 for (const l of t.lines.slice(3)) {
   if (l.width === 13 && l.points.length === 2) continue;
@@ -304,7 +305,7 @@ for (const [e, n, , yaw] of along([[-226, -236], [-164, -234]], 9).concat(along(
 
 // ---- people -----------------------------------------------------------------------------------------------------------------------------
 for (const [def, e, yaw] of [["npc.quartermaster", -13], ["npc.bank", -6.5], ["npc.workbench", 0], ["npc.forge", 6.5], ["npc.dispatcher", 13]].map((q) => [...q, 0])) t.person(def, [[e, -12.5, 0]], null, yaw);
-t.person("npc.compact.recruiter", [[-26, -10, 0]], null, 0); t.person("npc.compact.quartermaster", [[23.5, -10, 0]], null, 0);
+// The recruiter and the quartermaster of the Compact stand in the hall: the marks below put them there.
 const H = "npc.haven.";
 t.person(H + "courier", [[-20, 6, 0], [-20, -20, 0], [20, -20, 0], [20, 6, 0]], [{ stop: 0, action: "deliver", face: [-20, -21.5, 0] }, { stop: 2, action: "load", face: [20, 8, 0] }]);
 t.person(H + "breaker", [[29.4, -20, 0], [29.4, -56, 0], [18, -58, 0]], [{ stop: 1, action: "service", face: [18, -60, 0] }]);

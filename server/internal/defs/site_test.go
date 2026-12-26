@@ -101,13 +101,13 @@ func TestCapitalsHaveTheirServices(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id, owner := range map[string]string{"watch": "compact", "crossing": "league", "vigil": "assembly"} {
-		here := map[string]bool{}
+		here := map[string]int{}
 		for _, e := range reg.Zones[id].Entities {
-			here[e.Def] = true
+			here[e.Def]++
 		}
 		for _, who := range []string{"quartermaster", "bank", "workbench", "forge", "dispatcher", owner + ".recruiter", owner + ".quartermaster"} {
-			if !here["npc."+who] {
-				t.Errorf("%s has no %s", id, who)
+			if n := here["npc."+who]; n != 1 { // the marks place the faction's own two: a site file must not list them too
+				t.Errorf("%s has %d of %s, want one", id, n, who)
 			}
 		}
 	}

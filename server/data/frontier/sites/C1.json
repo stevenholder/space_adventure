@@ -100,7 +100,7 @@
  {"id":"struct.compact.drywall","east":89,"north":67.4,"yaw":180,"height":0},
  {"id":"struct.compact.drywall_steps","east":95,"north":67.4,"yaw":180,"height":0},
  {"id":"struct.compact.drywall","east":101,"north":67.4,"yaw":180,"height":0},
- {"id":"struct.compact.jetty","east":112,"north":-66,"yaw":150,"height":-0.6},
+ {"id":"struct.compact.jetty","east":112,"north":-66,"yaw":150,"height":0.1},
  {"id":"struct.compact.iceblocks","east":-78,"north":9,"yaw":10,"height":0},
  {"id":"struct.compact.iceblocks","east":-76,"north":9,"yaw":4,"height":0},
  {"id":"struct.compact.iceblocks","east":-82.1,"north":14,"yaw":30,"height":0},

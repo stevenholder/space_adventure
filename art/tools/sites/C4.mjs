@@ -58,9 +58,9 @@ for (let i = 0; i < 6; i++) {
   if (i < 6) t.add([0, 3, 5].includes(i) ? "slatehouse_shut" : "slatehouse", -26 + 14 * i, 90 + (i % 2 ? 0 : 0.7), 180, V2);
 }
 for (let e = -31; e <= 50; e += 6) { t.add([-19, 23].includes(e) ? "drywall_steps" : "drywall", e, 58.4, 180, 0, { with: "wall" }); t.add([-19, 23].includes(e) ? "drywall_steps" : "drywall", e, 80.6, 180, V1, { with: "wall" }); }
-t.add("slatehouse", 84, 63.6, 200, null);
-t.add("slatehouse_shut", 98, 76, 170, null);
-t.add("slatehouse", -62, 74, 160, null);
+t.add("slatehouse", 84, 63.6, 200, 0.5);
+t.add("slatehouse_shut", 98, 76, 170, 1.1);
+t.add("slatehouse", -62, 74, 160, 0.2);
 t.keepDoors();
 
 // ---- gear, stores, people's things ----------------------------------------------------------------------------------

@@ -56,7 +56,7 @@ t.add("jib", -52, -16, 0, 0);
 for (let i = 0; i < 6; i++) t.add(i % 2 ? "rimehouse_shut" : "rimehouse", 38 + 12.4 * i, 58.4, 180, 0);
 for (let i = 0; i < 6; i++) t.add(i % 2 ? "rimehouse" : "rimehouse_shut", 38 + 12.4 * i, 88.4, 180, 1.7);
 for (let e = 35; e <= 104; e += 6) t.add([47, 95].includes(e) ? "drywall_steps" : "drywall", e, 67.4, 180, 0, { with: "wall" });
-t.add("jetty", 112, -66, 150, -0.6);
+t.add("jetty", 112, -66, 150, 0.1);
 t.keepDoors();
 for (const e of [-66, -51, -36]) t.keep.push({ e, n: 8, r: 5 });
 

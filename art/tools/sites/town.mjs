@@ -173,6 +173,13 @@ export class Town {
       if (Math.hypot(a.p.east - b.p.east, a.p.north - b.p.north) > 70 || (a.p.with && a.p.with === b.p.with)) continue;
       if (a.s.some((s) => b.s.some((t) => meet(s, t, -0.12)))) bad.push(`${name(a.p)} stands in ${name(b.p)}`);
     }
+    // No ground comes up through a floor (a pad of a neighbour, a slope). Works with the true ground of heights.mjs.
+    if (ground) for (const { p, s } of this.boxes()) if (!this.isFloor(p) && !OVER.test(p.id)) {
+      let up = 0;
+      for (const q of s) if (Math.abs(q.c[1] + q.h[1] - p.height - 0.08) < 0.06 && q.h[0] > 1.5 && q.h[2] > 1.5)
+        for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) up = Math.max(up, ground(q.c[0] + (q.ax[0][0] * q.h[0] * a + q.ax[2][0] * q.h[2] * b) / 5, q.c[2] + (q.ax[0][2] * q.h[0] * a + q.ax[2][2] * q.h[2] * b) / 5) - q.c[1] - q.h[1]);
+      if (up > 0.05) bad.push(`${name(p)}: the ground comes ${r2(up)} m over its floor`);
+    }
     for (const l of this.lines) {
       const hit = new Set();
       for (const [e, z, , yaw] of along(l.points)) for (let k = -l.width / 2 + 0.3; k <= l.width / 2 - 0.3; k += 0.5) {
