@@ -274,7 +274,7 @@ func (s *Server) warSpawn(p int) sim.State {
 	if !ok {
 		m.Pos = [3]float64(s.war.middle(p))
 	}
-	st := sim.SpawnStateAt(s.terrain, terrain.Normalize(sim.Vec(m.Pos)))
+	st := sim.SpawnStateAt(s.terrain, s.terrain.Dry(terrain.Normalize(sim.Vec(m.Pos))))
 	if s.deckAt(sim.Vec(m.Pos)) > 0 {
 		st.Pos = sim.Vec(m.Pos)
 	}

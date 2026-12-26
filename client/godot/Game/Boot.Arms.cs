@@ -192,7 +192,7 @@ namespace SpaceAdventure.Game
                 _views.OnEquipped(ThirdId, _thirdOther);
                 (_thirdOther, _thirdSwap) = (was, _thirdSwap + 3);
             }
-            if (v.Anim != null) (v.Anim.Pitch, v.Anim.Move) = (_thirdAim, st.Move);
+            if (v.Anim != null) (v.Anim.Pitch, v.Anim.Move, v.Anim.Water) = (_thirdAim, st.Move, (float)st.Water);
             EntityViews.Place(v.Root, stood, _thirdFwd);
             Vector3 at = v.Root.GlobalPosition;
             // Speed: the drag's own, else the predictor's ground speed (the drawn

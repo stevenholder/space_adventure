@@ -26,7 +26,9 @@ namespace SpaceAdventure.Game
         private readonly Node _root;
         private readonly Dictionary<string, AudioStreamWav> _shot = new Dictionary<string, AudioStreamWav>();
         private readonly AudioStreamWav[] _steps = new AudioStreamWav[4];
-        private readonly AudioStreamWav _impact, _magOut, _magIn, _rack, _dry, _swing, _swingHeavy, _boom, _headshot;
+        private readonly AudioStreamWav[] _wades = new AudioStreamWav[3], _strokes = new AudioStreamWav[2];
+        private int _wet;
+        private readonly AudioStreamWav _splash, _impact, _magOut, _magIn, _rack, _dry, _swing, _swingHeavy, _boom, _headshot;
 
         public Sfx(Node root, string artRoot = null)
         {
@@ -49,6 +51,9 @@ namespace SpaceAdventure.Game
             _swingHeavy = Whoosh(rng, 0.45, 800);
             _boom = Shot(rng, 300, 1.1, 45, 0.7);   // a shot's recipe, long and low: a burst
             _headshot = Ding(rng);
+            _splash = Wash(rng, 0.9, 1900, 0.16, 26);
+            for (int i = 0; i < _wades.Length; i++) _wades[i] = Wash(rng, 0.32, 900 + 150 * i, 0.07, 5);
+            for (int i = 0; i < _strokes.Length; i++) _strokes[i] = Wash(rng, 0.7, 700 + 120 * i, 0.17, 9);
         }
 
         /// <summary>Every sound by name (self-test, -dumpSfx).</summary>
@@ -60,6 +65,9 @@ namespace SpaceAdventure.Game
             all.Add(("impact", _impact)); all.Add(("mag_out", _magOut)); all.Add(("mag_in", _magIn));
             all.Add(("rack", _rack)); all.Add(("dry", _dry));
             all.Add(("swing", _swing)); all.Add(("swing_heavy", _swingHeavy)); all.Add(("boom", _boom)); all.Add(("headshot", _headshot));
+            all.Add(("splash", _splash));
+            for (int i = 0; i < _wades.Length; i++) all.Add(($"wade_{i}", _wades[i]));
+            for (int i = 0; i < _strokes.Length; i++) all.Add(($"stroke_{i}", _strokes[i]));
             foreach (var kv in _cruise) all.Add((kv.Key, kv.Value));
             all.Add(("siren", _siren));
             return all.ToArray();
@@ -105,6 +113,17 @@ namespace SpaceAdventure.Game
             PlayAt(at, _steps[n & 3], -27f, range);
         }
         public void OwnStep(int n) => Play2D(_steps[n & 3], -33f);
+        /// <summary>Into deep water, `hard` 0 (walked in) to 1 (fell in).</summary>
+        public void Splash(float hard) => Play2D(_splash, Mathf.Lerp(-22f, -8f, hard), Mathf.Lerp(1.15f, 0.9f, hard));
+        public void SplashAt(Vector3 at) => PlayAt(at, _splash, -8f, 40f);
+        public void Wade() => Play2D(_wades[_wet++ % _wades.Length], -27f);
+        public void Stroke() => Play2D(_strokes[_wet++ % _strokes.Length], -23f);
+        public void WadeAt(Vector3 at, bool swims)
+        {
+            const float range = 20;
+            if (Ear != null && Ear().DistanceTo(at) > range) return;
+            PlayAt(at, swims ? _strokes[_wet++ % _strokes.Length] : _wades[_wet++ % _wades.Length], -19f, range);
+        }
         public void DryFire() => Own("gun.dry", _dry, -8f);
         /// <summary>Phase 28: your shot was a headshot. Bright and short, never confused with the impact's smack.</summary>
         public void Headshot() => Play2D(_headshot, -9f);
@@ -296,6 +315,36 @@ namespace SpaceAdventure.Game
                     + 0.55 * Math.Sin(2 * Math.PI * 3900 * t) * Math.Exp(-t / 0.022);
                 double attack = Math.Min(1, t / 0.0015);   // no click at sample 0
                 x[i] = (float)((tick + bell) * attack);
+            }
+            return Wav(x);
+        }
+
+        /// <summary>Water moved aside: noise that swells over `swell` s and gets duller as it dies, and `bubbles` closing in it, each a short rising note.</summary>
+        private static AudioStreamWav Wash(Random rng, double len, double hz, double swell, int bubbles)
+        {
+            int n = (int)(Rate * len);
+            var x = new float[n];
+            double lp = 0, lp2 = 0, slow = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double t = (double)i / Rate, u = t / len;
+                double a = Math.Exp(-2 * Math.PI * hz * (1.3 - u) / Rate);
+                lp = a * lp + (1 - a) * (rng.NextDouble() * 2 - 1);
+                lp2 = a * lp2 + (1 - a) * lp;
+                slow = 0.985 * slow + 0.015 * lp2;                      // the rumble, taken out again
+                double env = t < swell ? Math.Pow(t / swell, 0.6) : Math.Pow(1 - (t - swell) / (len - swell), 2.2);
+                x[i] = (float)((lp2 - slow) * 5.0 * env);
+            }
+            for (int k = 0; k < bubbles; k++)
+            {
+                int at = (int)(n * (0.1 + 0.7 * rng.NextDouble()));
+                double f = 350 + 900 * rng.NextDouble(), tau = 0.012 + 0.02 * rng.NextDouble(), loud = 0.12 * rng.NextDouble() * (1 - (double)at / n), ph = 0;
+                for (int i = at; i < n && i < at + (int)(Rate * tau * 5); i++)
+                {
+                    double t = (double)(i - at) / Rate;
+                    ph += 2 * Math.PI * f * (1 + 6 * t) / Rate;
+                    x[i] += (float)(loud * Math.Sin(ph) * Math.Min(1, t / 0.002) * Math.Exp(-t / tau));
+                }
             }
             return Wav(x);
         }

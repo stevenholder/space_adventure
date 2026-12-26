@@ -1289,8 +1289,10 @@ void fragment() {
         /// the eye crouch and slide where the body has the clips.
         /// </summary>
         public byte Move;
+        /// <summary>In water that carries the body: the hands are busy, and no body is drawn under the eye.</summary>
+        public bool Swims;
         /// <summary>False while the drawn body would stand or tumble around a lowered eye: no clips for the move, a roll, or a climb.</summary>
-        public bool BodyFollows => Move == Sim.Move.None || (!Sim.Move.HandsBusy(Move) && _bodyAnim?.HasMove(Move) == true);
+        public bool BodyFollows => !Swims && (Move == Sim.Move.None || (!Sim.Move.HandsBusy(Move) && _bodyAnim?.HasMove(Move) == true));
 
         /// <summary>
         /// The arms holder's rest: the body's eye (0, 1.7, 0) on the camera
@@ -2008,7 +2010,7 @@ void fragment() {
         {
             AdvanceGather(dt);
             AdvanceSwap(dt);
-            if (Sim.Move.HandsBusy(Move)) _lowered = true;
+            if (Swims || Sim.Move.HandsBusy(Move)) _lowered = true;
             else if (_lowered) _lowered = aheadClear < RaiseAt;
             else _lowered = aheadClear < LowerAt;
             // Only a gun aims (a blade or empty hands never set the aim bit: Boot GunplayInput).

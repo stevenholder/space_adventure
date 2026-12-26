@@ -92,6 +92,28 @@ body swims at 2.0 m/s with its eyes 0.2 m over the surface and cannot fire, thro
 anything over 0.5 m. A ground vehicle does not drive into more than 1.0 m: the drive is refused as on a
 slope that is too steep. Water does not hurt.
 
+Built with #541, the same in both sims (`server/internal/sim/water.go`, `client/shared/Sim/Water.cs`; the
+numbers are in `docs/GDD.md` "Water"). Nothing is on the wire: both ends have the world file, so both know how
+deep a body is. A place without a world file has no water and none of this.
+
+*Defaults chosen where the above is silent, open to review:*
+
+- **Depth is measured at the feet**, so on a bridge, a dam or a deck over the water there is none.
+- **Nothing sinks.** A body floats with its feet 1.5 m under, in all deeper water; a fall ends there, so the eye
+  never goes under and there is no underwater picture. The downed (0.8 m/s) and the dead float too, one who drags
+  another swims, and bags and drops float at the surface.
+- **Out again** over any bank one can walk, or with jump onto an edge, a deck or a bank up to 0.5 m over the water.
+- **Swimming takes the hands:** aim is ignored, shots and swings are dropped, `reload` and throwing are refused
+  `swimming`. Medicine and abilities work. Overweight swims at 1.5 m/s. No slide and no roll from 0.5 m of water on.
+- **Ground vehicles** stop where the water reaches 1.0 m over the ground and can always go back; in the water no
+  slope refuses them the way out. One that fell in floats with its wheels 1.0 m under and makes 2 m/s, only
+  towards the nearer of the two shores ahead and behind.
+- **Ships** stand on the ground only to 1.0 m. Over deeper water they float at 1.0 m, not landed, and can leave.
+- **Getting out of a seat** is on a side with at most 1.0 m of water where there is one; else one swims.
+- **NPCs** wade as slowly, and do not follow into deep water: they stop at its edge and shoot. One that is already
+  on its way home swims. Posts of wildlife and wander points are on dry ground.
+- **Nobody comes back, spawns or parks** in more than 0.3 m, and nothing is placed over more than 1.0 m.
+
 ## The building kit
 
 One faction one kit, over one set of measures, so that people, trucks and NPCs fit all of them.

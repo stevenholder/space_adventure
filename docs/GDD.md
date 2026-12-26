@@ -467,7 +467,7 @@ Implementers treat this as spec — every value is named, unit'd, and justified:
 | `normal_eps` | 2 | deg | finite-difference offset for the surface normal — ~5 m at the surface, ~1.5 grid cells, so the slope test is not kink-noisy |
 | `wall_tol` | 1e-3 | m | bisection tolerance for wall contact — 1 mm, far below the 5 % conformance tolerance |
 | `eps_degen` | 1e-6 | — | numeric-degeneracy threshold for direction normalization (unit-vector dot products) |
-| `eye_height` | 1.7 | m | camera offset above the foot position; the server's shots, NPC sight and look checks start there too. Crouched 1.1, sliding or rolling 0.8 |
+| `eye_height` | 1.7 | m | camera offset above the foot position; the server's shots, NPC sight and look checks start there too. Crouched 1.1, sliding or rolling 0.8, swimming 0.2 over the water |
 | `near_clip` | 0.05 | m | first-person near plane (client only); a default 0.1 m slices through the player's own chest when looking straight down — see "First-person body" |
 | `far_clip` | 10,000 | m | first-person far plane (client only): the horizon is 71 m away, the rest is for the station and the worlds in the sky |
 | `capsule_radius` | 0.4 | m | body collision radius, declared now so M1 prop collision and M2 vehicle collision have a number; M1 terrain collision uses the foot point and must not use this |
@@ -1133,6 +1133,28 @@ Edge cases already settled: backward thrust is `accel · 0.5` under the same
 `vmax` clamp; boost with no thrust input does nothing (boost scales thrust, not
 speed); the same fixed-step semi-implicit integrator and replay reconciliation
 apply, with orientation normalized every step.
+
+## Water (#541)
+
+Only a place with a world file has water (docs/FRONTIER.md "Water": the rules in words and the defaults).
+Both sims take it from the file each tick; nothing is on the wire. `under` is metres of water over the feet,
+0 on dry land and on anything that stands over the water.
+
+| Name | Value | What |
+|---|---|---|
+| `swim_depth` | 1.0 m | deeper than this a body swims (mode SWIM), and a ground vehicle does not drive |
+| wading | `1 - 0.5 x under` | of every speed on foot, NPCs too |
+| `dash_depth` | 0.5 m | no slide or roll in more |
+| `swim_speed`, `swim_accel`, `swim_drag` | 2.0 m/s, 8 m/s^2, 3 1/s | overweight x 0.75, dragging 1.6 m/s, downed `crawl_speed` |
+| `swim_climb` | 0.5 m | the highest edge over the water that jump gets a swimmer onto |
+| `body_draught` | 1.5 m | how far under the feet of a floating body are: the eyes, at 1.7, are 0.2 over it |
+| `wheel_draught` | 1.0 m | the same for wheels and a ship's gear |
+| `afloat_vmax` | 2.0 m/s | a ground vehicle that fell into deep water |
+
+The ground a body or a vehicle meets is `max(ground, water - draught)`, so every rule for contact, falling and
+walls is the one for the ground. SWIM: the tangential velocity goes toward the wish at `swim_accel`, or fades with
+`swim_drag`; there is no jump, sprint, crouch, roll or slide. Hits: a swimmer can be hit up to 0.3 m over the water.
+A ship is landed only where the water is at most 1.0 m deep.
 
 ## Phase 5 — space regime, landing, ownership
 
