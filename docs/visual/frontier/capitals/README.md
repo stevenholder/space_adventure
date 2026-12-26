@@ -1,5 +1,7 @@
 # Contested Frontier • Capitals and orbital stations
 
+For the 5 km Frontier, see the [passenger deck supplement](../stations/README.md) and [interactive timetable](../stations/index.html). The original survey below uses the earlier world files. The supplement reads the Frontier station and ferry definitions directly.
+
 [Open the offline gallery](index.html) after downloading the folder, or select a sheet below. [Back to the world atlas](../START-HERE.md)
 
 Use the **district plans** for the proposed city build, the **landing and deck surveys** for existing coordinates, and the paintings for architecture, light and activity. The paintings take liberties with placement, especially parked craft, the visible rear wall and the spacing of buildings.

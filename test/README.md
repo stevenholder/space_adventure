@@ -121,7 +121,7 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t25 flight conformance | offline, dotnet | — | 1 s |
 | t26 flight | bare | std seed (`ship.v1=1`) | 63 s |
 | t27 pilot latency | bare, dotnet | std seed, `SA_PROXY_PORT` | 28 s |
-| t28 accounts | bare | std seed, a store, `SA_SITE_URL` | 12 s |
+| t28 accounts | bare | std seed, a store; `SA_SITE_URL` defaults to the origin of `SA_SERVER_URL` | 12 s |
 | t28-strict | bare, no `SA_GUESTS` | `SA_STRICT=1`, a store | 10 s |
 | t29 journey | bare | std seed | 92 s |
 | t34 skills loop | bare | std seed (`ship.v1`, `weapon.pulse`), a store | 2.7 min |

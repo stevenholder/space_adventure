@@ -1,5 +1,9 @@
 # Between shifts • A Frontier that keeps moving
 
+Choose civilian, watch and specialist silhouettes from the [faction field kit](../kits/index.html). Preserve the same visible layers across vehicle and shift handoffs.
+
+Match each job to the [fleet register](../fleets/index.html). The [vehicle handoff](../fleets/README.md) distinguishes service concepts from the current vehicles and their holds.
+
 [Open the offline atlas](index.html) · [Faction routes and activity anchors](routines.json) · [Owner decisions](../../../FRONTIER.md) · [Living world](../LIVING-WORLD.md)
 
 Open the HTML locally. Choose a faction and replay an unattended supply run. Scroll to the network diagrams for both borders, open a painted scene at full size or search 42 ground locations by ID, job or work area. The three station plans link to the existing capital studies.

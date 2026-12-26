@@ -13,8 +13,9 @@ garrison, lets its people respawn and draw a truck, and repairs them. A place wi
 ## Factions and players
 
 - `compact`, `league`, `assembly`. A character has one or none, and `standing` −100…+100 with each.
-- A faction is joined and left with a recruiter, `npc.<faction>.recruiter`; each capital has one, in its main
-  hall, and beside them `npc.<faction>.quartermaster` with the faction's store.
+- A faction is joined and left with a recruiter, `npc.<faction>.recruiter`; each capital has one, in its
+  safe zone (110 m round the landing), and near them `npc.<faction>.quartermaster` with the faction's store. The
+  main hall with the `capture` point lies outside it.
 - **Members of another faction** are enemies of a faction's guards, on sight, everywhere but in the
   safe zones. **Who has no faction is a guest**: guards leave them alone until they shoot, they may
   trade and haul for anybody, and they can bring a bar down but not take a place.
@@ -171,7 +172,7 @@ making and using is caught up, and trucks go on from where they were.
 
 - `marks`: `[{"id":"capture","east":0,"north":4,"height":3.2}, …]`, height over the node, or left
   out for the ground. `capture` says which of the kit's `capture` points it is; `counter` where freight is bought and
-  sold (at the stores, in reach of a `bay`); a capital has `recruit` and `store` in its main hall, where the server
+  sold (at the stores, in reach of a `bay`); a capital has `recruit` and `store` in its safe zone, where the server
   puts the recruiter and the quartermaster of its faction, looking along `yaw` (0 is north). A place without
   marks takes the first `capture` point in it for both.
 - `bay`, `stock.N` and `spawn` are the points the pieces bring.

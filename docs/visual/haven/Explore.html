@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Haven • World atlas</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      background: #102028;
+      color: #fff1d7;
+      font:
+        18px/1.6 "Segoe UI",
+        sans-serif;
+      max-width: 1460px;
+      padding: 3vw;
+    }
+    h1,
+    h2 {
+      font: normal clamp(40px, 5vw, 84px) / 1 Georgia;
+      margin: 18px 0;
+    }
+    h1 {
+      font-size: clamp(68px, 9vw, 152px);
+    }
+    p {
+      max-width: 70ch;
+      color: #c1d6d4;
+    }
+    nav,
+    small,
+    b {
+      font:
+        bold 14px/1.6 Consolas,
+        monospace;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #ffcb83;
+    }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+    a:hover {
+      color: white;
+    }
+    img {
+      display: block;
+      width: 100%;
+    }
+    section {
+      margin: 64px 0;
+      border-top: 1px solid #4d6569;
+      padding-top: 25px;
+    }
+    article {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 3vw;
+      align-items: center;
+    }
+    canvas {
+      width: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    button,
+    select {
+      padding: 11px 14px;
+      font: inherit;
+      background: #18313a;
+      border: 1px solid #607a7d;
+      border-radius: 5px;
+      color: white;
+      cursor: pointer;
+      margin: 4px;
+    }
+    button.active {
+      background: #ffcb83;
+      color: #102028;
+    }
+    #card {
+      padding: 16px;
+      border-left: 3px solid #ffcb83;
+      background: #19333d;
+    }
+    @media (max-width: 800px) {
+      article {
+        display: block;
+      }
+    }
+  </style>
+  <style>
+    header {
+      margin: 40px 0;
+    }
+    header div,
+    .pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    figure {
+      margin: 0;
+    }
+    figcaption {
+      font: 24px Georgia;
+      margin: 10px 0 32px;
+    }
+    aside {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    summary {
+      cursor: pointer;
+      color: #ffcb83;
+    }
+    details {
+      padding: 18px 0;
+    }
+    article {
+      margin: 32px 0;
+    }
+    h3 {
+      font: 36px Georgia;
+      margin: 8px 0;
+    }
+    a:hover img {
+      outline: 2px solid #ffcb83;
+    }
+    @media (max-width: 740px) {
+      header div,
+      .pair {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <style>
+    @media (min-width: 900px) {
+      .fronts {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+    .status {
+      border-left: 3px solid #ffcb83;
+      padding: 1em;
+      background: #19333d;
+    }
+  </style>
+  <nav>
+    <a href="#haven">Haven</a><a href="#sluice">Sluice Nine</a>
+    <a href="#world">Globe</a><a href="#map">Planet map</a
+    ><a href="#iron">Iron Pass</a><a href="#narrows">The Narrows</a
+    ><a href="README.md">Field notes</a>
+  </nav>
+  <header>
+    <small>Colonial survey / Three fronts</small>
+    <h1>Haven</h1>
+    <a href="port.webp"
+      ><img
+        loading="lazy"
+        src="port.webp"
+        alt="Haven Port viewed from the landing field"
+    /></a>
+    <p>
+      From Pad 01, walk between the market and the forge. Beyond the beacon
+      arch, three roads lead out of the city. Each takes you to a different crew
+      and a different way to keep the colony supplied.
+    </p>
+    <div class="fronts">
+      <a href="#sluice"
+        ><img src="sluice.webp" alt="Sluice Nine" />
+        <h3>Sluice Nine ↘</h3></a
+      ><a href="#iron"
+        ><img src="iron.webp" alt="Iron Pass" />
+        <h3>Iron Pass ↘</h3></a
+      ><a href="#narrows"
+        ><img src="narrows.webp" alt="The Narrows" />
+        <h3>The Narrows ↘</h3></a
+      >
+    </div>
+  </header>
+  <section id="world">
+    <article>
+      <canvas
+        id="globe"
+        width="820"
+        height="820"
+        aria-label="Rotatable planet. Choose a site from the list."
+      ></canvas>
+      <div>
+        <small>24 locations / 1,500 m radius</small>
+        <h2>Haven</h2>
+        <p>
+          Drag to rotate or select a location. The white ring marks your
+          destination. The readout gives the shortest distance over the surface
+          from Haven Port.
+        </p>
+        <select id="target" aria-label="Centre globe on"></select>
+        <p id="coords"></p>
+        <aside>
+          <button onclick="focusSite(17)">Iron Pass</button
+          ><button onclick="focusSite(16)">Narrows</button
+          ><button onclick="focusSite(18)">Sluice Nine</button>
+        </aside>
+      </div>
+    </article>
+  </section>
+  <section id="map">
+    <small>Planetary roads / Open any image for full size</small>
+    <h2>Across the divide</h2>
+    <a href="Planet.webp"
+      ><img src="Planet.webp" alt="Haven planetary map"
+    /></a>
+    <p>
+      Amber and green rings mark the front. Inside the green line, the three
+      faction bases stay connected even if every crossing falls. Outside the
+      amber line, the Freehold controls 64% of the surface. Terrain shading is
+      illustrative.
+    </p>
+  </section>
+  <div class="pair">
+    <figure>
+      <a href="basin.webp"
+        ><img loading="lazy" src="basin.webp" alt="Haven equal-area map"
+      /></a>
+      <figcaption>Original basin plan</figcaption>
+    </figure>
+    <figure>
+      <a href="sluice-survey.webp"
+        ><img
+          loading="lazy"
+          src="sluice-survey.webp"
+          alt="Earlier planetary survey"
+      /></a>
+      <figcaption>First survey · Sluice Nine era</figcaption>
+    </figure>
+  </div>
+  <p>
+    Use the current map above for road alignments. The two early studies
+    preserve the original territory rings and routes before the western and
+    northern passes were detailed.
+  </p>
+  <section id="haven">
+    <small>Original studies / Arrival to the far side</small>
+    <h2>Life around Haven Port</h2>
+    <article>
+      <a href="orbit.webp"
+        ><img loading="lazy" src="orbit.webp" alt="Haven Station"
+      /></a>
+      <div>
+        <h3>Haven Station</h3>
+        <p>
+          Follow the amber lights through the double comb. The transfer lounge
+          looks out over the estuary. Listen for the same place names on the
+          departure board and at the bus stop below.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="quay.webp"
+        ><img loading="lazy" src="quay.webp" alt="Breakwater Compact"
+      /></a>
+      <div>
+        <h3>Breakwater Compact</h3>
+        <p>
+          1,200 m north. Walk through the blue lintel and follow a cold case
+          from the crane to triage. The road continues to Fog Bell and Lifeline.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="kiln.webp"
+        ><img loading="lazy" src="kiln.webp" alt="Kiln League"
+      /></a>
+      <div>
+        <h3>Kiln League</h3>
+        <p>
+          1,500 m southwest. Follow a load of ore over the ramparts and forge a
+          coupling. Ride with the mechanic heading for Axle.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="canopy.webp"
+        ><img loading="lazy" src="canopy.webp" alt="Canopy Assembly"
+      /></a>
+      <div>
+        <h3>Canopy Assembly</h3>
+        <p>
+          1,400 m southeast. Sample the water beneath the teak boardwalk and
+          trace the sediment to the falls. Start a survey before deciding
+          whether to enlist.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="commons.webp"
+        ><img loading="lazy" src="commons.webp" alt="Reedmarket at low tide"
+      /></a>
+      <div>
+        <h3>Reedmarket at low tide</h3>
+        <p>
+          Flatboats bring food to market at dawn and take used filters back to
+          the growers at noon. Across the basin, Herd Rest moves its tents with
+          the grazing animals.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="front.webp"
+        ><img loading="lazy" src="front.webp" alt="The first fight"
+      /></a>
+      <div>
+        <h3>The first fight</h3>
+        <p>
+          At the gorge, Breakwater wants the driver out, Kiln wants the truck
+          back and Canopy needs the water flowing. Independent pilots can help
+          all three crews.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="far.webp"
+        ><img loading="lazy" src="far.webp" alt="The Keel"
+      /></a>
+      <div>
+        <h3>The Keel</h3>
+        <p>
+          The Freehold built its town in a fallen freighter. Track a fuel truck
+          through Switchyard to see where the next patrol will form.
+        </p>
+      </div>
+    </article>
+  </section>
+  <main></main>
+  <script src="locations.js"></script>
+  <script src="surface.js"></script>
+  <script src="globe.js"></script>
+  <script>
+    const chapters = [
+      [
+        "sluice",
+        "Sluice Nine",
+        "Canopy Assembly / Eastern watershed",
+        "Bring the pump back online",
+        "Take the market road through High Leaf or bring filters from Spore. Both convoys reach the west turnout. Across the gorge a tanker leaves Spillway.",
+        [
+          [
+            "reedmarket",
+            "Reedmarket",
+            "Cross the boardwalk from the upturned hull to the pump shop. The yellow-door truck takes a rebuilt pump uphill and brings spent filters back for cleaning.",
+          ],
+          [
+            "highleaf",
+            "High Leaf",
+            "From the petal antenna, watch for a tanker on the east bend. If the post falls, a scout on the crown trail can still radio a sighting.",
+          ],
+          [
+            "spore",
+            "Spore",
+            "Twin red filter beds feed the packing shed. Each missed delivery leaves fewer blue cartridges at the field clinic.",
+          ],
+          [
+            "sluice",
+            "Sluice Nine",
+            "A single jet below the road signals trouble. The switch crew needs the coupling and a clear apron to bring all three gates back into service.",
+          ],
+          [
+            "spillway",
+            "Spillway",
+            "Look for three striped tanks above the workshop. Empty trucks take the upper gate. Loaded tankers leave through the lower one.",
+          ],
+        ],
+        "sluiceair",
+        "The 108 m deck runs east to west. Follow the west switchbacks down to a 2.5 m inspection walk on the downstream face. Its east stair comes up behind control, across the road from the pump house.",
+        [
+          "The Freehold holds the east end. Walk the crown trail to evacuate the driver while the truck waits at the west turnout.",
+          "Hold the apron while Kiln installs the coupling. Keep the ambulance lane open and watch for the next tanker.",
+          "Three jets appear below the bridge. Spore restocks the clinic. The yellow-door truck returns to the market.",
+        ],
+      ],
+      [
+        "iron",
+        "Iron Pass",
+        "Kiln League   /   Western highlands",
+        "Recover the hauler",
+        "Clay Camp’s new kiln needs a bearing from a stranded freight truck. Axle can recover the truck, but only Red Cut has the truss sections needed to bring it home loaded.",
+        [
+          [
+            "clay",
+            "Clay Camp",
+            "Two firing domes stand over the village market. Load heatproof liners in the south yard. Follow the empty racks back from the forge to find the potter who needs the bearing.",
+          ],
+          [
+            "axle",
+            "Axle",
+            "A red gantry marks the recovery yard. Borrow a tow rig, then return the damaged truck to the service pit. If the yard falls, a slower replacement has to climb from Kiln.",
+          ],
+          [
+            "redcut",
+            "Red Cut",
+            "Two rows of trusses face the crane rail. Pick up a section on a flatbed. Watch the empty rack refill as the next welding shift starts.",
+          ],
+          [
+            "iron",
+            "Iron Pass",
+            "A loaded truck blocks the east lane. Send a spotter down the cable stairs under the red lattice. Meet the recovery crew at the switch house while the empty rig reverses into the turnout.",
+          ],
+          [
+            "ash",
+            "Ash Camp",
+            "The old bucket wheel is visible above the quarry. Patrols form up at its foot. Follow their dust through the northwest cuts to learn when the next Freehold convoy is due.",
+          ],
+        ],
+        "ironair",
+        "The west barricade faces the long view across the deck. The 2.5 m south walk stays open when the highway is blocked. Keep both stair heads outside the tow bay.",
+        [
+          "A disabled hauler queues traffic. Keep the tow lane open and bring the driver back on foot.",
+          "Axle clears the deck for light vehicles. Hold the east turnout while a flatbed brings the next truss from Red Cut.",
+          "The crew seats the truss and removes the load restriction. Watch the heavy convoy return to Clay Camp.",
+        ],
+      ],
+      [
+        "narrows",
+        "The Narrows",
+        "Breakwater Compact   /   North Sound",
+        "Bring the launch in",
+        "The fishing fleet needs a passage through the lift. A clinic ambulance is waiting on the opposite bank. Fog Bell can see the first wake from Breaker before anyone on the road can.",
+        [
+          [
+            "net",
+            "Net End",
+            "Buy smoked kelp beneath the drying nets. The pier crew lends its cold boxes to Lifeline. Bring the empties back on the coastal bus and the market can open a second stall.",
+          ],
+          [
+            "bell",
+            "Fog Bell",
+            "The blue horn carries over the headland. A watchkeeper identifies approaching skiffs. Losing the post means relying on a player or a lookout at the west buoy.",
+          ],
+          [
+            "life",
+            "Lifeline",
+            "Twin white wards sit above a floating pontoon. Meet the orange launch at the ramp, move the stretcher to triage and keep the service lane free for the next ambulance.",
+          ],
+          [
+            "narrows",
+            "The Narrows",
+            "Stop traffic at the south signal. Let the last vehicle reach dry land before the centre span rises. A low skiff can pass beneath the closed span, so a lookout still matters.",
+          ],
+          [
+            "breaker",
+            "Breaker",
+            "A yellow hoist picks out the cave entrance. Stolen fuel arrives by the rear ramp and leaves on shallow skiffs. Follow the tide line to see which dock is loading.",
+          ],
+        ],
+        "narrowsair",
+        "The road runs north. Two blue portals mark the 48 m movable section. The signal hut stands on the southeast corner. Leave a clear holding area for the rescue launch west of the span.",
+        [
+          "The bridge is closed to traffic. Move patients by launch while a scout watches the western approach.",
+          "Restore the signal and clear the deck. Let the tall rescue launch pass before lowering the span.",
+          "The lift locks at road level. The ambulance clears the north stop, Lifeline restocks and the cold boxes return to Net End.",
+        ],
+      ],
+    ];
+    const pic = (f, t) =>
+      '<a href="' +
+      f +
+      '.webp"><img loading="lazy" src="' +
+      f +
+      '.webp" alt="' +
+      t +
+      '"></a>';
+    for (const [
+      key,
+      name,
+      tag,
+      title,
+      intro,
+      entries,
+      air,
+      caption,
+      states,
+    ] of chapters) {
+      const el = document.createElement("section");
+      el.id = key;
+      el.innerHTML =
+        "<small>" +
+        tag +
+        "</small><h2>" +
+        name +
+        "</h2><p>" +
+        intro +
+        "</p>" +
+        pic(key + "-district", name + " regional routes") +
+        entries
+          .map(
+            ([file, t, copy], i) =>
+              "<article>" +
+              pic(file, t) +
+              "<div><small>0" +
+              (i + 1) +
+              "   /   " +
+              name +
+              "</small><h3>" +
+              t +
+              "</h3><p>" +
+              copy +
+              "</p></div></article>",
+          )
+          .join("") +
+        "<h3>Crossing from above</h3>" +
+        pic(air, "Aerial study") +
+        "<p>" +
+        caption +
+        '</p><div class="pair">' +
+        pic(key + "-sites", "Compound plans") +
+        pic(key + "-works", "Plan and elevation") +
+        '</div><p><a href="' +
+        key +
+        '.json"><small>Placement data ↗</small></a></p><h3>' +
+        title +
+        '</h3><small>Preview a shift</small><aside></aside><p aria-live="polite" class="status"></p>';
+      const row = el.querySelector("aside");
+      states.forEach((t, i) => {
+        let b = document.createElement("button");
+        b.textContent = ["Cut off", "Recovering", "Supplied"][i];
+        b.onclick = () => {
+          for (const other of row.children) {
+            other.classList.toggle("active", other === b);
+            other.setAttribute("aria-pressed", other === b);
+          }
+          el.querySelector(".status").textContent = t;
+        };
+        row.appendChild(b);
+      });
+      row.firstChild.click();
+      document.querySelector("main").appendChild(el);
+    }
+  </script>
+</html>

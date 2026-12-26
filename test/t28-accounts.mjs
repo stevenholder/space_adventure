@@ -58,13 +58,16 @@
  *                spawn, and a deleted character's token is refused too.
  *
  * Run: node test/t28-accounts.mjs   (needs a deployed stack with a store)
- *   SA_SERVER_URL / SA_SITE_URL override the wire and site origins.
+ *   SA_SERVER_URL is needed; SA_SITE_URL is its origin unless set.
  *   e.g. SA_SITE_URL=http://localhost:18080 SA_SERVER_URL=ws://localhost:18080/ws
  */
 import { EVENT, decodeEvent, decodeWorn } from './lib/wire.mjs'
 
-const SITE = process.env.SA_SITE_URL ?? 'http://192.168.1.163'
-const WS = process.env.SA_SERVER_URL ?? 'ws://192.168.1.163/ws'
+// No default address: this test registers and deletes accounts, so it only goes
+// where it is told. The site is the wire's own origin unless SA_SITE_URL says so.
+const WS = process.env.SA_SERVER_URL
+if (!WS) { console.log('OVERALL: FAIL (set SA_SERVER_URL: this test makes accounts and has no default server)'); process.exit(1) }
+const SITE = process.env.SA_SITE_URL ?? new URL(WS.replace(/^ws/, 'http')).origin
 const STRICT = process.env.SA_STRICT === '1'
 
 const CURVY = 'char.player.f~C021049'   // what char.ubc.f from an old client becomes

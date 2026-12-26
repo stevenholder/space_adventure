@@ -12,7 +12,13 @@ Open the galleries with the neighboring folders intact. For HUD image export and
 
 ## Using these studies with docs/visual
 
+Explore [Vesper Grid](Vesper-Grid-v1/README.md) for portable power equipment, service armor, heritage weapons, ships, vehicles and exchanges, plus the story of the first emergency loan.
+
 Explore [Rimehouse Transit](Rimehouse-Transit-v1/README.md) for refrigerated freight equipment, crew armor, weapons, ships, vehicles and facilities, plus a proposed company history.
+
+Explore [Spanline Industries](Spanline-Industries-v1/README.md) for rigging equipment, salvage crews, weapons, recovery ships, vehicles, yards and a dispute over a night bus.
+
+Explore [Rivet Works](Rivet-Works-v1/README.md) for fabrication tools, crew armor, yard defenses, mobile workshops, foundries and the fate of a discontinued hinge.
 
 Follow the production guides in `docs/visual` on main. These studies extend the art bible’s Stylized Frontier Realism. Use the silhouettes, materials and physical cues for visual review. Keep generated references and HTML prototypes outside game imports and the CC0 manifest.
 

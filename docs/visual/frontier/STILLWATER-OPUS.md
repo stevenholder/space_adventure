@@ -2,6 +2,12 @@
 
 We are continuing development of Sunward Divide.
 
+When working on the orbital transfer, use the [station operations handoff](stations/README.md) and [three-line timetable](stations/index.html). Keep the general arrival and shuttle overflow positions separate. Preserve P1 and the server's boarding checks.
+
+For the first visible crews, follow the [field kit handoff](kits/README.md). Compare civilian, duty and armor layers at Buoy with the [recognition test](kits/index.html). Keep the approved armor, equipment slots and authoritative faction state intact.
+
+Before staging the first vehicles, read the [fleet handoff](fleets/README.md) and compare the [neutral freight reference](fleets/plans/C-truck.webp) with the [Compact medical proposal](fleets/body-C-truck.webp). Preserve the live vehicle row and seat, exit, lock and hold semantics. Use the [fleet register](fleets/index.html) for role comparisons.
+
 For the first supply run, follow the [civilian and patrol handoff](routines/README.md). Open the [operations atlas](routines/index.html) and replay delivery, diversion and loss from Beacon. Check the [Stillwater activity map](routines/maps/X1.webp) against actual doors and lanes. Preserve the NPC capture and supply limits in the build contract.
 
 When working on the sky and lighting, read the [atmosphere handoff](weather/README.md) and [Stillwater comparison](weather/sky-lake.webp). The renderer currently holds the surface sun above the horizon. Prototype the proposed Frontier clock separately and check bridge readability across dawn, noon, dusk and night before layering in lake fog.

@@ -158,7 +158,7 @@ func TestBridgesCarryTheirWays(t *testing.T) {
 		if b.Width < 4 {
 			step = .46
 		}
-		if strings.Contains(way, "Z1") || way == "Y1-Y2" { // four ways meet on the platform that Z1's site file brings
+		if strings.Contains(way, "Z1") { // four ways meet on the platform that Z1's site file brings
 			continue
 		}
 		long := math.Acos(b.A.Dir.Dot(b.B.Dir)) * field.Datum()

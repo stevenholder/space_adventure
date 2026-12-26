@@ -1,0 +1,239 @@
+[
+  {
+    "code": "C",
+    "name": "Breakwater Compact",
+    "owner": "compact",
+    "make": "Rivet Works",
+    "brand": "rivet",
+    "color": "#2458B8",
+    "signature": "Flat brow • paired beacons • lintel over arch",
+    "finish": "Graphite frames and ochre shells carry removable cobalt panels. Rescue yellow singles out handholds.",
+    "shape": "Square the shoulder line and wrap the leading edge. Pair lamps horizontally. Keep ropes and steps inside the silhouette.",
+    "vehicles": [
+      {
+        "kind": "buggy",
+        "call": "Skiff",
+        "role": "Market courier",
+        "place": "Sailbank",
+        "feature": "A shallow roll hoop and coiled line frame the parcel locker.",
+        "job": "Exchange a dry bag at the mill and return an empty tote.",
+        "via": "C6-C2",
+        "proposal": false,
+        "reference": "vehicle.buggy.rivet"
+      },
+      {
+        "kind": "utility",
+        "call": "Slipway",
+        "role": "Dock repair",
+        "place": "Haven Lock",
+        "feature": "A broad bumper, sealed tool doors and yellow grips survive salt spray.",
+        "job": "Carry a pump and a fitter to the rescue garage.",
+        "via": "C0-C5",
+        "proposal": false,
+        "reference": "vehicle.utility.rivet"
+      },
+      {
+        "kind": "patrol",
+        "call": "Breakwall",
+        "role": "Military escort",
+        "place": "Buoy",
+        "feature": "Closed rescue cab, storm shutters and a folded observation head.",
+        "job": "Meet the freight driver at the checkpoint. Return after relief.",
+        "via": "C10-X1",
+        "proposal": true,
+        "reference": "vehicle.truck.neutral"
+      },
+      {
+        "kind": "truck",
+        "call": "Cold store",
+        "role": "Medical freight",
+        "place": "Beacon",
+        "feature": "A white insulated box splits into twin doors with square latch blocks.",
+        "job": "Check the cold packs before rolling toward Buoy.",
+        "via": "C6-C10",
+        "proposal": true,
+        "reference": "vehicle.truck.neutral"
+      },
+      {
+        "kind": "scout",
+        "call": "Petrel",
+        "role": "Search flight",
+        "place": "Stillwater",
+        "feature": "A low amber visor and paired flush lamps pick out the nose.",
+        "job": "Check the lake approaches and report a delayed convoy.",
+        "via": "X1",
+        "proposal": false,
+        "reference": "ship.scout.rivet"
+      },
+      {
+        "kind": "shuttle",
+        "call": "Lifeline",
+        "role": "Passenger shuttle",
+        "place": "Breakwater Watch",
+        "feature": "A heavy lintel shelters the windows. Paired lamps flank the collar.",
+        "job": "Bring the relief shift in and take the off-duty crew home.",
+        "via": "CS",
+        "proposal": false,
+        "reference": "ship.shuttle.rivet"
+      }
+    ]
+  },
+  {
+    "code": "L",
+    "name": "Kiln League",
+    "owner": "league",
+    "make": "Switchback Cooperative",
+    "brand": "switchback",
+    "color": "#BC442B",
+    "signature": "Wedge nose • diagonal braces • twin slashes",
+    "finish": "Red repair plates, exposed steel and flexible canvas carry vermilion twin slashes.",
+    "shape": "Break the roof into angled planes. Keep loads visible through triangular gaps. Show fasteners, wear edges and field repairs.",
+    "vehicles": [
+      {
+        "kind": "buggy",
+        "call": "Clinker",
+        "role": "Shift courier",
+        "place": "Flint Row",
+        "feature": "Diagonal bars protect a canvas parcel sling behind the seat.",
+        "job": "Return signed weigh tickets before the next shift.",
+        "via": "L5-L1",
+        "proposal": false,
+        "reference": "vehicle.buggy.switchback"
+      },
+      {
+        "kind": "utility",
+        "call": "Bench vise",
+        "role": "Mobile fitter",
+        "place": "Tongs",
+        "feature": "An open tool bed and a triangular rack frame the rear.",
+        "job": "Bring a spare coupling to the wheel hoist.",
+        "via": "L6-L3",
+        "proposal": false,
+        "reference": "vehicle.utility.switchback"
+      },
+      {
+        "kind": "patrol",
+        "call": "Anvil guard",
+        "role": "Military escort",
+        "place": "Sinter",
+        "feature": "A sloped brow and twin steel braces enclose the observation cab.",
+        "job": "Relieve the bridge watch and wait off the freight lane.",
+        "via": "L10-Y1",
+        "proposal": true,
+        "reference": "vehicle.truck.neutral"
+      },
+      {
+        "kind": "truck",
+        "call": "Long iron",
+        "role": "Axle freight",
+        "place": "Anvil",
+        "feature": "An open cage reveals strapped axles. Twin slashes run along a brace.",
+        "job": "Match the stamped load to the repair call at Sinter.",
+        "via": "L6-L10",
+        "proposal": true,
+        "reference": "vehicle.truck.neutral"
+      },
+      {
+        "kind": "scout",
+        "call": "Kite",
+        "role": "Survey flight",
+        "place": "Spindle",
+        "feature": "An angular canopy frame and dark paired exhausts echo a workshop truss.",
+        "job": "Inspect the canyon route after a dust front.",
+        "via": "Y1",
+        "proposal": false,
+        "reference": "ship.scout.switchback"
+      },
+      {
+        "kind": "shuttle",
+        "call": "Shift bell",
+        "role": "Passenger shuttle",
+        "place": "Kiln Crossing",
+        "feature": "Two red trusses tie the wedge cabin to replaceable side panels.",
+        "job": "Return the weigh crew before the next ore shift.",
+        "via": "LS",
+        "proposal": false,
+        "reference": "ship.shuttle.switchback"
+      }
+    ]
+  },
+  {
+    "code": "A",
+    "name": "Canopy Assembly",
+    "owner": "assembly",
+    "make": "Lumen Instruments",
+    "brand": "lumen",
+    "color": "#17664F",
+    "signature": "Curved shells • repeated ribs • ring and dot",
+    "finish": "Pearl ceramic and teal seams carry jade service bands. Keep the ring closed around its centre dot.",
+    "shape": "Overlap curved panels like scales. Recess catches and lamps. Keep the circular inspection port visible from a landing or a boardwalk.",
+    "vehicles": [
+      {
+        "kind": "buggy",
+        "call": "Pollen run",
+        "role": "Seed courier",
+        "place": "Fern Step",
+        "feature": "A narrow roll arc protects a sealed seed tube behind the driver.",
+        "job": "Take sealed cuttings to the seed hall.",
+        "via": "A5-A1",
+        "proposal": false,
+        "reference": "vehicle.buggy.lumen"
+      },
+      {
+        "kind": "utility",
+        "call": "Field lens",
+        "role": "Survey rover",
+        "place": "High Weir",
+        "feature": "A domed cab and sample cabinet sit between partial wheel fairings.",
+        "job": "Collect filter readings with a second field worker.",
+        "via": "A6-A2",
+        "proposal": false,
+        "reference": "vehicle.utility.lumen"
+      },
+      {
+        "kind": "patrol",
+        "call": "Reed watch",
+        "role": "Military escort",
+        "place": "Seed",
+        "feature": "Layered wheel shields sit beneath a recessed circular sensor.",
+        "job": "Check the wetland approach and hand over at the gate.",
+        "via": "A10-Z1",
+        "proposal": true,
+        "reference": "vehicle.truck.neutral"
+      },
+      {
+        "kind": "truck",
+        "call": "Cool bloom",
+        "role": "Culture freight",
+        "place": "Spore",
+        "feature": "Jade ribs secure a sealed pearl cold box with round catches.",
+        "job": "Confirm the sample seal and return the empty carriers.",
+        "via": "A6-A10",
+        "proposal": true,
+        "reference": "vehicle.truck.neutral"
+      },
+      {
+        "kind": "scout",
+        "call": "Glasswing",
+        "role": "Canopy survey",
+        "place": "Reed Gate",
+        "feature": "A teardrop cockpit flows into an annular sensor collar.",
+        "job": "Report cloud breaks over the delta to the field station.",
+        "via": "Z1",
+        "proposal": false,
+        "reference": "ship.scout.lumen"
+      },
+      {
+        "kind": "shuttle",
+        "call": "Greenhouse",
+        "role": "Passenger shuttle",
+        "place": "Canopy Vigil",
+        "feature": "Repeated ribs shelter curved windows and frame the access collar.",
+        "job": "Rotate survey staff while the field lab stays open.",
+        "via": "AS",
+        "proposal": false,
+        "reference": "ship.shuttle.lumen"
+      }
+    ]
+  }
+]

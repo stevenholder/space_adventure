@@ -1,5 +1,7 @@
 # Sunward Divide • Between the settlements
 
+Use the [fleet register](../fleets/index.html) to compare vehicle width with a straight opening. Follow the [deployment checks](../fleets/README.md) for bridges, turnouts and dismount space.
+
 Use the [operations atlas](../routines/index.html) for the crews and work areas at each end of a route. The [simulation notes](../routines/README.md) cover cargo, escort handoffs and recovery when the region is empty.
 
 [Open the searchable atlas](index.html) · [Activity and distances](guide.json) · [Build contract](../../../FRONTIER.md) · [Local plans](../minor/README.md)

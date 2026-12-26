@@ -29,6 +29,7 @@ export const MSG = {
   TRANSFER_READY: 0x0016,
   PLACE_DATA: 0x0017,
   QUEUE: 0x0018,
+  WAR: 0x001b,
   SNAPSHOT_DELTA: 0x0019, // instead of SNAPSHOT, with ?delta=1
   WAR: 0x001b, // JSON, with ?war=1 (docs/FRONTIER-WAR.md)
 }
