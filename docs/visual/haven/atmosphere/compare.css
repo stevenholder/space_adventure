@@ -1,0 +1,87 @@
+.light-frame {
+  aspect-ratio: 16/9;
+  position: relative;
+  --edge: 0%;
+  overflow: hidden;
+}
+.light-frame img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-fit: cover;
+}
+.light-frame img:last-child {
+  clip-path: inset(0 0 0 var(--edge));
+}
+.light-frame::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--edge);
+  width: 2px;
+  background: #fff1d7;
+  box-shadow: 0 0 6px #102028;
+}
+.light-view label {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  margin: 12px 0;
+  color: #ffcb83;
+  font-size: 16px;
+}
+.light-view input {
+  min-width: 0;
+  flex: 1;
+  accent-color: #ffcb83;
+  height: 28px;
+  cursor: ew-resize;
+}
+.light-strip {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+  margin: 18px 0;
+}
+#sky-weather .light-strip {
+  grid-template-columns: repeat(4, 1fr);
+}
+.light-strip a {
+  font-size: 16px;
+  line-height: 1.25;
+  padding-bottom: 8px;
+  border-bottom: 3px solid transparent;
+}
+.light-strip img {
+  margin-bottom: 8px;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+}
+.light-strip [aria-current] {
+  color: #ffcb83;
+  border-color: currentColor;
+}
+.light-caption {
+  max-width: 96ch;
+}
+@media (max-width: 800px) {
+  .light-strip {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #sky-weather .light-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .light-strip a {
+    font-size: 14px;
+  }
+  .light-view label {
+    font-size: 14px;
+    gap: 6px;
+  }
+}
+.light-frame {
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+}

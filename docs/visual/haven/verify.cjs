@@ -32,6 +32,31 @@ async function check() {
   await require("./port/verify.cjs")();
   await require("./bases/verify.cjs")();
   const gallery = fs.readFileSync("Explore.html", "utf8");
+  const atmosphere = require("./atmosphere/sheets.cjs");
+  const notes = fs.readFileSync("atmosphere/README.md", "utf8");
+  const studies = atmosphere
+    .flat()
+    .map(([id]) => id)
+    .filter((id) => id !== "port");
+  const sheets = ["cycle-sheet", "weather-sheet", "sky-sheet"];
+  assert.equal(new Set(studies).size, 17);
+  for (const id of [...studies, ...sheets]) {
+    const file = id + ".webp",
+      src = "atmosphere/" + file;
+    const meta = await sharp(src).metadata();
+    assert.equal(meta.format, "webp");
+    assert(meta.width >= 1500 && meta.height >= 850, src);
+    assert(
+      gallery.includes('href="' + src + '"') &&
+        notes.includes("](" + file + ")"),
+      file,
+    );
+    if (!sheets.includes(id))
+      assert(gallery.includes('src="' + src + '"'), file);
+  }
+  for (const [, base] of gallery.matchAll(/data-base="([^"]+)"/g))
+    assert(fs.existsSync(base), base);
+  console.log("17 atmosphere studies and three colour sheets verified");
   const fieldNotes = fs.readFileSync("warfare/README.md", "utf8");
   const fronts = ["narrows", "iron", "sluice"];
   const charts = [
