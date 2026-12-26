@@ -443,7 +443,7 @@ func (r *roadside) warnings(w *road) {
 }
 
 // rails run where the land falls away beside the road, and earlier on the outside of a bend; markers
-// stand round the other bends.
+// stand round the other bends, a good step off the road: an escort drives on its very edge there.
 func (r *roadside) rails(w *road) {
 	const step = 4.
 	n := int(w.long() / step)
@@ -478,7 +478,7 @@ func (r *roadside) rails(w *road) {
 			i = max(i, j)
 			s := (float64(i) + .5) * step
 			if i < n && -side*r.turn(w, s) > .3 && s-last >= 12 {
-				if p := r.on(w, s); !r.bridged(p, 10) && r.post("marker", "struct.wild.marker", p, side*(w.Width/2+1), p.right.Scale(-side)) {
+				if p := r.on(w, s); !r.bridged(p, 10) && r.post("marker", "struct.wild.marker", p, side*(w.Width/2+2.6), p.right.Scale(-side)) {
 					last = s
 				}
 			}
