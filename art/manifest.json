@@ -21027,6 +21027,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_cloth.jpg",
         "tex/frontier_cloth_n.jpg",
         "tex/frontier_cloth_r.jpg",
@@ -21073,6 +21076,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_cloth.jpg",
         "tex/frontier_cloth_n.jpg",
         "tex/frontier_cloth_r.jpg",
@@ -21676,6 +21682,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_concrete.jpg",
         "tex/frontier_concrete_n.jpg",
         "tex/frontier_concrete_r.jpg",
@@ -21713,6 +21722,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_concrete.jpg",
         "tex/frontier_concrete_n.jpg",
         "tex/frontier_concrete_r.jpg",
@@ -22197,6 +22209,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_concrete.jpg",
         "tex/frontier_concrete_n.jpg",
         "tex/frontier_concrete_r.jpg",
@@ -22206,10 +22221,7 @@
         "tex/frontier_plate_r.jpg",
         "tex/frontier_slabs.jpg",
         "tex/frontier_slabs_n.jpg",
-        "tex/frontier_slabs_r.jpg",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_slabs_r.jpg"
       ]
     },
     {
@@ -22397,13 +22409,13 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_concrete.jpg",
         "tex/frontier_concrete_n.jpg",
         "tex/frontier_concrete_r.jpg",
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -22593,7 +22605,7 @@
     {
       "id": "struct.compact.services",
       "file": "structs/compact_services.glb",
-      "tris": 4754,
+      "tris": 4174,
       "license": "CC0",
       "source": "tools/bpy/frontier_compact.py",
       "description": "Service hall of the landing: five open counters under one roof, 34 m",
@@ -22620,7 +22632,7 @@
     {
       "id": "struct.compact.services.lod1",
       "file": "structs/compact_services.lod1.glb",
-      "tris": 1140,
+      "tris": 1000,
       "license": "CC0",
       "source": "tools/bpy/frontier_compact.py",
       "description": "Service hall of the landing: five open counters under one roof, 34 m, from afar",
@@ -22796,10 +22808,10 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -22812,10 +22824,10 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -22828,10 +22840,10 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -22844,10 +22856,10 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_foliage.png",
-        "tex/frontier_timber.jpg",
-        "tex/frontier_timber_n.jpg",
-        "tex/frontier_timber_r.jpg"
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
+        "tex/frontier_foliage.png"
       ]
     },
     {
@@ -34271,6 +34283,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_cloth.jpg",
         "tex/frontier_cloth_n.jpg",
         "tex/frontier_cloth_r.jpg",
@@ -34314,6 +34329,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_cloth.jpg",
         "tex/frontier_cloth_n.jpg",
         "tex/frontier_cloth_r.jpg",

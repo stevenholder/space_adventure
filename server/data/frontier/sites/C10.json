@@ -333,7 +333,7 @@
  {"def":"npc.compact.guard","east":4,"north":38.4,"height":3.3,"yaw":0},
  {"def":"npc.compact.gunner","east":-4,"north":18.2,"height":8.6,"yaw":190},
  {"def":"npc.compact.guard","east":6,"north":29.6,"height":4.8,"yaw":180},
- {"def":"npc.compact.guard","east":-3,"north":26,"height":0.08,"yaw":180},
+ {"def":"npc.compact.guard","east":-3.2,"north":26.7,"height":0.08,"yaw":180},
  {"def":"npc.compact.guard","east":28,"north":-13.4,"height":0.08,"yaw":0},
  {"def":"npc.compact.guard","east":-25.6,"north":25.2,"height":0.08,"yaw":180},
  {"def":"npc.compact.gunner","east":-16,"north":-34,"height":0.05,"yaw":90}
