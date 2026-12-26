@@ -18644,7 +18644,7 @@
     {
       "id": "struct.league.foundry",
       "file": "structs/league_foundry.glb",
-      "tris": 15408,
+      "tris": 15496,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Foundry: a casting hall with an open mouth, its ladle over the pour, a melt tower and a control block",
@@ -18680,7 +18680,7 @@
     {
       "id": "struct.league.foundry.lod1",
       "file": "structs/league_foundry.lod1.glb",
-      "tris": 3696,
+      "tris": 3716,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Foundry: a casting hall with an open mouth, its ladle over the pour, a melt tower and a control block, from afar",
@@ -18752,7 +18752,7 @@
     {
       "id": "struct.league.lift.lod1",
       "file": "structs/league_lift.lod1.glb",
-      "tris": 3932,
+      "tris": 3930,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Ore lift: a red truss that carries skips up out of the rift, a head house over a truck lane, from afar",
@@ -18884,7 +18884,7 @@
     {
       "id": "struct.league.shop.lod1",
       "file": "structs/league_shop.lod1.glb",
-      "tris": 1990,
+      "tris": 1988,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Pattern shop: a sawtooth hall with a truck door, two floors behind it and a roof to hold, from afar",
@@ -19073,7 +19073,7 @@
     {
       "id": "struct.league.mill",
       "file": "structs/league_mill.glb",
-      "tris": 16976,
+      "tris": 17660,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Rolling mill: a sawtooth hall of 72 m, three stands on a roller line, two cranes, offices and a gallery",
@@ -19112,7 +19112,7 @@
     {
       "id": "struct.league.mill.lod1",
       "file": "structs/league_mill.lod1.glb",
-      "tris": 4074,
+      "tris": 4222,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Rolling mill: a sawtooth hall of 72 m, three stands on a roller line, two cranes, offices and a gallery, from afar",
@@ -19334,7 +19334,7 @@
     {
       "id": "struct.league.pump.lod1",
       "file": "structs/league_pump.lod1.glb",
-      "tris": 948,
+      "tris": 943,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Pump house: the quench pumps, a pipe hall with a catwalk and fans on the roof, from afar",
@@ -20163,7 +20163,7 @@
     {
       "id": "struct.league.transfer",
       "file": "structs/league_transfer.glb",
-      "tris": 935,
+      "tris": 1043,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Transfer house: belts meet in it, 11 m",
@@ -25024,7 +25024,7 @@
     {
       "id": "struct.league.slanthoist",
       "file": "structs/league_slanthoist.glb",
-      "tris": 10603,
+      "tris": 10723,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Slant hoist: a red frame that leans over its winding hall, skips on the long slope, a head house at the top",
@@ -25066,7 +25066,7 @@
     {
       "id": "struct.league.slanthoist.lod1",
       "file": "structs/league_slanthoist.lod1.glb",
-      "tris": 2544,
+      "tris": 2570,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Slant hoist: a red frame that leans over its winding hall, skips on the long slope, a head house at the top, from afar",
@@ -25168,7 +25168,7 @@
     {
       "id": "struct.league.beltlong",
       "file": "structs/league_beltlong.glb",
-      "tris": 2026,
+      "tris": 2314,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Long conveyor: sixty metres that climb from nine metres to seventeen on three trestles",
@@ -25198,7 +25198,7 @@
     {
       "id": "struct.league.beltlong.lod1",
       "file": "structs/league_beltlong.lod1.glb",
-      "tris": 466,
+      "tris": 551,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Long conveyor: sixty metres that climb from nine metres to seventeen on three trestles, from afar",
@@ -25866,7 +25866,7 @@
     {
       "id": "struct.league.engineshed",
       "file": "structs/league_engineshed.glb",
-      "tris": 9684,
+      "tris": 9972,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Engine shed: an open hall for ship engines, two red arms leaning out over the yard with one on the hook",
@@ -25902,7 +25902,7 @@
     {
       "id": "struct.league.engineshed.lod1",
       "file": "structs/league_engineshed.lod1.glb",
-      "tris": 2306,
+      "tris": 2370,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Engine shed: an open hall for ship engines, two red arms leaning out over the yard with one on the hook, from afar",
@@ -25938,7 +25938,7 @@
     {
       "id": "struct.league.forgehall",
       "file": "structs/league_forgehall.glb",
-      "tris": 5517,
+      "tris": 5529,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Forge hall: sooted walls, three stacks, a furnace mouth glowing in a red frame",
@@ -25974,7 +25974,7 @@
     {
       "id": "struct.league.forgehall.lod1",
       "file": "structs/league_forgehall.lod1.glb",
-      "tris": 1324,
+      "tris": 1314,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Forge hall: sooted walls, three stacks, a furnace mouth glowing in a red frame, from afar",

@@ -139,11 +139,13 @@ is leaving. All of it follows from the `war` message; nothing in a yard gives or
 - **Work goes on** (`war.War.Works`, and `WarState.Works` in the client, one rule) at a town with raw freight and room
   for supply, at a camp with room for raw, in a capital with room for supply, and elsewhere while there is any supply.
   Machines built for it turn only then, and people with a job `when` do it only then ("In a site's file").
+  Metal that is hot, a plate in the mill or a billet under a hammer, is there only then too (`fk.stocked('work', 1)`).
 - **What leaves**: cases of a job are out of the store from its first moment, so out of the stillages too, and come
   onto the bed of the truck.
 - A place shows it if its file has stillages. `art/tools/sites/yards.mjs` puts them down from a row of its table
   `YARDS`: where they stand (free spots, or the pieces' own `stock.N` points), what people wait for, what other cargo
-  goes away. It keeps the ways, marks and doors free. So far C2, C6, C8 and C10 have a row.
+  goes away. It keeps the ways, marks and doors free. So far C2, C6, C8, C10, L0, L5
+  and L6 have a row.
 
 ## What is stored
 
