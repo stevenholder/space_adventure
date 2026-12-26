@@ -72,6 +72,7 @@ type Site struct {
 		ID          string
 		East, North float64
 	} `json:"put"`
+	Frost float64 `json:"frost"` // metres round the node where the ground is snow all year
 }
 
 // Level is a flat pad: height is metres over the node, yaw turns north to east.

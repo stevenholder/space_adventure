@@ -1,0 +1,7 @@
+{
+ "id": "struct.compact.spruce",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.8, 0.0], "half": [0.15, 1.0, 0.15], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}
