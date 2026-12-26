@@ -30,6 +30,8 @@ func sample() *Player {
 		Inventory: []Stack{{Item: "ammo.cell", Qty: 120}, {Item: "weapon.pulse", Qty: 1, UID: 7, Quality: 63, Dur: 90, DurMax: 100, Maker: "Kade", Skin: "dune"}},
 		Equipped:  map[string]Stack{"primary": {Item: "weapon.pulse", Qty: 1, UID: 7, Quality: 63, Dur: 90, DurMax: 100, Maker: "Kade", Skin: "dune"}},
 		Pos:       [3]float64{0, 150.0002, 0},
+		Allegiance: Allegiance{Faction: "compact", Left: 1766600000, Standing: Standing{
+			With: map[string]int{"compact": 12, "league": -30}, Day: 20446, Today: map[string]int{"kill.compact": 3}}},
 	}
 }
 
@@ -54,6 +56,9 @@ func TestPlayerRoundTrip(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got.Equipped, want.Equipped) {
 		t.Errorf("Equipped = %v, want %v", got.Equipped, want.Equipped)
+	}
+	if !reflect.DeepEqual(got.Allegiance, want.Allegiance) {
+		t.Errorf("Allegiance = %+v, want %+v", got.Allegiance, want.Allegiance)
 	}
 	if got.Credits != want.Credits || got.Name != want.Name || got.Pos != want.Pos {
 		t.Errorf("scalar mismatch: %+v", got)

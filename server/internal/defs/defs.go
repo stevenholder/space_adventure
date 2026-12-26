@@ -501,6 +501,9 @@ type StockRow struct {
 	Daily int `json:"daily,omitempty"`
 }
 
+// KindRecruiter is an NPC one joins and leaves its faction at.
+const KindRecruiter = "recruiter"
+
 // NPC is one NPC archetype (server/data/npcs.json).
 type NPC struct {
 	ID    string `json:"id"`
