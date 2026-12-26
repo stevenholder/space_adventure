@@ -121,6 +121,9 @@ namespace SpaceAdventure.Game
             return Frame.Draw(new Vec3(x, Math.Sqrt(r * r - x * x - z * z), z).Normalized() * (r + y));
         }
 
+        private (int All, int Over, double Most) _corrections;
+        private void Corrected(double by) => _corrections = (_corrections.All + 1, _corrections.Over + (by > .01 ? 1 : 0), Math.Max(_corrections.Most, by));
+
         /// <summary>Where we stand, in that same frame.</summary>
         private string PtHere()
         {
@@ -998,6 +1001,10 @@ namespace SpaceAdventure.Game
                     StoreSeated();
                     await Wait(0.6);
                     GD.Print($"pt: store: '{_interact.Notice}'");
+                    break;
+                case "corrections":
+                    GD.Print($"pt: corrections: {_corrections.Over} of {_corrections.All} over 1 cm, the largest {_corrections.Most:0.0000} m, at {PtHere()}");
+                    _corrections = default;
                     break;
                 case "blind": // blind on|off: nothing of the world is drawn, to walk at full speed on a slow machine
                     GetViewport().Disable3D = a[1] == "on";

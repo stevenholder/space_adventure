@@ -29,8 +29,10 @@ namespace SpaceAdventure.Game
         public readonly Input Input;
         /// <summary>The body as this input left it. Its move is not on the wire but for which one it is.</summary>
         public readonly State After;
+        /// <summary>What was solid for this input and may not be for the next.</summary>
+        public readonly Collider[] Timed;
 
-        public PendingInput(ushort seq, Input input, State after) { Seq = seq; Input = input; After = after; }
+        public PendingInput(ushort seq, Input input, State after, Collider[] timed) { Seq = seq; Input = input; After = after; Timed = timed; }
     }
 
     /// <summary>
@@ -100,8 +102,26 @@ namespace SpaceAdventure.Game
             Smooth.Reset();
         }
 
-        /// <summary>Replaces the collider set (arrives after terrain).</summary>
-        public void SetColliders(Collider[] colliders) => _colliders = colliders ?? Array.Empty<Collider>();
+        /// <summary>
+        /// Replaces the collider set (arrives after terrain). `timed` is what is solid by the clock:
+        /// it goes with the inputs that run in that time, also when they are replayed after it.
+        /// </summary>
+        public void SetColliders(Collider[] colliders, Collider[] timed = null)
+        {
+            _colliders = colliders ?? Array.Empty<Collider>();
+            _timed = timed ?? Array.Empty<Collider>();
+        }
+
+        private Collider[] _timed = Array.Empty<Collider>();
+
+        private Collider[] Solid(Collider[] timed)
+        {
+            if (timed.Length == 0) return _colliders;
+            var all = new Collider[_colliders.Length + timed.Length];
+            _colliders.CopyTo(all, 0);
+            timed.CopyTo(all, _colliders.Length);
+            return all;
+        }
 
         /// <summary>
         /// Applies one input locally and remembers it for replay. Call once
@@ -110,10 +130,10 @@ namespace SpaceAdventure.Game
         public void Apply(ushort seq, Input input)
         {
             if (_terrain == null) return;
-            input.Colliders = _colliders;
+            input.Colliders = Solid(_timed);
             _prevLook = Step.Apply(ref _state, input, _prevLook, _terrain, Rules.DT);
 
-            _pending.Add(new PendingInput(seq, input, _state));
+            _pending.Add(new PendingInput(seq, input, _state, _timed));
             if (_pending.Count > MaxPending) _pending.RemoveAt(0);
             Smooth.Stepped(_state.Pos, Quat.Identity);
         }
@@ -165,9 +185,9 @@ namespace SpaceAdventure.Game
             for (int i = 0; i < _pending.Count; i++)
             {
                 var input = _pending[i].Input;
-                input.Colliders = _colliders;
+                input.Colliders = Solid(_pending[i].Timed);
                 look = Step.Apply(ref _state, input, look, _terrain, Rules.DT);
-                _pending[i] = new PendingInput(_pending[i].Seq, input, _state);
+                _pending[i] = new PendingInput(_pending[i].Seq, input, _state, _pending[i].Timed);
             }
             _prevLook = look;
 

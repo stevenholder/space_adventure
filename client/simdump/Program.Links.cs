@@ -228,6 +228,32 @@ internal static partial class Program
             },
             Security = new List<SecurityDef> { new SecurityDef { Zone = "far", Dir = new[] { up.X, up.Y, up.Z } } },
         };
+
+        // Somebody pushes against a box that ends at tick 40. The server runs an input 6 ticks after it is made.
+        {
+            State truth = Step.SpawnState(flat);
+            var walk = new Input { MoveY = 1, LookDir = truth.Facing };
+            var wall = new[] { new Sim.Collider { Kind = Sim.ColliderKind.Box, Center = truth.Pos + truth.Facing * 4, Rot = Quat.Identity, Half = new Vec3(2, 2, 2) } };
+            var p = new Predictor();
+            p.Seed(flat, Array.Empty<Sim.Collider>());
+            p.Reconcile(truth.Pos, truth.Vel, truth.Facing, truth.Grounded, 0);
+            Vec3 look = truth.Facing, from = truth.Pos;
+            double most = 0, held = 0;
+            for (int made = 1; made <= 80; made++)
+            {
+                p.SetColliders(Array.Empty<Sim.Collider>(), made <= 40 ? wall : null);
+                p.Apply((ushort)made, walk);
+                int ran = made - 6;
+                if (ran < 1) continue;
+                var input = walk;
+                input.Colliders = ran <= 40 ? wall : Array.Empty<Sim.Collider>();
+                look = Step.Apply(ref truth, input, look, flat, Rules.DT);
+                p.Reconcile(truth.Pos, truth.Vel, truth.Facing, truth.Grounded, (ushort)ran, truth.Move);
+                most = Math.Max(most, p.LastCorrection);
+                if (ran == 40) held = (truth.Pos - from).Length;
+            }
+            Check("port: no correction when a lift's box goes away", most < 1e-6 && held < 4 && (truth.Pos - from).Length > held + 3, $"{most:0.0000} m, held at {held:0.0}, then {(truth.Pos - from).Length:0.0}");
+        }
         var port = new PortDef { Id = "haven.port", Name = "Haven Port", Place = "haven" };
         PortSpot Spot(double x, double z, double yaw = 0, double height = 0) => new PortSpot { No = 3, At = new[] { x, z }, Yaw = yaw, Height = height };
         bool Near(Vec3 a, Vec3 b, double by = 1e-9) => (a - b).Length < by;

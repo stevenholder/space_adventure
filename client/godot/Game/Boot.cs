@@ -287,6 +287,7 @@ namespace SpaceAdventure.Game
         private StandardMaterial3D _material;
 
         private ushort _seq;
+        private ushort _acked; // the last input the newest snapshot has run
 
         /// <summary>
         /// cmd sequence, counted apart from the input seq. `cmd` correlates a
@@ -1763,7 +1764,7 @@ namespace SpaceAdventure.Game
                 // Phase 31: crawling while our row says downed.
                 Load = PredictedLoad(_selfDowned, _character.Gear.Load, _selfStill, _dragging != 0),
             };
-            _predictor.SetColliders(WithMovingBodies(0));
+            _predictor.SetColliders(WithMovingBodies(0, false), LiftsNow());
             _predictor.Apply(_seq, input);
             _net.Send(Encode.Input(
                 (float)li.MoveX, (float)li.MoveY,
@@ -1926,6 +1927,7 @@ namespace SpaceAdventure.Game
                     }
                     _gotSnapshot = true;
                     _timeline.Add(snap, Clock.Now);
+                    _acked = snap.AckSeq;
                     foreach (var row in snap.Entities)
                     {
                         Phase31Row(row); // Boot.Phase31.cs: the downed set, our own downed flag
@@ -1956,6 +1958,7 @@ namespace SpaceAdventure.Game
                                     SnapshotTimeline.FacingOf(row),
                                     row.Grounded,
                                     snap.AckSeq, row.Move);
+                                Corrected(_predictor.LastCorrection); // Boot.Playtest.cs
                             }
                             _hud.Health = row.Health;
                             _character.Health = row.Health;
@@ -2621,7 +2624,7 @@ namespace SpaceAdventure.Game
         /// ponytail: remotes are drawn ~100 ms behind the server, so a body
         /// you walk into is where it was; the reconcile absorbs the gap.
         /// </summary>
-        private Sim.Collider[] WithMovingBodies(uint except)
+        private Sim.Collider[] WithMovingBodies(uint except, bool lifts = true)
         {
             _moving.Clear();
             _moving.AddRange(_colliders);
@@ -2630,19 +2633,14 @@ namespace SpaceAdventure.Game
                 if (_rocks != null) _moving.AddRange(_rocks.Colliders);
                 _moving.AddRange(_propColliders);
             }
-            AddLifts(except);
+            if (lifts) AddLifts(_moving, except);
             foreach (EntityView v in _views.All)
             {
-                if (_lifted.Contains(v.Id)) continue; // its lift is what is solid
+                if (_lifted.Contains(v.Id)) continue; // AddLifts
                 if (v.Root == null || !v.Root.Visible || v.Id == _net.EntityId || v.Id == except || v.Id == ThirdId || _views.DraggerOf(v.Id) != 0) continue; // a body that is dragged stops nobody
                 Vec3 pos = Frame.Where(v.Root.GlobalPosition);
                 if (v.Type == EntityType.Ship && v.Cruising) continue; // it passes through
-                if (v.Type == EntityType.Vehicle || v.Type == EntityType.Ship)
-                {
-                    Quaternion q = v.Root.GlobalBasis.GetRotationQuaternion();
-                    var quat = new Quat(q.X, q.Y, q.Z, q.W);
-                    _views.Defs.Vehicle(v.Label)?.AddColliders(_moving, pos, quat);
-                }
+                if (v.Type == EntityType.Vehicle || v.Type == EntityType.Ship) AddHull(_moving, v);
                 else if (v.Type == EntityType.Structure)
                 {
                     // Phase 23: a placed bench/forge/chest is its asset's prop box (props.go PropBoxes).
@@ -2654,6 +2652,12 @@ namespace SpaceAdventure.Game
                     _moving.Add(Sim.Collide.BodyCollider(pos, v.Type == EntityType.Npc ? _views.Defs.Npc(v.Label).Radius : Sim.Collide.BodyRadius));
             }
             return _moving.ToArray();
+        }
+
+        private void AddHull(List<Sim.Collider> to, EntityView v)
+        {
+            Quaternion q = v.Root.GlobalBasis.GetRotationQuaternion();
+            _views.Defs.Vehicle(v.Label)?.AddColliders(to, Frame.Where(v.Root.GlobalPosition), new Quat(q.X, q.Y, q.Z, q.W));
         }
 
         /// <summary>

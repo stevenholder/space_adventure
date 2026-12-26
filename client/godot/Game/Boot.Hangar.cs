@@ -249,12 +249,24 @@ namespace SpaceAdventure.Game
             }
         }
 
-        /// <summary>What the lifts that move stop everybody with, but for `except`, as long as the server does: our own steps are ahead of what we see.</summary>
-        private void AddLifts(uint except)
+        /// <summary>What the lifts that move stop everybody with, but for `except`, in the tick the server will run the input we make now: their box, then what came up.</summary>
+        private void AddLifts(List<Sim.Collider> to, uint except)
         {
-            double ahead = SnapshotTimeline.InterpDelaySeconds + 2 * _timeline.OneWaySeconds;
+            uint runs = _timeline.NewestTick + (ushort)(_seq - _acked);
             foreach (PortBoard.Move m in _ports.Moves)
-                if (m.Box is { } box && m.Vehicle != except && m.Since(ServerNow) + ahead < PortRules.Seconds) _moving.Add(box);
+            {
+                if (m.Box is not { } box || m.Vehicle == except) continue;
+                if (runs <= m.Note.Tick + PortRules.Seconds * Rules.TickHz) to.Add(box); // the server clears it after that tick's steps
+                else if (m.Note.Out && _views.TryGet(m.Vehicle, out EntityView v) && v.Root != null) AddHull(to, v);
+            }
+        }
+
+        private Sim.Collider[] LiftsNow()
+        {
+            if (_ports.Moves.Count == 0) return Array.Empty<Sim.Collider>();
+            var solid = new List<Sim.Collider>();
+            AddLifts(solid, 0);
+            return solid.ToArray();
         }
 
         // ---- at a kiosk -----------------------------------------------------------
