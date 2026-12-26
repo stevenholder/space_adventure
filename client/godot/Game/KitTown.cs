@@ -29,9 +29,10 @@ internal sealed class KitTown
         varying flat vec4 kind; // sheet, metal, roughness, glow
         varying flat vec4 tint;
         // FLAG
-        void vertex(){ kind=CUSTOM0; tint=vec4(COLOR.rgb*COLOR.rgb,COLOR.a); RAISE }
+        // WATER
+        void vertex(){ kind=CUSTOM0; tint=vec4(COLOR.rgb*COLOR.rgb,COLOR.a); GO RAISE }
         void fragment(){
-            float layer=floor(kind.x*255.+.5);
+            float layer=floor(kind.x*255.+.5), shown=1.;
             vec4 c=texture(skin,vec3(UV,layer));
             CUT
             vec3 orm=texture(grain,vec3(UV,layer)).rgb;
@@ -51,6 +52,7 @@ internal sealed class KitTown
             METALLIC=orm.b*kind.y;
             SPECULAR=.35;
             EMISSION=ALBEDO*kind.w*kind.w*8.;
+            WET
             END
         }
         """;
@@ -61,8 +63,8 @@ internal sealed class KitTown
 
     private sealed class Model
     {
-        internal bool Flag;
-        internal readonly Skin[] Skins = { new(), new(), new() }; // solid, leaves, glass
+        internal bool Flag, Moves;
+        internal readonly Skin[] Skins = { new(), new(), new(), new() }; // solid, leaves, glass, lake
         internal Aabb Box;
         internal ArrayMesh Mesh;
     }
@@ -75,11 +77,12 @@ internal sealed class KitTown
         internal readonly List<byte> Kind = new();
         internal readonly List<int> Index = new();
         internal readonly List<float> Cloth = new(); // of a flag: KitFlags.cs
+        internal readonly List<float> Going = new(); // of what turns: KitMoves.cs
     }
 
     private readonly AssetRegistry _assets;
     private readonly Dictionary<string, int> _sheets = new(); // by file name
-    private ShaderMaterial[] _paints, _flags;
+    private ShaderMaterial[] _paints, _flags, _moving;
     /// <summary>The flags of this town, which follow who holds the place.</summary>
     internal readonly KitFlags Flags = new();
 
@@ -114,19 +117,24 @@ internal sealed class KitTown
         foreach (JToken node in doc["nodes"])
         {
             if (node["mesh"] == null) continue;
+            Vector4 going = model.Flag ? default : KitMoves.Going((string)node["name"]) ?? default;
+            model.Moves |= going != default;
             foreach (JToken part in doc["meshes"][(int)node["mesh"]]["primitives"])
             {
                 if (cloth != null && cloth.Emblems.Contains(part)) continue; // the shader draws whose it is
                 JToken m = doc["materials"][(int)part["material"]], pbr = m["pbrMetallicRoughness"];
                 string mode = (string)m["alphaMode"];
-                Skin skin = model.Skins[mode == "BLEND" ? 2 : mode == "MASK" ? 1 : 0];
+                string finish = (string)m["name"];
+                bool lake = LandPaint.Lake != null && KitMoves.IsLake(finish);
+                Skin skin = model.Skins[lake ? 3 : mode == "BLEND" ? 2 : mode == "MASK" ? 1 : 0];
                 float[] f = pbr["baseColorFactor"]?.Select(x => (float)x).ToArray() ?? new[] { 1f, 1, 1, 1 };
                 float glow = m["emissiveFactor"] == null ? 0 : (float?)m["extensions"]?["KHR_materials_emissive_strength"]?["emissiveStrength"] ?? 1;
                 string sheet = SheetOf(doc, pbr["baseColorTexture"]);
                 // Roots, so that eight bits are enough for what is dark and for what glows a little.
                 var tint = new Color(MathF.Sqrt(f[0]), MathF.Sqrt(f[1]), MathF.Sqrt(f[2]), f[3]);
+                if (lake) tint = KitMoves.LakeDepth;
                 byte B(float x) => (byte)Math.Clamp(x * 255 + .5f, 0, 255);
-                byte layer = (byte)(sheet != null && _sheets.TryGetValue(sheet, out int k) ? k : 0);
+                byte layer = (byte)(sheet != null && _sheets.TryGetValue(sheet, out int k) ? k : KitMoves.Water(finish) ?? 0);
                 byte metal = B((float?)pbr["metallicFactor"] ?? 1), rough = B((float?)pbr["roughnessFactor"] ?? 1), light = B(MathF.Sqrt(glow / 8));
                 int start = skin.At.Count;
                 foreach (Vector3 q in Rows<Vector3>(part["attributes"]["POSITION"]))
@@ -134,6 +142,7 @@ internal sealed class KitTown
                     var p = new Vector3(-q.X, q.Y, -q.Z);
                     skin.At.Add(p);
                     if (model.Flag) cloth.Lay(skin.Cloth, p, cloth.Sheet == part);
+                    skin.Going.Add(going.X); skin.Going.Add(going.Y); skin.Going.Add(going.Z); skin.Going.Add(going.W);
                     low = low.Min(p);
                     high = high.Max(p);
                     skin.Tint.Add(tint);
@@ -155,7 +164,7 @@ internal sealed class KitTown
     private void Build(Model model)
     {
         model.Mesh = new ArrayMesh();
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
         {
             Skin s = model.Skins[i];
             if (s.At.Count == 0) continue;
@@ -173,8 +182,13 @@ internal sealed class KitTown
                 all[(int)Mesh.ArrayType.Custom1] = s.Cloth.ToArray();
                 more = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift);
             }
+            if (model.Moves)
+            {
+                all[(int)Mesh.ArrayType.Custom2] = s.Going.ToArray();
+                more = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom2Shift);
+            }
             model.Mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, all, flags: more);
-            model.Mesh.SurfaceSetMaterial(model.Mesh.GetSurfaceCount() - 1, (model.Flag ? _flags : _paints)[i]);
+            model.Mesh.SurfaceSetMaterial(model.Mesh.GetSurfaceCount() - 1, i == 3 ? LandPaint.Lake : (model.Flag ? _flags : model.Moves ? _moving : _paints)[i]);
             model.Skins[i] = null;
         }
     }
@@ -212,16 +226,16 @@ internal sealed class KitTown
         Texture2DArray skin = Stack("", 1024, Colors.White, false), relief = Stack("_n", 1024, new Color(.5f, .5f, 1), true), grain = Stack("_r", 512, Colors.White, false);
         string[] modes = { "cull_back", "cull_disabled", "cull_disabled, blend_mix, depth_draw_never" };
         string[] cuts = { "", "if(c.a<.4) discard;", "" };
-        string[] ends = { "", "BACKLIGHT=ALBEDO*.35;", "ALPHA=tint.a*c.a;" };
-        ShaderMaterial[] Paints(bool flag) => Enumerable.Range(0, 3).Select(i =>
+        string[] ends = { "", "BACKLIGHT=ALBEDO*.35;", "ALPHA=min(1.,tint.a*c.a*shown);" };
+        ShaderMaterial[] Paints(bool flag, bool moving = false) => Enumerable.Range(0, 3).Select(i =>
         {
-            var m = new ShaderMaterial { Shader = new Shader { Code = KitFlags.Shade(Paint, flag).Replace("HOW", modes[i]).Replace("CUT", cuts[i]).Replace("SIDE", i == 0 ? "1." : "(FRONT_FACING?1.:-1.)").Replace("END", ends[i]) } };
+            var m = new ShaderMaterial { Shader = new Shader { Code = KitMoves.Shade(KitFlags.Shade(Paint, flag), moving).Replace("HOW", modes[i]).Replace("CUT", cuts[i]).Replace("SIDE", i == 0 ? "1." : "(FRONT_FACING?1.:-1.)").Replace("END", ends[i]) } };
             m.SetShaderParameter("skin", skin);
             m.SetShaderParameter("relief", relief);
             m.SetShaderParameter("grain", grain);
             return m;
         }).ToArray();
-        (_paints, _flags) = (Paints(false), Paints(true));
+        (_paints, _flags, _moving) = (Paints(false), Paints(true), Paints(false, true));
     }
 
     // ---- the town ----------------------------------------------------------------------

@@ -133,6 +133,18 @@ def mark(name):
 
 
 @contextlib.contextmanager
+def moving(how, axis, x, y, z, much):
+    """What is drawn inside moves in the client (KitMoves.cs), so it must have no solid. how: 'turn', much degrees a
+    second round the axis through x y z; 'swing', much degrees to and fro; 'step', much centimetres a second along the
+    axis and back again after x metres, for things in a row on a belt."""
+    hard = len(_solids)
+    with mark('go_'+'_'.join([how, axis]+[f'{v:g}' for v in (round(x, 3), round(y, 3), round(z, 3), much)])):
+        yield
+    if len(_solids) > hard:
+        raise ValueError(f'{how} at {x} {y} {z}: what moves has a solid, and the server would leave it where it is')
+
+
+@contextlib.contextmanager
 def fine():
     """What is drawn inside is left out of lod1: bolts, rails, furniture, frames."""
     global _fine
@@ -745,7 +757,7 @@ def _row(key, file, tris, tex, text, **more):
 def export(key, text, lod=None):
     """Write art/structs/<kit>_<key>.glb, its solids and, over 2,000 triangles, <key>.lod1; start anew."""
     objs, tris = [], 0
-    for name, bm in [('body', sk.bm)]+[('mark.'+k, b) for k, b in _marks.items()]:
+    for name, bm in [('body', sk.bm)]+[(k if k.startswith('go_') else 'mark.'+k, b) for k, b in _marks.items()]:
         if not bm.faces:
             continue
         bm.normal_update()

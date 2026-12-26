@@ -192,15 +192,16 @@ def basin():
     for k in sides:
         rail([(k*.85, 9.9), (k*.85, 1.7)], 1.42, ochre)
     stairs(0, 9.7+1.42/math.tan(math.radians(SLOPE)), 0, 1.42, 180, stone, 1.7, ochre, '', True)
-    with fine():
+    with fk.moving('swing', 'z', 0, 0, 0, 70), fine():     # to and fro: the walk is in the way of a full turn
         for a in (205, 335):
             t = math.radians(a)
-            p, q = Vector((1.*math.cos(t), 1.*math.sin(t), 2.1)), Vector((8.6*math.cos(t), 8.6*math.sin(t), 1.5))
+            p, q = Vector((1.*math.cos(t), 1.*math.sin(t), 2.1)), Vector((7.5*math.cos(t), 7.5*math.sin(t), 1.5))
             bar(tuple(p), tuple(q), .1, ochre, 5)
             bar(tuple(p-Vector((0, 0, .75))), tuple(q-Vector((0, 0, .1))), .07, frame, 5)
             for i in range(1, 6):
                 m = p.lerp(q, i/6)
                 bar(tuple(m), (m.x, m.y, .75), .04, frame, 4)
+    with fine():
         for a in (30, 75, 128, 175, 250, 292):
             x, y, _ = polar(0, 0, 8.1, a)
             plant(x, y, .55, .5, 'reed', 2, 1.4)

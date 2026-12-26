@@ -15726,7 +15726,7 @@
     {
       "id": "struct.assembly.station.lod1",
       "file": "structs/assembly_station.lod1.glb",
-      "tris": 3227,
+      "tris": 3224,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Field station: curved survey labs round a truck yard, with a jade core, from afar",
@@ -26872,7 +26872,7 @@
     {
       "id": "struct.assembly.relay.lod1",
       "file": "structs/assembly_relay.lod1.glb",
-      "tris": 1195,
+      "tris": 1196,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Relay tower: a round deck on four splayed legs, dishes and masts, with stairs up the middle, from afar",
@@ -27557,7 +27557,7 @@
     {
       "id": "struct.assembly.turbines",
       "file": "structs/assembly_turbines.glb",
-      "tris": 10378,
+      "tris": 11014,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Turbine hall: seven white petals over three machines, with a gallery, a crane and glass ends",
@@ -27590,7 +27590,7 @@
     {
       "id": "struct.assembly.turbines.lod1",
       "file": "structs/assembly_turbines.lod1.glb",
-      "tris": 2480,
+      "tris": 2641,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Turbine hall: seven white petals over three machines, with a gallery, a crane and glass ends, from afar",
@@ -27648,7 +27648,7 @@
     {
       "id": "struct.assembly.gauge.lod1",
       "file": "structs/assembly_gauge.lod1.glb",
-      "tris": 1018,
+      "tris": 1016,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Gauge tower: a white shaft with the level of the lake on it, stairs inside, a watch room on top, from afar",
@@ -40945,7 +40945,7 @@
     {
       "id": "struct.assembly.juicemill",
       "file": "structs/assembly_juicemill.glb",
-      "tris": 6154,
+      "tris": 6032,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Juice mill: three tall vats, a screw press, a sorting belt under a white scallop, a chimney of steel",
@@ -40976,7 +40976,7 @@
     {
       "id": "struct.assembly.juicemill.lod1",
       "file": "structs/assembly_juicemill.lod1.glb",
-      "tris": 1472,
+      "tris": 1443,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Juice mill: three tall vats, a screw press, a sorting belt under a white scallop, a chimney of steel, from afar",
