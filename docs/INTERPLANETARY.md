@@ -62,7 +62,7 @@ stays with whoever has it. Nothing is ever dropped, sold off or sent to another 
   Table `freight_move`, only added to: `id`, `lot`, `rev`, `from_at`, `to_at`, `place`, `body` (a hash of what was
   asked), `at_ms`.
 - **A move** is `(id, lot, rev, to)`. In one transaction, fenced by the epoch of the place that has the lot
-  ([SERVER-MESH](SERVER-MESH.md) "If the new owner dies before its first save"): the row must be at `rev`; the row changes and `rev` rises by one; the
+  ([SERVER-MESH](SERVER-MESH.md) "The fence"): the row must be at `rev`; the row changes and `rev` rises by one; the
   receipt is added. The same `id` with the same body gives the first receipt again. The same `id` with another body
   is refused. A host that lost its place writes nothing.
 - **Between two places** there is one move, `carrier`: when the freighter leaves, the home host writes the Frontier into
