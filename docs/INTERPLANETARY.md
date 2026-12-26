@@ -122,6 +122,15 @@ Ilex, −140 at Cinderbank; "out" is the side that looks away from the station.
 | Part | Pivot, in the station's frame | Travel |
 |---|---|---|
 | `gate.lift.1` `.2` (Z −45.9), `gate.carrier.1` `.2` (Z −128.1) | on the floor, in the middle of the way | shut at rest; open 8.1 m along the leaf's own +X, into the wall |
+| `collar.1`, `collar.2` | (X, 0, −133), on the floor of the way | in at rest; `.1` 2.5 m and `.2` 5 m along −Z: then `.2` ends at the ship, Z −138 |
+| `clamp.1`, `clamp.2` | (X ± 24, 2.4, −134.1) | in at rest; 3.2 m along −Z, to the ship's side |
+| `crane` | (X + 19.1 out, 0, −86) | ± 29 m along Z, over the three banks |
+| `crane.trolley`, `crane.hook` | the same; they go with the bridge | ± 6.5 m along X; the hook also 6.5 m down |
+
+`struct.home.cradle` stands nowhere: whoever draws a heavy piece puts it under it (origin on the floor in its middle, 11.6 × 23.6 m along
+Z, what it carries stands at Y 0.75), in the lane and at rest in the heavy bay, (X − 20 in, 0, −109). A lot's place in a bank is at 14, 18,
+22 and 26 m out, Z of the bank (−58 `armor`, −86 `ammo`, −114 `weapon`) + 5 for 1 to 4 and − 5 for 5 to 8, 2.8 × 5.7 m, on the floor. No place holds
+anything until the server says so.
 
 A gate that is drawn open is still shut for bodies: its solids stay on the server, so nobody walks out through it.
 

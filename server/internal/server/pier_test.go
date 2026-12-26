@@ -71,26 +71,32 @@ func TestPierWalk(t *testing.T) {
 		t.Run(h.st.ID, func(t *testing.T) {
 			at := func(u, z float64) (float64, float64) { return h.x + h.side*u, z }
 			st := h.s.onDeck(h.st, [2]float64{h.x, -60})
-			// u is metres from the lane away from the station.
-			for _, w := range [][2]float64{
+			// u is metres from the lane away from the station, then z, and the height one ends at.
+			for _, w := range [][3]float64{
 				{0, -46.5}, {0, -127.5}, {5, -87}, // the lane from one mouth to the other
 				{11, -85}, {11.3, -48}, {11.3, -127}, // along the banks
-				{20, -127}, {20, -58}, {12, -58}, // between their rows
-				{0, -70}, {-20, -58}, {-28, -48}, {-12, -58}, // the hold
+				{18, -124}, {18, -50}, {20, -58}, {12, -58}, // through the lots' places and between their rows
+				{29, -58}, {29, -122}, {29, -58}, {11, -58}, // before the racks at the wall
+				{0, -70}, {0, -54}, {-14, -54}, {-22, -50}, {-29, -58}, {-14, -54}, {0, -54}, // the hold, by its gate
 				{0, -71}, {-20, -72.6}, {0, -72.6}, // beside it
-				{0, -109}, {-20, -109}, {-28, -122}, {-28, -95}, {0, -109}, // the heavy bay
+				{0, -79}, {-20, -79}, {-30, -79}, {-10, -79}, // the tally clerks and the crew's door
+				{-11, -87}, {-26.5, -87}, {-26.5, -84.8}, {-17, -84.8, 3.8}, // round to the flight, up
+				{-14.5, -83, 3.8}, {-15, -76.1, 3.8}, {-22, -76.1, 3.8}, {-24, -79, 3.8}, // the gallery, the controller's room
+				{-22, -76.1, 3.8}, {-15, -76.1, 3.8}, {-14.5, -83, 3.8}, {-17, -84.8, 3.8}, {-26.5, -84.8}, // and down
+				{-26.5, -87}, {0, -109}, {-20, -109}, {-28, -122}, {-28, -95}, {0, -109}, // the heavy bay
 			} {
 				x, z := at(w[0], w[1])
 				if d := h.walk(t, &st, x, z); d > .2 {
 					t.Fatalf("no way to u %.1f z %.1f: it stops %.1f m short at %.1f", w[0], w[1], d, h.local(st.Pos))
 				}
-				if !st.Grounded {
-					t.Errorf("not on the floor at u %.1f z %.1f", w[0], w[1])
+				if y := h.local(st.Pos)[1]; !st.Grounded || math.Abs(y-w[2]) > .06 {
+					t.Errorf("at u %.1f z %.1f it stands at %.2f, want %.2f", w[0], w[1], y, w[2])
 				}
 			}
 			// Out: the lift's mouth, the freighter's, each wall.
 			for _, w := range [][2]float64{{0, -10}, {0, -160}, {60, -58}, {60, -114}, {-60, -58}, {-60, -114}} {
-				x, z := at(math.Max(-6, math.Min(6, w[0])), math.Max(-110, math.Min(-60, w[1])))
+				from := math.Max(-110, math.Min(-60, w[1]))
+				x, z := at(0, from)
 				if d := h.walk(t, &st, x, z); d > .2 {
 					t.Fatalf("not back in the lane: %.1f m short", d)
 				}
@@ -101,6 +107,8 @@ func TestPierWalk(t *testing.T) {
 				if p := h.local(st.Pos); math.Abs(p[0]-h.x) > 32 || p[2] > -44 || p[2] < -130 {
 					t.Errorf("towards u %.0f z %.0f it stands outside, at %.1f", w[0], w[1], p)
 				}
+				x, z = at(0, from)
+				h.walk(t, &st, x, z)
 			}
 			// And if the gates were gone, the edge of the deck holds.
 			solids := h.s.solidIndex

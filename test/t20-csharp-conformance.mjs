@@ -205,6 +205,24 @@ check('wing scenario: both sides hold beyond the deck', wingGo.every((r) => r.po
   wingGo.some((r) => Math.abs(r.pos[0] + 23.65) < 1e-9) && wingGo.some((r) => Math.abs(r.pos[0] + 16.35) < 1e-9), `x ${Math.min(...wingX)} to ${Math.max(...wingX)}`)
 check('wing scenario: and back', wingZ.at(-1) < 45, `z ${wingZ.at(-1)}`)
 
+// Far out on a deck the line from the planet's centre leans, here by 2.7 degrees, so who walks outwards
+// level with the deck goes up by it. From the head of a flight one steps on to the floor all the same.
+const flight = 35 * Math.PI / 180, head = [190, 4003]
+const upFlight = (back, over = 0) => [head[0] - back * Math.cos(flight) - over * Math.sin(flight), head[1] - back * Math.sin(flight) + over * Math.cos(flight), 0]
+const storey = { colliders: [
+  { kind: 0, center: [198, head[1] - 0.15, 0], quat: [0, 0, 0, 1], half: [8, 0.15, 3] },
+  { kind: 2, center: upFlight(1.8, -0.12), quat: [0, 0, Math.sin(flight / 2), Math.cos(flight / 2)], half: [1.8, 0.12, 0.8] }] }
+const farScript = path.join(tmpdir(), `sa-t20-far-${process.pid}.jsonl`)
+writeFileSync(farScript, [{ state: { pos: upFlight(3.2), vel: [0, 0, 0], grounded: true, facing: [1, 0, 0] } }, storey,
+  ...[[60, 0, 1, 0], [1, 0, 1, JUMP], [40, 0, 1, 0], [30, 0, 0, 0]].flatMap(([n, x, y, mask]) =>
+    Array(n).fill({ input: { move_x: x, move_y: y, look: [1, 0, 0], action_mask: mask } }))].map((l) => JSON.stringify(l)).join('\n') + '\n')
+const farGo = compare('the far flight scenario', farScript)
+rmSync(farScript, { force: true })
+const upstairs = farGo.slice(0, 60).filter((r) => r.pos[0] > head[0] + 0.3)
+check('far flight scenario: the floor at its head carries who comes up', upstairs.length > 20 && upstairs.every((r) => r.grounded && Math.abs(r.pos[1] - head[1]) < 1e-4),
+  `y ${Math.min(...upstairs.map((r) => r.pos[1]))} to ${Math.max(...upstairs.map((r) => r.pos[1]))} over ${upstairs.length} ticks`)
+check('far flight scenario: and a jump leaves it', farGo.slice(60, 75).some((r) => r.pos[1] > head[1] + 0.4))
+
 // The same on a deck a third of the way round the planet, whose floor is no
 // axis's (docs/WORLDS.md): the walk there is this one, turned with it.
 const side = { at: [3464.1016151, -2000, 0], up: [Math.sqrt(3) / 2, -0.5, 0], east: [-0.5, -Math.sqrt(3) / 2, 0] }
