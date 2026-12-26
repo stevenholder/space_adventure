@@ -19,6 +19,8 @@ internal sealed partial class FrontierMap
     internal double Back = -1;
     /// <summary>The place chosen, "" for the nearest safe one, null while one still looks.</summary>
     internal string RespawnAt;
+    /// <summary>Why the last place asked for would not do, while dead.</summary>
+    internal string Refused = "";
     internal Action<string> Respawn;
     internal string PlanetName = "Contested Frontier";
 
@@ -141,7 +143,7 @@ internal sealed partial class FrontierMap
         float x = Left + 22, end = Left + Wide - 18;
         Type(x, y + 26, near ? "NEAREST TO YOU" : WarPlace.KindName(p.Kind).ToUpperInvariant(), 14, Gold);
         double far = _war.Metres(_me, p);
-        TypeRight(end, y + 26, far >= 1000 ? $"{far / 1000:0.0} km away" : $"{far:0} m away", 15, Cyan);
+        TypeRight(end, y + 26, far < p.Reach ? "you are here" : far >= 1000 ? $"{far / 1000:0.0} km away" : $"{far:0} m away", 15, Cyan);
         FactionMark.Plate(this, new Vector2(x + 24, y + 64), 48, p.Owner);
         Type(x + 62, y + 62, p.Name, 32, Paper, true, end - x - 62);
         Type(x + 62, y + 86, (near ? WarPlace.KindName(p.Kind) + "   ·   " : "") + (p.Owner == "" ? "Held by nobody" : Factions.Name(p.Owner)), 16, FactionMark.Light(p.Owner), false, end - x - 62);
@@ -263,6 +265,7 @@ internal sealed partial class FrontierMap
         }
         Choice(ref y, 0, "Nearest safe place", "", Dust, "As without a faction: costs no supply", false);
         Type(Left, y + 20, all.Count > 0 ? "Press its number, or click it here or on the map" : "Press 0 to go on at once", 16, Dust);
+        if (Refused != "") Type(Left, y + 46, Refused, 18, Gold, false, Wide);
     }
 
     internal const int ReturnRows = 8;

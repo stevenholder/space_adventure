@@ -92,6 +92,7 @@ public partial class Boot
     {
         _standing = WarStanding.Parse(data);
         _war?.Apply(_standing);
+        _net.Send(Interaction.InventoryCmd(NextCmdSeq())); // a place taken pays credits too, and nothing else says so
         foreach (ModalView v in new ModalView[] { _freight, _recruit, _store })
             if (v?.Open == true) v.Rebuild();
     }
@@ -119,7 +120,7 @@ public partial class Boot
                 break;
             case Op.RespawnAt:
                 if (r.Ok) _warMap.RespawnAt = _respawnAsked;
-                else Tell(no);
+                _warMap.Refused = r.Ok ? "" : $"{(_war.Places.TryGetValue(_respawnAsked, out WarPlace there) ? there.Name + ": " : "")}{no}";
                 break;
         }
     }
@@ -286,7 +287,7 @@ public partial class Boot
         if (_warMap.Visible && !Returning && !_map.Open) _warMap.Visible = false;
         if (Returning)
         {
-            if (!_warMap.Visible) { _warMap.RespawnAt = null; _warMap.Zoom(9); _warMap.Opened(); CloseAllPanels(); }
+            if (!_warMap.Visible) { (_warMap.RespawnAt, _warMap.Refused) = (null, ""); _warMap.Zoom(9); _warMap.Opened(); CloseAllPanels(); }
             _warMap.Visible = true;
             _warMap.Back = _warMap.RespawnAt == null ? Math.Max(0, Hud.RespawnDelay + ChooseMore - (Clock.Now - _hud.DeadSince)) : _hud.RespawnIn;
             _warMap.Refresh(at, Viewer.Facing, MapMarkers());

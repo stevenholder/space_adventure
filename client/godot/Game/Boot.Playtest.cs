@@ -189,6 +189,7 @@ namespace SpaceAdventure.Game
                 if (who.StartsWith("own:")) return _owned.Of(v.Id)?.Def.Contains(who[4..]) == true; // our own ship or rover
                 if (who.StartsWith("of:")) return v.IsVehicle && v.Owner == who[3..];               // somebody's, by name
                 if (who == "player") return v.Type == EntityType.Player;
+                if (who.StartsWith("player:")) return v.Type == EntityType.Player && v.Label == who[7..];
                 return Match(v, who, KindOf(who)) && !v.Dead;
             }
             // "<who>@far": the farthest match instead (two chests of mine: the one across the base).

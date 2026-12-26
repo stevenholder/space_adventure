@@ -92,6 +92,8 @@ internal sealed class FreightView : ModalView
     internal void Lend() { _lend = true; Rebuild(); }
     internal void Count(int n) { _n = Math.Clamp(n, 1, 100); Rebuild(); }
 
+    private static string Cases(int n) => n == 1 ? "1 case" : $"{n} cases";
+
     protected override void Fill(VBoxContainer body)
     {
         Shrink();
@@ -143,7 +145,7 @@ internal sealed class FreightView : ModalView
         foreach (Cargo l in loads)
         {
             uint id = l.Vehicle;
-            string full = l.In == null ? "" : $"\n{l.Cases(Freight.Supply) + l.Cases(Freight.Raw)} cases   ·   {l.Kg:0} / {l.Cap:0} kg";
+            string full = l.In == null ? "" : $"\n{Cases(l.Cases(Freight.Supply) + l.Cases(Freight.Raw))}   ·   {l.Kg:0} / {l.Cap:0} kg";
             Button b = FrontierPanel.Button(l.Name + full, l == on, () => { Vehicle = id; Status = ""; _trade(null, 0); Rebuild(); });
             b.CustomMinimumSize = new Vector2(236, 58);
             row.AddChild(b);
@@ -203,7 +205,7 @@ internal sealed class FreightView : ModalView
         int haul = has > 0 ? has : Math.Max(1, buys);
         List<WarMarket.Offer> offers = WarMarket.Elsewhere(_war, Place, good, haul);
         col.AddChild(new ColorRect { Color = new Color("365464"), CustomMinimumSize = new Vector2(0, 1) });
-        col.AddChild(FrontierPanel.Label(offers.Count == 0 ? "No other place buys it now" : $"{haul} {(haul == 1 ? "case" : "cases")} now {(haul == 1 ? "brings" : "bring")}", 15, Styles.Dust));
+        col.AddChild(FrontierPanel.Label(offers.Count == 0 ? "No other place buys it now" : $"{Cases(haul)} now {(haul == 1 ? "brings" : "bring")}", 15, Styles.Dust));
         foreach (WarMarket.Offer o in offers)
         {
             var line = Styles.Row(8);
@@ -333,6 +335,7 @@ internal sealed class StoreView : ModalView
         head.AddChild(FrontierPanel.Label(_me.Credits < 0 ? "– CR" : $"{_me.Credits:N0} CR", 24, Styles.Amber));
         body.AddChild(head);
         body.AddChild(FrontierPanel.Label("Made at home from the raw freight our trucks and haulers sent up.", 16, Styles.Dust));
+        if (!member) { body.AddChild(FrontierPanel.Label("Join with the recruiter first.", 17, Styles.Cream)); return; }
         if (Rows == null) { body.AddChild(FrontierPanel.Label("Asking for the list...", 17, Styles.Dust)); return; }
         foreach (StoreReply.Row r in Rows)
         {
