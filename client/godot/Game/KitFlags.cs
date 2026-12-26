@@ -1,7 +1,8 @@
 // The flags and banners of a frontier town (docs/FRONTIER-WAR.md "In a site's file"):
 // a piece whose id has .flag or .banner in it flies the colours of who holds the place
-// it stands in. The cloth of all of them is painted by the town's own shader from two
-// numbers on each copy, so that a flag costs no more to draw than a wall does.
+// it stands in, and so do the banners, plaques and signs on its buildings (KitMarks.cs).
+// All of them are painted by the town's own shader from two numbers on each copy, so
+// that a flag costs no more to draw than a wall does.
 
 using System;
 using System.Collections.Generic;
@@ -25,9 +26,10 @@ internal sealed class KitFlags
 
     // q in the mark's own square, 16 by 16 round its middle, up is up (VIS-09 on issue #150).
     private const string Marks = """
-        varying vec4 cloth;             // where in the mark's square, 1 + how high on the cloth, which way it runs
+        varying vec4 cloth;             // where in the mark's square, what it is and how high in it, which way it runs: KitMarks.cs
         varying flat vec3 whose;        // now, before, how far between
         varying vec3 across;
+        varying vec3 rise;
         vec3 field_of(float f){
             if(f<.5) return vec3(.1500,.1330,.1080); // a warm grey: in the shade the sky turns the chart's own into a blue
             if(f<1.5) return vec3(.0176,.0976,.4793);
@@ -56,82 +58,19 @@ internal sealed class KitFlags
 
     internal static string Shade(string code, bool flag) => code
         .Replace("// FLAG", flag ? Marks : "")
-        .Replace("RAISE", flag ? "cloth=CUSTOM1; whose=INSTANCE_CUSTOM.xyz; across=(MODELVIEW_MATRIX*vec4(cloth.w<.5?vec3(1.,0.,0.):vec3(0.,0.,1.),0.)).xyz;" : "")
+        .Replace("RAISE", flag ? "cloth=CUSTOM1; whose=INSTANCE_CUSTOM.xyz; across=(MODELVIEW_MATRIX*vec4(cos(cloth.w),0.,sin(cloth.w),0.)).xyz; rise=(MODELVIEW_MATRIX*vec4(0.,1.,0.,0.)).xyz;" : "")
         .Replace("FLY", !flag ? "" : """
             if(cloth.z>.5){
-                vec3 rise=(VIEW_MATRIX*MODEL_MATRIX*vec4(0.,1.,0.,0.)).xyz;
+                float what=floor(cloth.z*.5-.499), high=cloth.z-1.-2.*what;
                 vec2 q=cloth.xy*16.;
-                if(dot(cross(across,rise),VIEW)<0.) q.x=-q.x;      // it reads the same from behind
-                float shade=mix(1.,dot(c.rgb,vec3(.3,.5,.2))*1.35,.5), seam=whose.z*1.04-.02-(cloth.z-1.);
-                ALBEDO=flown(seam>0.?whose.x:whose.y,q,shade);
-                if(whose.z<.999) ALBEDO=mix(ALBEDO,vec3(.9,.85,.7),1.-smoothstep(0.,.02,abs(seam)));
+                if(cloth.w<8.&&dot(cross(across,rise),VIEW)<0.) q.x=-q.x;      // it reads the same from behind
+                float shade=mix(1.,dot(c.rgb,vec3(.3,.5,.2))*1.35,.5), seam=whose.z*1.04-.02-high, f=seam>0.?whose.x:whose.y;
+                if(what<.5) ALBEDO=flown(f,q,shade);
+                else if(what>1.5) ALBEDO=field_of(f)*shade;
+                ALONE
+                if(whose.z<.999&&abs(what-1.)>.5) ALBEDO=mix(ALBEDO,vec3(.9,.85,.7),1.-smoothstep(0.,.02,abs(seam)));
             }
             """);
-
-    // ---- a model's cloth -------------------------------------------------------
-
-    /// <summary>The part of a model that is the cloth, and the parts that were painted on it.</summary>
-    internal sealed class Cloth
-    {
-        internal JToken Sheet;
-        internal readonly HashSet<JToken> Emblems = new();
-        private Vector3 _low, _high, _middle;
-        private float _size = 1;
-        private bool _z;
-
-        internal void Fit(Aabb sheet, Aabb? emblem)
-        {
-            (_low, _high) = (sheet.Position, sheet.End);
-            _z = sheet.Size.Z > sheet.Size.X;
-            float wide = _z ? sheet.Size.Z : sheet.Size.X, high = sheet.Size.Y;
-            if (emblem is { } e)
-            {
-                _middle = e.GetCenter();
-                _size = Mathf.Min(wide * .8f, Mathf.Max(e.Size.Y, _z ? e.Size.Z : e.Size.X) * 1.15f);
-            }
-            else
-            {
-                _size = .68f * Mathf.Min(wide, high);
-                _middle = sheet.GetCenter();
-                if (high > 1.6f * wide) _middle.Y = sheet.End.Y - .8f * wide; // a long one has it at the top
-            }
-        }
-
-        internal void Lay(List<float> into, Vector3 p, bool cloth)
-        {
-            into.Add(cloth ? ((_z ? p.Z - _middle.Z : p.X - _middle.X) / _size) : 0);
-            into.Add(cloth ? (p.Y - _middle.Y) / _size : 0);
-            into.Add(cloth ? 1 + Mathf.Clamp((p.Y - _low.Y) / Mathf.Max(.01f, _high.Y - _low.Y), 0, 1) : 0);
-            into.Add(_z ? 1 : 0);
-        }
-    }
-
-    /// <summary>What a kit calls its flag: parts of a node mark.*, or materials named Banner. The largest is the cloth.</summary>
-    internal static Cloth ClothOf(JObject doc)
-    {
-        var cloth = new Cloth();
-        var parts = new List<(JToken part, Aabb box)>();
-        foreach (JToken node in doc["nodes"])
-        {
-            if (node["mesh"] == null) continue;
-            bool mark = ((string)node["name"] ?? "").StartsWith("mark.");
-            foreach (JToken part in doc["meshes"][(int)node["mesh"]]["primitives"])
-            {
-                if (!mark && !((string)doc["materials"][(int)part["material"]]["name"] ?? "").StartsWith("Banner")) continue;
-                JToken at = doc["accessors"][(int)part["attributes"]["POSITION"]];
-                Vector3 V(string key) => new((float)at[key][0], (float)at[key][1], (float)at[key][2]);
-                Vector3 low = V("min"), high = V("max");
-                parts.Add((part, new Aabb(new(-high.X, low.Y, -high.Z), high - low))); // turned as KitTown stands it
-            }
-        }
-        if (parts.Count == 0) return cloth;
-        var sheet = parts.OrderByDescending(p => p.box.Size.Length()).First();
-        cloth.Sheet = sheet.part;
-        foreach (var p in parts) if (p.part != sheet.part) cloth.Emblems.Add(p.part);
-        var rest = parts.Where(p => p.part != sheet.part).Select(p => p.box).ToArray();
-        cloth.Fit(sheet.box, rest.Length == 0 ? null : rest.Aggregate((a, b) => a.Merge(b)));
-        return cloth;
-    }
 
     // ---- the ones that stand -----------------------------------------------------
 
@@ -145,6 +84,7 @@ internal sealed class KitFlags
     }
 
     private readonly List<Flag> _all = new(), _turning = new();
+    private readonly Dictionary<Vector3I, WarPlace> _near = new(); // the place of each square of the map
     private WarState _war;
     private int _version = -1, _known;
 
@@ -152,17 +92,14 @@ internal sealed class KitFlags
 
     internal static float Code(string faction) => Array.IndexOf(Factions.All, faction) + 1;
 
+    /// <summary>What a copy starts with: the colours of the kit it is of.</summary>
+    internal static Color Built(string asset) => new(Code(asset.Split('.')[1]), Code(asset.Split('.')[1]), 1);
+
     internal void Stand(MultiMesh many, Transform3D[] spots, string asset)
     {
-        Vector3 middle = spots.Aggregate(Vector3.Zero, (a, t) => a + t.Origin) / spots.Length;
         float built = Code(asset.Split('.')[1]);
         for (int i = 0; i < spots.Length; i++)
-        {
-            many.SetInstanceTransform(i, new Transform3D(spots[i].Basis, spots[i].Origin - middle));
-            var f = new Flag { Many = many, I = i, At = Frame.ToSim(spots[i].Origin), Built = built, Now = built, Was = built };
-            Paint(f);
-            _all.Add(f);
-        }
+            _all.Add(new Flag { Many = many, I = i, At = Frame.ToSim(spots[i].Origin), Built = built, Now = built, Was = built });
     }
 
     private static void Paint(Flag f) => f.Many.SetInstanceCustomData(f.I, new Color(f.Now, f.Was, f.Turn));
@@ -174,8 +111,14 @@ internal sealed class KitFlags
         if (first)
         {
             (_war, _known) = (war, _all.Count);
+            _near.Clear();
             foreach (Flag f in _all)
-                f.Place = war?.Places.Values.Where(p => war.Metres(f.At.Normalized(), p) < Reach).OrderBy(p => war.Metres(f.At.Normalized(), p)).FirstOrDefault();
+            {
+                var square = (Vector3I)(Frame.ToGodot(f.At) / 32).Round();
+                if (!_near.TryGetValue(square, out WarPlace near))
+                    _near[square] = near = war?.Places.Values.Where(p => war.Metres(f.At.Normalized(), p) < Reach).OrderBy(p => war.Metres(f.At.Normalized(), p)).FirstOrDefault();
+                f.Place = near;
+            }
         }
         if (first || war != null && war.Version != _version)
         {

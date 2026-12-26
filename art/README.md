@@ -590,7 +590,8 @@ eye is 40 cm away.
   `frontier_common.py` is the example (`struct.common.shed` is a work building that passes every check).
 - `export()` writes `structs/<kit>_<key>.glb`, `.solids.json` beside it (solids and points, in the game's
   frame) and, over 2,000 triangles, `struct.<kit>.<key>.lod1`, a model and a manifest row of its own.
-  What is drawn inside `with fine():` is left out of it. `with mark('flag'):` makes the node `mark.flag`.
+  What is drawn inside `with fine():` is left out of it. `with mark('flag'):` makes the node `mark.flag`,
+  which changes with the owner (docs/FRONTIER.md "Marks"); `mark('emblem')` wants one square face, its colour the emblem's.
 - `tools/bpy/frontier_wild.py [-- piece ...]` is the kit of the small places (`struct.wild.*`, because
   `struct.field.*` is taken by the old landing field): 130 pieces. Caves are a line of cross-sections
   (`cave([(x, y, half width, height), ...])`); a cave and a bunker carry their own hill, so they stand on

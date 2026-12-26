@@ -117,7 +117,12 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
   `quat`) and `points` (`name`, `pos`, `yaw` in degrees, as in a zone file). Nobody types a collider. A doorway is a gap, never a box.
 - **Points** (a second one of a kind is `door.2`)**:** `door`, `bay` (a truck's middle, facing out), `stock.N` (where a pallet of supplies
   stands), `post.N` (a guard), `work.N` (a worker), `capture`, `spawn`, `roof`.
-- **Marks:** what changes with the owner is mesh nodes named `mark.*`. Everything else stays.
+- **Marks:** what changes with the owner is mesh nodes named `mark.*`; everything else stays, painted walls and
+  roofs too. `mark.emblem` is only a square: the client draws the owner's emblem in it, in the square's own
+  colour. On `mark.banner`, `mark.flag`, `mark.plaque` and `mark.sign`, cloth or plate in a faction's colour
+  takes the owner's colour and emblem. In `mark.awning`, cloth in a faction's colour takes the owner's. Where
+  nobody holds the place all of them are grey with a hollow diamond. A sign that says what a house is (a clinic's
+  cross, a name) goes outside a mark, or in one without a plate in a faction's colour.
 - **Work buildings are enterable:** two ways in on foot at least, an upper level or a way to the roof,
   a truck bay, and no spot that sees every door. About a third of the homes are enterable.
 - **Budgets:** building 14,000 triangles, landmark 30,000, small prop 3,000, with a `lod1` (a

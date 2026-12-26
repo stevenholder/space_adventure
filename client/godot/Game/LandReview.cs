@@ -3,7 +3,7 @@
 //   ... --resolution 1600x900 -- -landReview f.pack -landViews views.txt -landShots dir [-landStay]
 // -landSolids draws the world's solids over it as red wire: what the server has walls of.
 // A line of views.txt: name longitude latitude metres-over-the-ground course pitch [field of view].
-// @20 for the metres is 20 over the sea. With -landStay the window stays and takes the list again whenever the file changes, until a line says quit.
+// @20 for the metres is 20 over the sea. A line "hold L4 compact" gives a place to another from there on ("hold L4": to nobody). With -landStay the window stays and takes the list again whenever the file changes, until a line says quit.
 
 using System;
 using System.Collections.Generic;
@@ -11,13 +11,14 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Godot;
+using SpaceAdventure.Net;
 using SpaceAdventure.Sim;
 
 namespace SpaceAdventure.Game;
 
 internal sealed partial class LandReview : Node3D
 {
-    private readonly record struct View(string Name, double Lon, double Lat, double High, double Course, double Pitch, float Fov, bool Sea);
+    private readonly record struct View(string Name, double Lon, double Lat, double High, double Course, double Pitch, float Fov, bool Sea, string[] Hold = null);
 
     private readonly Camera3D _eye = new() { Near = .05f, Far = 10000 };
     private readonly Queue<View> _views = new();
@@ -29,6 +30,8 @@ internal sealed partial class LandReview : Node3D
     private Land _land;
     private MeshInstance3D _wire;
     private IEnumerator<int> _props;
+    private Structures _structures;
+    private WarState _war;
     private Godot.Environment _env;
     private float _fog;
     private DateTime _read;
@@ -51,7 +54,9 @@ internal sealed partial class LandReview : Node3D
         AddChild(_planet = new MeshInstance3D { Name = "Planet" });
         _planet.AddChild(_land = new Land(_pack, assets));
         Say("textures");
-        _props = new Structures(this, null, assets).BuildProps(_pack.Props, true).GetEnumerator();
+        _war = new WarState(_pack.Map, _pack.Ground.Datum);
+        _structures = new Structures(this, null, assets);
+        _props = _structures.BuildProps(_pack.Props, true).GetEnumerator();
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
     }
 
@@ -97,6 +102,7 @@ internal sealed partial class LandReview : Node3D
             string[] a = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (a.Length == 0 || a[0].StartsWith('#')) continue;
             if (a[0] == "quit") { _quit = true; continue; }
+            if (a[0] == "hold") { _views.Enqueue(default(View) with { Hold = a }); continue; }
             double F(int i, double d) => a.Length > i ? double.Parse(a[i], CultureInfo.InvariantCulture) : d;
             bool sea = a.Length > 3 && a[3].StartsWith('@');
             if (sea) a[3] = a[3][1..];
@@ -124,12 +130,18 @@ internal sealed partial class LandReview : Node3D
                 GetTree().Quit();
                 return;
             }
+            if (next.Hold is { } hold)
+            {
+                _war.Apply(new WarMsg { Places = new() { [hold[1]] = new WarPlaceRow { Owner = hold.Length > 2 ? hold[2] : "" } } }, 0);
+                return;
+            }
             _now = next;
             _still = 0;
             _times.Clear();
             Place(next);
         }
         View v = _now.Value;
+        _structures.Flags?.Follow(_war, 10);
         _land.Look(Frame.ToSim(_eye.GlobalPosition));
         if (!_land.Settled) { _still = 0; return; }
         if (++_still > 10) _times.Add(delta);
