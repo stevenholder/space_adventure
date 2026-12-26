@@ -794,6 +794,8 @@ def export(key, text, lod=None):
         have, goal = sum(len(o.data.polygons) for o in less), lod or tris*.24
         if have > goal:
             for o in less:
+                if o.name.startswith('mark.emblem'):
+                    continue                             # a square stays a square
                 bpy.context.view_layer.objects.active = o
                 m = o.modifiers.new('d', 'DECIMATE')
                 m.ratio = goal/have

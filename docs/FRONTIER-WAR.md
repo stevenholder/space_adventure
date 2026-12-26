@@ -181,7 +181,9 @@ making and using is caught up, and trucks go on from where they were.
 - **The garrison** is who `people` puts there as `npc.<faction>.guard` or `npc.<faction>.gunner`. After a capture the
   same number of the new owner's stand in the same places. At a crossing they are `npc.raider.guard` and
   `npc.raider.gunner`.
-- Banners and marks that change with the owner are pieces whose id has `.banner` or `.flag` in it. All else stays.
+- What changes with the owner: pieces whose id has `.banner` or `.flag` in it, and in every other piece the
+  nodes `mark.*` ([FRONTIER.md](FRONTIER.md) "The building kit"). The client does it alone, from `owner` of the `war`
+  message; all else stays.
 
 ## Slices
 
