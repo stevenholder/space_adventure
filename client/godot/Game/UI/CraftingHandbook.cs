@@ -49,6 +49,9 @@ internal sealed class CraftingHandbook
     private string Skill(string id, int level) => $"{CraftRules.SkillName(Data,id)} {skills.Level(id)} / {level}";
     private string SourceName(string id) => id == "mat.hide" ? "Wildlife" : Data.Node(WorkshopPlan.Source(id))?.Name ?? "Gather";
 
+    private RecipeDef MissingSpecialist(WorkshopPlan plan) =>
+        plan.Steps.Find(step => step.recipe.Rank > 0 && skills.Level(step.recipe.Specialist) < step.recipe.Rank).recipe;
+
     private string Advice(string id, WorkshopPlan p)
     {
         if (p.Have >= p.Target) return id switch
@@ -61,6 +64,8 @@ internal sealed class CraftingHandbook
             _ => "Target reached • Choose another project"
         };
         if (p.Collect != null) return "Take " + p.Collect + " when ready";
+        if (MissingSpecialist(p) is { } locked)
+            return $"Trade for {locked.Name} or train {CraftRules.SkillName(Data,locked.Specialist)} to {locked.Rank}.";
         if (p.SourceItem is string raw)
         {
             if (raw == "mat.scrap" && delivering() && player.Count(raw) < 10 + p.Gather[raw])
@@ -113,7 +118,7 @@ internal sealed class CraftingHandbook
     internal FrontierHud.SurfaceGoal Goal()
     {
         var p = Plan(pinned, goal);
-        NodeId = p.SourceItem == null ? "" : WorkshopPlan.Source(p.SourceItem);
+        NodeId = p.SourceItem == null || MissingSpecialist(p) != null ? "" : WorkshopPlan.Source(p.SourceItem);
         return new(Name(pinned), Advice(pinned,p), NodeId != "" ? $"[{Binds.Name(Binds.Of("map"))}] Local map   /   {Area(p.SourceItem)} on Haven" : $"[{Binds.Name(Binds.Of("bags"))}] Backpack   /   Handbook", Math.Min(p.Have,goal),goal,"C R A F T I N G");
     }
 
@@ -222,7 +227,7 @@ internal sealed class CraftingHandbook
                 goal = amount; NodeId = ""; Draw();
             }));
             Line("NEXT   " + Advice(selected,plan),Styles.Amber);
-            if (plan.Next is { Station: "hand" } hand)
+            if (MissingSpecialist(plan) == null && plan.Next is { Station: "hand" } hand)
                 detail.AddChild(FrontierPanel.Button("Open hand crafting  /  " + hand.Name,false,() => openHand(hand,plan.Runs)));
             if (selected == "structure.fieldbench")
                 Line("Gather Scrap by hand at the red-striped wrecks in Haven Port’s Salvage Yard. Craft the bench, then select it in your bag and choose Place on flat ground beyond the south gate. Building requires an account.",Styles.Cream);
@@ -245,6 +250,13 @@ internal sealed class CraftingHandbook
                 Line($"{WorkshopPlan.Where(row)}  •  {Skill(row.Skill,row.Level)} (current / required)",Styles.Shield);
                 Line($"Each batch makes {row.Output.Qty}   /   {row.Seconds:0.#} s base   /   {row.XP} XP",Styles.Dust);
                 string product = Proficiency.Product(row);
+                if (row.Rank > 0)
+                {
+                    Line($"To make   /   {Skill(row.Specialist,row.Rank)}   •   No skill required to use",skills.Level(row.Specialist) < row.Rank ? Styles.Amber : Styles.Shield);
+                    Line(Data.Item(product)?.Desc ?? "",Styles.Cream);
+                }
+                if (Data.Vehicle(product) is { } vehicle)
+                    Line(vehicle.Desc,Styles.Cream);
                 var trade = Proficiency.Branch(Data,"industry",product);
                 if (trade != null)
                     Line($"+{row.XP} {trade.Name} XP per batch   /   {Proficiency.Effect(trade.Specialization,trade.Specialization.At(skills.Level(trade.Id)))}",Styles.Shield);

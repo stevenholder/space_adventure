@@ -274,7 +274,7 @@ namespace SpaceAdventure.Net
         /// <summary>Max WebSocket message size; a larger frame closes with 1009.</summary>
         public const int MaxMessageSize = 64 * 1024;
         /// <summary>Phase 33: what the server may send in one message (the defs payload outgrew 64 KiB).</summary>
-        public const int MaxServerMessageSize = 128 * 1024;
+        public const int MaxServerMessageSize = 256 * 1024;
 
         /// <summary>Bytes in one snapshot entity row. Fixed, and asserted on decode.</summary>
         public const int EntitySize = 54;

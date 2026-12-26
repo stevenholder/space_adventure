@@ -1825,6 +1825,194 @@
       "xp": 25
     },
     {
+      "id": "recipe.weapon.smg.field",
+      "name": "Field SMG",
+      "level": 3,
+      "skill": "engineering",
+      "station": "assembler",
+      "seconds": 30,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.receiver",
+          "qty": 2
+        },
+        {
+          "item": "comp.barrel",
+          "qty": 1
+        },
+        {
+          "item": "comp.stock",
+          "qty": 1
+        },
+        {
+          "item": "comp.grip",
+          "qty": 1
+        },
+        {
+          "item": "comp.emitter",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "item": "weapon.smg.field",
+        "qty": 1
+      },
+      "xp": 50,
+      "specialist": "gunsmith",
+      "rank": 3
+    },
+    {
+      "id": "recipe.weapon.pulse.field",
+      "name": "Field Pulse Rifle",
+      "level": 3,
+      "skill": "engineering",
+      "station": "assembler",
+      "seconds": 30,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.receiver",
+          "qty": 2
+        },
+        {
+          "item": "comp.barrel",
+          "qty": 1
+        },
+        {
+          "item": "comp.stock",
+          "qty": 1
+        },
+        {
+          "item": "comp.grip",
+          "qty": 1
+        },
+        {
+          "item": "comp.emitter",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "item": "weapon.pulse.field",
+        "qty": 1
+      },
+      "xp": 50,
+      "specialist": "gunsmith",
+      "rank": 10
+    },
+    {
+      "id": "recipe.comp.rack",
+      "name": "Cargo Rack",
+      "level": 3,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 10,
+      "tier": "component",
+      "inputs": [
+        {
+          "item": "mat.rod",
+          "qty": 3
+        },
+        {
+          "item": "mat.plate.steel",
+          "qty": 2
+        }
+      ],
+      "output": {
+        "item": "comp.rack",
+        "qty": 1
+      },
+      "xp": 90,
+      "specialist": "vehicles",
+      "rank": 3
+    },
+    {
+      "id": "recipe.comp.suspension",
+      "name": "Load Suspension",
+      "level": 3,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 10,
+      "tier": "component",
+      "inputs": [
+        {
+          "item": "mat.spring",
+          "qty": 4
+        },
+        {
+          "item": "mat.gear",
+          "qty": 2
+        },
+        {
+          "item": "mat.rod",
+          "qty": 2
+        }
+      ],
+      "output": {
+        "item": "comp.suspension",
+        "qty": 1
+      },
+      "xp": 90,
+      "specialist": "vehicles",
+      "rank": 10
+    },
+    {
+      "id": "recipe.comp.bay",
+      "name": "Freight Bay",
+      "level": 3,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 10,
+      "tier": "component",
+      "inputs": [
+        {
+          "item": "mat.plate.steel",
+          "qty": 4
+        },
+        {
+          "item": "mat.casing",
+          "qty": 3
+        }
+      ],
+      "output": {
+        "item": "comp.bay",
+        "qty": 1
+      },
+      "xp": 90,
+      "specialist": "shipbuilding",
+      "rank": 3
+    },
+    {
+      "id": "recipe.comp.controller",
+      "name": "Cargo Controller",
+      "level": 3,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 10,
+      "tier": "component",
+      "inputs": [
+        {
+          "item": "mat.circuit",
+          "qty": 4
+        },
+        {
+          "item": "mat.powercell",
+          "qty": 2
+        },
+        {
+          "item": "mat.lens",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "item": "comp.controller",
+        "qty": 1
+      },
+      "xp": 90,
+      "specialist": "shipbuilding",
+      "rank": 10
+    },
+    {
       "id": "recipe.comp.chassis",
       "name": "Chassis",
       "level": 1,
@@ -2955,6 +3143,150 @@
         "qty": 1
       },
       "xp": 930
+    },
+    {
+      "id": "recipe.vehicle.hauler",
+      "name": "Freight Rover",
+      "level": 1,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 40,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.chassis",
+          "qty": 1
+        },
+        {
+          "item": "comp.wheels",
+          "qty": 1
+        },
+        {
+          "item": "comp.engine",
+          "qty": 1
+        },
+        {
+          "item": "comp.rack",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "vehicle": "vehicle.hauler",
+        "qty": 1
+      },
+      "xp": 550
+    },
+    {
+      "id": "recipe.vehicle.heavy",
+      "name": "Heavy Rover",
+      "level": 1,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 40,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.chassis",
+          "qty": 1
+        },
+        {
+          "item": "comp.wheels",
+          "qty": 1
+        },
+        {
+          "item": "comp.engine",
+          "qty": 1
+        },
+        {
+          "item": "comp.rack",
+          "qty": 1
+        },
+        {
+          "item": "comp.suspension",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "vehicle": "vehicle.heavy",
+        "qty": 1
+      },
+      "xp": 700
+    },
+    {
+      "id": "recipe.ship.hauler",
+      "name": "Freight Scout",
+      "level": 1,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 75,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.hull",
+          "qty": 4
+        },
+        {
+          "item": "comp.engine",
+          "qty": 2
+        },
+        {
+          "item": "mat.core",
+          "qty": 1
+        },
+        {
+          "item": "comp.avionics",
+          "qty": 1
+        },
+        {
+          "item": "comp.bay",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "vehicle": "ship.hauler",
+        "qty": 1
+      },
+      "xp": 600
+    },
+    {
+      "id": "recipe.ship.heavy",
+      "name": "Heavy Freighter",
+      "level": 1,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 75,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.hull",
+          "qty": 4
+        },
+        {
+          "item": "comp.engine",
+          "qty": 2
+        },
+        {
+          "item": "mat.core",
+          "qty": 1
+        },
+        {
+          "item": "comp.avionics",
+          "qty": 1
+        },
+        {
+          "item": "comp.bay",
+          "qty": 1
+        },
+        {
+          "item": "comp.controller",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "vehicle": "ship.heavy",
+        "qty": 1
+      },
+      "xp": 800
     },
     {
       "id": "recipe.vehicle.buggy.neutral",

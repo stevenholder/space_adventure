@@ -31,8 +31,8 @@ func TestTreeTiersAndCounts(t *testing.T) {
 		count[it.Tier]++
 	}
 	// The starting vocabulary (ROADMAP: about 10 / 10 / 12 / 20).
-	if count["raw"] != 10 || count["refined"] != 11 || count["part"] != 12 || count["component"] != 22 {
-		t.Errorf("tiers = raw %d, refined %d, part %d, component %d; want 10 / 11 / 12 / 22",
+	if count["raw"] != 10 || count["refined"] != 11 || count["part"] != 12 || count["component"] != 26 {
+		t.Errorf("tiers = raw %d, refined %d, part %d, component %d; want 10 / 11 / 12 / 26",
 			count["raw"], count["refined"], count["part"], count["component"])
 	}
 	for _, r := range reg.recipeList {

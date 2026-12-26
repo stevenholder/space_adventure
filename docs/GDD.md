@@ -3067,6 +3067,37 @@ to each personal workshop queue, starting from five. A Field Workbench
 shares the workbench queue and a Kiln shares the forge queue. The 40-stack
 tray limit, machines and isolated training orders are unchanged.
 
+#### Specialist manufacturing
+
+The maker needs Engineering 3 and the listed industry level at job start.
+The assembler checks its queuer. The workbench checks the player starting
+the order. Transferring the output carries no skill requirement. Buyers
+can equip and repair field weapons and use purchased modules immediately.
+
+| Trade | Level 3 | Level 10 | Station |
+|---|---|---|---|
+| Gunsmithing | Field SMG | Field Pulse Rifle | Assembler |
+| Vehicle building | Cargo Rack | Load Suspension | Workbench or Assembler |
+| Shipbuilding | Freight Bay | Cargo Controller | Workbench or Assembler |
+
+Field weapons take scrap for repairs at every quality. They share the
+base model, attachment slots, weight, wear rules and combat profile of
+the Scrap SMG and Pulse Rifle respectively. Quality, condition, ammo and
+attachments still have their usual effects. The maker's specialist level
+provides no combat bonus.
+
+At a dock, Construction 1 can assemble freight models using the normal
+Rover or Scout Ship bill plus the modules below. Modules are consumed
+during construction. Existing vehicles cannot be retrofitted. Each model
+uses its base vehicle's handling, seats, protection and appearance.
+
+| Dock build | Additional modules | Hold |
+|---|---|---|
+| Freight Rover | Cargo Rack | 550 kg |
+| Heavy Rover | Cargo Rack and Load Suspension | 700 kg |
+| Freight Scout | Freight Bay | 600 kg |
+| Heavy Freighter | Freight Bay and Cargo Controller | 800 kg |
+
 ### The roster
 
 Thirteen skills. Seven train in Phase 11 against verbs the game already

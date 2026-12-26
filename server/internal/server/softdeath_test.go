@@ -160,6 +160,15 @@ func TestPvPGateBothEnds(t *testing.T) {
 	if veteran := shoot(cpos, bpos); veteran != rookie {
 		t.Fatalf("same PvP rifle shot left %d health at level 1 and %d at 99", rookie, veteran)
 	}
+	field, err := sim.NewInstance(s.reg, "weapon.pulse.field", "", "Gunsmith", sim.BaseQuality)
+	if err != nil {
+		t.Fatal(err)
+	}
+	give(ca, field)
+	ca.ident.Mutate(func(p *store.Player) { p.Equipped[slotPrimary] = field })
+	if hp := shoot(cpos, bpos); hp != rookie {
+		t.Fatalf("field rifle PvP health %d, standard %d", hp, rookie)
+	}
 	s.mu.Lock()
 	xp := ca.xpPending["rifles"]
 	s.mu.Unlock()

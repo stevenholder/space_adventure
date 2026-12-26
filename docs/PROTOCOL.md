@@ -33,8 +33,7 @@ Exactly one message per WebSocket message — the transport already preserves
 message boundaries, so the frame carries no length prefix and the payload runs
 to the end of the message.
 
-Max message size: 64 KiB client → server; 128 KiB server → client (Phase
-33: the `defs` message passed 64 KiB, ~72 KiB with the production tree). A
+Messages may be up to 64 KiB client → server and 256 KiB server → client. A
 message that exceeds its direction's cap closes the connection (code 1009).
 
 ## Message types
@@ -1029,10 +1028,10 @@ arrives** — the same rule as `terrain`, for the same reason: it has no data to
 do it with. One source of truth, shipped, rather than a copy of the same JSON
 checked into the client.
 
-Like `terrain`, it is one message and therefore capped — at 128 KiB since
-Phase 33 (the server → client cap; it was 64 KiB, and the four-tier recipe
-tree took the payload to ~72 KiB). It is a known, bounded place where
-chunking becomes necessary later — not a surprise to discover at runtime.
+The manufacturing catalog pushed Frontier past 128 KiB. The single
+`defs` frame now has a 256 KiB limit. Deploy matching clients and gateways.
+Recipes can additionally carry `specialist` (industry skill ID) and `rank`
+(minimum skill level). Both gates apply when starting production only.
 Phase 33 adds, all optional: an item's `tier` (`raw` | `refined` | `part` |
 `component`; absent = a final item), a machine item's `machine`
 `{"serves":[stations],"tiers":[...],"skills":[...]}`, a recipe's `tier`

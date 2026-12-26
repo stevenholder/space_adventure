@@ -98,7 +98,7 @@ namespace SpaceAdventure.Game.UI
 
         private string Training(SkillDef sk) => sk.Specialization?.Activity switch
         {
-            "weapon" => $"Hit NPCs with the {_character.Defs.ItemName(sk.Specialization.Items[0])}. Earn 1 XP per damage point.",
+            "weapon" => $"Hit NPCs with {string.Join(" or ",sk.Specialization.Items.Select(id => _character.Defs.ItemName(id)))}. Earn 1 XP per damage point.",
             "industry" => $"Make items from the list below. Each batch earns the listed XP in {sk.Name} and its core skill.",
             _ => "Train by " + CharacterView.SkillTraining(sk.Id)
         };
@@ -107,7 +107,7 @@ namespace SpaceAdventure.Game.UI
         {
             if (sk.Specialization?.Activity != "industry") return Training(sk);
             var recipe = _character.Defs.Recipes.FirstOrDefault(r =>
-                sk.Specialization.Items.Contains(Proficiency.Product(r)) && r.Level <= _sheet.Level(r.Skill));
+                sk.Specialization.Items.Contains(Proficiency.Product(r)) && CraftRules.Qualified(r,_sheet.Level));
             return recipe == null ? $"Check {sk.Name} training recipes in Skills." :
                 $"{recipe.Name}  /  {WorkshopPlan.Where(recipe)}  (+{recipe.XP} XP)";
         }
@@ -119,14 +119,16 @@ namespace SpaceAdventure.Game.UI
             Copy(right,gun ? "Craft or trade for this weapon. Select it to see the recipe." :
                 "See batches needed (×) or the required skill. Choose a recipe to open the Handbook.",Styles.Dust,16);
             var recipes = _character.Defs.Recipes.Where(r => spec.Items.Contains(Proficiency.Product(r)))
-                .OrderBy(r => r.Level > _sheet.Level(r.Skill)).ThenBy(r => r.Level).ThenBy(r => r.Name);
+                .OrderBy(r => !CraftRules.Qualified(r,_sheet.Level)).ThenBy(r => r.Level).ThenBy(r => r.Name);
             var scroll = new ScrollContainer { CustomMinimumSize = new(415,174), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             right.AddChild(scroll);
             var rows = Styles.Column(5);
             scroll.AddChild(Styles.Grow(rows));
             foreach (var r in recipes)
             {
-                string gate = r.Level > _sheet.Level(r.Skill) ? $"{CraftRules.SkillName(_character.Defs,r.Skill)} {r.Level}" : "";
+                string gate = r.Rank > 0 && _sheet.Level(r.Specialist) < r.Rank ?
+                    $"{CraftRules.SkillName(_character.Defs,r.Specialist)} {r.Rank}" :
+                    r.Level > _sheet.Level(r.Skill) ? $"{CraftRules.SkillName(_character.Defs,r.Skill)} {r.Level}" : "";
                 string runs = remaining > 0 && r.XP > 0 ? $"{(remaining+r.XP-1)/r.XP:N0}×" : "";
                 string info = gun ? gate : $"{r.XP} XP   {(gate == "" ? runs : gate)}";
                 var b = FrontierPanel.Button($"{r.Name}   {info}",false,() => OpenRecipe?.Invoke(r));
@@ -288,6 +290,12 @@ namespace SpaceAdventure.Game.UI
                 right.AddChild(FrontierPanel.Button($"Unpin   /   {CraftRules.SkillName(defs,tracked)} {target}",false,() => { Untrack(); Rebuild(); }));
             if (spec != null)
             {
+                foreach (var recipe in chosen.Recipes)
+                {
+                    right.AddChild(FrontierPanel.Button("Plan " + recipe.Name + "  →",false,() => OpenRecipe?.Invoke(recipe)));
+                    Copy(right,$"{WorkshopPlan.Where(recipe)}   /   {CraftRules.Requirements(defs,recipe)}",Ice,15);
+                    Copy(right,defs.Item(Proficiency.Product(recipe))?.Desc + " Anyone can use it.",Paper,16);
+                }
                 TrainingRecipes(right,spec,chosen.Cost-xp);
                 return;
             }
@@ -320,7 +328,8 @@ namespace SpaceAdventure.Game.UI
                 {
                     var b = FrontierPanel.Button($"{r.Name}   /   {r.XP:N0} XP",false,() => OpenRecipe?.Invoke(r));
                     b.Alignment = HorizontalAlignment.Left;
-                    b.TooltipText = WorkshopPlan.Where(r);
+                    b.TooltipText = WorkshopPlan.Where(r) + "   /   " + CraftRules.Requirements(defs,r);
+                    if (r.Rank > 0) b.Text = $"{r.Name}   /   {CraftRules.SkillName(defs,r.Specialist)} {r.Rank}";
                     rewards.AddChild(b);
                 }
                 foreach (var source in chosen.Sources)

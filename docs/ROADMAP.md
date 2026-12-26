@@ -1,5 +1,11 @@
 # Roadmap
 
+**Specialist manufacturing.** Gunsmiths, vehicle builders and shipbuilders
+unlock recipes at levels 3 and 10. Anyone can use transferred gear or
+assemble the four freight models from purchased modules. Playtest the
+scrap repair costs and freight capacities against shipping demand.
+See [Specialist manufacturing](GDD.md#specialist-manufacturing).
+
 **Specializations — playtest defaults.** Four weapon branches improve
 repairs and five trades reduce production time. Test repair savings over
 a weapon's lifetime and compare apprentice and master production costs

@@ -182,7 +182,7 @@ func machineCmd(w cmdWorld, data []byte, reply func(uint8, []byte) protocol.CmdR
 		if body.Qty < 1 || body.Qty > 100 {
 			return refuse(sim.ReasonBadQty)
 		}
-		if skillLevel(w.Player, r.Skill) < r.Level {
+		if !sim.CanManufacture(w.Player, r, skillLevel(w.Player, r.Skill)) {
 			return refuse(sim.ReasonLocked)
 		}
 		if body.Pick != "" && body.Pick != "low" && body.Pick != "high" {

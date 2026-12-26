@@ -77,6 +77,19 @@ func (reg *Registry) prepareSpecializations() error {
 		}
 		slices.Sort(s.Items)
 	}
+	for _, r := range reg.Recipes {
+		if r.Specialist == "" && r.Rank == 0 {
+			continue
+		}
+		id := r.Output.Item
+		if r.Output.Vehicle != "" {
+			id = r.Output.Vehicle
+		}
+		sk := reg.Specialty("industry", id)
+		if sk == nil || sk.ID != r.Specialist || r.Rank <= 1 || sk.Specialization.At(r.Rank).Level != r.Rank {
+			return fmt.Errorf("invalid manufacturing requirement for %s", r.ID)
+		}
+	}
 	return nil
 }
 

@@ -419,6 +419,15 @@ namespace SpaceAdventure.Game
                 foreach (var recipe in real.Recipes)
                     if (!Proficiency.Tree(real,recipe.Skill).Exists(m => m.Level == recipe.Level && m.Recipes.Contains(recipe)))
                         Check("skills: recipe gate " + recipe.Id,false);
+                var field = real.Recipes.Find(r => r.Id == "recipe.weapon.smg.field");
+                var heavy = real.Recipes.Find(r => r.Id == "recipe.ship.heavy");
+                Check("manufacturing: both gates on field gun",field != null &&
+                    !CraftRules.Qualified(field,id => id == "gunsmith" ? 2 : 99) &&
+                    !CraftRules.Qualified(field,id => id == "engineering" ? 2 : 99) &&
+                    CraftRules.Qualified(field,_ => 3));
+                Check("manufacturing: bought modules need no training",heavy != null &&
+                    CraftRules.Qualified(heavy,_ => 1) &&
+                    new WorkshopPlan(real,"ship.heavy",heavy,1,id => id.StartsWith("comp.") || id == "mat.core" ? 10 : 0).Next == heavy);
                 var testSheet = new SkillSheet { Loaded = true };
                 var levels = new Defs { Skills = new List<SkillDef> {
                     new() { Id = "marksmanship", Efficacy = new() { Kind = "reload_speed", PerLevel = .001 } }
@@ -507,7 +516,7 @@ namespace SpaceAdventure.Game
             RecipeDef ingot = real.Recipes.Find(x => x.Id == "recipe.mat.ingot.iron");
             Check("machine: the smelter serves iron ingots, not the rifle", smelter != null && ingot != null && smelter.ServesRecipe(ingot) && !smelter.ServesRecipe(pulse));
             Check("vendor: a capped row says what today leaves", Interaction.DailyLeftOf("{\"credits\":1,\"daily_left\":12}") == 12 && Interaction.DailyLeftOf("{\"credits\":1}") == null);
-            Check("wire: a server frame may be 128 KiB (defs outgrew 64)", Wire.MaxServerMessageSize == 128 * 1024 && Wire.MaxServerMessageSize > Wire.MaxMessageSize);
+            Check("wire: a server frame may be 256 KiB (manufacturing catalog)", Wire.MaxServerMessageSize == 256 * 1024 && Wire.MaxServerMessageSize > Wire.MaxMessageSize);
             Phase33LinkChecks(Check, real);
         }
 

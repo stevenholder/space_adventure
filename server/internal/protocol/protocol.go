@@ -245,10 +245,10 @@ const CloseIdle = 4002
 // MaxMessageSize is the maximum WebSocket message size in bytes (64 KiB).
 const MaxMessageSize = 64 << 10
 
-// MaxServerMessageSize is the cap on a server-to-client message (Phase 33:
-// 128 KiB, so the defs payload can outgrow 64 KiB). What a client sends is
+// MaxServerMessageSize is the cap on a server-to-client message (256 KiB
+// for the expanded manufacturing catalog). What a client sends is
 // still MaxMessageSize.
-const MaxServerMessageSize = 128 << 10
+const MaxServerMessageSize = 256 << 10
 
 // MaxCmdBody is the cmd/cmd_result JSON body cap in bytes (4 KiB).
 const MaxCmdBody = 4 << 10

@@ -19,13 +19,13 @@ internal static class Proficiency
         internal readonly List<NodeDef> Sources = new();
         internal int Capacity;
         internal long Cost => SkillCurve.PointsForLevel(Level);
-        internal string Reward;
+        internal string Reward, Benefit;
         internal bool Unlock => Reward != null || Recipes.Count + Sources.Count + Capacity > 0;
         internal string Summary
         {
             get
             {
-                if (Reward != null) return Reward;
+                if (Reward != null) return Recipes.Count == 0 ? Reward : Recipes[0].Name + "   /   " + Benefit;
                 if (Capacity > 0) return $"Workshop queue   /   {Capacity} orders";
                 int count = Recipes.Count + Sources.Count;
                 if (count == 0) return Level == 99 ? "Maximum proficiency" : "Proficiency";
@@ -48,7 +48,13 @@ internal static class Proficiency
         if (spec != null)
         {
             foreach (var rank in spec.Ranks)
-                At(rank.Level).Reward = rank.Name + "   /   " + Effect(spec,rank);
+            {
+                var node = At(rank.Level);
+                node.Benefit = Effect(spec,rank);
+                node.Reward = rank.Name + "   /   " + node.Benefit;
+            }
+            foreach (var r in defs.Recipes ?? new())
+                if (r.Specialist == skill) At(r.Rank).Recipes.Add(r);
             return byLevel.Values.ToList();
         }
         At(1);
