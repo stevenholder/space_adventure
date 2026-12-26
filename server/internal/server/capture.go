@@ -286,7 +286,7 @@ const (
 	drawClear = 6.0  // m
 )
 
-// draw gives c a vehicle on loan at a place of its own.
+// draw gives c a vehicle on loan at a place of its own, in the free bay nearest to the counter.
 func (s *Server) draw(c *client, place, def string) (entity uint32, refused string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -319,8 +319,9 @@ func (s *Server) draw(c *client, place, def string) (entity uint32, refused stri
 		if !s.playerNear(m.Pos, row.Hull.Box.Half[2]) && !slices.ContainsFunc(s.worldEnts, func(e *sim.Ent) bool {
 			return sim.VehicleDef(e) != nil && vecDist(e.Pos, m.Pos) < drawClear+row.Hull.Box.Half[2]
 		}) {
-			bay = &w.marks[w.Places[p].ID][i]
-			break
+			if near := &w.marks[w.Places[p].ID][i]; bay == nil || vecDist(near.Pos, at.Pos) < vecDist(bay.Pos, at.Pos) {
+				bay = near // to be loaded from the counter it has to stand by it
+			}
 		}
 	}
 	if bay == nil || !w.Take(p, drawCost) {

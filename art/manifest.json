@@ -45089,7 +45089,7 @@
     {
       "id": "ship.lift.rivet",
       "file": "ships/lift_rivet.glb",
-      "tris": 31552,
+      "tris": 31556,
       "license": "CC0",
       "source": "tools/bpy/freighters.py",
       "description": "The home lift by Rivet Works, flown for the Breakwater Compact (docs/INTERPLANETARY.md). -Z forward, origin on the floor of the hold. Nodes: part.door.1 to 5 (the stern, the lowest leaf first) and part.gear.1 to 4, each with part.<name>.end where it goes; engine.0 to engine.5 at the lift engines, which blow along their own +Z; lamp.*.",
@@ -45113,7 +45113,7 @@
     {
       "id": "ship.lift.rivet.lod1",
       "file": "ships/lift_rivet.lod1.glb",
-      "tris": 7202,
+      "tris": 7206,
       "license": "CC0",
       "source": "tools/bpy/freighters.py",
       "description": "The home lift by Rivet Works, flown for the Breakwater Compact (docs/INTERPLANETARY.md). -Z forward, origin on the floor of the hold. Nodes: part.door.1 to 5 (the stern, the lowest leaf first) and part.gear.1 to 4, each with part.<name>.end where it goes; engine.0 to engine.5 at the lift engines, which blow along their own +Z; lamp.*, from afar.",
@@ -45276,6 +45276,60 @@
         "tex/frontier_timber.jpg",
         "tex/frontier_timber_n.jpg",
         "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "ship.carrier.rivet",
+      "file": "ships/carrier_rivet.glb",
+      "tris": 56812,
+      "license": "CC0",
+      "source": "tools/bpy/freighters.py",
+      "description": "The line freighter Sounding by Rivet Works, flown for the Breakwater Compact (docs/INTERPLANETARY.md). -Z forward, origin on the floor of the hold. Nodes: part.hatch.l.1 and 2 (-X in the game), part.hatch.r.1 and 2 (+X), the leaf towards the nose first, each with part.<name>.end where it goes; engine.0 to engine.3 at the exhausts, which blow along their own +Z; lamp.*.",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_ribs.jpg",
+        "tex/frontier_ribs_n.jpg",
+        "tex/frontier_ribs_r.jpg",
+        "tex/frontier_rooms.jpg",
+        "tex/frontier_rooms_n.jpg",
+        "tex/frontier_rooms_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "ship.carrier.rivet.lod1",
+      "file": "ships/carrier_rivet.lod1.glb",
+      "tris": 13816,
+      "license": "CC0",
+      "source": "tools/bpy/freighters.py",
+      "description": "The line freighter Sounding by Rivet Works, flown for the Breakwater Compact (docs/INTERPLANETARY.md). -Z forward, origin on the floor of the hold. Nodes: part.hatch.l.1 and 2 (-X in the game), part.hatch.r.1 and 2 (+X), the leaf towards the nose first, each with part.<name>.end where it goes; engine.0 to engine.3 at the exhausts, which blow along their own +Z; lamp.*, from afar.",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_ribs.jpg",
+        "tex/frontier_ribs_n.jpg",
+        "tex/frontier_ribs_r.jpg",
+        "tex/frontier_rooms.jpg",
+        "tex/frontier_rooms_n.jpg",
+        "tex/frontier_rooms_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
       ]
     }
   ],

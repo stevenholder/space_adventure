@@ -32,6 +32,7 @@ import (
 type planetTour struct {
 	*Server
 	solids *sim.Solids
+	berth  float64 // m that steerTo keeps from everything, once it is out of the bay
 }
 
 var onTour = sync.OnceValues(func() (*planetTour, error) {
@@ -39,7 +40,7 @@ var onTour = sync.OnceValues(func() (*planetTour, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &planetTour{s, sim.NewSolids(s.solid)}, nil
+	return &planetTour{Server: s, solids: sim.NewSolids(s.solid)}, nil
 })
 
 func newTour(t *testing.T) *planetTour {
@@ -281,14 +282,7 @@ func (p *planetTour) drive(def string, r road, lane, from, to float64, most func
 		up, nose, d := terrain.Normalize(here), c.nose(), aim.Sub(here)
 		off := math.Atan2(terrain.Cross(up, nose).Dot(d), nose.Dot(d)) // to the left
 		c.v.Steer = max(-1, min(1, -off*3/drive.Steer))
-		goal := min(most(s), drive.Vmax)
-		for m := 0.; m < 48; m += 4 { // as fast as it can turn in what comes
-			_, f0 := onRoad(r, min(s+m, long), lane)
-			_, f1 := onRoad(r, min(s+m+8, long), lane)
-			bend := math.Acos(max(-1, min(1, f0.Dot(f1)))) / 8
-			turn := .4 * drive.Steer / max(bend, 1e-3)
-			goal = min(goal, math.Sqrt(turn*turn+2*2*m))
-		}
+		goal := pace(r, lane, s, drive, most)
 		if math.Abs(off) > .5 {
 			goal = min(goal, 3)
 		}
@@ -334,12 +328,28 @@ func (p *planetTour) drive(def string, r road, lane, from, to float64, most func
 	return s, took, ""
 }
 
+// pace is how fast a driver goes at s of r: as fast as it can turn in what comes.
+func pace(r road, lane, s float64, drive defs.VehicleDrive, most func(s float64) float64) float64 {
+	long, goal := r.length(), min(most(s), drive.Vmax)
+	for m := 0.; m < 48; m += 4 {
+		_, f0 := onRoad(r, min(s+m, long), lane)
+		_, f1 := onRoad(r, min(s+m+8, long), lane)
+		bend := math.Acos(max(-1, min(1, f0.Dot(f1)))) / 8
+		turn := .4 * drive.Steer / max(bend, 1e-3)
+		goal = min(goal, math.Sqrt(turn*turn+2*2*m))
+	}
+	return goal
+}
+
 // touches is what the hull is against, but for the floor.
 func (c *car) touches(p *planetTour, cells map[[3]int16][]protocol.Collider, room float64) *protocol.Collider {
 	at, q := sim.Vec(c.Pos), sim.Quat(c.Quat)
 	cs := p.around(cells, at, 7)
 	box := c.def.Hull.Box
 	for _, y := range []float64{.55, 1.2, 2.2, box.Center[1] + box.Half[1]} {
+		if y < room+.15 { // that is the floor
+			continue
+		}
 		for x := -1.; x <= 1; x++ {
 			for z := -1.; z <= 1; z += .25 {
 				if hit := solidAt(cs, at.Add(sim.Rotate(q, sim.Vec{x * (box.Half[0] - .1), y, z * (box.Half[2] - .1)})), room+.1); hit != nil {
@@ -356,6 +366,14 @@ func (c *car) touches(p *planetTour, cells map[[3]int16][]protocol.Collider, roo
 // simulation. Without spot it does not turn standing still, which the game allows. to is where
 // that is, about; within is how far from it the search goes. It gives the way, nil for none.
 func (p *planetTour) steerTo(def string, pos, fwd, to sim.Vec, within float64, spot bool, there func(at, nose sim.Vec) bool) (way []sim.Vec) {
+	for _, e := range p.poses(def, pos, fwd, to, within, spot, there) {
+		way = append(way, sim.Vec(e.Pos))
+	}
+	return way
+}
+
+// poses is steerTo with the vehicle itself, at every step of the way.
+func (p *planetTour) poses(def string, pos, fwd, to sim.Vec, within float64, spot bool, there func(at, nose sim.Vec) bool) (way []sim.Ent) {
 	const ticks, pace = 8, 4.0
 	type node struct {
 		ent    sim.Ent
@@ -387,7 +405,7 @@ func (p *planetTour) steerTo(def string, pos, fwd, to sim.Vec, within float64, s
 		}
 		if there(sim.Vec(n.ent.Pos), sim.Rotate(sim.Quat(n.ent.Quat), sim.Vec{0, 0, 1})) {
 			for ; i >= 0; i = int(nodes[i].from) {
-				way = append(way, sim.Vec(nodes[i].ent.Pos))
+				way = append(way, nodes[i].ent)
 			}
 			slices.Reverse(way)
 			return way
@@ -420,6 +438,23 @@ func (p *planetTour) steerTo(def string, pos, fwd, to sim.Vec, within float64, s
 			k, cost := key(c.Ent), n.cost+m[2]
 			if old, seen := best[k]; seen && old <= cost {
 				continue
+			}
+			if p.berth > 0 && n.cost > 12 && c.touches(p, c.cells, p.berth) != nil {
+				continue
+			}
+			if m[0] != 0 { // who stops here gets away again
+				here, ground := *c.Ent, c.v.Grounded
+				c.Vel, c.v.Steer = [3]float64{}, 0
+				for range 5 {
+					c.v.Throttle = m[0]
+					sim.StepRover(c.Ent, sim.DT, c.ctx)
+				}
+				moved := c.speed()
+				*c.Ent = here
+				c.Data, c.v.Grounded = c.v, ground
+				if moved < .2 {
+					continue
+				}
 			}
 			best[k] = cost
 			nodes = append(nodes, node{*c.Ent, c.v.Grounded, cost, int32(i)})
@@ -475,6 +510,46 @@ func (p *planetTour) round(def string, r road, from, to float64) bool {
 	}) != nil
 }
 
+// onFoot are the trails with stairs or a boardwalk in them: no vehicle goes there.
+var onFoot = map[string]bool{"Y1-Y2": true, "Z1-Z0": true}
+
+// The trails that are for feet only, walked from end to end and back.
+func TestTourTrails(t *testing.T) {
+	p := newTour(t)
+	var is []int
+	for i, id := range p.reg.War.Ways {
+		if onFoot[id] && asked(id) {
+			is = append(is, i)
+		}
+	}
+	each(t, 2*len(is), func(k int) (log, bad []string) {
+		r, name := p.war.roads[is[k/2]], p.reg.War.Ways[is[k/2]]
+		if k%2 == 1 {
+			r, name = r.flip(), name+" back"
+		}
+		stand := func(s float64) sim.Vec {
+			at := r.point(s)
+			dir := terrain.Normalize(at)
+			return dir.Scale(p.floorAt(dir, at.Len(), 1))
+		}
+		at, all := stand(2), 0.
+		for s := 2.; s < r.length()-3; {
+			next := min(s+40, r.length()-2)
+			how, long, end := p.walk(at, stand(next), 2, 30)
+			for more := 6.; how != "walks" && more < 30 && next+more < r.length()-2; more += 6 { // that point may be under a floor
+				next += 6
+				how, long, end = p.walk(at, stand(next), 2, 30)
+			}
+			if how != "walks" {
+				bad = append(bad, fmt.Sprintf("trail %s: %q from %.0f to %.0f m, as far as %s", name, how, s, next, p.where(end)))
+				end = stand(next)
+			}
+			at, s, all = end, next, all+long
+		}
+		return append(log, fmt.Sprintf("trail %s: %.0f m on foot", name, all)), bad
+	})
+}
+
 // Every road, there and back, with a truck and with a rover. The trails are for feet and rovers.
 // Where it goes wrong it is tried again at a walk: what only happens at speed is told and is no
 // failure. What stands in the lane is one, for the convoys go there; SHUT is what nobody gets
@@ -495,7 +570,7 @@ func TestTourRoads(t *testing.T) {
 			if l.Trucks() {
 				trips = append(trips, trip{truckDef, i, back})
 			}
-			if os.Getenv("SA_TOUR") != "" || !back {
+			if !onFoot[p.reg.War.Ways[i]] && (os.Getenv("SA_TOUR") != "" || !back) {
 				trips = append(trips, trip{escortDef, i, back})
 			}
 		}
@@ -656,7 +731,7 @@ func (p *planetTour) walk(from, to sim.Vec, near, within float64) (how string, l
 		how         string
 		jump, water bool
 	}{{"walks", false, false}, {"jumps", true, false}, {"swims", true, true}} {
-		way, at := p.search(from, to, near, within, m.jump, m.water)
+		_, way, at := p.search(from, to, near, within, m.jump, m.water)
 		if how == "" {
 			closest = at
 		}
@@ -667,10 +742,11 @@ func (p *planetTour) walk(from, to sim.Vec, near, within float64) (how string, l
 	return "", 0, closest
 }
 
-func (p *planetTour) search(from, to sim.Vec, near, within float64, jump, water bool) (long float64, closest sim.Vec) {
+func (p *planetTour) search(from, to sim.Vec, near, within float64, jump, water bool) (way []sim.Vec, long float64, closest sim.Vec) {
 	type node struct {
 		st   sim.State
 		cost float64
+		from int32
 	}
 	east, _, north := terrain.Tangent(terrain.Normalize(to))
 	key := func(at sim.Vec) [3]int16 {
@@ -678,7 +754,7 @@ func (p *planetTour) search(from, to sim.Vec, near, within float64, jump, water 
 	}
 	w := walker{p, map[[3]int16][]protocol.Collider{}}
 	st := sim.State{Pos: from, Grounded: true, Facing: north}
-	nodes := []node{{st, 1e-3}}
+	nodes := []node{{st, 1e-3, -1}}
 	best := map[[3]int16]float64{key(from): 0}
 	guess := func(at sim.Vec) float64 { return 1.4 * at.Sub(to).Len() }
 	var open heapOf
@@ -693,7 +769,11 @@ func (p *planetTour) search(from, to sim.Vec, near, within float64, jump, water 
 			closest = n.st.Pos
 		}
 		if d.Len() < near && math.Abs(d.Dot(terrain.Normalize(to))) < 1.2 {
-			return n.cost, n.st.Pos
+			for ; i >= 0; i = int(nodes[i].from) {
+				way = append(way, nodes[i].st.Pos)
+			}
+			slices.Reverse(way)
+			return way, n.cost, n.st.Pos
 		}
 		for a := range 16 {
 			if a >= 8 && !jump {
@@ -721,11 +801,11 @@ func (p *planetTour) search(from, to sim.Vec, near, within float64, jump, water 
 				continue
 			}
 			best[k] = cost
-			nodes = append(nodes, node{next, cost})
+			nodes = append(nodes, node{next, cost, int32(i)})
 			open.push(cost+guess(next.Pos), len(nodes)-1)
 		}
 	}
-	return 0, closest
+	return nil, 0, closest
 }
 
 // ends are where the ways of place i leave its sheet, by the way's name: metres along it from its first end.
@@ -908,6 +988,9 @@ func TestTourBays(t *testing.T) {
 				bad = append(bad, fmt.Sprintf("%s: %.1f m under water", name, w))
 			}
 			for _, def := range p.war.Rules.Draw {
+				if os.Getenv("SA_TOUR") == "" && def != truckDef {
+					continue // the rover gets out where the truck does
+				}
 				c := p.newCar(def, at, sim.Vec(m.Forward))
 				for range 2 * sim.TickHz { // it stands, and settles
 					sim.StepRover(c.Ent, sim.DT, c.ctx)

@@ -4351,6 +4351,7 @@ namespace SpaceAdventure.Game
             WarChecks(Check); // the supply war, Boot.War.cs
             HavenAtlas.SelfCheck(Check);
             HavenGrove.SelfCheck(Check);
+            HavenRegion.SelfCheck(Check);
             HangarLift.SelfCheck(Check);
             PlaytestChecks(Check); // the 2026-12-20 playtest fixes, Boot.Playtest.cs
             StructureChecks(Check);

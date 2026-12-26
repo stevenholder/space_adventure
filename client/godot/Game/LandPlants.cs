@@ -87,7 +87,7 @@ internal sealed partial class LandPlants : Node3D
                 VERTEX*=1.-smoothstep(grass*.62,grass,d);
                 NORMAL=normalize(mix(NORMAL,vec3(0.,1.,0.),.72));
             }
-            tone=pow(COLOR.rgb,vec3(2.2))*INSTANCE_CUSTOM.rgb*2.;
+            tone=pow(COLOR.rgb,vec3(2.2))*TINT;
         }
         void fragment(){
             vec4 c=texture(skin,UV);
@@ -111,6 +111,7 @@ internal sealed partial class LandPlants : Node3D
     internal sealed class FloraLibrary
     {
         internal readonly List<ShaderMaterial> Materials = new();
+        internal bool TintByIndex { get; init; }
         private readonly Dictionary<string, Texture2D> sheets = new Dictionary<string, Texture2D>();
         private readonly Dictionary<string, ShaderMaterial> paints = new Dictionary<string, ShaderMaterial>();
         internal Mesh[] Levels(AssetRegistry assets, string id, bool grass)
@@ -125,7 +126,7 @@ internal sealed partial class LandPlants : Node3D
                 for (int i = 0; i < part.Mesh.GetSurfaceCount(); i++)
                 {
                     string sheet = part.Mesh.SurfaceGetMaterial(i)?.ResourceName ?? "";
-                    if (!paints.TryGetValue(sheet, out ShaderMaterial paint)) paints[sheet] = paint = Paint(sheet, assets.Root, sheets, grass, Materials);
+                    if (!paints.TryGetValue(sheet, out ShaderMaterial paint)) paints[sheet] = paint = Paint(sheet, assets.Root, sheets, grass, Materials, TintByIndex);
                     part.Mesh.SurfaceSetMaterial(i, paint);
                 }
                 levels[level] = part.Mesh;
@@ -135,7 +136,7 @@ internal sealed partial class LandPlants : Node3D
         }
     }
 
-    private static ShaderMaterial Paint(string sheet, string root, Dictionary<string, Texture2D> sheets, bool grass, List<ShaderMaterial> materials)
+    private static ShaderMaterial Paint(string sheet, string root, Dictionary<string, Texture2D> sheets, bool grass, List<ShaderMaterial> materials, bool tintByIndex)
     {
         // By the names in the models.
         bool leaf = sheet is "leaf" or "ground" or "far";
@@ -155,13 +156,16 @@ internal sealed partial class LandPlants : Node3D
             image.GenerateMipmaps(normal);
             return sheets[name] = ImageTexture.CreateFromImage(image);
         }
-        var paint = new ShaderMaterial { Shader = new Shader { Code = Code.Replace("CULL", sheet is "leaf" or "ground" ? "cull_disabled" : "cull_back")
+        // Haven uses the same instance order across all detail levels. Frontier
+        // keeps its authored per-instance values and short cell-local origins.
+        string tint = tintByIndex ? "(vec3(.96,1.,.89)*(.91+.26*fract(float(INSTANCE_ID)*.618034)))" : "(INSTANCE_CUSTOM.rgb*2.)";
+        var paint = new ShaderMaterial { Shader = new Shader { Code = Code.Replace("TINT", tint).Replace("CULL", sheet is "leaf" or "ground" ? "cull_disabled" : "cull_back")
             .Replace("/* BACK */", leaf ? "BACKLIGHT=ALBEDO*.4;" : "") } };
         paint.SetShaderParameter("skin", Sheet(file, false));
         paint.SetShaderParameter("relief", Sheet(Path.GetFileNameWithoutExtension(file) + "_n.jpg", true));
         paint.SetShaderParameter("cut", leaf ? .5f : 0f);
         paint.SetShaderParameter("sway", grass ? .10f : sheet == "leaf" ? .006f : 0f);
-        paint.SetShaderParameter("grass", grass ? Meadow : 0f);
+        paint.SetShaderParameter("grass", grass ? (tintByIndex ? 132 : Meadow) : 0f);
         materials.Add(paint);
         return paint;
     }
