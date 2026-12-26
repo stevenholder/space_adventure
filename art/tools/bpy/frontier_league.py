@@ -338,10 +338,10 @@ def heap(x, y, z, r, h, c=ore, seed=1, n=9, squash=1.):
 PIECES = {}
 
 
-def place(build, x, y, z=0., turn=0.):
-    """One small piece of the kit as furniture of another."""
+def place(build, x, y, z=0., turn=0., small=True):
+    """One small piece of the kit as furniture of another. small: gone from afar."""
     r, kept, n, points_, named = fk._turned(turn), set(fk.sk.bm.verts), len(fk._solids), len(fk._points), dict(_named)
-    with fine():
+    with fine() if small else contextlib.nullcontext():
         build()
     for v in fk.sk.bm.verts:
         if v not in kept:
