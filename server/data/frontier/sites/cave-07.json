@@ -45,7 +45,7 @@
 ],
 "people": [
  {"def":"npc.haven.sampler","east":-0.87,"north":-26.19,"yaw":273},
- {"def":"npc.haven.ranger","east":-6.74,"north":-4.13,"yaw":48,"route":[[-6.75,-4.75],[4.92,-12.22],[-7.39,-11.83],[-6.74,-4.13]],"jobs":[{"stop":1,"action":"watch","face":[5.76,-13.34]},{"stop":2,"action":"watch","face":[-7.72,-12.59]},{"stop":3,"action":"watch","face":[-6.21,-3.66]}]}
+ {"def":"npc.haven.ranger","east":-6.82,"north":-4.42,"yaw":48,"route":[[-6.75,-4.75],[4.92,-12.22],[-7.39,-11.83],[-6.82,-4.42]],"jobs":[{"stop":1,"action":"watch","face":[5.76,-13.34]},{"stop":2,"action":"watch","face":[-7.72,-12.59]},{"stop":3,"action":"watch","face":[-6.21,-3.66]}]}
 ],
 "nodes": [
  {"def":"node.crystal","east":-16.79,"north":-14.24,"grade":2},

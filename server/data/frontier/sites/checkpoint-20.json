@@ -76,7 +76,7 @@
 "people": [
  {"def":"npc.compact.gunner","east":-4.42,"north":22.42,"height":4.1,"yaw":134},
  {"def":"npc.compact.guard","east":-1.33,"north":-5.68,"yaw":134},
- {"def":"npc.haven.planner","east":4.43,"north":11.73,"yaw":44,"route":[[-22.75,6.25],[-21.78,2.55],[-22.75,5.75],[-20.75,6.25],[1.75,-6.75],[1.75,-7.75],[2.38,-7.6],[1.75,-7.75],[4.43,11.73]],"jobs":[{"stop":1,"action":"signal","face":[-22.62,1.69]},{"stop":6,"action":"signal","face":[2.65,-7.32]},{"stop":8,"action":"signal","face":[5.13,12.45]}]},
+ {"def":"npc.haven.planner","east":4.43,"north":11.73,"yaw":44,"route":[[-22.75,6.25],[-21.78,2.55],[-22.75,5.75],[-20.75,6.25],[1.75,-6.75],[1.75,-7.75],[2.33,-7.79],[1.75,-7.75],[4.43,11.73]],"jobs":[{"stop":1,"action":"signal","face":[-22.62,1.69]},{"stop":6,"action":"signal","face":[2.65,-7.32]},{"stop":8,"action":"signal","face":[5.13,12.45]}]},
  {"def":"npc.haven.marshal","east":5.85,"north":11.75,"yaw":314,"route":[[6.25,12.75],[-2.52,27.54],[6.25,12.25],[5.85,11.75]],"jobs":[{"stop":1,"action":"watch","face":[-1.82,28.26]},{"stop":3,"action":"watch","face":[5.13,12.45]}]}
 ],
 "nodes": [

@@ -46,7 +46,7 @@
  {"id":"struct.league.brush","east":-24.66,"north":1.47,"yaw":31.47}
 ],
 "people": [
- {"def":"npc.haven.ranger","east":-7.13,"north":3.49,"yaw":1,"route":[[-3.75,1.75],[1.75,22.75],[3.25,25.25],[3.25,41.75],[3.9,41.67],[-2.75,37.25],[-3.25,2.25],[-4.75,1.75],[-7.13,3.49]],"jobs":[{"stop":4,"action":"watch","face":[4.49,41.24]},{"stop":8,"action":"watch","face":[-7.11,4.69]}]},
+ {"def":"npc.haven.ranger","east":-7.13,"north":3.49,"yaw":1,"route":[[-3.75,1.75],[1.75,22.75],[3.25,25.25],[3.25,41.75],[3.9,41.92],[-2.75,37.25],[-3.25,2.25],[-4.75,1.75],[-7.13,3.49]],"jobs":[{"stop":4,"action":"watch","face":[4.49,41.24]},{"stop":8,"action":"watch","face":[-7.11,4.69]}]},
  {"def":"npc.herd.armabee","east":-12.19,"north":36.48,"yaw":332,"route":[[-22.74,33.46],[-24.68,39.05],[-12.19,36.48]],"jobs":[{"stop":0,"action":"watch","face":[-20.1,35.46]},{"stop":1,"action":"watch","face":[-25.01,41.05]},{"stop":2,"action":"watch","face":[-13.24,38.48]}]},
  {"def":"npc.herd.armabee","east":20.66,"north":36.26,"yaw":46,"route":[[22.87,44.43],[6.71,41.12],[20.66,36.26]],"jobs":[{"stop":0,"action":"watch","face":[24.11,46.43]},{"stop":1,"action":"watch","face":[6.92,43.12]},{"stop":2,"action":"watch","face":[22.74,38.26]}]},
  {"def":"npc.herd.armabee","east":-19.49,"north":12.46,"yaw":349,"route":[[-26.86,15.69],[-31.62,12.24],[-19.49,12.46]],"jobs":[{"stop":0,"action":"watch","face":[-26.99,17.69]},{"stop":1,"action":"watch","face":[-33.48,14.24]},{"stop":2,"action":"watch","face":[-19.88,14.46]}]}

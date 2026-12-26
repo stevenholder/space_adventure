@@ -254,8 +254,8 @@ const side = t.lines.filter((l) => !(l.width === 13 && l.points.length === 33));
 const crossed = (e, n, by) => side.some((l) => along(l.points, 2).some((q) => Math.hypot(q[0] - e, q[1] - n) < l.width / 2 + by));
 for (let i = 0; i < 48; i++) {
   const a = 7.5 * i;
-  if (![-3.5, 0, 3.5].some((d) => crossed(...at(a + d, 122.6), 2.4))) t.add("walk_in", 0, 0, a, 0);
-  if (![-3.5, 0, 3.5].some((d) => crossed(...at(a + d, 139.4), 2.4))) t.add("walk_out", 0, 0, a, 0);
+  if (![-3.5, 0, 3.5].some((d) => crossed(...at(a + d, 122.6), 2.4))) t.add("walk_in", ...at(a, 122.6), a, 0);
+  if (![-3.5, 0, 3.5].some((d) => crossed(...at(a + d, 139.4), 2.4))) t.add("walk_out", ...at(a, 139.4), a, 0);
 }
 
 // ---- streets dressed: lamps, trees, benches, signs, heather --------------------------------------------------------------------------

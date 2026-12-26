@@ -50,7 +50,7 @@
 ],
 "people": [
  {"def":"npc.haven.tech","east":-14.16,"north":22.95,"yaw":75,"route":[[-13.25,19.75],[17.82,8.2],[14.27,19.57],[-13.75,19.25],[-14.16,22.95]],"jobs":[{"stop":1,"action":"service","face":[17.71,7.01]},{"stop":2,"action":"service","face":[15.36,20.07]},{"stop":4,"action":"service","face":[-13,23.26]}]},
- {"def":"npc.haven.surveyor","east":-21.36,"north":13.51,"yaw":230,"route":[[2.75,22.75],[2.52,27.49],[14.39,21.54],[8.25,20.75],[7.25,19.75],[-21.36,13.51]],"jobs":[{"stop":1,"action":"service","face":[2.65,28.88]},{"stop":2,"action":"service","face":[15.95,20.63]},{"stop":5,"action":"service","face":[-21.9,13.06]}]},
+ {"def":"npc.haven.surveyor","east":-21.36,"north":13.86,"yaw":230,"route":[[2.75,22.75],[2.52,27.49],[14.39,21.89],[8.25,20.75],[7.25,19.75],[-21.36,13.86]],"jobs":[{"stop":1,"action":"service","face":[2.65,28.88]},{"stop":2,"action":"service","face":[15.95,20.63]},{"stop":5,"action":"service","face":[-21.9,13.06]}]},
  {"def":"npc.haven.ranger","east":-10.89,"north":6.02,"yaw":275}
 ],
 "nodes": [

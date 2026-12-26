@@ -23158,7 +23158,7 @@
       "tris": 92,
       "license": "CC0",
       "source": "tools/bpy/frontier_compact.py",
-      "description": "Pavement inside the loop road, 7.5 degrees; its origin is the middle of the ring",
+      "description": "Pavement inside the loop road, 7.5 degrees, 122.6 m from the middle of the ring",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
@@ -23179,7 +23179,7 @@
       "tris": 92,
       "license": "CC0",
       "source": "tools/bpy/frontier_compact.py",
-      "description": "Pavement outside the loop road, 7.5 degrees; its origin is the middle of the ring",
+      "description": "Pavement outside the loop road, 7.5 degrees, 139.4 m from the middle of the ring",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
