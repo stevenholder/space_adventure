@@ -1,0 +1,140 @@
+[
+  {
+    "id": "C7",
+    "name": "Kelp",
+    "stops": [
+      [
+        "kelptable",
+        "Shore sorting table"
+      ],
+      [
+        "kelpshed",
+        "Dry shed"
+      ],
+      [
+        "truck",
+        "West truck stand"
+      ]
+    ],
+    "actions": [
+      "Drain the silica bins beside the creels.",
+      "Stack dry cases above the slip.",
+      "Preserve the west track past the repair tent."
+    ]
+  },
+  {
+    "id": "C8",
+    "name": "Moraine",
+    "stops": [
+      [
+        "worktent",
+        "Ice inspection"
+      ],
+      [
+        "container",
+        "Insulated container"
+      ],
+      [
+        "truck",
+        "East truck stand"
+      ]
+    ],
+    "actions": [
+      "Bring ice in by sled below the dish.",
+      "Check the cold seals by the camp hut.",
+      "Move cases east along the south shoulder."
+    ]
+  },
+  {
+    "id": "L7",
+    "name": "Scoria",
+    "stops": [
+      [
+        "crates",
+        "Mineral check"
+      ],
+      [
+        "workcanopy",
+        "Sealed drum store"
+      ],
+      [
+        "truckstand",
+        "East loading stand"
+      ]
+    ],
+    "actions": [
+      "Check mineral batches near the wheel jacks.",
+      "Keep sealed drums under the west canopy.",
+      "Hold the truck clear of the capture tent."
+    ]
+  },
+  {
+    "id": "L8",
+    "name": "Cuttings",
+    "stops": [
+      [
+        "stonesaw",
+        "Stone sorting"
+      ],
+      [
+        "workcanopy",
+        "Aggregate store"
+      ],
+      [
+        "truckstand",
+        "North loading stand"
+      ]
+    ],
+    "actions": [
+      "Sort silica stone beside the saw.",
+      "Band small cases under the south canopy.",
+      "Pause through traffic for the apron crossing."
+    ]
+  },
+  {
+    "id": "A7",
+    "name": "Moss",
+    "stops": [
+      [
+        "potting",
+        "Resin inspection"
+      ],
+      [
+        "hut",
+        "Raised store"
+      ],
+      [
+        "cart",
+        "West staging cart"
+      ]
+    ],
+    "actions": [
+      "Inspect resin jars below the tree blind.",
+      "Carry trays to the raised store hut.",
+      "Use firm ground beside the west cart."
+    ]
+  },
+  {
+    "id": "A8",
+    "name": "Lichen",
+    "stops": [
+      [
+        "desk",
+        "Crystal inspection"
+      ],
+      [
+        "hut",
+        "Survey store"
+      ],
+      [
+        "cart",
+        "South staging cart"
+      ]
+    ],
+    "actions": [
+      "Grade crystals at the aerial desk.",
+      "Nest samples in padded cases at the hut.",
+      "Hold the truck off the Rainwell trail."
+    ]
+  }
+]
