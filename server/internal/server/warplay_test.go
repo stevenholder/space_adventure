@@ -53,7 +53,8 @@ func frontOn(t *testing.T, st *store.Store, token string) *front {
 		t.Fatal(err)
 	}
 	f := &front{Server: s, t: t}
-	go func() { // somebody who does not listen is dropped
+	ws.conn.SetReadDeadline(time.Time{}) // the join's own; the test may take longer
+	go func() {                          // somebody who does not listen is dropped
 		for {
 			if _, _, err := ws.conn.ReadMessage(); err != nil {
 				return
@@ -99,8 +100,11 @@ func (f *front) run(n int, look func(i int) (stop bool)) {
 
 // step is a tick, once the player has read most of the last ones.
 func (f *front) step() {
+	since := time.Now()
 	for l := f.c.link.Load(); l != nil && len(l.out) > outQueue/4; {
-		time.Sleep(100 * time.Microsecond)
+		if time.Sleep(100 * time.Microsecond); time.Since(since) > time.Minute {
+			f.t.Fatal("the player reads no more")
+		}
 	}
 	f.tick()
 }
