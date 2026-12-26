@@ -1,0 +1,8 @@
+{
+ "id": "struct.league.rampart",
+ "solids": [
+  {"kind": "box", "center": [0.0, 1.05, 0.0], "half": [4.0, 2.05, 0.4], "quat": [0.0, 0.0, 0.0, 1.0]},
+  {"kind": "box", "center": [0.0, -0.2, 0.5], "half": [4.0, 0.75, 0.35], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

@@ -1,0 +1,10 @@
+{
+ "id": "struct.league.slabstack",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.66, -0.05], "half": [5.5, 0.66, 4.2], "quat": [0.0, 0.0, 0.0, 1.0]},
+  {"kind": "box", "center": [0.0, 1.98, -0.05], "half": [5.5, 0.66, 3.5], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": [
+  {"name": "stock.0", "pos": [0.0, 0.0, 5.2], "yaw": 0.0}
+ ]
+}

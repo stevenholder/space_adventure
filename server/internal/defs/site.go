@@ -73,6 +73,7 @@ type siteFile struct {
 	Marks []struct {
 		ID          string
 		East, North float64
+		Yaw         float64
 		Height      *float64
 	}
 }
@@ -192,7 +193,7 @@ func loadSites(world fs.FS, reg *Registry) error {
 		}
 		for _, m := range s.Marks {
 			if who := markNPC[m.ID]; who != "" && n.Owner != "" {
-				z.Entities = append(z.Entities, ZoneEntity{Type: "npc", Def: "npc." + n.Owner + "." + who, Pos: at(m.East, m.North, m.Height)})
+				z.Entities = append(z.Entities, ZoneEntity{Type: "npc", Def: "npc." + n.Owner + "." + who, Pos: at(m.East, m.North, m.Height), Yaw: m.Yaw})
 			}
 		}
 		for _, p := range s.Nodes {
