@@ -4623,8 +4623,12 @@ On the Contested Frontier (a planet with a world file), and nowhere else:
   below −25 with theirs, on sight. Everybody else they leave alone until that
   one hurts one of theirs, or a member with a guard within 60 m: then for 60 s.
   **Raiders attack everybody.**
-- **Never in a safe zone**, which are the three capitals; only who hurt a
-  guard or a member is hunted into one, for those 60 s.
+- **In a safe zone**, which are the three capitals, they leave even their
+  faction's foes alone. They act there as Colony Guards do: against an
+  **aggressor**, and against who hurt a guard or a member, for those 60 s. One of
+  their own who only hurt members of another faction is no aggressor to them: that
+  is the war. (Default chosen, open to review.) At each service of a capital a
+  guard has whoever stands there in sight.
 - **Guards of different factions, and raiders, fight each other.** Each looks
   twice a second for the nearest rival it sees within its aggro radius. An NPC
   killed by an NPC is dead at once and pays nobody.
