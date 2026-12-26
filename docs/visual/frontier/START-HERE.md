@@ -1,6 +1,8 @@
 # Sunward Divide / Contested Frontier
 ## World design • 5 km radius
 
+[Travel atlas and field studies](routes/index.html) · [Route measurements and implementation notes](routes/README.md)
+
 [Current build contract](../../FRONTIER.md) · [388 local discoveries](minor/README.md) · [Search the local gallery](minor/index.html)
 
 [Claude Opus implementation prompt — start with Stillwater](STILLWATER-OPUS.md)
