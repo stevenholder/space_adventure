@@ -199,7 +199,7 @@ def check(site, zone=None, join=(), gates=()):
             out.append(f'{name} of {where(i)} is shut off by {where(k)}')
             break
     for p in site.people:                     # nobody in a wall or a crate, where they stand and where they go
-        for e, n, h in ((p['east'], p['north'], p['height']), *p.get('route', ())):
+        for e, n, h in ((p['east'], p['north'], p['height']), *((*q, p['height'])[:3] for q in p.get('route', ()))):
             hit = next((k for b, k in site.grid.hits(upright(e, n, h+.45, h+1.6, .44, .44), 0) if b.off(e, h+1, n) < .22), None)
             if hit is not None:
                 out.append(f"{p['def']} at {e:.1f}, {n:.1f} stands in {where(hit)}")
