@@ -1,0 +1,26 @@
+[
+  {
+    "height": 6,
+    "structure": "Marine piles",
+    "receive": "Dry seal",
+    "reject": "Salt ingress",
+    "launch": "Spray curtains",
+    "test": "Inspect drains and tide clearance"
+  },
+  {
+    "height": 92,
+    "structure": "Steel trestle",
+    "receive": "Weigh ticket",
+    "reject": "Weight mismatch",
+    "launch": "Dust shutters",
+    "test": "Survey rock cuts and hoist span"
+  },
+  {
+    "height": 9,
+    "structure": "Arched piers",
+    "receive": "Shock flag",
+    "reject": "Broken lock",
+    "launch": "Runoff filters",
+    "test": "Protect roots and wet channels"
+  }
+]
