@@ -1,0 +1,7 @@
+{
+ "id": "struct.wild.fence",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.55, 0.0], "half": [4.0, 0.55, 0.05], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

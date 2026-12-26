@@ -1,0 +1,7 @@
+{
+ "id": "struct.wild.drywall",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.5, 0.0], "half": [3.05, 0.6, 0.275], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}
