@@ -79,6 +79,8 @@ internal static partial class Program
         // Marks stay when only the numbers change.
         w.Apply(War(@"{""places"":{""X1"":{""owner"":"""",""bar"":40,""by"":""compact"",""supply"":20,""state"":""supplied"",""here"":{""compact"":2}}}}"), 107);
         var point = new Vec3(0, 5000, 90);
+        w.Apply(War(@"{""places"":{""X1"":{""bar"":40,""by"":""compact"",""supply"":20,""state"":""supplied""}}}"), 107);
+        Check("war: who stands there outlives a change that does not name them", w.Places["X1"].Now.Here?["compact"] == 2);
         Check("war: marks outlive a change", w.Bar(point, out WarBar bar) && bar.Phase == BarPhase.Taking && bar.Actor == "compact" && bar.Percent == 40);
         Check("war: past the radius there is no bar", !w.Bar(new Vec3(0, 5000, 80), out _));
 
@@ -89,7 +91,7 @@ internal static partial class Program
             return w.BarOf(w.Places["X1"]);
         }
         Check("war: two there, contested", Bar(@"{""bar"":40,""by"":""compact"",""here"":{""compact"":2,""league"":1}}").Phase == BarPhase.Contested);
-        Check("war: nobody there, it goes back", Bar(@"{""bar"":40,""by"":""compact""}").Phase == BarPhase.Back && Bar(@"{""bar"":0}").Phase == BarPhase.Nobodys);
+        Check("war: nobody there, it goes back", Bar(@"{""bar"":40,""by"":""compact"",""here"":{}}").Phase == BarPhase.Back && Bar(@"{""bar"":0}").Phase == BarPhase.Nobodys);
         Check("war: held", Bar(@"{""owner"":""compact"",""bar"":100,""by"":""compact"",""here"":{""compact"":1}}").Phase == BarPhase.Held);
         Check("war: guests bring it down", Bar(@"{""owner"":""compact"",""bar"":70,""by"":""compact"",""here"":{"""":1}}").Phase == BarPhase.Clearing);
         Check("war: its owner brings it back", Bar(@"{""owner"":""compact"",""bar"":70,""by"":""compact"",""here"":{""compact"":1}}").Phase == BarPhase.Back

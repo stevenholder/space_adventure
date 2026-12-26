@@ -28,7 +28,7 @@ internal sealed class KitFlags
         varying flat vec3 whose;        // now, before, how far between
         varying vec3 across;
         vec3 field_of(float f){
-            if(f<.5) return vec3(.0999,.1274,.1470);
+            if(f<.5) return vec3(.1500,.1330,.1080); // a warm grey: in the shade the sky turns the chart's own into a blue
             if(f<1.5) return vec3(.0176,.0976,.4793);
             if(f<2.5) return vec3(.5029,.0578,.0242);
             return vec3(.0086,.1329,.0782);

@@ -54,6 +54,7 @@ public partial class Boot
         (_war, _warPack, _feed, _warMap, _freight, _recruit, _store) = (null, pack, null, null, null, null, null);
         _hudView.SetWar(null);
         _map.War = null;
+        _views.MapCivil = false;
         if (pack == null || pack.Map.Nodes.Length == 0) { _warEarly.Clear(); return; }
         _war = new WarState(pack.Map, pack.Ground.Datum);
         _feed = new WarFeed();
@@ -62,6 +63,7 @@ public partial class Boot
         _ui.Root.AddChild(_warMap);
         _warMap.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _map.War = _warMap;
+        _views.MapCivil = true;
         LoadFound();
         _freight = new FreightView(_ui.Root, _war, _character, Loads, Trade, def => _net.Send(Freight.Draw(NextCmdSeq(), _freight.Place.Id, def)), PinPlace) { NameOf = VehicleName };
         _recruit = new RecruitView(_ui.Root, _war, join => _net.Send(Freight.Pledge(NextCmdSeq(), _recruit.Npc, join)));
@@ -108,7 +110,7 @@ public partial class Boot
                 _freight.Say(r.Ok ? "It stands ready in a bay. Get in and drive." : no, !r.Ok);
                 break;
             case Op.Pledge:
-                _recruit.Say(r.Ok ? "Done." : no);
+                _recruit.Say(!r.Ok ? no : Freight.Parse<WarStanding>(r.Body, "pledge").Faction is { Length: > 0 } f ? $"Welcome to the {Factions.Short(f)}." : "You belong to nobody now.");
                 break;
             case Op.FactionStore:
                 if (r.Ok) _store.Rows = Freight.Parse<StoreReply>(r.Body, "faction_store").Rows;
@@ -353,6 +355,12 @@ public partial class Boot
             case "zoom": _warMap.Zoom(double.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture)); break;
             case "count": _freight.Count(int.Parse(a[2])); break;
             case "lend": _freight.Lend(); break;
+            case "pledge": _recruit.Go?.Invoke(); break;
+            case "trade": Trade(a[2], int.Parse(a[3])); break;
+            case "bag": _freight.Vehicle = 0; _freight.Rebuild(); break;
+            case "borrow": _net.Send(Freight.Draw(NextCmdSeq(), _freight.Place.Id, a[2])); break;
+            case "store": _net.Send(Freight.Buy(NextCmdSeq(), _store.Npc, a[2], int.Parse(a[3]))); break;
+            case "back": AskRespawn(a.Length > 2 ? a[2] : ""); break;
             case "dead": _rigDeathDemo = _hud.Dead = true; _hud.DeadSince = Clock.Now + 5; break; // held there
         }
     }

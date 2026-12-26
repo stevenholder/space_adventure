@@ -37,7 +37,7 @@ internal sealed partial class FrontierMap : Control
     private readonly ShaderMaterial _relief = FrontierRelief.Material();
     private readonly Control _clip = new() { ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
     private readonly ColorRect _ground = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-    private readonly Layer _land, _live;
+    private readonly Layer _land, _live, _names;
 
     internal Action Exit, ToSystem;
     internal Action<WarPlace> Pin;
@@ -79,8 +79,9 @@ internal sealed partial class FrontierMap : Control
         _ground.Material = _relief;
         _land = new Layer(DrawLand);
         _live = new Layer(DrawLive);
+        _names = new Layer(DrawNames);
         AddChild(_clip);
-        foreach (Control c in new Control[] { _ground, _land, _live })
+        foreach (Control c in new Control[] { _ground, _land, _live, _names })
         {
             _clip.AddChild(c);
             c.Size = Chart.Size;
@@ -131,6 +132,7 @@ internal sealed partial class FrontierMap : Control
         if (_drawn == _war.Version && now.Equals(_drawnFor with { Item1 = now.Middle }) && (now.Middle - _drawnFor.Item1).Length * _war.Datum < _metres * .7) return;
         (_drawn, _drawnFor) = (_war.Version, now);
         _land.QueueRedraw();
+        _names.QueueRedraw();
     }
 
     // ---- turning it ------------------------------------------------------------
@@ -229,11 +231,7 @@ internal sealed partial class FrontierMap : Control
             if (r.Trucks) Line(on, r.Line, held ? new Color("f4efdfcc") : new Color("10181ecc"), wide + 2.6f, 0);
             Line(on, r.Line, r.Trucks || held ? ink : new Color("d8dcd8b0"), wide, r.Trucks ? 0 : 7);
         }
-        var taken = new List<Rect2>();
-        foreach (WarPlace p in _war.Places.Values)
-            if (_view.Shows(p.Dir)) taken.Add(new Rect2(At(p.Dir) - Vector2.One * (Half(p.Kind) + 4), Vector2.One * 2 * (Half(p.Kind) + 4)));
-        Font body = GetThemeDefaultFont(), title = Styles.Display ?? body;
-        if (_metres < 13)
+        if (_metres < SmallShown)
             foreach (SmallPlace s in _war.Small)
             {
                 if (!s.Found || !_view.Shows(s.Dir)) continue;
@@ -241,28 +239,47 @@ internal sealed partial class FrontierMap : Control
                 if (!Seen(at)) continue;
                 on.DrawCircle(at, 5, Ink, true, -1, true);
                 on.DrawCircle(at, 3.4f, Paper, true, -1, true);
-                if (_metres < 7) Caption(on, taken, at, 8, s.Name, body, 15, Dust, false);
             }
         WarPlace top = _over ?? _card;
-        foreach (WarPlace p in _war.Places.Values.OrderBy(p => p == top ? 0 : p.Kind switch { WarPlace.Capital => 1, WarPlace.Town => 3, WarPlace.Front => 2, _ => 4 }))
+        foreach (WarPlace p in _war.Places.Values)
         {
             if (!_view.Shows(p.Dir)) continue;
             Vector2 at = At(p.Dir);
             if (!Seen(at, 60)) continue;
             Sign(on, at, p);
-            int size = p.Kind == WarPlace.Capital ? 25 : p.Kind is WarPlace.Town or WarPlace.Front ? 21 : 18;
-            if (_metres > 17) size -= 3;
-            Caption(on, taken, at, Half(p.Kind) + 5, p.Name.ToUpperInvariant(), title, size, p == top ? Gold : Paper, p == top);
             if (p != top && Pinned != p.Name) continue;
             on.DrawArc(at, Half(p.Kind) + 12, 0, Mathf.Tau, 48, p == top ? Gold : Cyan, 2.5f, true);
         }
-        // North, the scale, the frame.
+        // The scale.
+        Font body = GetThemeDefaultFont();
         double step = new[] { 50, 100, 250, 500, 1000, 2000, 5000 }.First(s => s / _metres > 90 || s == 5000);
         float bar = (float)(step / _metres);
         var foot = new Vector2(24, frame.End.Y - 26);
         on.DrawRect(new Rect2(foot + new Vector2(-10, -32), new Vector2(bar + 20, 46)), new Color(Ink, .72f));
         on.DrawLine(foot, foot + new Vector2(bar, 0), Paper, 3);
         on.DrawString(body, foot + new Vector2(0, -9), step >= 1000 ? $"{step / 1000:0} km" : $"{step:0} m", HorizontalAlignment.Left, -1, 16, Paper);
+    }
+
+    private const double SmallShown = 13; // m a pixel
+
+    /// <summary>Over what drives past them.</summary>
+    private void DrawNames(Layer on)
+    {
+        Font body = GetThemeDefaultFont(), title = Styles.Display ?? body;
+        WarPlace top = _over ?? _card;
+        var taken = new List<Rect2>();
+        foreach (WarPlace p in _war.Places.Values)
+            if (_view.Shows(p.Dir)) taken.Add(new Rect2(At(p.Dir) - Vector2.One * (Half(p.Kind) + 4), Vector2.One * 2 * (Half(p.Kind) + 4)));
+        foreach (WarPlace p in _war.Places.Values.OrderBy(p => p == top ? 0 : p.Kind switch { WarPlace.Capital => 1, WarPlace.Town => 3, WarPlace.Front => 2, _ => 4 }))
+        {
+            if (!_view.Shows(p.Dir) || !Seen(At(p.Dir), 60)) continue;
+            int size = p.Kind == WarPlace.Capital ? 25 : p.Kind is WarPlace.Town or WarPlace.Front ? 21 : 18;
+            if (_metres > 17) size -= 3;
+            Caption(on, taken, At(p.Dir), Half(p.Kind) + 5, p.Name.ToUpperInvariant(), title, size, p == top ? Gold : Paper, p == top);
+        }
+        if (_metres < SmallShown / 2)
+            foreach (SmallPlace s in _war.Small)
+                if (s.Found && _view.Shows(s.Dir) && Seen(At(s.Dir))) Caption(on, taken, At(s.Dir), 8, s.Name, body, 15, Dust, false);
     }
 
     private readonly HashSet<string> _found = new();
@@ -447,6 +464,7 @@ internal sealed partial class FrontierMap : Control
             }
             if (_metres > 5 || m.Dim) continue;
             if (m.Type == EntityType.Player) Body(on, at, StanceOf?.Invoke(m) ?? Stance.Neutral, 6);
+            else if (m.Icon == "civil") { if (_metres < 3) on.DrawCircle(at, 2.4f, new Color(Paper, .75f), true, -1, true); }
             else if (m.Icon is "hostile" or "friendly" or "neutral") Body(on, at, m.Icon switch { "hostile" => Stance.Enemy, "friendly" => Stance.Friend, _ => Stance.Neutral }, 4.5f);
         }
         if (!_view.Shows(_me)) return;

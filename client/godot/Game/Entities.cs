@@ -232,6 +232,8 @@ namespace SpaceAdventure.Game
 
         /// <summary>Whether a body of a faction is a friend or an enemy (Boot.War.cs); null for one that takes no side.</summary>
         internal Func<EntityView, Stance?> Side;
+        /// <summary>On a planet with factions its townspeople are nobody's: Boot.War.cs.</summary>
+        internal bool MapCivil;
 
         /// <summary>Who sits in a vehicle, name by seat.</summary>
         public Dictionary<int, string> SeatedIn(uint vehicle)
@@ -258,7 +260,7 @@ namespace SpaceAdventure.Game
                 // traders drew as red hostile triangles.
                 "npc.bank" or "npc.recruit" or "npc.veteran" => "shop",
                 "npc.guard" => "friendly",
-                string label when label.StartsWith("npc.haven.") => "friendly",
+                string label when label.StartsWith("npc.haven.") => MapCivil ? "civil" : "friendly",
                 _ => "hostile",
             },
             EntityType.Node => v.Label.Contains("copper") ? "copper" : v.Label.Contains("wreck") ? "wreck" : "iron",

@@ -93,6 +93,7 @@ internal sealed class FreightView : ModalView
 
     protected override void Fill(VBoxContainer body)
     {
+        Shrink();
         if (Place == null) return;
         var head = Styles.Row(12);
         head.AddChild(new FactionPlate(Place.Owner, 40));
@@ -125,9 +126,9 @@ internal sealed class FreightView : ModalView
             Button take = FrontierPanel.Button("BORROW", can, () => _draw(id));
             take.Disabled = !can;
             take.CustomMinimumSize = new Vector2(150, 44);
-            body.AddChild(FrontierPanel.Card(FactionMark.Light(Place.Owner), null, NameOf(def), "Costs this place 10 cases of supply. It stands ready in a free bay.", take));
+            body.AddChild(FrontierPanel.Card(FactionMark.Light(Place.Owner), null, NameOf(def), $"{_me.Defs.Vehicle(def)?.Seats.Count ?? 0} seats, carries {Math.Floor((_me.Defs.Vehicle(def)?.Cargo ?? 0) / (_me.Defs.Item("freight.supply")?.Weight ?? 25)):0} cases. Costs this place 10 supply.", take));
         }
-        body.AddChild(FrontierPanel.Label(can ? "One at a time. It goes back when nobody has used it for a while." : "Only a place with enough supply lends vehicles.", 16, can ? Styles.Dust : Styles.Amber));
+        body.AddChild(FrontierPanel.Label(can ? "One at a time, ready in a free bay. It is gone 10 minutes after you leave it empty and out of sight, or an hour with something in it." : "Only a place with enough supply lends vehicles.", 16, can ? Styles.Dust : Styles.Amber));
     }
 
     private void Goods(VBoxContainer body)
@@ -189,9 +190,9 @@ internal sealed class FreightView : ModalView
         int has = on.Cases(good);
         (int sells, int gain) = WarMarket.Quote(_war.Rules, Place, good, -Math.Min(_n, Math.Max(has, 0)));
         var press = Styles.Row(8);
-        Button buy = FrontierPanel.Button(buys > 0 ? $"BUY {buys}\n{cost} CR" : "BUY\nnone for sale", serves && buys > 0, () => _trade(good, buys));
+        Button buy = FrontierPanel.Button(buys > 0 ? $"BUY {buys}\n{cost:N0} CR" : "BUY\nnone for sale", serves && buys > 0, () => _trade(good, buys));
         buy.Disabled = !serves || buys == 0 || _me.Credits >= 0 && _me.Credits < cost;
-        Button sell = FrontierPanel.Button(sells < 0 ? $"SELL {-sells}\n+{-gain} CR" : has == 0 ? "SELL\nyou have none" : "SELL\nstores are full", false, () => _trade(good, sells));
+        Button sell = FrontierPanel.Button(sells < 0 ? $"SELL {-sells}\n+{-gain:N0} CR" : has == 0 ? "SELL\nyou have none" : "SELL\nstores are full", false, () => _trade(good, sells));
         sell.Disabled = !serves || sells == 0;
         foreach (Button b in new[] { buy, sell }) { b.CustomMinimumSize = new Vector2(0, 62); press.AddChild(Styles.Grow(b)); }
         col.AddChild(press);
@@ -208,7 +209,7 @@ internal sealed class FreightView : ModalView
             line.AddChild(new FactionPlate(o.Place.Owner, 22));
             line.AddChild(Styles.Grow(FrontierPanel.Label(o.Place.Name + (o.Cases < haul ? $"  (takes {o.Cases})" : ""), 17, new Color(FrontierPanel.White))));
             line.AddChild(FrontierPanel.Label($"{o.Metres / 1000:0.0} km", 15, Styles.Dust));
-            line.AddChild(FrontierPanel.Label($"{o.Credits} CR", 17, Styles.Amber));
+            line.AddChild(FrontierPanel.Label($"{o.Credits:N0} CR", 17, Styles.Amber));
             line.AddChild(FrontierPanel.Button("PIN", false, () => _pin(o.Place)));
             col.AddChild(line);
         }
@@ -222,6 +223,8 @@ internal sealed class RecruitView : ModalView
     internal uint Npc;
     internal string Faction = "";
     private bool _sure;
+    /// <summary>Its button, for the playtest.</summary>
+    internal System.Action Go;
     private readonly WarState _war;
     private readonly Action<bool> _pledge;
 
@@ -239,13 +242,14 @@ internal sealed class RecruitView : ModalView
 
     protected override void Fill(VBoxContainer body)
     {
+        Shrink();
         bool member = _war.Mine == Faction && Faction != "", other = _war.Mine != "" && !member;
         int standing = _war.Me.With(Faction);
         long left = _war.Me.Left == 0 ? 0 : _war.Me.Left + Factions.LeaveHours * 3600 - DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var head = Styles.Row(16);
         head.AddChild(new FactionPlate(Faction, 72));
         var who = Styles.Column(4);
-        who.AddChild(FrontierPanel.Label(member ? "You are one of us" + (_war.Me.Rank == "" ? "" : ": " + _war.Me.Rank) : other ? "You are with the " + Factions.Name(_war.Mine) : "You are a guest here", 22, new Color(FrontierPanel.White)));
+        who.AddChild(FrontierPanel.Label(member ? "You are one of us" + ": " + Factions.Rank(_war.Me.Rank) : other ? "You are with the " + Factions.Name(_war.Mine) : "You are a guest here", 22, new Color(FrontierPanel.White)));
         who.AddChild(FrontierPanel.Label($"Your standing with us: {standing:+0;-0;0}", 18, standing < 0 ? Styles.Danger : FactionMark.Light(Faction)));
         head.AddChild(Styles.Grow(who));
         body.AddChild(head);
@@ -278,11 +282,13 @@ internal sealed class RecruitView : ModalView
         string no = other ? $"Leave the {Factions.Short(_war.Mine)} first, with its own recruiter" : member ? "" : standing < 0 ? "They take nobody they think ill of" : left > 0 ? $"You can join again in {Math.Ceiling(left / 3600.0):0} h" : "";
         var buttons = Styles.Row(10);
         string word = member ? "LEAVE THE " : "JOIN THE ";
-        Button go = FrontierPanel.Button(_sure ? "YES, " + word + Factions.Short(Faction).ToUpperInvariant() : word + Factions.Short(Faction).ToUpperInvariant(), _sure || !member, () =>
+        void Press()
         {
             if (!_sure) { _sure = true; Rebuild(); return; }
             _pledge(!member);
-        });
+        }
+        Go = Press;
+        Button go = FrontierPanel.Button(_sure ? "YES, " + word + Factions.Short(Faction).ToUpperInvariant() : word + Factions.Short(Faction).ToUpperInvariant(), _sure || !member, Press);
         go.Disabled = no != "";
         go.CustomMinimumSize = new Vector2(300, 48);
         buttons.AddChild(go);
@@ -317,11 +323,12 @@ internal sealed class StoreView : ModalView
 
     protected override void Fill(VBoxContainer body)
     {
+        Shrink();
         bool member = _war.Mine == Faction;
         int standing = _war.Me.With(Faction);
         var head = Styles.Row(12);
         head.AddChild(new FactionPlate(Faction, 40));
-        head.AddChild(Styles.Grow(FrontierPanel.Label(member ? $"{_war.Me.Rank}   ·   standing {standing}" : "For members only", 18, member ? FactionMark.Light(Faction) : Styles.Amber)));
+        head.AddChild(Styles.Grow(FrontierPanel.Label(member ? $"{Factions.Rank(_war.Me.Rank)}   ·   standing {standing}" : "For members only", 18, member ? FactionMark.Light(Faction) : Styles.Amber)));
         head.AddChild(FrontierPanel.Label(_me.Credits < 0 ? "– CR" : $"{_me.Credits:N0} CR", 24, Styles.Amber));
         body.AddChild(head);
         body.AddChild(FrontierPanel.Label("Made at home from the raw freight our trucks and haulers sent up.", 16, Styles.Dust));
@@ -332,16 +339,15 @@ internal sealed class StoreView : ModalView
             var slot = new ItemSlot { Defs = _me.Defs, Icons = _icons, Static = true, CellSize = 52 };
             slot.Set(new ItemStack { item = r.Item, qty = 1 });
             string item = r.Item;
-            Button buy = FrontierPanel.Button($"{r.Price} CR", can, () => _buy(item, 1));
+            Button buy = FrontierPanel.Button($"{r.Price:N0} CR", can, () => _buy(item, 1));
             buy.Disabled = !can;
             buy.CustomMinimumSize = new Vector2(120, 42);
             Button ten = r.Qty >= 10 && can && _me.Defs.Item(item)?.StackMax >= 10 ? FrontierPanel.Button("×10", false, () => _buy(item, 10)) : null;
             if (ten != null) { ten.CustomMinimumSize = new Vector2(60, 42); ten.Disabled = _me.Credits >= 0 && _me.Credits < 10 * r.Price; }
-            string need = rank ? r.Qty == 0 ? "Sold out: it needs more raw freight" : $"{r.Qty} in store" : $"{RankName(r.Rank)}, standing {r.Rank}, and above   ·   {r.Qty} in store";
+            string need = rank ? r.Qty == 0 ? "Sold out: it needs more raw freight" : $"{r.Qty} in store" : $"{Factions.Rank(r.Rank)}, standing {r.Rank}, and above   ·   {r.Qty} in store";
             body.AddChild(FrontierPanel.Card(rank && r.Qty > 0 ? FactionMark.Light(Faction) : Styles.Dust, slot, _me.Defs.ItemName(r.Item), need, ten, buy));
         }
         body.AddChild(FrontierPanel.Label(Status == "" ? " " : Status, 17, Styles.Amber));
     }
 
-    internal static string RankName(int standing) => standing >= 75 ? "Officer" : standing >= 50 ? "Veteran" : standing >= 25 ? "Trooper" : "Recruit";
 }

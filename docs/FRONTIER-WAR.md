@@ -152,7 +152,7 @@ making and using is caught up, and trucks go on from where they were.
 - The recruiter is `npc.<faction>.recruiter`, who sells from the store `npc.<faction>.quartermaster`.
 - `news.kind`: `taken`, `attacked` (a bar moves, once in 60 s for each place), `delivered`, `lost`, `short`, `cut`.
 - Event `0x0020` `standing`, to one player, on joining and at every change:
-  `{"faction","rank","standing":{"compact":12,…},"left":<unix seconds, 0>}`.
+  `{"faction","rank":<the standing it begins at, 0, 25, 50 or 75>,"standing":{"compact":12,…},"left":<unix seconds, 0>}`.
 - Commands, each refused with `reason`:
 
 | Cmd | Body | Answer |

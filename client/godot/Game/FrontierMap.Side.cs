@@ -124,7 +124,7 @@ internal sealed partial class FrontierMap
             if (f == _war.Mine) TypeRight(box.End.X - 7, y + 24, "YOURS", 13, Cyan);
         }
         string me = _war.Mine == "" ? "You are a guest: trade with all, hold nothing"
-            : $"{_war.Me.Rank}{(_war.Me.Rank == "" ? "" : " of the ")}{Factions.Name(_war.Mine)}   ·   standing {_war.Me.With(_war.Mine)}";
+            : $"{Factions.Rank(_war.Me.Rank)} of the {Factions.Name(_war.Mine)}   ·   standing {_war.Me.With(_war.Mine)}";
         Type(Left, y + 96, me, 16, Dust, false, Wide);
         return y + 104;
     }

@@ -115,7 +115,8 @@ namespace SpaceAdventure.Net
     public sealed class WarStanding
     {
         [JsonProperty("faction")] public string Faction { get; set; } = "";
-        [JsonProperty("rank")] public string Rank { get; set; } = "";
+        /// <summary>The rank in our own faction, as the standing it begins at.</summary>
+        [JsonProperty("rank")] public int Rank { get; set; }
         [JsonProperty("standing")] public Dictionary<string, int> Standing { get; set; } = new Dictionary<string, int>();
         /// <summary>When we last left one, unix seconds, 0 for never.</summary>
         [JsonProperty("left")] public long Left { get; set; }

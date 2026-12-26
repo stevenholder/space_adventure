@@ -36,6 +36,9 @@ namespace SpaceAdventure.Game
             Compact => "Compact", League => "League", Assembly => "Assembly", Raider => "Raiders", _ => "Nobody",
         };
 
+        /// <summary>What a member of that standing is called (ROADMAP Phase 34).</summary>
+        public static string Rank(int standing) => standing >= 75 ? "Officer" : standing >= 50 ? "Veteran" : standing >= 25 ? "Trooper" : "Recruit";
+
         /// <summary>The faction of npc.&lt;faction&gt;.*, "" for everybody else.</summary>
         public static string OfNpc(string label)
         {
@@ -358,7 +361,7 @@ namespace SpaceAdventure.Game
         {
             bar = default;
             WarPlace p = On ? NearMark("capture", feet, Rules.Capture.Radius) : null;
-            if (p == null || !p.Known) return false;
+            if (p == null || !p.Known || p.Kind == WarPlace.Capital) return false; // nobody takes a capital
             bar = BarOf(p);
             return true;
         }
