@@ -1,5 +1,7 @@
 # Claude Opus — Interplanetary freight from home to six Frontier depots
 
+Follow the [home station handoff](../homes/stations/README.md) and [offline station gallery](../homes/stations/index.html) from the capital lifts through Tidemark, Cinderbank and Ilex to their outbound freighters.
+
 Use the [home-world industrial atlas](../homes/README.md) and [offline map viewer](../homes/index.html) for Tidemark, Cinderbank and Ilex. Start visual blockout at Lantern Reach and keep the 60-cell economy pilot at Hearthfall. Survey proposed routes before enabling deliveries.
 
 Use the [home manufacturing and equipment issue plan](HOME-MANUFACTURING-OPUS.md) for gathering, recipe costs, finished lots and eligibility tests across the three home worlds.
@@ -44,6 +46,8 @@ Review [mesh transfers](../../../server/internal/mesh/transfer.go), [server inte
 **Exit** when a headless Compact lot reaches Davit once, survives duplicate delivery and restart, and produces the same final ledger with zero observers.
 
 ### F2 · Home loading and interplanetary transit
+
+Use the [freight contract](../../INTERPLANETARY.md) for lot limits, reservations, timing and host authority. At origin keep P1 for public passengers. The proposed freight axes are X +124 m for Tidemark and Ilex and X −140 m for Cinderbank. The League offset clears the existing outer structure. The X ±96 m coordinates in F3 apply only at the Frontier receiving stations. Test the rear wall rebuild and the dedicated lift approach before enabling traffic.
 
 At each home warehouse reserve a finished lot backed by available test inventory. Follow the clerk, staging rack and loading crew to a dedicated cargo lift and the home station's freight berth. Build the Compact leg first using a test adapter if a host lacks a physical dock. Mark adapter runs as simulation only. Run a public passenger round trip during loading. A missed slot leaves the lot in its current store.
 

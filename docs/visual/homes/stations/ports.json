@@ -1,0 +1,77 @@
+[
+  {
+    "home": "tidemark",
+    "city": "Lantern Reach",
+    "terminal": "Outer quay",
+    "side": "Breakwater Compact",
+    "color": "#8ae2ff",
+    "pier": 124,
+    "carrier": "Sounding",
+    "dest": "Breakwater Watch",
+    "goods": "Coolant cassettes • copper reels",
+    "rooms": [
+      "Chandlers’ Row",
+      "Soundings desk",
+      "Rescue shop",
+      "Pilot bunks",
+      "Lantern café",
+      "Night watch"
+    ],
+    "duty": [
+      "Check the cold-case seals",
+      "Replace a torn cargo sling",
+      "Serve soup to the night watch"
+    ],
+    "signal": "Twin white beacons • cobalt arches"
+  },
+  {
+    "home": "cinderbank",
+    "city": "Hearthfall",
+    "terminal": "Trestle yard",
+    "side": "Kiln League",
+    "color": "#ffa67a",
+    "pier": -140,
+    "carrier": "Iron Span",
+    "dest": "Kiln Crossing",
+    "goods": "Steel bundles • sealed cell cases",
+    "rooms": [
+      "Tool arcade",
+      "Weigh office",
+      "Hoist repair",
+      "Riggers’ rest",
+      "Shift kitchen",
+      "Drivers’ rest"
+    ],
+    "duty": [
+      "Reconcile the weigh ticket",
+      "Inspect the hoist before loading",
+      "Serve the returning quarry crew"
+    ],
+    "signal": "Amber chevrons • red trusses"
+  },
+  {
+    "home": "ilex",
+    "city": "Ringwood",
+    "terminal": "East petals",
+    "side": "Canopy Assembly",
+    "color": "#83e9bf",
+    "pier": 124,
+    "carrier": "Seedvault",
+    "dest": "Canopy Vigil",
+    "goods": "Lens cases • survey instruments",
+    "rooms": [
+      "Field supplies",
+      "Survey desk",
+      "Optics lab",
+      "Survey cabins",
+      "Orchard café",
+      "Crew cabins"
+    ],
+    "duty": [
+      "Read the optical shock flags",
+      "Secure the folded wing locks",
+      "Bring tea to the survey teams"
+    ],
+    "signal": "Jade rings • pearl ribs"
+  }
+]
