@@ -14,6 +14,13 @@ At Haven Port, F opens one interaction per character. Vex offers starter
 missions, Oru offers the full board, and Mira trades at the market. J shows
 the personal journal anywhere. Accept jobs and deliver scrap through F.
 
+The southeastern roads lead from Canopy Assembly to Reedmarket, High Leaf,
+Spore and Sluice Nine. Nera trades from the same stock list as Mira. The
+Reedmarket and Spore benches use the regular crafting rules. The crossing
+has an upper freight deck and a separate pedestrian walk. All remain
+PvP-safe and open without membership. There is no delivery payout or
+ownership change at these sites in H1.
+
 Haven has a 1,500 m radius. The ship switches flight regimes at 110 m above
 the reference sphere with 10 m of hysteresis. The sector
 handoff is separate, at 1,350 m altitude outbound and 1,250 m inbound.

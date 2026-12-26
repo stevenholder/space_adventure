@@ -25,10 +25,11 @@
 <polyline fill="none" stroke="#326861" stroke-linejoin="round" stroke-width="40" points="0,0 -1299,750"/>
 <circle cx="-1299" cy="750" r="42" stroke="#83e7ba" stroke-width="6" fill="#83e7ba" fill-opacity=".18"/><text x="-1247" y="750">Kiln</text>
 <polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="15" points="34,0 52,30 1090,629 1118,686"/>
+<polyline fill="none" stroke="#fff" stroke-linejoin="round" stroke-width="8" points="1118,686 1157,668 1185,684"/>
 <polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="15" points="1118,686 1010,500 1020,184 1168,-323 1053,-543 889,-611"/>
 <polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="15" points="1168,-323 1431,-233 1523,41 1589,116 1554,264 1530,521 1447,584 1450,717 1480,803 1534,817"/>
 <polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="15" points="1118,686 1070,945 920,1208 885,1411 1040,1330 1139,1173 1333,1020 1480,803"/>
-<polyline fill="none" stroke="#fff" stroke-linejoin="round" stroke-width="7.5" points="1589,116 1616,326 1614,464 1563,517 1586,575 1535,617 1561,688 1523,715 1539,738 1510,749 1525,777 1530,816"/>
+<polyline fill="none" stroke="#fff" stroke-linejoin="round" stroke-width="7.5" points="1589,116 1616,326 1614,464 1563,517 1586,575 1535,617 1561,688 1523,715 1539,738 1493,767 1480,803"/>
 <polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="17" points="1534,817 1640,843"/>
 <polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="17" points="1640,843 1753,869 1899,722"/>
 <polyline fill="none" stroke="#eabc6a" stroke-linejoin="round" stroke-width="13" points="889,-611 889,-667 917,-670"/>

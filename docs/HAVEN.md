@@ -6,6 +6,18 @@ Press **B** to open the backpack. Hover over a slot for details. Using **F** at 
 
 A pilot lands with the equipment earned in private training or issued on skip. The first thing to see is another player doing something useful. Use the port as a common meeting place, let players try a profession, and make returning from a short trip feel familiar. Nobody has to join a faction to progress.
 
+## Southeastern route
+
+Open the regional atlas and pin Survey dispatch on the west side of Canopy
+Assembly. Follow Shuttle road to Reedmarket for the covered market and
+repair bench. Market road passes High Leaf, where the Crown Trail begins.
+Filter run goes by the packing bench at Spore. Both branches reach the west
+turnout at Sluice Nine. Park off the road and follow INSPECTION down the
+southern stairs. The east stairs lead to the ochre control building on the
+south side. Cross the road to the separate pump house on the north apron.
+
+[Field pictures, placement map and limitations](visual/haven/IMPLEMENTATION.md)
+
 ## Settlement region
 
 The [master world design](visual/haven/MASTER.md) separates the playable baseline from proposed districts, NPC encounters and the [implementation roadmap](visual/haven/MASTER.md#implementation-roadmap). The [Haven concept atlas](visual/haven/README.md) contains the plans, paintings and placement data.

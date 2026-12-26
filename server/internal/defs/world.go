@@ -39,6 +39,9 @@ func ApplyZoneFlattening(t *terrain.Field, reg *Registry) {
 	if reg == nil {
 		return
 	}
+	if _, ok := reg.Zones["south00"]; ok {
+		terrain.FitSoutheast(t)
+	}
 	ids := make([]string, 0, len(reg.Zones))
 	for id := range reg.Zones {
 		ids = append(ids, id)

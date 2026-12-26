@@ -47,30 +47,10 @@ internal sealed partial class LandPlants : Node3D
         _pack = pack;
         _land = land;
         _built = new Solids(pack.Built.ToArray());
-        var sheets = new Dictionary<string, Texture2D>();
-        var paints = new Dictionary<string, ShaderMaterial>();
-        Mesh[] Levels(string id, bool grass)
-        {
-            var levels = new Mesh[3];
-            if (assets.Scene(id) is not { } scene) { GD.PushWarning($"land: no model {id}"); return levels; }
-            foreach (MeshInstance3D part in AssetRegistry.Descendants<MeshInstance3D>(scene))
-            {
-                string name = part.Name;
-                int level = name.StartsWith("lod") ? name[3] - '0' : 0;
-                if (level is < 0 or > 2) continue;
-                for (int i = 0; i < part.Mesh.GetSurfaceCount(); i++)
-                {
-                    string sheet = part.Mesh.SurfaceGetMaterial(i)?.ResourceName ?? "";
-                    if (!paints.TryGetValue(sheet, out ShaderMaterial paint)) paints[sheet] = paint = Paint(sheet, assets.Root, sheets, grass);
-                    part.Mesh.SurfaceSetMaterial(i, paint);
-                }
-                levels[level] = part.Mesh;
-            }
-            scene.Free();
-            return levels;
-        }
-        _kinds = pack.Map.Flora.Select(k => Levels(k.Id, false)).ToArray();
-        _grass = Grasses.Select(id => Levels(id, true)[0]).ToArray();
+        var library = new FloraLibrary();
+        _paints = library.Materials;
+        _kinds = pack.Map.Flora.Select(k => library.Levels(assets, k.Id, false)).ToArray();
+        _grass = Grasses.Select(id => library.Levels(assets, id, true)[0]).ToArray();
 
         var all = new List<int>[Sim.Face.Count * Cells * Cells];
         for (int i = 0; i < pack.Flora.Length; i++)
@@ -123,11 +103,39 @@ internal sealed partial class LandPlants : Node3D
             if(!FRONT_FACING && cut>0.) NORMAL=-NORMAL;
             ROUGHNESS=rough;
             SPECULAR=.18;
-            BACK
+            /* BACK */
         }
         """;
 
-    private ShaderMaterial Paint(string sheet, string root, Dictionary<string, Texture2D> sheets, bool grass)
+    // Shared with Haven. Mesh names and materials come from frontier_flora.py.
+    internal sealed class FloraLibrary
+    {
+        internal readonly List<ShaderMaterial> Materials = new();
+        private readonly Dictionary<string, Texture2D> sheets = new Dictionary<string, Texture2D>();
+        private readonly Dictionary<string, ShaderMaterial> paints = new Dictionary<string, ShaderMaterial>();
+        internal Mesh[] Levels(AssetRegistry assets, string id, bool grass)
+        {
+            var levels = new Mesh[3];
+            if (assets.Scene(id) is not { } scene) { GD.PushWarning($"land: no model {id}"); return levels; }
+            foreach (MeshInstance3D part in AssetRegistry.Descendants<MeshInstance3D>(scene))
+            {
+                string name = part.Name;
+                int level = name.StartsWith("lod") ? name[3] - '0' : 0;
+                if (level is < 0 or > 2) continue;
+                for (int i = 0; i < part.Mesh.GetSurfaceCount(); i++)
+                {
+                    string sheet = part.Mesh.SurfaceGetMaterial(i)?.ResourceName ?? "";
+                    if (!paints.TryGetValue(sheet, out ShaderMaterial paint)) paints[sheet] = paint = Paint(sheet, assets.Root, sheets, grass, Materials);
+                    part.Mesh.SurfaceSetMaterial(i, paint);
+                }
+                levels[level] = part.Mesh;
+            }
+            scene.Free();
+            return levels;
+        }
+    }
+
+    private static ShaderMaterial Paint(string sheet, string root, Dictionary<string, Texture2D> sheets, bool grass, List<ShaderMaterial> materials)
     {
         // By the names in the models.
         bool leaf = sheet is "leaf" or "ground" or "far";
@@ -148,17 +156,17 @@ internal sealed partial class LandPlants : Node3D
             return sheets[name] = ImageTexture.CreateFromImage(image);
         }
         var paint = new ShaderMaterial { Shader = new Shader { Code = Code.Replace("CULL", sheet is "leaf" or "ground" ? "cull_disabled" : "cull_back")
-            .Replace("BACK\n", leaf ? "BACKLIGHT=ALBEDO*.4;\n" : "\n") } };
+            .Replace("/* BACK */", leaf ? "BACKLIGHT=ALBEDO*.4;" : "") } };
         paint.SetShaderParameter("skin", Sheet(file, false));
         paint.SetShaderParameter("relief", Sheet(Path.GetFileNameWithoutExtension(file) + "_n.jpg", true));
         paint.SetShaderParameter("cut", leaf ? .5f : 0f);
         paint.SetShaderParameter("sway", grass ? .10f : sheet == "leaf" ? .006f : 0f);
         paint.SetShaderParameter("grass", grass ? Meadow : 0f);
-        _paints.Add(paint);
+        materials.Add(paint);
         return paint;
     }
 
-    private readonly List<ShaderMaterial> _paints = new();
+    private readonly List<ShaderMaterial> _paints;
 
     // ---- what is wanted ----------------------------------------------------------
 
