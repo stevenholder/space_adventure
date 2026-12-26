@@ -4,6 +4,7 @@
 package defs
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -874,7 +875,10 @@ func load(fsys fs.FS) (*Registry, error) {
 // Worlds are the planets beside Haven, each with a folder of its own in
 // server/data: its zones, and what else of Haven's it replaces. All of them
 // share the system, the residents' outfits and everything outside the folders.
-var Worlds = []string{"tidemark", "cinderbank", "ilex", "conflict", "frontier"}
+var Worlds = []string{"tidemark", "cinderbank", "ilex", "conflict"}
+
+// folders are the worlds whose folder has another name than their id.
+var folders = map[string]string{"conflict": "frontier"}
 
 // LoadPlanet is the world of the planet with that id.
 func LoadPlanet(id string) (*Registry, error) {
@@ -884,7 +888,7 @@ func LoadPlanet(id string) (*Registry, error) {
 	if !slices.Contains(Worlds, id) {
 		return nil, fmt.Errorf("defs: no world %q", id)
 	}
-	top, err := fs.Sub(data.FS, id)
+	top, err := fs.Sub(data.FS, cmp.Or(folders[id], id))
 	if err != nil {
 		return nil, err
 	}

@@ -377,7 +377,7 @@ func TestStandingForKills(t *testing.T) {
 
 // Only the capitals are safe on the frontier, and each has whom the contract says.
 func TestFrontierCapitals(t *testing.T) {
-	reg, err := defs.LoadPlanet("frontier")
+	reg, err := defs.LoadPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}

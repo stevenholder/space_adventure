@@ -22,7 +22,7 @@ import (
 // ticks it but the test.
 func onFrontier(t *testing.T, n int) (*Server, []*client) {
 	t.Helper()
-	s, err := NewPlanet("frontier")
+	s, err := NewPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}

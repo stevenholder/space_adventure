@@ -12,7 +12,7 @@ import (
 // The people behind a faction's counters are no soldiers in helmets: their hair
 // goes out with what they wear.
 func TestFactionServiceHair(t *testing.T) {
-	reg, err := defs.LoadPlanet("frontier")
+	reg, err := defs.LoadPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -205,7 +205,7 @@ func runDump(args []string) error {
 // worldFlag is every dump tool's choice of world: Haven, or a folder with other
 // zones on it (test/world).
 func worldFlag(fs *flag.FlagSet) *string {
-	return fs.String("world", "", "a folder with the zones, as SA_WORLD (default: Haven), or \"frontier\"")
+	return fs.String("world", "", "a folder with the zones, as SA_WORLD (default: Haven), or \"conflict\"")
 }
 
 // dumpWorld is the field the server runs on, zone flattening included, after a
@@ -214,7 +214,7 @@ func worldFlag(fs *flag.FlagSet) *string {
 // client's uses the u16 wire values, and a diff measures that representation
 // gap on top of any real divergence — which is precisely what it must not do.
 func dumpWorld(dir string) (*defs.Registry, *terrain.Field, error) {
-	if dir == "frontier" { // its fine ground is the same on both ends, and has no other form
+	if dir == "conflict" { // its fine ground is the same on both ends, and has no other form
 		reg, err := defs.LoadPlanet(dir)
 		if err != nil {
 			return nil, nil, err
@@ -241,7 +241,7 @@ func dumpWorld(dir string) (*defs.Registry, *terrain.Field, error) {
 // the ground is (metres from the centre) at each point of -at.
 func runPack(args []string) error {
 	fs := flag.NewFlagSet("pack", flag.ContinueOnError)
-	world, out := fs.String("world", "frontier", "the planet"), fs.String("out", "", "where to write it")
+	world, out := fs.String("world", "conflict", "the planet"), fs.String("out", "", "where to write it")
 	at := fs.String("at", "", "longitude,latitude ...")
 	if err := fs.Parse(args); err != nil {
 		return err

@@ -26,9 +26,7 @@ internal static class WorldLook
             "a99a4a", "c8402a", .55f, 4200),
         ["ilex"] = new("33602b", "6f8f3b", "5b5a55", "39433c", "a39a80", "b5a67c", "2b74a6", "cfe6d2", "a9cfc0", .0016f, 212, 1498.8f, "0f5a5c", "4fc0ad",
             "3f86b8", "f2efdc", .75f, 9000),
-        ["conflict"] = new("6d6a48", "9a7f56", "514c57", "2d2a35", "6f675f", "6d6a48", "3b4f8f", "d8c3c9", "b7a6b8", .0014f, 96, 0, "", "",
-            "8a8650", "9d5fc0", .5f, 6000),
-        ["frontier"] = new("9a8455", "7d7445", "5c5a58", "3a3836", "6f5f4a", "7d7258", "3a78bd", "cfe2ee", "b4cbdd", .00036f, 0, 0, "", "",
+        ["conflict"] = new("9a8455", "7d7445", "5c5a58", "3a3836", "6f5f4a", "7d7258", "3a78bd", "cfe2ee", "b4cbdd", .00036f, 0, 0, "", "",
             "8a8650", "9d5fc0", 0, 0), // its land is Land.cs
     };
 
@@ -38,8 +36,7 @@ internal static class WorldLook
         "tidemark" => ("164a7c", "5b6a44"),
         "cinderbank" => ("8f4a2c", "c08250"),
         "ilex" => ("1d6f6a", "3f6f31"),
-        "conflict" => ("5b5148", "8f7a63"),
-        "frontier" => ("1f5a70", "8a7a4c"),
+        "conflict" => ("1f5a70", "8a7a4c"),
         _ => ("1c5f7d", "5d7038"),
     };
 
@@ -96,7 +93,7 @@ internal static class WorldLook
     internal static IEnumerable<int> Install(string id, MeshInstance3D planet, TerrainField ground, Godot.Environment env,
         DirectionalLight3D sun, uint seed, Defs defs, PlaceDef place, AssetRegistry assets)
     {
-        Kind k = Kinds.GetValueOrDefault(id) ?? Kinds["conflict"];
+        Kind k = Kinds.GetValueOrDefault(id) ?? Kinds["cinderbank"];
         Air(k, env, sun);
 
         Vector3[] sites = Sites(defs);
@@ -176,7 +173,7 @@ internal static class WorldLook
     internal static void Over(string id, Godot.Environment env, DirectionalLight3D sun)
     {
         _sea = null;
-        Kind k = Kinds.GetValueOrDefault(id) ?? Kinds["frontier"];
+        Kind k = Kinds.GetValueOrDefault(id) ?? Kinds["conflict"];
         Air(k, env, sun);
         Variant stars = _sky.GetShaderParameter("stars");
         _sky = HavenCoast.Paint(BroadSky);

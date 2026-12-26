@@ -232,7 +232,7 @@ public partial class Boot
 
     // ---- small places one was near ---------------------------------------------
 
-    private string FoundKey => _here?.Id ?? "frontier";
+    private string FoundKey => _here?.Id ?? "conflict";
 
     private void LoadFound()
     {

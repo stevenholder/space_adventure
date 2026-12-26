@@ -353,6 +353,9 @@ func (s *Server) loadRowLocked(r store.Structure) (migrated bool, err error) {
 		}
 		st.Machine = m
 	}
+	if s.sunk(r.Pos) {
+		r.Pos, migrated = s.above(r.Pos), true
+	}
 	e := s.newStructureEnt(r.Item, sim.Vec(r.Pos), st)
 	// Phase 24: a half-built site's row health is its percent.
 	if it.Site != nil {

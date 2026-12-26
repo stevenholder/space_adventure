@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The four planets beside Haven (docs/WORLDS.md): their cities and outposts.
 
-    python tools/gen_worlds.py        writes server/data/{tidemark,cinderbank,ilex,conflict}
+    python tools/gen_worlds.py        writes server/data/{tidemark,cinderbank,ilex}
     python tools/gen_worlds.py check  says whether what is there is what it would write
 
 A city is laid out here and not by hand: some hundred buildings on a grid of
@@ -228,49 +228,6 @@ def city(faction, seed):
     return s
 
 
-def outpost(faction, seed):
-    s = Site(faction)
-    f = s.f
-    s.field((-34, 60))
-    s.services()
-    for x in (-12, 0, 12):
-        for z in (0, -12):
-            s.put('paving', x, z)
-    s.put(f['tall'], 0, -46)
-    s.put(f['mark'], 0, -27)
-    s.put(f['works'][0], -44, -34, 90)
-    s.put(f['rows'][0], 40, -40, 270)
-    s.put(f['rows'][1], 42, -14, 270)
-    s.put(f['rows'][1], -40, 0, 90)
-    s.put(f['high'], 48, 36)
-    s.put(f['extra'], 66, 12, 270)
-    s.road((-12, -24), (-12, -72))
-    s.road((12, -24), (12, -72))
-    s.road((-60, -66), (60, -66))
-    for x in (-24, 24):
-        for z in (-24, -60):
-            s.put('lamp', x, z)
-    n = 38
-    for i in range(n):
-        a = math.tau*(i+.5)/n
-        x, z = 98*math.sin(a), 98*math.cos(a)
-        if z > 60 or abs(x) < 20 or abs(z) < 12:
-            continue
-        if f['wall']:
-            s.put(f['wall'], x, z, math.degrees(a))
-        elif i % 2:
-            s.put('tree', x, z, i*47)
-    s.npc('npc.haven.courier', -20, 6, 0, [(-20, -20), (20, -20), (20, 6)])
-    s.npc('npc.haven.guard', -7, -34, 0)
-    s.npc('npc.haven.sentry', 7, -34, 0)
-    s.npc('npc.haven.marshal', -46, 47, 90)
-    s.npc('npc.haven.breaker', 26, -26, 90, [(26, -50), (30, -58)])
-    for i in range(12):
-        a = math.tau*(i+.5)/12
-        s.node((f['nodes']+['node.wreck', 'node.crystal'])[i % 6], (150+14*(i % 3))*math.sin(a), (150+14*(i % 3))*math.cos(a), 3)
-    return s
-
-
 def text(v, ind=0):
     """JSON with one row a line."""
     s = json.dumps(v, ensure_ascii=False)
@@ -311,11 +268,6 @@ def build():
             ('ilex', 'Ilex', 'assembly', 40361, 'mob.blob.mushnub', 'Seed thieves', 'Accept before hunting. Cull 4 marked strays 270 m from the square.')):
         zone = city(faction, seed).zone('capital', [0, 1, 0], 290, **safe)
         out |= world(id, name, 1500, seed, [zone], [(herd, 5, 268, 40), (herd, 5, -262, -60)], missions(id, herd, title, story))
-    third = round(math.sqrt(3)/2, 12)
-    zones = [outpost(f, i).zone(z, d, 260, security='safe', safe_radius=110) for i, (z, f, d) in enumerate((
-        ('watch', 'compact', [0, 1, 0]), ('crossing', 'league', [third, -.5, 0]), ('vigil', 'assembly', [-third, -.5, 0])))]
-    out |= world('conflict', 'Contested Frontier', 2500, 50543, zones, [('mob.blob.orc', 5, 330, 60), ('mob.blob.orc', 5, -320, -80)],
-                 missions('conflict', 'mob.blob.orc', 'Claim jumpers', 'Accept before hunting. Cull 4 marked raiders 330 m from Breakwater Landing.'))
     return out
 
 
