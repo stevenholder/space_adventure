@@ -28,6 +28,8 @@ Explore the [Breakwater Compact](Breakwater-Compact-v1/README.md) for rescue equ
 
 Explore the [Kiln League](Kiln-League-v1/README.md) for freight equipment, convoy armor, weapons, orbital construction ships, vehicles, public works and a dispute over bridge tolls.
 
+Explore the [Canopy Assembly](Canopy-Assembly-v1/README.md) for survey equipment, watershed guards, weapons, ships, vehicles, civic spaces and the cost of keeping a settlement off the map.
+
 Follow the production guides in `docs/visual` on main. These studies extend the art bible’s Stylized Frontier Realism. Use the silhouettes, materials and physical cues for visual review. Keep generated references and HTML prototypes outside game imports and the CC0 manifest.
 
 - **World and scale.** “Contested Frontier” is a working label for the unnamed contested world in WORLD_BIBLE.md. The mountain vistas illustrate a larger planet. Preserve the short horizon on the starter sphere. Leave the origin of the three suspended objects open.
