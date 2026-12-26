@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -25,6 +26,7 @@ func bring(s *Server, c *client, def string) *vehicle {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v := s.giveVehicle(c, s.reg.Vehicles[def])
+	v.Port = defs.NoPort
 	s.deliverTowed(c)
 	s.syncWorldEnts()
 	return v
@@ -486,6 +488,11 @@ func TestVehicleAway(t *testing.T) {
 // owner comes. Nobody's is gone then.
 func TestVehicleTowed(t *testing.T) {
 	eachKind(t, func(r *ride) {
+		r.s.mu.Lock()
+		r.s.ports = nil // hangar_test.go
+		main := &r.s.reg.Ports[slices.IndexFunc(r.s.reg.Ports, func(p defs.Port) bool { return p.ID == "haven.port" })]
+		main.Main = false
+		r.s.mu.Unlock()
 		r.put(r.contested())
 		r.ore(9)
 		old := func(d time.Duration) {
@@ -630,7 +637,7 @@ func TestVehiclesFromItems(t *testing.T) {
 		s.mu.Lock()
 		got := map[string]int{}
 		for _, v := range s.vehicles {
-			if v.Owner == c.char && v.ent != nil {
+			if v.Owner == c.char { // stored at the port
 				got[v.Def] += 1 + len(v.Stacks)
 			}
 		}

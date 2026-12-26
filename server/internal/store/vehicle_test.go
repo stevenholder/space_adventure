@@ -83,11 +83,11 @@ func TestVehicleWrites(t *testing.T) {
 		if got := vehicles(t, s); !reflect.DeepEqual(got[0], v) {
 			t.Fatalf("read %+v\nwant %+v", got[0], v)
 		}
-		v.Rev, v.State = 3, VehicleTowed
+		v.Rev, v.State, v.Port = 3, VehicleTowed, "haven.port"
 		if err := save(Move{Vehicles: []Vehicle{v}}); err != nil {
 			t.Fatal(err)
 		}
-		if got := vehicles(t, s)[0]; got.State != VehicleTowed || got.Pos != [3]float64{} || got.Quat != [4]float64{} {
+		if got := vehicles(t, s)[0]; got.State != VehicleTowed || got.Port != "haven.port" || got.Pos != [3]float64{} || got.Quat != [4]float64{} {
 			t.Fatalf("towed at %+v", got)
 		}
 		v.State = "lost"

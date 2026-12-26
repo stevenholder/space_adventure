@@ -110,6 +110,8 @@ func fitHavenPort(z Zone) Zone {
 				box(3.05*k, 2.5, 0, .72, 5.2, .9)
 			}
 			box(0, 5.25, 0, 6.9, 1.3, .65)
+		case "haven.field.kiosk":
+			box(0, 1.35, 0, 2, 2.7, .8)
 		case "haven.field.lamp":
 			box(0, .2, 0, .74, .6, .74)
 			box(0, 2.7, 0, .24, 5.2, .24)

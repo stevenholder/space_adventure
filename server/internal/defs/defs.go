@@ -800,6 +800,8 @@ type Registry struct {
 	Reskin map[string]ItemQty
 	// Natural is natural.json's families, longest prefix first (Phase 30).
 	Natural []Natural
+	// kit is what is solid of the frontier's kit pieces, for its bridges.
+	kit Kit
 	// CarryBase overrides sim.CarryBase when > 0 (SA_CARRY_KG: a harness
 	// that seeds a structure bill is not testing weight). Never in prod.
 	CarryBase float64
@@ -815,6 +817,7 @@ type Registry struct {
 	System []Place
 	// Ferries are the lines of its scheduled shuttles.
 	Ferries []Ferry
+	Ports   []Port // of every place, ports.go
 	Payload []byte
 }
 
@@ -1172,7 +1175,7 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		return nil, err
 	}
 
-	if reg.System, reg.Ferries, err = loadSystem(world); err != nil {
+	if reg.System, reg.Ferries, reg.Ports, err = loadSystem(world); err != nil {
 		return nil, err
 	}
 	lines := map[string]bool{}
@@ -1251,6 +1254,8 @@ type payload struct {
 	Security []SecurityZone `json:"security,omitempty"`
 	// System is every place of the mesh, for drawing the others from here.
 	System []Place `json:"system,omitempty"`
+	// Ports are those of every place (docs/HANGARS.md).
+	Ports []Port `json:"ports,omitempty"`
 }
 
 // wireSystem is the places without what a station over a planet is made of: that
@@ -1264,7 +1269,7 @@ func wireSystem(places []Place) []Place {
 		out[i].Stations = nil
 		for _, st := range places[i].Stations {
 			c := *st
-			c.Solids = nil
+			c.Solids, c.Kiosks = nil, nil // the ports have those
 			out[i].Stations = append(out[i].Stations, &c)
 		}
 	}
@@ -1296,6 +1301,7 @@ func buildPayload(reg *Registry) ([]byte, error) {
 		Planet:     &reg.Planet,
 		Security:   SecurityList(reg),
 		System:     wireSystem(reg.System),
+		Ports:      reg.Ports,
 		NPCs:       make(map[string]payloadNPC, len(reg.NPCs)),
 		Constants: payloadConstants{
 			InteractDist: 3.0,

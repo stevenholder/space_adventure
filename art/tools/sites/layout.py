@@ -102,11 +102,22 @@ class Grid:
                         yield o, tag
 
 
+def network(id):
+    """The ways of the network through a place, which its file does not have; a capital's file has them."""
+    data = ROOT/'server/data/frontier'
+    links = json.loads((data/'layouts.json').read_text(encoding='utf8')).get(id, {}).get('links', {})
+    if id in ('C0', 'L0', 'A0'):
+        return []
+    kind = {frozenset((w['a'], w['b'])): w['type'] for w in json.loads((data/'world.json').read_text(encoding='utf8'))['edges']}
+    kinds = {to: kind.get(frozenset((id, to))) for to in links}
+    return [(kinds[to] or 'trail', {'road': 12, 'track': 7}.get(kinds[to], 2.5), [[*p, 0][:3] for p in pts]) for to, pts in links.items()]
+
+
 class Site:
     def __init__(self, doc, name=''):
         self.doc, self.name = doc, name
         self.level = doc.get('level', [])
-        self.roads = [(r.get('kind', 'road'), r['width'], r['points']) for r in doc.get('roads', [])]
+        self.roads = [(r.get('kind', 'road'), r['width'], r['points']) for r in doc.get('roads', [])]+network(name)
         self.put = [dict(p, height=p.get('height', self.ground(p['east'], p['north']))) for p in doc.get('put', [])]
         self.grid = Grid()
         self.boxes = []

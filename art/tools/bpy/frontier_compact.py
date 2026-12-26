@@ -2507,6 +2507,12 @@ def cart():
 
 @piece('Hauler at rest: an ivory cab, eight wheels, cases on its bed')
 def truck():
+    _truck()
+    for i, (y, c) in enumerate(((.6, ivory), (-1.2, blue), (-3, ivory))):
+        case(0, y, 1.46, 2.3, 1.6, 1.15, c, hard=False)
+
+
+def _truck():
     box(0, -.3, 1.05, 2.1, 7.4, .35, steel)
     box(0, 2.95, 2.15, 2.5, 1.9, 2.1, ivory, bevel=.16)
     box(0, 3.0, 2.62, 2.54, 1.3, .7, glass, bevel=.05)
@@ -2524,8 +2530,6 @@ def truck():
             with fine():
                 fk.sk.tube([(s*1.38, y, .62), (s*1.42, y, .62)], .3, steel, 10)
     box(0, -1.2, 1.35, 2.5, 5.8, .22, steel)
-    for i, (y, c) in enumerate(((.6, ivory), (-1.2, blue), (-3, ivory))):
-        case(0, y, 1.46, 2.3, 1.6, 1.15, c, hard=False)
     solid(0, -.1, 1.5, 2.6, 8, 2.4)
 
 

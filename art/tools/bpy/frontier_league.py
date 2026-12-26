@@ -338,10 +338,10 @@ def heap(x, y, z, r, h, c=ore, seed=1, n=9, squash=1.):
 PIECES = {}
 
 
-def place(build, x, y, z=0., turn=0.):
-    """One small piece of the kit as furniture of another."""
-    r, kept, n, points_ = fk._turned(turn), set(fk.sk.bm.verts), len(fk._solids), len(fk._points)
-    with fine():
+def place(build, x, y, z=0., turn=0., small=True):
+    """One small piece of the kit as furniture of another. small: gone from afar."""
+    r, kept, n, points_, named = fk._turned(turn), set(fk.sk.bm.verts), len(fk._solids), len(fk._points), dict(_named)
+    with fine() if small else contextlib.nullcontext():
         build()
     for v in fk.sk.bm.verts:
         if v not in kept:
@@ -351,6 +351,8 @@ def place(build, x, y, z=0., turn=0.):
         c, o = q @ Vector(s['center'])+fk.G @ Vector((x, y, z)), q @ Quaternion([s['quat'][i] for i in (3, 0, 1, 2)])
         s.update(center=[round(v, 4) for v in c], quat=[round(v, 6) for v in (o.x, o.y, o.z, o.w)])
     del fk._points[points_:]
+    _named.clear()
+    _named.update(named)
 
 
 def piece(text):
@@ -3434,13 +3436,15 @@ def boulders():
         mass(x, y, -.5, l, d, h+.5, 40+i, 9, .5)
 
 
-def main():
+def main(source=None):
     want = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     for name in want or PIECES:
         build, text = PIECES[name]
         _named.clear()
         build()
         fk.export(name, text)
+    for row in fk._rows if source else ():
+        row['source'] = source
     fk.done()
 
 

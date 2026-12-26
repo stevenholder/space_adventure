@@ -89,7 +89,10 @@ def land():
     lay((.10, .095, .085), np.clip((slope-.5)*4, 0, 1))             # rock where it is steep
     H = H-np.clip((slope-.9)*1.5, 0, 1.2)*(noise(E, N, .23, 9))      # and it is broken there
     d = np.full((n, n), 1e9)
-    roads = [(r['width'], r['points']) for r in site['roads']]+[(13, [[-400, 0], [-124, 0]]), (13, [[124, 0], [146, 0], [198, -41], [214, -41]]), (13, [[332, -41], [400, -41]]), (3, [[0, 119], [0, 225], [29, 331]])]
+    links = json.loads((art.parent/'server/data/frontier/layouts.json').read_text()).get(site['id'], {}).get('links', {})
+    ways = {frozenset((w['a'], w['b'])): w['type'] for w in json.loads((art.parent/'server/data/frontier/world.json').read_text())['edges']}
+    net = [(dict(road=12, track=7).get(ways.get(frozenset((site['id'], to))), 2.5), pts) for to, pts in links.items()]
+    roads = [(r['width'], r['points']) for r in site['roads']]+(net if site['id'] != 'C0' else [(13, [[-400, 0], [-124, 0]]), (13, [[124, 0], [146, 0], [198, -41], [214, -41]]), (13, [[332, -41], [400, -41]]), (3, [[0, 119], [0, 225], [29, 331]])])
     line = np.full((n, n), 1e9)
     for w, pts in roads:
         for a, b in zip(pts, pts[1:]):
@@ -102,7 +105,8 @@ def land():
     lay((.16, .13, .09), np.clip(1.4-d, 0, 1)*.9)
     lay((.085, .083, .08), np.clip(.5-d, 0, 1))
     lay((.55, .32, .04), (np.abs(line) < .34)*.8)
-    lay((.13, .12, .10), (np.hypot(E, N) < 149)*np.clip(d, 0, 1)*.55*(mid > .35))
+    if site['id'] == 'C0':
+        lay((.13, .12, .10), (np.hypot(E, N) < 149)*np.clip(d, 0, 1)*.55*(mid > .35))
     v = np.dstack([-E, N, H]).reshape(-1, 3)
     k = np.arange((n-1)*(n-1))
     a = k//(n-1)*n+k % (n-1)

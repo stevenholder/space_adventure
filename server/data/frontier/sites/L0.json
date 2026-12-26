@@ -1,5 +1,4 @@
 {
-  "zone": "crossing",
   "gates": [[-370, 35.6, 300], [240, 0, 90]],
   "join": [["adit", "rails"], ["arcade", "arcade"], ["basin", "basin"], ["belt", "belt"], ["belt", "beltrise"], ["belt", "beltspan"], ["belt", "shop"], ["belt", "stove"], ["belt", "transfer"], ["beltrise", "orepile"], ["beltspan", "beltspan"], ["bluff", "bluff"], ["bluff", "boulders"], ["bluff", "crag"], ["bluff", "cragtall"], ["boulders", "boulders"], ["boulders", "crag"], ["boulders", "cragtall"], ["cart", "rails"], ["crag", "crag"], ["crag", "cragtall"], ["cragtall", "cragtall"], ["foundry", "transfer"], ["guard", "guard"], ["hopper", "orepile"], ["planter", "steps"], ["retain", "retain"], ["retain", "retainend"], ["retain", "steps"], ["steps", "steps"]],
   "level": [
@@ -3361,11 +3360,16 @@
   ],
   "marks": [
     {"id":"capture","east":-252,"north":80,"height":4},
-    {"id":"recruit","east":-258.2,"north":83,"height":4},
-    {"id":"store","east":-251.8,"north":85.4,"height":4},
+    {"id":"recruit","east":-258.2,"north":83,"height":4,"yaw":90},
+    {"id":"store","east":-251.8,"north":85.4,"height":4,"yaw":90},
     {"id":"counter","east":-173,"north":73.2,"height":0}
   ],
   "people": [
+    {"def":"npc.quartermaster","east":-13,"north":-14.8,"height":0},
+    {"def":"npc.bank","east":-6.5,"north":-14.8,"height":0},
+    {"def":"npc.workbench","east":0,"north":-14.8,"height":0},
+    {"def":"npc.forge","east":6.5,"north":-14.8,"height":0},
+    {"def":"npc.dispatcher","east":13,"north":-14.8,"height":0},
     {"def":"npc.haven.trader","east":22.7,"north":8,"yaw":90,"height":0},
     {"def":"npc.haven.trader","east":22.7,"north":20.4,"yaw":90,"height":0},
     {"def":"npc.haven.trader","east":33.9,"north":14.2,"yaw":270,"height":0},
@@ -3411,7 +3415,7 @@
     {"def":"npc.haven.runner","east":-118,"north":161,"yaw":270,"height":4},
     {"def":"npc.haven.trader","east":-188,"north":148.2,"height":0},
     {"def":"npc.haven.trader","east":-174,"north":148.2,"height":0},
-    {"def":"npc.haven.planner","east":-236,"north":80,"yaw":90,"height":4},
+    {"def":"npc.haven.planner","east":-235,"north":85.4,"yaw":90,"height":4},
     {"def":"npc.haven.marshal","east":-236,"north":70,"yaw":90,"height":4},
     {"def":"npc.haven.trader","east":-184.2,"north":60,"yaw":90,"height":0},
     {"def":"npc.haven.trader","east":-184.2,"north":96,"yaw":90,"height":0},

@@ -20,7 +20,7 @@ from frontier_kit import box, block, bar, pipe, lathe, solid, point, stairs, rai
 from mathutils import Matrix, Vector
 
 fk.kit('assembly')
-shell = fk.paint('Rain shell', 'fff8ea', tex='shell')
+shell = fk.paint('Rain shell', 'e2dccf', tex='shell')
 shade = fk.paint('Shell underside', 'b4afa2', tex='shell')
 stone = fk.paint('Rain concrete', 'a9a69b', tex='concrete')
 pave = fk.paint('Pale paving', 'b3aea1', tex='slabs')
@@ -31,7 +31,7 @@ metal = fk.paint('Brushed steel', 'a9b2b4', tex='steel')
 ochre = fk.paint('Rail ochre', 'dc8f1f', .5, .15)
 deck = fk.paint('Walkway plate', '7a807f', tex='tread')
 wood = fk.paint('Oiled decking', 'bb8a5b', tex='timber')
-plaster = fk.paint('Lab wall', 'e9e3d5', .85)
+plaster = fk.paint('Lab wall', 'd0cbbf', .85)
 ceil = fk.paint('Lab ceiling', 'f3efe4', .8)
 soil = fk.paint('Compost', '45362a', .96)
 moss = fk.paint('Roof moss', '62803c', tex='leaves')
@@ -368,7 +368,7 @@ def vent(x, y, z, turn=0., w=1.8, d=1.4, h=1.):
     s.solid(0, 0, 0, h, w, d)
 
 
-for part in ('works', 'town', 'small', 'site'):
+for part in ('works', 'town', 'small', 'site', 'field'):
     path = Path(__file__).parent/f'assembly_{part}.py'
     if path.exists():
         exec(compile(path.read_text(encoding='utf8'), str(path), 'exec'))

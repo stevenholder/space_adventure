@@ -608,7 +608,7 @@ func (s *Server) clearFerryPad(f *ferry, end int, last bool) {
 		}
 	}
 	for _, v := range s.vehicles {
-		if s.ferryOf(v) != nil || v.ent == nil || v.held() || !under(sim.Vec(v.ent.Pos), 3.5) || !last && !v.atRest() {
+		if s.ferryOf(v) != nil || v.ent == nil || v.busy() || !under(sim.Vec(v.ent.Pos), 3.5) || !last && !v.atRest() {
 			continue
 		}
 		s.moveFromPad(f, end, v, pos, q)

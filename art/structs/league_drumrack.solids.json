@@ -1,0 +1,9 @@
+{
+ "id": "struct.league.drumrack",
+ "solids": [
+  {"kind": "box", "center": [0.0, 1.4, 0.0], "half": [8.3, 1.3, 2.6], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": [
+  {"name": "work.0", "pos": [-3.0, 0.0, 4.2], "yaw": 180}
+ ]
+}

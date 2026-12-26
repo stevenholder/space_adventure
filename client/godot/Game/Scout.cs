@@ -38,6 +38,7 @@ namespace SpaceAdventure.Game
                     Ground = _here?.Space == true && under.Deck == null ? double.NaN : at.Length - under.SampleRadius(at.Normalized()),
                     Hull = v.HealthFraction, Off = ours ? _flown.Off : v.EnginesOff,
                 };
+                if (_lifted.Contains(v.Id)) (feed.Off, feed.Asked, feed.Taken, feed.Ground) = (true, false, false, 0); // it stands on the plate, wherever that is
                 if (ours)
                 {
                     (feed.Vel, feed.Flown) = (_ship.State.Vel, _flown);

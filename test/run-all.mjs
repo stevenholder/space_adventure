@@ -112,6 +112,7 @@ const TESTS = [
   { name: 't70', file: 't70-factions.mjs', mode: 'self', min: 6 },
   { name: 't71', file: 't71-frontier-war.mjs', mode: 'self', min: 10 },
   { name: 't68', file: 't68-moves.mjs', mode: 'bare', start: 'ammo.cell=120,weapon.pulse=1', min: 15, world: TEST },
+  { name: 't71', file: 't71-hangar.mjs', mode: 'bare', start: STD + ',vehicle.rover=1', min: 5 },
   // The other planets, each alone (docs/WORLDS.md).
   ...['tidemark', 'cinderbank', 'ilex', 'conflict'].map((w) => ({ name: `t63-${w}`, file: 't63-worlds.mjs', mode: 'bare', start: STD, min: 9, world: w })),
   // Two hosts, Haven and space: only with --gateway.

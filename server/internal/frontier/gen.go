@@ -306,7 +306,8 @@ func (g *gen) pad(d Vec) (h float64, ok bool) {
 func (g *gen) levelled(f Frame, l Level, sea float64) {
 	s, c := math.Sincos(l.Yaw * deg)
 	mid := f.At(l.East, l.North)
-	b := bed{a: metres(mid), ha: sea + l.Height, slope: .65, pad: true, halfE: l.Width / 2, halfN: l.Depth / 2,
+	k := Radius / f.R / 2
+	b := bed{a: metres(mid), ha: sea + l.Height, slope: .65, pad: true, halfE: l.Width * k, halfN: l.Depth * k,
 		east: f.East.Scale(c).Add(f.North.Scale(-s)), north: f.East.Scale(s).Add(f.North.Scale(c))}
 	b.b = b.a
 	g.addBed(b, math.Hypot(b.halfE, b.halfN))
@@ -318,7 +319,7 @@ func (g *gen) where(id string) (Frame, float64) {
 		return g.frame(id), n.Height
 	}
 	i := slices.IndexFunc(g.Locals, func(l Local) bool { return l.ID == id })
-	return FrameAt(Dir(g.Locals[i].Lon, g.Locals[i].Lat)), g.localH[id]
+	return FrameAt(Dir(g.Locals[i].Lon, g.Locals[i].Lat), g.localH[id]), g.localH[id]
 }
 
 func newGen(p *Plan) *gen {
@@ -404,12 +405,13 @@ func newGen(p *Plan) *gen {
 	for i, w := range g.ways {
 		if i >= g.roads { // from its road, which has heights by now, to the site
 			road := g.ways[slices.IndexFunc(g.ways[:g.roads], func(o *Way) bool { return o.ID == g.local(w.ID).Via })]
-			start := slices.MinFunc(road.Points, func(a, b Point) int {
-				if arc(a.Dir, w.Points[0].Dir) < arc(b.Dir, w.Points[0].Dir) {
-					return -1
-				}
-				return 1
-			})
+			start := g.ashore(road, w.Points[0].Dir)
+			if arc(start.Dir, w.Points[0].Dir) > 9 {
+				l := g.local(w.ID)
+				start = g.ashore(road, Dir(l.Lon, l.Lat))
+				w = g.path(l, start)
+				g.ways[i] = w
+			}
 			end := &w.Points[len(w.Points)-1]
 			for k := len(w.Points) - 4; k >= 0; k-- { // a city has streets of its own, up to its edge
 				if h, ok := g.pad(w.Points[k].Dir); ok {
@@ -644,7 +646,7 @@ func (g *gen) makeSites() {
 		}
 		r := map[string]float64{"hamlet": 60, "farm": 52, "mine": 46, "research": 42, "service": 46, "checkpoint": 26, "radio": 22,
 			"bunker": 20, "habitat": 18, "cave": 14, "wreck": 16}[l.Type] / 2
-		g.addBed(bed{a: metres(at), b: metres(at), ha: g.localH[l.ID], half: r, slope: .4, pad: true, east: FrameAt(at).East, north: FrameAt(at).North}, r)
+		g.addBed(bed{a: metres(at), b: metres(at), ha: g.localH[l.ID], half: r, slope: .4, pad: true, east: FrameAt(at, 0).East, north: FrameAt(at, 0).North}, r)
 	}
 	for id, s := range g.Sites {
 		f, h := g.where(id)

@@ -1,0 +1,7 @@
+{
+ "id": "struct.assembly.trolley",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.8, 0.0], "half": [0.875, 0.8, 0.4], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

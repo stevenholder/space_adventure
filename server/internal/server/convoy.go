@@ -69,7 +69,7 @@ const (
 	squadSlot   = 2.5 // m between two rows of a squad
 )
 
-var sideNames = map[string]string{"compact": "Sunward Compact", "league": "Kiln League", "assembly": "Canopy Assembly"}
+var sideNames = map[string]string{"compact": "Breakwater Compact", "league": "Kiln League", "assembly": "Canopy Assembly"}
 
 // ---- where a job is ---------------------------------------------------------
 
