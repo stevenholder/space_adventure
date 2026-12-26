@@ -1,7 +1,7 @@
 // Pictures of a city from where one likes, by the client in the game (docs/WORLDS.md "To look at one"):
 //   ... -play -serverUrl ws://127.0.0.1:18560/ws -cityViews views.txt -cityShots dir
 // A line of views.txt: name, metres east and north of the city's middle, metres over its level, course, pitch
-// [field of view]. Who is logged in stays where they are; the picture is taken by a camera of its own.
+// [field of view [seconds to wait first]]. Who is logged in stays where they are; the picture is taken by a camera of its own.
 
 using System;
 using System.Collections.Generic;
@@ -38,6 +38,7 @@ public sealed partial class Boot
             double c = v[3] * Math.PI / 180, p = v[4] * Math.PI / 180;
             Vec3 way = (n * Math.Cos(c) + e * Math.Sin(c)) * Math.Cos(p) + at * Math.Sin(p), from = at * (_terrain.Datum + v[2]);
             eye.Fov = v.Length > 5 ? (float)v[5] : 70;
+            if (v.Length > 6) await ToSignal(GetTree().CreateTimer(v[6]), SceneTreeTimer.SignalName.Timeout);
             var times = new List<double>();
             for (int i = 0; i < 60; i++)
             {
