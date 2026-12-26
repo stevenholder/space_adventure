@@ -190,5 +190,77 @@ const sites = [
       -57.73068139609653
     ],
     "t": 6
+  },
+  {
+    "name": "Saltwake",
+    "geo": [
+      140,
+      -42
+    ],
+    "t": 6
+  },
+  {
+    "name": "Bristlefold",
+    "geo": [
+      -127,
+      -28
+    ],
+    "t": 6
+  },
+  {
+    "name": "Driftbank",
+    "geo": [
+      121,
+      24
+    ],
+    "t": 6
+  },
+  {
+    "name": "Cairn Relay",
+    "geo": [
+      -135,
+      20
+    ],
+    "t": 6
+  },
+  {
+    "name": "Dustgate",
+    "geo": [
+      -112,
+      -71
+    ],
+    "t": 6
+  },
+  {
+    "name": "Skerry Light",
+    "geo": [
+      147,
+      26
+    ],
+    "t": 6
+  },
+  {
+    "name": "Glass Run",
+    "geo": [
+      172,
+      -35
+    ],
+    "t": 6
+  },
+  {
+    "name": "Ember Downs",
+    "geo": [
+      -98,
+      -17
+    ],
+    "t": 6
+  },
+  {
+    "name": "Hollow Mile",
+    "geo": [
+      -172,
+      20
+    ],
+    "t": 6
   }
 ]
