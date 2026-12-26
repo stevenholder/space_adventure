@@ -651,13 +651,16 @@ def slanthoist():
         tier(-6, s*2.9, 0, 5.4, 4.6, .8, 1.6, .7, iron)
         solid(-6, s*2.9, 2.5, 3.4, .8, 5)
     p, d = Vector((-6, 0, 5.2)), Vector((0, 1, 0))
-    fk.sk.tube([p-d*2, p+d*2], 2.2, dark, 24)
-    for s in sides:
-        fk.sk.tube([p+d*s*2, p+d*s*2.3], 2.75, ochre, 28)
-        fk.sk.tube([p+d*s*2.3, p+d*s*2.9], .5, dark, 12)
-    with fine():
-        for i in range(17):
-            fk.sk.tube([p+d*(-1.86+i*.23), p+d*(-1.76+i*.23)], 2.3, ink if i % 3 else rust, 24)
+    with fk.moving('turn', 'y', *p, 24, work=True):              # it winds while there is something to haul
+        fk.sk.tube([p-d*2, p+d*2], 2.2, dark, 24)
+        for s in sides:
+            fk.sk.tube([p+d*s*2, p+d*s*2.3], 2.75, ochre, 28)
+            fk.sk.tube([p+d*s*2.3, p+d*s*2.9], .5, dark, 12)
+            for a in (0, 60, 120):
+                box(p.x, s*2.33, p.z, .34, .1, 4.9, dark, roll=a)
+        with fine():
+            for i in range(17):
+                fk.sk.tube([p+d*(-1.86+i*.23), p+d*(-1.76+i*.23)], 2.3, ink if i % 3 else rust, 24)
     solid(-6, 0, 5.2, 4.4, 4, 4.6)
     rail([(-9.4, -2.8), (-9.4, 2.8), (-2.6, 2.8), (-2.6, -2.8), (-9.4, -2.8)], h+.3, ochre)
     stairs(-9.4+(h+.22)/SL, -7.4, .08, h+.22, -90, dark, 1.6, ochre, step=tread)          # down from the roof
@@ -727,13 +730,13 @@ def slanthoist():
     for a_, b_ in (((-5.6, 6.5), (-15.6, 6.5)), ((-15.6, -6.5), (-5.6, -6.5)), ((-16.8, 5), (-16.8, -5))):
         lights(a_, b_, 17.4, 1.5, 3, 2.2, dim=.3, seed=int(a_[0]*7))
     box(-3.6, 0, 20., 3, 7, 3.4, dark)                           # where the skips tip
-    for q in (-1.4, 1.4):                                        # the sheaves
-        fk.sk.tube([(ax+1.6, q-.2, az+1.8), (ax+1.6, q+.2, az+1.8)], 1.9, ochre, 22)
-        fk.sk.tube([(ax+1.6, q-.26, az+1.8), (ax+1.6, q+.26, az+1.8)], .4, dark, 10)
-        with fine():
-            for i in range(4):
-                t = math.pi*i/4
-                bar((ax+1.6-1.7*math.cos(t), q+.24, az+1.8-1.7*math.sin(t)), (ax+1.6+1.7*math.cos(t), q+.24, az+1.8+1.7*math.sin(t)), .07, iron, 4)
+    with fk.moving('turn', 'y', ax+1.6, 0, az+1.8, 28, work=True):
+        for q in (-1.4, 1.4):                                    # the sheaves
+            fk.sk.tube([(ax+1.6, q-.2, az+1.8), (ax+1.6, q+.2, az+1.8)], 1.9, ochre, 22)
+            fk.sk.tube([(ax+1.6, q-.26, az+1.8), (ax+1.6, q+.26, az+1.8)], .4, dark, 10)
+            for i in range(3):
+                for k in sides:
+                    box(ax+1.6, q+k*.22, az+1.8, .22, .06, 3.4, iron, roll=i*60)
     unit(-13, -3, 22.6, 2.6, 2, 1.5, hard=False)
     for x, y, r in ((-14.4, 3.2, 1.2), (-11.4, 4, .9)):
         lathe(x, y, [(r*.8, 22.6), (r, 23.4), (r*.9, 24.1), (r*.5, 24.7), (0, 24.9)], hull, 14, True)
@@ -857,8 +860,12 @@ def beltlong():
             with fine():
                 beam((x, -1.5-z(x)*.12*(1-i/4), q), (x, 1.5+z(x)*.12*(1-i/4), q), .24, .24, dark)
         beam((x, -1.4-z(x)*.1, .6), (x, 1.5, z(x)*.72), .2, .2, dark)
-    for x in (-14, 2, 16):                                       # drive boxes
+    for x in (-14, 2, 16):                                       # drive boxes, each with the wheel of its gear
         box(x, 1.9, z(x)+.8, 2.2, 1., 1.4, ochre, roll=-math.degrees(a))
+        with fk.moving('turn', 'y', x, 0, z(x)+.8, 75, work=True):
+            fk.sk.tube([(x, 2.4, z(x)+.8), (x, 2.56, z(x)+.8)], .62, dark, 16)
+            for i in range(3):
+                box(x, 2.58, z(x)+.8, .13, .05, 1.1, bone, roll=i*60)
     slabw = 62/math.cos(a)
     box(-1, -1.95, z(-1)-.1, slabw, .8, .1, tread, roll=-math.degrees(a))       # a gangway nobody but the fitters use
     with fine():
@@ -1574,6 +1581,12 @@ def engineshed():
         block(x, 2.6, .08, .75, 2.2, 3, ochre)
         engine(x, 2.6, .6, 0, 1.05)
         rail([(x-2, 5.2), (x+2, 5.2)], .08, ochre, .9)
+        with fk.stocked('work', 1):                              # run in on its cradle: it glows, and its wheel turns
+            fk.sk.tube([(x, 4.2, 1.6), (x, 4.21, 1.6)], .64, ember, 16)
+        with fk.moving('turn', 'y', x, 0, 1.6, (170, -130)[i], work=True):
+            fk.sk.tube([(x, 4.2, 1.6), (x, 4.32, 1.6)], .16, ochre, 10)
+            for q in range(4):
+                box(x, 4.25, 1.6, .15, .04, 1.24, iron, roll=q*45)
     block(0, 1, .08, 1.1, 3., 1.3, wood)
     with fine():
         for i in range(5):
@@ -1638,16 +1651,18 @@ def forgehall():
     letters('ANVIL', -1.6, d+.47, h-.3, 1.1, 0, rust)
     # The furnace, its crucible, the anvils.
     block(-1.6, -6.4, .08, 5.6, 7, 6, soot)
-    box(-1.6, -3.38, 2.2, 3.4, .1, 2.8, ember)
-    box(-1.6, -3.33, 1.6, 2.4, .1, 1.3, hot)
+    box(-1.6, -3.39, 2.2, 3.4, .1, 2.8, ink)
+    with fk.stocked('work', 1):                                  # the heat of it, and of the crucible: gone when nothing is forged
+        box(-1.6, -3.38, 2.2, 3.4, .1, 2.8, ember)
+        box(-1.6, -3.33, 1.6, 2.4, .1, 1.3, hot)
+        fk.sk.tube([(2.9, -2, 1.36), (2.9, -2, 1.42)], .88, hot, 16)
     for s_ in sides:
         block(-1.6+s_*2.2, -3.2, .08, 4, .6, .7, rust, hard=False)
     box(-1.6, -3.2, 4, 5.2, .7, .7, rust)
     pipe([(-1.6, -6.4, 5.4), (-1.6, -6.4, 7.2)], 1.2, dark, 14)
     lathe(2.9, -2., [(.6, .1), (1.05, .5), (1.15, 1.6), (.95, 1.65), (.9, 1.4), (0, 1.35)], scorch, 16, True, hard=True)
-    fk.sk.tube([(2.9, -2, 1.36), (2.9, -2, 1.42)], .88, hot, 16)
-    place(hammer, -8.6, -1, .08)
-    place(hammer, -12, -1, .08, 20)
+    kit.hammering(-8.6, -1, .08, 0, 42)
+    kit.hammering(-12, -1, .08, 20, 34)
     place(lathebed, 12.4, 3, .08, 90)
     place(drill, 14.6, -2, .08, 90)
     bench_(-12.6, 9.4, .08, 4, 0, 151)

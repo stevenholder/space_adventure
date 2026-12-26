@@ -7,6 +7,7 @@
  */
 import { byTrueRoads, edges, seg } from "./edges.mjs";
 import { Town, along, turn } from "./town.mjs";
+import { YARDS, yards } from "./yards.mjs";
 
 const FLOOR = { yardbig: 12, yard: 6, yardhalf: 3, yardlong: 6, yardstrip: 12, yardwide: 12, shoulderlong: 12, shoulder: 6, shoulderhalf: 3, shoulderslim: 3, lanelong: 12, lane: 6, lanehalf: 3, rimlong: 12, rim: 6, rimhalf: 3, patch: 2, patchsmall: 1, paving: 6, path: 2, pad: 13, ruts: 6, flintfloor: 6, terracecut: 6, terracenose: 6, terracesteps: 3 };
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
@@ -503,7 +504,8 @@ function post(t, id, name, i, yaw) { const q = t.the(id, name, i); return [q.eas
 
 const id = process.argv[2];
 if (!PLACES[id]) { console.error(`usage: league.mjs ${Object.keys(PLACES).join("|")}`); process.exit(1); }
-const place = PLACES[id](), MOST = { L1: 900, L2: 900, L3: 900, L4: 900, L5: 350, L6: 350, L7: 220, L8: 220, L9: 300, L10: 300 };
+const place = PLACES[id](), MOST = { L1: 900, L2: 900, L3: 900, L4: 900, L5: 347, L6: 344, L7: 220, L8: 220, L9: 300, L10: 300 };
 place.edges(MOST[id]);
+if (YARDS[id]) yards(place);
 if (arg('look')) { const [e0, n0, w, h] = arg('look').split(',').map(Number); for (let n = n0 + h; n > n0; n -= 0.5) console.log(String(n).padStart(6), Array.from({ length: w * 2 }, (_, i) => { const c = place.m.at(e0 + i / 2, n); return place.m.no[c] === 1 ? '#' : (Math.floor(place.m.g[c] + 0.2) + 100).toString(36).at(-1); }).join('')); process.exit(0); }
 process.exit(place.finish("art/tools/sites/league.mjs", place.from ?? [0, 6], arg("force")));

@@ -42,6 +42,28 @@ export const YARDS = {
     when: [["millwright", -16.9, -1.9, "work"], ["tech", -9.1, 0.6, "work"]],
     haul: [["quarryman", "work", [[-29.6, 16], [-31, 2], [-30.4, -10.4], [-26, -11.2]]]],
   },
+  // Red Trestle: supply in the freight yard round the counter's store, raw at the foundry, the mill and beside the counter.
+  L0: {
+    raw: [["foundry", 0, 1, 2, 3], [151, -152.6, 0, 1], [151, -155, 0], [151, -158, 0], [151, -161, 0], [151, -164, 0], [151, -167, 0], [151, -170, 0], [-217, -99, 90], [-217, -105, 90], [-217, -111, 90], [-187.6, 27.4, 0], [-175.4, 27.6, 0]],
+    supply: [[-171.5, 56, 0], [-171.5, 53.2, 0], [-169.4, 47.4, 0], [-163.6, 55.6, 0], [-163.6, 58.4, 0],
+      [-187.6, 38.8, 0], [-187.6, 36, 0], [-187.6, 33.2, 0], [-187.6, 30.4, 0], [-169, 38.8, 0], [-169, 36, 0], [-169, 33.2, 0], [-169, 30.4, 0]],
+    drop: [["beams", 152, -160], ["beams", 152, -168], ["crates", -191.3, 34.8], ["crates", -173.1, 25.9]],
+    when: [["smelter", 171, -158, "work"], ["belttech", 164.6, 90, "work"], ["belttech", 164.4, -90, "work"], ["yardmaster", 194, -43.5, "supply"], ["porter", -240, -7.4, "supply"]],
+  },
+  // Auger: what arrives is locked away in the garage, what goes west stands ready by the hoist (docs/visual/frontier/depots).
+  L5: {
+    supply: [["slanthoist", 1, 2], ["haulgarage", 0, 1, 2], ["shed", 0], [-21, 22.6, 0], [-14.2, 22.6, 0], [-8, 23.4, 0], [30, -27, 0], [38.4, -27.4, 0], [82, -26.6, 0]],
+    drop: [["crates", -20.6, 22.4], ["crates", -14, 22.2], ["coils", -8, 24], ["crates", 30.6, -26.8], ["freight", 38.4, -27.4], ["crates", 82.4, -26.8], ["crates", -22, 1], ["crates", 71, -36], ["crates", 70, 28], ["crates", -34, -30]],
+    when: [["millwright", -48.1, 34.8, "work"], ["controller", -36.5, 38.8, "work"], ["yardmaster", 0.3, -3.1, "work"], ["fitter", 17.1, -37.4, "work"], ["millwright", 7.9, -46.6, "work"],
+      ["stevedore", -29, 25, "supply"], ["loader", 88, -31, "supply"], ["rigger", 72, -30, "supply"]],
+  },
+  // Anvil: small kits inside the engine shed, the next truck for Sinter in the east; the west stand and the intake stay free.
+  L6: {
+    supply: [["engineshed", 1, 2], ["forgehall", 0, 1], [32.5, 22.5, 90], [31.4, 34.4, 90], [-20, 24, 0], [30.4, -20, 90], [28, -33, 0], [64, 34.6, 0], [71.4, 34.6, 0]],
+    drop: [["freight", 32.5, 22.5], ["crates", 31.2, 34.4], ["crates", -20, 24.4], ["crates", 30.4, -20], ["freight", 28, -33]],
+    when: [["millwright", 3.5, 29.6, "work"], ["fitter", -9.9, 34.6, "work"], ["fitter", 19.4, 30.3, "work"], ["smelter", -29.9, -22.4, "work"], ["caster", -36.9, -23.6, "work"], ["handler", 15.5, -8.2, "supply"],
+      ["stevedore", 28.6, 24, "supply"], ["loader", 51, 34, "supply"]],
+  },
   C10: {
     supply: [["bunker", 3], [20.6, -7.4, 0], [23, -9.6, 0, 1]],
     // its bay is as deep as the bunker: stock.1 and stock.2 are where a truck's tail comes
@@ -65,13 +87,15 @@ export function yards(t) {
   t.keepDoors();
   const kept = t.keep;                                        // nobody's way is shut
   t.keep = [...kept, ...t.people.flatMap((p) => [[p.east, p.north], ...(p.route ?? [])]).concat(t.marks.map((m) => [m.east, m.north])).map(([e, n]) => ({ e, n, r: 1.3 })), ...t.people.flatMap((p) => { const w = [[p.east, p.north], ...(p.route ?? [])], q = []; for (let i = 0; i + 1 < w.length; i++) for (let k = 0.7, d = Math.hypot(w[i + 1][0] - w[i][0], w[i + 1][1] - w[i][1]); k < d; k += 0.7) q.push({ e: w[i][0] + (w[i + 1][0] - w[i][0]) * k / d, n: w[i][1] + (w[i + 1][1] - w[i][1]) * k / d, r: 0.7 }); return q; })];
+  // Some pieces have their points on the ground and not on their floor, a hand higher.
+  const sill = (p, q) => Math.max(q.height, ...t.solids(p).filter((s) => [0, 2].every((k) => Math.abs((k ? q.north : q.east) - s.c[k]) < s.ax.reduce((sum, a, i) => sum + Math.abs(a[k]) * s.h[i], 0))).map((s) => s.c[1] + s.h[1]).filter((h) => h < q.height + 0.35));
   const room = {};
   for (const good of ["raw", "supply"]) for (const s of y[good] ?? []) {
     const one = `struct.common.stillage_${good}`;
     if (typeof s[0] === "string") {
       const house = t.put.filter((p) => p.id === t.full(s[0]));
       if (!house.length) say(`${s[0]}, for its stores`);
-      for (const p of house) for (const q of t.points(p, "stock")) if (s.includes(+q.name.split(".")[1])) { t.add(one, q.east, q.north, q.yaw, q.height); room[good] = (room[good] ?? 0) + 16; }
+      for (const p of house) for (const q of t.points(p, "stock")) if (s.includes(+q.name.split(".")[1])) { t.add(one, q.east, q.north, q.yaw, sill(p, q)); room[good] = (room[good] ?? 0) + 16; }
     } else {
       const [e, n, yaw, bays = 3] = s;
       if (t.set(bays === 3 ? `${one}_3` : one, e, n, yaw)) room[good] = (room[good] ?? 0) + 16 * bays;
@@ -104,12 +128,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!YARDS[id] || !ground) { console.error(`usage: yards.mjs <${Object.keys(YARDS)}> --ground=<out of heights.mjs>.h`); process.exit(1); }
   const file = path.join(out, `${id}.json`), text = fs.readFileSync(file, "utf8"), doc = JSON.parse(text);
   const kit = { C: "compact", L: "league", A: "assembly" }[id[0]] ?? "common", FLOOR = /[.](paving|yard|path|apron|flintfloor|shoulder|lane|patch|rim|verge|terrace|pad)[a-z_]*$/;
-  const t = new Town(id, kit, { r: 200, floor: [...new Set(doc.put.filter((p) => FLOOR.test(p.id)).map((p) => p.id.split(".").at(-1)))] });
-  Object.assign(t, { level: doc.level, put: doc.put, people: doc.people, marks: doc.marks, lines: (doc.roads ?? []).map((l) => ({ width: l.width, points: l.points })) });
+  const t = new Town(id, kit, { r: /^[A-Z]0$/.test(id) ? 400 : 200, floor: [...new Set(doc.put.filter((p) => FLOOR.test(p.id)).map((p) => p.id.split(".").at(-1)))] });
+  Object.assign(t, { level: doc.level.map((p) => ({ yaw: 0, ...p })), put: doc.put.map((p) => ({ yaw: 0, ...p })), people: doc.people, marks: doc.marks, lines: (doc.roads ?? []).map((l) => ({ width: l.width, points: l.points })) });
   t.network();
   t.read(ground);
   yards(t);
   if (t.missed?.length) { t.missed.forEach((m) => console.error("no room for", m)); process.exit(1); }
-  const list = (k, rows) => (s) => s.replace(new RegExp(`"${k}": \\[\\n[^]*?\\n\\]`), () => `"${k}": [\n${rows.map((r) => " " + JSON.stringify(r)).join(",\n")}\n]`);
-  fs.writeFileSync(file, list("people", t.people)(list("put", t.put)(text)));
+  const bare = doc.put.some((p) => p.yaw === undefined), row = ({ yaw, ...p }) => JSON.stringify(yaw || !bare ? { ...p, yaw } : p);      // as the file writes them
+  const list = (k, rows) => (s) => s.replace(new RegExp(`"${k}": \\[\\n(\\s*)[^]*?(\\n\\s*)\\]`), (_, a, b) => `"${k}": [\n${rows.map((r) => a + r).join(",\n")}${b}]`);
+  fs.writeFileSync(file, list("people", t.people.map((p) => JSON.stringify(p)))(list("put", t.put.map(row))(text)));
 }
