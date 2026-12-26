@@ -28680,30 +28680,6 @@
       ]
     },
     {
-      "id": "struct.common.bridge_still_end",
-      "file": "structs/common_bridge_still_end.glb",
-      "tris": 760,
-      "license": "CC0",
-      "source": "tools/bpy/frontier_common.py",
-      "description": "End of the Stillwater bridge: the abutment, its lamps and the landing of the inspection walk",
-      "author": "Space Adventure",
-      "pbr": true,
-      "textures": [
-        "tex/frontier_concrete.jpg",
-        "tex/frontier_concrete_n.jpg",
-        "tex/frontier_concrete_r.jpg",
-        "tex/frontier_slabs.jpg",
-        "tex/frontier_slabs_n.jpg",
-        "tex/frontier_slabs_r.jpg",
-        "tex/frontier_steel.jpg",
-        "tex/frontier_steel_n.jpg",
-        "tex/frontier_steel_r.jpg",
-        "tex/frontier_tread.jpg",
-        "tex/frontier_tread_n.jpg",
-        "tex/frontier_tread_r.jpg"
-      ]
-    },
-    {
       "id": "struct.common.blade_west",
       "file": "structs/common_blade_west.glb",
       "tris": 264,
@@ -30036,6 +30012,186 @@
         "tex/frontier_concrete.jpg",
         "tex/frontier_concrete_n.jpg",
         "tex/frontier_concrete_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.bridge_still_west",
+      "file": "structs/common_bridge_still_west.glb",
+      "tris": 1264,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "The west end of the Stillwater bridge: the abutment, its lamps and the landing of the inspection walk",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_slabs.jpg",
+        "tex/frontier_slabs_n.jpg",
+        "tex/frontier_slabs_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.bridge_still_east",
+      "file": "structs/common_bridge_still_east.glb",
+      "tris": 1264,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "The east end of the Stillwater bridge: the abutment, its lamps and the landing of the inspection walk",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_slabs.jpg",
+        "tex/frontier_slabs_n.jpg",
+        "tex/frontier_slabs_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.apron",
+      "file": "structs/common_apron.glb",
+      "tris": 262,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Concrete apron, 16 by 16 m, its top at 0.06: joints, patches, drains",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_slabs.jpg",
+        "tex/frontier_slabs_n.jpg",
+        "tex/frontier_slabs_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.loadmarks",
+      "file": "structs/common_loadmarks.glb",
+      "tris": 20,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Marked loading place on an apron, 4.6 by 11 m",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.riprap",
+      "file": "structs/common_riprap.glb",
+      "tris": 445,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Boulders along a shore, 8 m",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.outcrop",
+      "file": "structs/common_outcrop.glb",
+      "tris": 230,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "A granite outcrop, 9 m: slabs that lean, full cover",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.ledge",
+      "file": "structs/common_ledge.glb",
+      "tris": 95,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "A granite ledge, 6 m, low cover",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.tooth",
+      "file": "structs/common_tooth.glb",
+      "tris": 100,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "A tall granite tooth, 6 m",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.freight",
+      "file": "structs/common_freight.glb",
+      "tris": 1552,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Freight waiting on a yard: strapped cases on pallets under a net, low and full cover",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.roadlamp",
+      "file": "structs/common_roadlamp.glb",
+      "tris": 36,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "A low amber lamp beside a road",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
         "tex/frontier_steel.jpg",
         "tex/frontier_steel_n.jpg",
         "tex/frontier_steel_r.jpg"
