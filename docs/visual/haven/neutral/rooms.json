@@ -1,0 +1,163 @@
+{
+  "net": [
+    [
+      "Fish hall",
+      "Dock to counter",
+      [
+        ["Kelp racks", 5, 10, 8, 4],
+        ["Scales", 5, 4, 6, 3],
+        ["Wash", 16, 10, 6, 4],
+        ["Cold boxes", 24, 10, 6, 4],
+        ["Fish stall", 21, 4, 10, 3]
+      ],
+      [
+        [14, 0],
+        [14, 2],
+        [11, 2],
+        [11, 6.7],
+        [24, 6.7],
+        [28, 6.7]
+      ],
+      "Customers enter from the south. The east hatch|takes full boxes from the pier along the upper aisle."
+    ],
+    [
+      "Homes",
+      "Stilt row",
+      [
+        ["Dry nets", 4, 12, 6, 6],
+        ["Galley", 12, 13, 6, 4],
+        ["Table", 20, 12, 6, 4],
+        ["Bunks", 28, 12, 6, 6],
+        ["Wash", 5, 3, 8, 4],
+        ["Lockers", 13, 3, 5, 4],
+        ["Berths", 25, 3, 12, 4]
+      ],
+      [
+        [16, 16],
+        [16, 7],
+        [7, 7],
+        [7, 5]
+      ],
+      "Stop at the wash room before entering the bunks.|The shared table faces the harbour windows."
+    ]
+  ],
+  "clay": [
+    [
+      "Pottery",
+      "Liner workshop",
+      [
+        ["Slip tank", 4, 10, 6, 6],
+        ["Moulds", 11, 12, 6, 3],
+        ["Rings", 18, 11, 6, 4],
+        ["Wheel A", 4, 3, 6, 4],
+        ["Wheel B", 11, 5, 5, 4],
+        ["Drying", 18, 3, 6, 4]
+      ],
+      [
+        [11, 0],
+        [11, 1.5],
+        [7.75, 1.5],
+        [7.75, 8.5],
+        [15, 8.5],
+        [15, 7],
+        [22, 7]
+      ],
+      "Enter beside the wheels. A cart passes under the|hoist and takes greenware east to the two domes."
+    ],
+    [
+      "Market",
+      "Tea and trade",
+      [
+        ["Cup stalls", 5, 9, 8, 4],
+        ["Clerk", 12, 9, 4, 4],
+        ["Ring store", 25, 9, 8, 4],
+        ["Tea", 5, 3, 8, 4],
+        ["Tables", 14, 3, 6, 4],
+        ["Orders", 25, 3, 8, 4]
+      ],
+      [
+        [15, 12],
+        [15, 6],
+        [19, 6],
+        [19, 2],
+        [21, 2]
+      ],
+      "Find the clerk at the north entrance. Keep the|market aisle clear when late orders fill the racks."
+    ]
+  ],
+  "reed": [
+    [
+      "Hull market",
+      "Under the keel",
+      [
+        ["Greens", 5, 12, 8, 5],
+        ["Tea", 20, 13, 9, 4],
+        ["Scales", 6, 5, 8, 4],
+        ["Fruit", 20, 4, 8, 5],
+        ["Tools", 23, 7.5, 4, 1.5]
+      ],
+      [
+        [13, 0],
+        [13, 9],
+        [26, 9]
+      ],
+      "The south door faces the landing. Carry produce|to the scales before turning up the central aisle."
+    ],
+    [
+      "Pump shop",
+      "Filter exchange",
+      [
+        ["Soak", 4, 12, 6, 5],
+        ["Rinse", 11, 13, 6, 4],
+        ["Clean", 17, 13, 4, 4],
+        ["Intake", 4, 4, 6, 5],
+        ["Bench", 15, 4, 6, 5]
+      ],
+      [
+        [10, 0],
+        [10, 8],
+        [16, 8],
+        [20, 8]
+      ],
+      "Check dirty cartridges in at the south shutter.|The clean racks face the truck on the east loop."
+    ]
+  ],
+  "herd": [
+    [
+      "Mess",
+      "Camp kitchen",
+      [
+        ["Water", 3, 9, 4, 4],
+        ["Hob", 14, 9, 6, 4],
+        ["Table", 9, 5, 10, 2],
+        ["Crates", 2, 3, 2, 4],
+        ["Wash", 16, 3, 2, 4]
+      ],
+      [
+        [9, 12],
+        [9, 8],
+        [6, 8],
+        [6, 6]
+      ],
+      "The long table folds into two travelling cases.|The north flap opens toward the evening fire."
+    ],
+    [
+      "Care",
+      "Field nursery",
+      [
+        ["Fleece", 3, 9, 4, 4],
+        ["Exam", 12, 9, 5, 4],
+        ["Straw", 4, 3, 6, 4],
+        ["Kit", 13, 3, 4, 4]
+      ],
+      [
+        [8, 12],
+        [8, 6],
+        [9, 6],
+        [9, 3],
+        [7, 3]
+      ],
+      "Guide calves through the north flap. The exam mat|rolls up to leave space for a second straw bed."
+    ]
+  ]
+}
