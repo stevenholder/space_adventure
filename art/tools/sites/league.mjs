@@ -5,9 +5,8 @@
  *
  * node art/tools/sites/league.mjs L9 [--ground=<out of heights.mjs>.h] [--force]
  */
-import fs from "node:fs";
-import path from "node:path";
-import { Town, along, out, turn } from "./town.mjs";
+import { byTrueRoads, edges, seg } from "./edges.mjs";
+import { Town, along, turn } from "./town.mjs";
 
 const FLOOR = { yardbig: 12, yard: 6, yardhalf: 3, yardlong: 6, yardstrip: 12, yardwide: 12, shoulderlong: 12, shoulder: 6, shoulderhalf: 3, shoulderslim: 3, lanelong: 12, lane: 6, lanehalf: 3, rimlong: 12, rim: 6, rimhalf: 3, patch: 2, patchsmall: 1, paving: 6, path: 2, pad: 13, ruts: 6, flintfloor: 6, terracecut: 6, terracenose: 6, terracesteps: 3 };
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
@@ -18,8 +17,7 @@ class Place extends Town {
     super(id, "league", { r: 200, floor: Object.keys(FLOOR), seed });
     this.gates_ = this.network();
     this.read(arg("ground"));
-    // The generator rounds the network's roads, by up to eight metres at a bend: what stands here stands by them as they run.
-    for (const l of this.lines) { const w = l.to && (this.ways ?? []).find((w) => w.id === `${id}-${l.to}` || w.id === `${l.to}-${id}`); if (w) { this.ways.push({ width: l.width, points: l.points }); l.points = w.points.filter(([e, n]) => Math.hypot(e, n) < 215); } }     // and off the plan's line, by which layout.py drives
+    byTrueRoads(this);
   }
   /** town.mjs tries the room for a plant with the Compact's planter. */
   full(id) { return super.full(id === "planter_tree" ? "tree" : id); }
@@ -55,142 +53,12 @@ class Place extends Town {
       }
     }
   }
-  /** Small slabs in a row are one long one. */
-  pairs() {
-    const gone = new Set(), key = (e, n, h) => `${e.toFixed(1)}|${n.toFixed(1)}|${h}`;
-    for (const [from, id, step, k] of [["yard", "yardwide", 12, 2], ["yardhalf", "yardstrip", 6, 4], ["yardhalf", "yardlong", 6, 2]]) {
-      const small = this.put.filter((p) => p.id === this.full(from)), by = new Map(small.map((p) => [key(p.east, p.north, p.height), p]));
-      for (const p of small) for (const [e, n, yaw] of [[step, 0, 0], [0, step, 90]]) {
-        const row = Array.from({ length: k }, (_, i) => by.get(key(p.east + e * i, p.north + n * i, p.height)));
-        if (row.some((q) => !q || gone.has(q))) continue;
-        row.forEach((q) => gone.add(q));
-        this.add(id, p.east + e * (k - 1) / 2, p.north + n * (k - 1) / 2, yaw, p.height);
-      }
-    }
-    this.put = this.put.filter((p) => !gone.has(p));
-    this._boxes = null;
-  }
-  /**
-   * Where a yard ends: gravel shoulders with a kerb between its slabs and the roads, lanes where a footway runs
-   * through it, and a rim of kerb stones and spoil towards open ground. Last of all, so that nothing else moves.
-   * most: pieces the place may have (docs/FRONTIER.md); the longest rims come first.
-   */
-  edges(most, { rims = true, deep = 9 } = {}) {
-    this.pairs();
-    const S = 0.5, R = this.r - 10, N = 2 * R / S, OPEN = 0, SLAB = 1, ROAD = 2, DONE = 3, g = new Uint8Array(N * N), lift = new Float32Array(N * N);
-    const at = (e, n) => { const i = Math.floor((e + R) / S), j = Math.floor((n + R) / S); return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i; };
-    const box = (e, n, yaw, x0, x1, z0, z1, f) => { for (let x = x0 + S / 4; x < x1; x += S / 2) for (let z = z0 + S / 4; z < z1; z += S / 2) { const [a, b] = turn(yaw, x, z), c = at(e + a, n + b); if (c >= 0) f(c); } };
-    const HALF = { yardbig: [12, 12], yard: [6, 6], yardhalf: [3, 3], yardlong: [6, 3], yardstrip: [12, 3], yardwide: [12, 6], paving: [6, 6], flintfloor: [6, 6], path: [2, 2] };
-    for (const l of this.lines) if (l.width > 5) for (let c = 0, j = 0; j < N; j++) for (let i = 0; i < N; i++, c++) if (!g[c] && l.points.slice(1).some((b, k) => seg(-R + (i + 0.5) * S, -R + (j + 0.5) * S, l.points[k], b) < l.width / 2)) g[c] = ROAD;
-    const floors = [];
-    for (const p of this.put) { const id = p.id.split(".").at(-1), h = HALF[id]; if (h) { floors.push([p, h]); box(p.east, p.north, p.yaw, -h[0], h[0], -h[1], h[1], (c) => { g[c] = SLAB; lift[c] = p.height; }); } else if (id === "pad") for (let a = -13; a < 13; a += S) for (let b = -13; b < 13; b += S) if (Math.hypot(a, b) < 12.6) { const c = at(p.east + a, p.north + b); if (c >= 0) g[c] = SLAB; } }
-    for (const q of this.hold ?? []) box(q.east, q.north, 0, -3, 3, -3, 3, (c) => { if (g[c] === OPEN) g[c] = DONE; });
-    const level = (e, n, yaw, x0, x1, z0, z1, h) => [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [(x0 + x1) / 2, (z0 + z1) / 2]].every(([x, z]) => { const [a, b] = turn(yaw, x, z); return Math.abs(this.ground(e + a, n + b) - h) < 0.12; });
-    let k = 0;
-    const put = (id, e, n, yaw, h) => this.add(id, e, n, yaw, h + 0.004 * (k++ % 3));       // where two lie over each other they do not fight
-    // along the roads
-    for (const l of this.lines) {
-      const way = along(l.points, 1).filter(([e, n]) => Math.max(Math.abs(e), Math.abs(n)) < R - 12);
-      if (l.width <= 5) {
-        const open = way.map(([e, n, , yaw]) => { let bare = 0, slab = [0, 0]; for (let x = -8; x <= 8; x += S) { const [a, b] = turn(yaw, x, 0), c = at(e + a, n + b); if (g[c] === OPEN && Math.abs(x) < 3.5) bare++; if (g[c] === SLAB) slab[+(x > 0)]++; } return bare >= 4 && slab[0] && slab[1]; });
-        for (let i = 0; i < way.length; i++) if (open[i]) for (const [id, w] of [["lanelong", 24], ["lane", 12], ["lanehalf", 6]]) {
-          const part = open.slice(i, i + w + 1), b = way[Math.min(way.length - 1, i + w)], a = way[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-          if (part.filter(Boolean).length < w * 0.7 || d < w * 0.8) continue;
-          const yaw = Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI + 90, e = (a[0] + b[0]) / 2, n = (a[1] + b[1]) / 2, mid = way[Math.min(way.length - 1, i + w / 2)], h = this.top(e, n);
-          if (Math.hypot(mid[0] - e, mid[1] - n) > 0.7 || !level(e, n, yaw, -w / 2, w / 2, -3, 3, h)) continue;
-          let road = 0; box(e, n, yaw, -w / 2, w / 2, -3.2, 3.2, (c) => { if (g[c] === ROAD) road++; });
-          if (road > w * 6.4 * 16 * 0.02) continue;
-          put(id, e, n, yaw, h); box(e, n, yaw, -w / 2, w / 2, -3.5, 3.5, (c) => { if (g[c] === OPEN) g[c] = DONE; });
-          i += w - 1; break;
-        }
-        continue;
-      }
-      for (const side of [1, -1]) {
-        const edge = way.map(([e, n, , yaw]) => { const [a, b] = turn(yaw, side * l.width / 2, 0); return [e + a, n + b, yaw + side * 90]; });
-        const need = edge.map(([e, n, yaw]) => { let bare = 0, slab = false; for (let z = 0.25; z < deep; z += S) { const [a, b] = turn(yaw, 0, z), c = at(e + a, n + b); if (c < 0 || g[c] === ROAD) break; if (g[c] === SLAB) { slab = true; break; } if (g[c] === OPEN) bare++; } return slab && bare > 0; });
-        for (let i = 0; i < edge.length; i++) if (need[i]) {
-          for (const [id, w, d] of [["shoulderlong", 24, 7.5], ["shoulder", 12, 7.5], ["shoulderhalf", 6, 7.5], ["shoulderslim", 6, 2.5]]) {
-            const a = edge[i], j = edge.findIndex((q, m) => m > i && Math.hypot(q[0] - a[0], q[1] - a[1]) >= w - 0.5);
-            if (j < 0) continue;
-            const b = edge[j]; if (need.slice(i, j + 1).filter(Boolean).length < (j - i + 1) * (w > 12 ? 0.8 : 0.5)) continue;
-            const L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], e = a[0] + u[0] * w / 2, n = a[1] + u[1] * w / 2, yaw = Math.atan2(u[0], u[1]) * 180 / Math.PI + side * 90;
-            const bow = Math.max(...edge.slice(i, j + 1).map((q) => Math.abs((q[0] - a[0]) * u[1] - (q[1] - a[1]) * u[0]))), h = this.top(...[e, n].map((v, m) => v + turn(yaw, 0, 1.5)[m]));
-            if (bow > 0.45 || !level(e, n, yaw, -w / 2, w / 2, 0.3, d - 0.4, h)) continue;
-            let road = 0, bare = 0; box(e, n, yaw, -w / 2, w / 2, 0.5, d - 0.3, (c) => { if (g[c] === ROAD) road++; if (g[c] === OPEN) bare++; });
-            const all = w * (d - 0.8) * 16;
-            if (road > all * 0.03 || bare < all * 0.06) continue;
-            put(id, e, n, yaw, h); box(e, n, yaw, -w / 2, w / 2, 0, d, (c) => { if (g[c] === OPEN) g[c] = DONE; });
-            i = Math.max(i, j - 1); break;
-          }
-        }
-      }
-    }
-    // corners that are left between them
-    const near = (e, n, r, f) => { let m = 0, all = 0; for (let a = -r; a <= r; a += S) for (let b = -r; b <= r; b += S) if (Math.hypot(a, b) <= r) { const c = at(e + a, n + b); all++; if (c >= 0 && f(g[c])) m++; } return m / all; };
-    for (const [id, r, gain] of [["patch", 2.6, 0.45], ["patchsmall", 1.5, 0.5]]) {
-      const spots = [];
-      for (let j = 24; j < N - 24; j += 2) for (let i = 24; i < N - 24; i += 2) {
-        if (g[j * N + i] !== OPEN) continue;
-        const e = -R + (i + 0.5) * S, n = -R + (j + 0.5) * S;
-        if (!this.onAnyPad(e, n) || near(e, n, 6, (v) => v !== OPEN) < 0.6 || !level(e, n, 0, -r, r, -r, r, this.top(e, n))) continue;
-        const open = near(e, n, r, (v) => v === OPEN);
-        if (open >= gain && near(e, n, r, (v) => v === ROAD) < 0.04) spots.push([open, e, n]);
-      }
-      for (const [, e, n] of spots.sort((a, b) => b[0] - a[0])) {
-        if (near(e, n, r, (v) => v === OPEN) < gain || this.put.length >= most) continue;
-        this.add(id, e, n, Math.floor(this.rnd() * 360), this.top(e, n));
-        for (let a = -r; a <= r; a += S) for (let b = -r; b <= r; b += S) if (Math.hypot(a, b) <= r) { const c = at(e + a, n + b); if (g[c] === OPEN) g[c] = DONE; }
-      }
-    }
-    // towards open ground
-    if (rims) {
-      const runs = new Map();
-      for (const [p, [w, d]] of floors) if (Math.round(p.yaw) % 90 === 0 && !/path/.test(p.id)) {
-        const [x, z] = Math.round(p.yaw) % 180 ? [d, w] : [w, d];
-        for (const [yaw, half, off] of [[0, x, z], [180, x, z], [90, z, x], [270, z, x]]) for (let a = -half + 3; a < half; a += 6) {
-          const [oe, on] = turn(yaw, 0, off), [ae, an] = yaw % 180 ? [0, a] : [a, 0], e = p.east + oe + ae, n = p.north + on + an;
-          let bad = 0, out = 0; box(e, n, yaw, -3, 3, 0.2, 2, (c) => { if (g[c] !== OPEN) bad++; }); box(e, n, yaw, -3, 3, 2, 7, (c) => { if (g[c] === SLAB || g[c] === ROAD) out++; });
-          if (bad > 12 || !level(e, n, yaw, -2.8, 2.8, 0.2, 1.8, p.height)) continue;
-          const line = yaw % 180 ? e : n, key = `${yaw}|${line.toFixed(1)}|${p.height}`;
-          (runs.get(key) ?? runs.set(key, []).get(key)).push(yaw % 180 ? n : e);
-        }
-      }
-      const list = [];
-      for (const [key, v] of runs) { const [yaw, line, h] = key.split("|").map(Number), s = [...new Set(v.map((q) => q.toFixed(1)))].map(Number).sort((a, b) => a - b); for (let i = 0; i < s.length;) { let j = i; while (j + 1 < s.length && s[j + 1] - s[j] < 6.1) j++; let m = j - i + 1; for (const [id, w] of [["rimlong", 4], ["rim", 2], ["rimhalf", 1]]) while (m >= w) { const c = (s[i] + s[i + w - 1]) / 2; list.push([w, id, yaw % 180 ? line : c, yaw % 180 ? c : line, yaw, h]); i += w; m -= w; } } }
-      for (const [, id, e, n, yaw, h] of list.sort((a, b) => b[0] - a[0])) if (this.put.length < most) this.add(id, e, n, yaw, h);
-        else this.short = (this.short ?? 0) + 1;
-    }
-    console.log(`edges: ${this.put.filter((p) => /[.](shoulder|lane|rim|patch)/.test(p.id)).length} pieces${this.short ? `, ${this.short} rims left out` : ""}`);
-  }
+  /** Where its yards end (edges.mjs); most: pieces the place may have (docs/FRONTIER.md). */
+  edges(most) { edges(this, { most }); }
   /** Loose things, standing on the ground as it is: written without a height. */
   wild(rows, how) { const since = this.put.length; this.green(rows, how); for (const p of this.put.slice(since)) p.loose = true; }
   save(notes) { for (const p of this.put) if (p.loose) { delete p.loose; delete p.height; } return super.save(notes); }
 }
-/** Red Trestle, as L0.py laid it out: here it gets its edges, and nothing else of it moves. */
-class Capital extends Town {
-  constructor() {
-    super("L0", "league", { r: 400, floor: Object.keys(FLOOR), seed: 40 });
-    this.file = path.join(out, "L0.json");
-    this.text = fs.readFileSync(this.file, "utf8");
-    const doc = JSON.parse(this.text), flat = (h) => ({ yaw: 0, ...h });
-    this.read(arg("ground"));
-    this.level = doc.level.map(flat);
-    this.put = doc.put.map(flat);
-    this.hold = doc.nodes;
-    this.lines = doc.roads.map((l) => ({ width: l.width, points: l.points }));
-  }
-  /** The kerb stones of L0.py go where a shoulder brings its own. */
-  kerbs() {
-    const w = { shoulderlong: 12, shoulder: 6, shoulderhalf: 3, shoulderslim: 3 }, by = this.put.map((p) => [p, w[p.id.split(".").at(-1)]]).filter((q) => q[1]);
-    this.put = this.put.filter((p) => p.id !== this.full("kerb") || !by.some(([q, half]) => { const [x, z] = turn(-q.yaw, p.east - q.east, p.north - q.north); return Math.abs(x) < half && Math.abs(z) < 0.9 && Math.abs(p.height - q.height) < 0.1; }));
-  }
-  save() {
-    const row = ({ yaw, ...p }) => "    " + JSON.stringify(yaw ? { ...p, yaw } : p);
-    fs.writeFileSync(this.file, this.text.replace(/"put": \[\n[^]*?\n  \]/, () => `"put": [\n${this.put.map(row).join(",\n")}\n  ]`));
-  }
-}
-for (const k of ["pairs", "edges"]) Capital.prototype[k] = Place.prototype[k];
-function seg(e, n, a, b) { const x = b[0] - a[0], z = b[1] - a[1], t = Math.max(0, Math.min(1, ((e - a[0]) * x + (n - a[1]) * z) / (x * x + z * z || 1))); return Math.hypot(e - a[0] - x * t, n - a[1] - z * t); }
 
 const PLACES = {
   // ---- Hearth: the gate to Stillwater, an outpost that lives off a wreck ------------------------------------
@@ -632,16 +500,7 @@ const spot = (q) => ({ east: r2(q.east), north: r2(q.north), height: r2(q.height
 /** Where a piece has a post: the i-th of its kind. */
 function post(t, id, name, i, yaw) { const q = t.the(id, name, i); return [q.east, q.north, yaw ?? (((q.yaw % 360) + 360) % 360), q.height]; }
 
-const id = process.argv[2], CAPITAL = 3400;
-if (id === "L0") {                                      // L0.py calls this last of all
-  const town = new Capital();
-  if (town.put.some((p) => /[.](shoulder|rim)/.test(p.id))) { console.error("L0 has its edges: run L0.py, which lays it out afresh"); process.exit(1); }
-  town.edges(CAPITAL + 300);                              // the kerbs it replaces go after it
-  town.kerbs();
-  console.log(`L0: ${town.put.length} pieces`);
-  town.save();
-  process.exit(town.put.length > CAPITAL ? 1 : 0);
-}
+const id = process.argv[2];
 if (!PLACES[id]) { console.error(`usage: league.mjs ${Object.keys(PLACES).join("|")}`); process.exit(1); }
 const place = PLACES[id](), MOST = { L1: 900, L2: 900, L3: 900, L4: 900, L5: 350, L6: 350, L7: 220, L8: 220, L9: 300, L10: 300 };
 place.edges(MOST[id]);
