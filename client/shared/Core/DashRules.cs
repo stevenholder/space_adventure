@@ -12,11 +12,11 @@ namespace SpaceAdventure.Game
         /// <summary>Slower than this it stands, m/s.</summary>
         public const double Still = 0.3;
 
-        /// <summary>Compass heading, 0..359, from the bearing at which north is seen (Bearing.Cardinals: radians, right positive). Facing east, north is seen 90 degrees round. -1 when there is none.</summary>
+        /// <summary>Compass heading, 0..359, from the bearing at which north is seen (Bearing.Cardinals: radians, right positive). Facing east, north is seen 90 degrees to the left. -1 when there is none.</summary>
         public static int Heading(double northBearing)
         {
             if (!double.IsFinite(northBearing)) return -1;
-            int d = (int)Math.Round(northBearing * 180 / Math.PI) % 360;
+            int d = (int)Math.Round(-northBearing * 180 / Math.PI) % 360;
             return d < 0 ? d + 360 : d;
         }
 

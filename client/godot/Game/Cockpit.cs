@@ -283,7 +283,7 @@ namespace SpaceAdventure.Game
             {
                 for (int d = 0; d < 360; d += 15)
                 {
-                    float off = (float)DashRules.Wrap(North - d * Math.PI / 180);
+                    float off = (float)DashRules.Wrap(North + d * Math.PI / 180);
                     if (Mathf.Abs(off) > seen) continue;
                     float x = mid + off / seen * half;
                     if (d % 45 != 0) DrawLine(new Vector2(x, 48), new Vector2(x, 60), Dim, 2.5f);
@@ -296,7 +296,7 @@ namespace SpaceAdventure.Game
                 }
                 Point("N", North, 34); Point("E", East, 34); Point("S", South, 34); Point("W", West, 34);
                 double q = Math.PI / 4;
-                Point("NE", North - q, 25); Point("SE", East - q, 25); Point("SW", South - q, 25); Point("NW", West - q, 25);
+                Point("NE", North + q, 25); Point("SE", East + q, 25); Point("SW", South + q, 25); Point("NW", West + q, 25);
                 DrawRect(new Rect2(mid - 47, 8, 94, 46), Accent);
                 Say(DashRules.Heading(North).ToString("000"), mid, 31, 42, Back);
             }

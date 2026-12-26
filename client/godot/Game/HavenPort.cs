@@ -414,8 +414,8 @@ internal sealed class HavenPort
                 break;
             case "bulkhead":
                 var (title,route) = asset switch {
-                    "haven.quarry" => ("EAST MINE", "E   ORE + HERD     /     SE   KILN"),
-                    "haven.salvage" => ("SALVAGE YARD", "W   RECLAIM     /     SW   CANOPY"),
+                    "haven.quarry" => ("WEST MINE", "W   ORE + HERD     /     SW   KILN"),
+                    "haven.salvage" => ("SALVAGE YARD", "E   RECLAIM     /     SE   CANOPY"),
                     "haven.causeway" => ("NORTH CAUSEWAY", "N   BREAKWATER COMPACT"),
                     "haven.gate.field" => ("LANDING FIELD", "SHIP BERTHS     /     N   CAUSEWAY"),
                     "haven.gate.shuttle" => ("<     PAD 01   STATION", "^     PAD 02   BASES"),
