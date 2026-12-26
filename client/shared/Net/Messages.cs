@@ -54,6 +54,8 @@ namespace SpaceAdventure.Net
         public const ushort Pack = 0x001A;
         /// <summary>The supply war of this place (docs/FRONTIER-WAR.md): JSON through the end of the frame, with ?war=1.</summary>
         public const ushort War = 0x001B;
+        /// <summary>The faction's sealed freight between the worlds (docs/INTERPLANETARY.md): JSON through the end of the frame, with ?freight=1.</summary>
+        public const ushort Freight = 0x001C;
     }
 
     /// <summary>WebSocket close codes the server sends (PROTOCOL.md "Close codes").</summary>

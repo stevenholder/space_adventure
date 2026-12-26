@@ -288,15 +288,16 @@ type link struct {
 	told  uint32
 
 	// Set for a gateway's stream: the character and epoch it was opened for.
-	stream bool
-	room   string // how much of the place's room it may use (mesh.Room…)
-	char   string
-	epoch  int64
-	travel bool // the game can cross between hosts (?mesh=1)
-	queue  bool // and wait in a line (?queue=1)
-	pack   bool // and read a world file (?pack=1)
-	war    bool // and knows of the supply war (?war=1)
-	ahead  bool // opened before the character arrived
+	stream  bool
+	room    string // how much of the place's room it may use (mesh.Room…)
+	char    string
+	epoch   int64
+	travel  bool // the game can cross between hosts (?mesh=1)
+	queue   bool // and wait in a line (?queue=1)
+	pack    bool // and read a world file (?pack=1)
+	war     bool // and knows of the supply war (?war=1)
+	freight bool // and of the freight between the worlds (?freight=1)
+	ahead   bool // opened before the character arrived
 
 	rttMu      sync.Mutex
 	rttEWMA    time.Duration
@@ -304,7 +305,7 @@ type link struct {
 }
 
 func newLink(conn *websocket.Conn, r *http.Request) *link {
-	l := &link{conn: conn, delta: r.URL.Query().Get("delta") == "1", pack: r.URL.Query().Get("pack") == "1", war: r.URL.Query().Get("war") == "1", out: make(chan msg, outQueue), down: make(chan struct{})}
+	l := &link{conn: conn, delta: r.URL.Query().Get("delta") == "1", pack: r.URL.Query().Get("pack") == "1", war: r.URL.Query().Get("war") == "1", freight: r.URL.Query().Get("freight") == "1", out: make(chan msg, outQueue), down: make(chan struct{})}
 	l.last.Store(time.Now().UnixNano())
 	// Oversized frames are rejected with close code 1009 by the library
 	// (PROTOCOL: max message size 64 KiB).

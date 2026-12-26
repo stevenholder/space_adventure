@@ -82,6 +82,14 @@ func (w *War) WayOf(from, to int, f string) []int {
 	return wayTo(before, to)
 }
 
+// Far is how long that way is, -1 without one.
+func (w *War) Far(from, to int, f string) float64 {
+	if far, _ := w.ways(from, f); !math.IsInf(far[to], 1) {
+		return far[to]
+	}
+	return -1
+}
+
 // coming is what is on the road to p.
 func (w *War) coming(p int, g Good) (n float64) {
 	for _, j := range w.Jobs {

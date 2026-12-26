@@ -97,6 +97,9 @@ func codecEmit(path string) error {
 		`"places":{"X1":{"owner":"","bar":40.5,"by":"league","supply":61,"raw":0,"state":"","cut":false,"here":{"compact":2,"":1},"marks":{"capture":[1.5,-2,5003.25]}}},`+
 		`"trucks":[{"id":7,"faction":"compact","from":"C10","to":"X1","way":["C10","X1"],"at":412.5,"good":"supply","cases":20,"entity":168496141,"state":"driving"}],"gone":[6],`+
 		`"news":[{"kind":"taken","place":"X1","by":"compact","from":"league"}]}`)))
+	put("freight", protocol.EncodeFreight([]byte(`{"full":true,"lots":[{"id":"demo-C5-ammo","class":"ammo","qty":6,"state":"carrier","depot":"C5","slot":"A2","since":1800000000000,"due":1800000300000,"held":""},`+
+		`{"id":"demo-C0-tank","class":"tank","qty":1,"serial":"demo-compact-tank","state":"capital","depot":"C0","slot":"","since":1800000000000,"held":"no_room"}],"gone":["demo-C6-ammo"],`+
+		`"runs":[{"id":"carrier","state":"out","since":1800000000000,"due":1800000300000}]}`)))
 	put("standing", protocol.EncodeEvent(protocol.Event{EntityID: 0x0A0B0C0D, EventID: protocol.EventStanding,
 		Data: []byte(`{"faction":"league","rank":25,"standing":{"compact":-12,"league":31,"assembly":0},"left":1766600000}`)}))
 	// #486: a full snapshot_delta, one that changes, adds and takes away, and one

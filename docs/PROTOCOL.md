@@ -103,6 +103,7 @@ and `action`. The server determines the character and place instance.
 | `0x0019` | `snapshot_delta` | S→C | "Snapshots that carry only what changed" below. Only to a client that connected with `?delta=1`, instead of `snapshot` |
 | `0x001A` | `pack` | S→C | UTF-8 JSON through end of frame, before `terrain`: the file with a place's ground, water, colliders and props ([FRONTIER.md](FRONTIER.md) "The world file"). Only to a client that connected with `?pack=1` |
 | `0x001B` | `war` | S→C | UTF-8 JSON through end of frame. The supply war of the Contested Frontier: the whole of it on joining, then at most once a second what changed. Only to a client that connected with `?war=1` ([FRONTIER-WAR.md](FRONTIER-WAR.md) "On the wire") |
+| `0x001C` | `freight` | S→C | UTF-8 JSON through end of frame. The sealed lots of the player's own faction between the worlds: all of them on joining, then at most once a second what changed. Only to a client that connected with `?freight=1`, from a server that runs with `SA_FREIGHT` ([INTERPLANETARY.md](INTERPLANETARY.md) "On the wire") |
 
 `entity` (inside `snapshot`) — **54 bytes, fixed**:
 
