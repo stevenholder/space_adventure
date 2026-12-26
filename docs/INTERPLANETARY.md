@@ -1,6 +1,6 @@
 # Freight from the home worlds to the Contested Frontier — contract (#547)
 
-Not built yet. This is what the parallel tasks of the
+The ledger and the rules of the route are built (`server/internal/freight`, `store/freight.go`); no server runs them yet. This is what the parallel tasks of the
 [interplanetary plan](visual/frontier/INTERPLANETARY-SUPPLY-OPUS.md) build to. Everything here is a default
 chosen by the agent, open to review. It starts after the ground baseline
 ([master plan](visual/frontier/SUPPLY-WAR-MASTER-OPUS.md) M0, M1), with the Compact's route, and one slice at a time.
@@ -36,7 +36,7 @@ depot. The server knows at every moment who has it. What one sees is drawn from 
 
 One lot is in exactly one of these at a time, in this order:
 
-| `at` | Place whose host writes it | Holds (lots) | Next, after |
+| `state` | Place whose host writes it | Holds (lots) | Next, after |
 |---|---|---|---|
 | `home` | home | as many as there are | the lift is free |
 | `lift` | home | 3 | 60 s |
@@ -57,10 +57,9 @@ stays with whoever has it. Nothing is ever dropped, sold off or sent to another 
 ## How it moves
 
 - **All hosts share one database, so a move is one transaction.** Table `freight_lot`, one row a lot:
-  `id`, `faction`, `class`, `qty`, `serial`, `parent`, `depot` (where it shall go), `place`, `at`, `slot` (the job, the
-  position or the truck), `since_ms`, `due_ms`, `next` and `next_until_ms` (a reservation), `held`, `rev`.
-  Table `freight_move`, only added to: `id`, `lot`, `rev`, `from_at`, `to_at`, `place`, `body` (a hash of what was
-  asked), `at_ms`.
+  `id`, `faction`, `class`, `qty`, `serial`, `parent`, `depot` (where it shall go), `place`, `state`, `slot` (its
+  position aboard), `since_ms`, `due_ms`, `held`, `rev`. Table `freight_move`, only added to: `id`, `lot`, `faction`, `rev`,
+  `from_state`, `to_state`, `place`, `body` (a hash of what was asked, without the times), `at_ms`.
 - **A move** is `(id, lot, rev, to)`. In one transaction, fenced by the epoch of the place that has the lot
   ([SERVER-MESH](SERVER-MESH.md) "The fence"): the row must be at `rev`; the row changes and `rev` rises by one; the
   receipt is added. The same `id` with the same body gives the first receipt again. The same `id` with another body
@@ -68,12 +67,14 @@ stays with whoever has it. Nothing is ever dropped, sold off or sent to another 
 - **Between two places** there is one move, `carrier`: when the freighter leaves, the home host writes the Frontier into
   `place` and `due_ms` into the row. From then on it is the Frontier's to read, when it is up and `due_ms` has passed.
   Nobody has to be running while it flies, and nothing waits in a queue that could be lost.
-- **Room is reserved before a lot leaves**: `next` counts as if the lot were there already. A reservation that has run
-  out is gone; the lot was with its owner all the time. Since every place where two could ask for the same room belongs to one
-  host, the host decides under its own lock, and the fence decides about the host.
-- **Split:** the parent ends (`at` `split`), its children carry on with `parent` and the same sum, in one transaction.
+- **Being aboard is the reservation.** Each faction has one lift, one freighter, one shuttle and one truck, and only that
+  one fills the stop after it. It leaves when there is room for all it carries, so nothing on its way can find it full, and
+  no reservation can run out. The capital also keeps the room of the lots on its truck, which may have to come back.
+- **When one leaves:** it is back from the last trip, and it is full or its oldest lot has waited long enough (lift and
+  shuttle 30 s, truck 60 s, freighter 5 min). A freighter that still has lots aboard has not come back: no second one leaves.
+- **Split:** the parent ends (`state` `split`), its children carry on with `parent` and the same sum, in one transaction.
 - **After a doubt** (a commit without an answer) the host reads the row and the receipt by `id` before it does anything.
-- **A restart** reads the rows of its place. A step is due when its time has passed; no step is done twice, as its move has
+- **A host remembers nothing between two looks.** What is to do follows from the rows and the time, so a restart is the same as going on. It reads the rows of its place. A step is due when its time has passed; no step is done twice, as its move has
   its receipt. There is no catching up beyond that: each lot goes on from where it is.
 - One host without the mesh (SQLite) does all places itself, with the same code and without the fence.
 
