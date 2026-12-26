@@ -84,7 +84,7 @@ namespace SpaceAdventure.Game.UI
             scroll.AddChild(cols);
             body.AddChild(scroll);
             body.AddChild(Styles.Gap(6));
-            WorkshopUI.Text(body,"Have / need counts all grades. Gather raw materials on Haven or buy them from players.    Esc    Back",WorkshopUI.Soft);
+            GameUI.Text(body,"Have / need counts all grades. Gather raw materials on Haven or buy them from players.    Esc    Back",GameUI.Soft);
         }
 
         /// <summary>One node: indent, a dot, have/need, the name; under it the tier and where it is made.</summary>
@@ -93,7 +93,7 @@ namespace SpaceAdventure.Game.UI
             int indent = Math.Max(0, node.Depth - 1) * 14;
             var row = Styles.Row(6);
             row.AddChild(new Control { CustomMinimumSize = new Vector2(indent, 0), MouseFilter = Control.MouseFilterEnum.Ignore });
-            Color c = new Color(node.Short ? WorkshopUI.Short : WorkshopUI.Good);
+            Color c = new Color(node.Short ? GameUI.Short : GameUI.Good);
             var dot = new ColorRect { Color = c, CustomMinimumSize = new Vector2(7, 7), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore };
             row.AddChild(dot);
             var text = Styles.Column(0);
@@ -105,7 +105,7 @@ namespace SpaceAdventure.Game.UI
             top.AddChild(name);
             text.AddChild(top);
             string where = node.Raw ? WorkshopUI.Source(defs,node.Item) : $"{node.Tier}  ·  {CraftRules.StationName(defs, node.Station)}";
-            WorkshopUI.Text(text,where,node.Raw ? WorkshopUI.Gold : WorkshopUI.Soft,17,true);
+            GameUI.Text(text,where,node.Raw ? GameUI.Gold : GameUI.Soft,17,true);
             row.AddChild(Styles.Grow(text));
             return row;
         }

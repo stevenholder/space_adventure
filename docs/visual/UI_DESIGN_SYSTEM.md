@@ -2,25 +2,27 @@
 
 [Brand](BRAND_GUIDE.md) · [Faction marks](FACTIONS.md) · [Gameplay view](reference/frontier.webp) · [Menu](reference/main-menu.webp)
 
-The player should know what they can do, what it costs and what changed. Carry the existing Scrapyard Comic contrast and amber emphasis into quieter panels with simpler edges. Retain real Godot controls, input bindings and game state. Values below are proposed visual targets for a first review at 1080p.
+The player should know what they can do, what it costs and what changed. Carry the existing Scrapyard Comic contrast and amber emphasis into quieter panels with simpler edges. Retain real Godot controls, input bindings and game state. GameUI.cs defines the shared palette and reusable controls. Review at 1080p and at smaller window sizes.
 
 ## Tokens
 
 | Role | Color | Use |
 |---|---|---|
-| Ink | #10131A | Outline, text on amber |
-| Slate | #1B2029 | Panel surface, start at 92% opacity |
-| Steel | #2A3140 | Raised row, field and trough |
-| Cream | #E8E2D0 | Main in-game text |
-| Dust | #9AA08E | Supporting copy on dark surfaces |
-| Amber | #FFAE19 | Primary action, selection, credits |
-| Danger | #FF4A3D | Damage, destructive action, hazard |
-| Shield | #3FC1FF | Shield and energy |
-| Good | #7FD18A | Confirmed gain or completion |
+| Ink | #091422 | Panel base, text on amber |
+| Slate | #122537 | Raised row and field |
+| Steel | #30465D | Trough and keycap |
+| Edge | #3D5871 | Dividers and outlines |
+| Cream | #F4F8FF | Main in-game text |
+| Dust | #C1CEDE | Supporting copy |
+| Amber | #FFCA78 | Primary action, selection, credits |
+| Danger | #FF4A3D | Damage and hazards |
+| Short | #FFAC94 | Low health and missing materials |
+| Shield | #80DCFF | Information and progress |
+| Good | #94EDC4 | Confirmed gain or completion |
 
 Use the brighter brand ivory for menu lettering. Keep item rarity bands and quality text distinct from faction swatches. Give each category a shape or a word. Use a currency symbol or CR next to every price.
 
-- **Type.** Try 32 px screen headings, 22 px section titles, 18 px body, 16 px secondary and 28 px primary counters. Keep the condensed display face for short headings. Use an existing readable body face with tabular numbers where available. Expand 10–11 px recipe details first.
+- **Type.** Try 32 px screen headings, 22 px section titles, 18 px body, 16 px secondary and 28 px primary counters. Keep the condensed display face for short headings. Use an existing readable body face with tabular numbers where available.
 - **Space.** Start with 8 px steps, 4 px fine spacing, 16 px panel inset, 24 px between groups and 32 px safe margin. Use 40 px action rows. Allow reflow and scroll before shrinking type.
 - **Feedback.** Idle uses steel. Hover adds a light edge. Keyboard focus adds an outward double outline. Selected uses an amber tab and a pointer. Pressed adds an inset. Disabled keeps a readable reason. Pending retains the item and suppresses duplicate sends. On refusal restore focus and show the server's reason.
 - **Contrast.** Aim for at least 4.5 to 1 for body text against the final composited background. Use a stronger backplate where needed. Pair good and bad deltas with signs and labels. Test grayscale and bright sky behind every overlay.

@@ -54,55 +54,69 @@ namespace SpaceAdventure.Game.UI
             if (port != null) panel.AddChild(FrontierPanel.Label(port.ToUpperInvariant() + "   •   KIOSK", 20, Styles.Amber));
             var split = Styles.Row(16);
             panel.AddChild(split);
+            var fleet = new ScrollContainer { CustomMinimumSize=new(320,600),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled };
+            split.AddChild(fleet);
             var list = Styles.Column(8);
-            list.CustomMinimumSize = new(250, 0);
-            split.AddChild(list);
+            fleet.AddChild(Styles.Grow(list));
             void Group(string heading, List<GarageRow> of)
             {
                 if (of.Count == 0) return;
                 list.AddChild(FrontierPanel.Heading($"{heading}   /   {of.Count}"));
                 foreach (GarageRow r in of)
                 {
-                    var b = FrontierPanel.Button(r.Name, r == shown, () => { _selected = r.Id; Status = ""; Refresh(); });
-                    b.Alignment = HorizontalAlignment.Left;
-                    b.CustomMinimumSize = new(0, 46);
-                    b.ClipText = true;
+                    var b = GameUI.Entry(r.Name,r.Def?.Moves=="air" ? "Ship" : "Ground",r==shown,
+                        () => { _selected = r.Id; Status = ""; Refresh(); });
                     b.TooltipText = $"{r.Name}\n{r.Where}";
                     list.AddChild(b);
-                    list.AddChild(FrontierPanel.Label("  " + r.Where, 15, r.Alarm ? Styles.Danger : Styles.Dust));
+                    list.AddChild(Wrapped(r.Where,17,r.Alarm ? Styles.Danger : Styles.Dust));
                 }
             }
             bool Near(GarageRow r) => port != null ? r.AtPort : r.Here;
             Group(port != null ? "At this port" : "Here", rows.FindAll(Near));
             Group("Elsewhere", rows.FindAll(r => !Near(r)));
 
-            var pane = new PanelContainer();
-            pane.AddThemeStyleboxOverride("panel", FrontierPanel.Surface("102938", "35566a", 20));
-            split.AddChild(Styles.Grow(pane));
-            var body = Styles.Column(12);
-            pane.AddChild(body);
+            var body = GameUI.Card(split,18);
+            body.AddThemeConstantOverride("separation",12);
             body.AddChild(new TextureRect
             {
-                Texture = _icons.Get(shown.Def?.Id), CustomMinimumSize = new(0, 180),
+                Texture = _icons.Get(shown.Def?.Id ?? ""), CustomMinimumSize = new(0, 142),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             });
             body.AddChild(Wrapped(shown.Name, 28, Styles.Cream));
             if (!string.IsNullOrEmpty(shown.Def?.Desc)) body.AddChild(Wrapped(shown.Def.Desc, 18, Styles.Dust));
-            body.AddChild(FrontierPanel.Heading("Status"));
-            void Fact(string name, string value, Color color)
+            var facts=Styles.Row(10);
+            body.AddChild(facts);
+            GameUI.Tile(facts,"Location",shown.Where,GameUI.Ice);
+            GameUI.Tile(facts,"Access",shown.Lock,shown.Alarm ? GameUI.Short : GameUI.Paper);
+            GameUI.Tile(facts,"Cargo",!(shown.Def?.Cargo>0) ? "No hold" : shown.Here ?
+                $"{shown.Kg:0.#} / {shown.Def.Cargo:0} kg" : $"{shown.Def.Cargo:0} kg capacity",GameUI.Gold);
+            GameUI.Tile(facts,"Seats",shown.Def?.Seats.Count.ToString() ?? "—");
+            if (shown.Here && shown.Def?.Cargo>0)
             {
-                if (string.IsNullOrEmpty(value)) return;
-                var row = Styles.Row(10);
-                var label = FrontierPanel.Label(name, 17, Styles.Dust);
-                label.CustomMinimumSize = new(80, 0);
-                row.AddChild(label);
-                row.AddChild(Styles.Grow(Wrapped(value, 17, color)));
-                body.AddChild(row);
+                var (rail,fill)=Styles.Bar(Styles.Shield,10);
+                Styles.SetFill(fill,Mathf.Clamp((float)(shown.Kg/shown.Def.Cargo),0,1));
+                body.AddChild(rail);
             }
-            Fact("Where", shown.Where, Styles.Cream);
-            Fact("Lock", shown.Lock, shown.Alarm ? Styles.Danger : Styles.Cream);
-            Fact("Hold", !(shown.Def?.Cargo > 0) ? "none" : shown.Here ? $"{shown.Kg:0} / {shown.Def.Cargo:0} kg" : $"takes {shown.Def.Cargo:0} kg", Styles.Cream);
-            Fact("Seats", shown.Def?.Seats.Count.ToString(), Styles.Cream);
+            bool ship=shown.Def?.Moves=="air";
+            body.AddChild(FrontierPanel.Heading(ship ? "Flight controls" : "Driving controls"));
+            string KeyOf(string id) => Binds.Name(Binds.Of(id));
+            void Keys(params (string action,string one,string two)[] bindings)
+            {
+                var row=Styles.Row(12);
+                body.AddChild(row);
+                foreach (var (action,one,two) in bindings)
+                {
+                    var combo=KeyOf(one)+(two==null ? "" : " / "+KeyOf(two));
+                    GameUI.Text(row,combo,GameUI.Gold,18);
+                    Styles.Grow(GameUI.Text(row,action,GameUI.Paper,18,true));
+                }
+            }
+            if (ship)
+            {
+                Keys(("Thrust","ship_forward","ship_back"),("Yaw","ship_left","ship_right"),("Roll","ship_roll_left","ship_roll_right"),("Lift","ship_up","ship_down"));
+                Keys(("Engines","ship_power",null),("Boost","ship_boost",null),("Cruise","ship_cruise",null),("Exit","interact",null));
+            }
+            else Keys(("Drive","forward","back"),("Steer","left","right"),("Lock","lock",null),("Exit","interact",null));
             var actions = Styles.Row(8);
             body.AddChild(actions);
             PortOffer offer = shown.Offer;

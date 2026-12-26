@@ -489,7 +489,7 @@ namespace SpaceAdventure.Game.UI
             if (station != "hand")
             {
                 search = new LineEdit { Text=stationQuery,PlaceholderText="Find recipe or material",MaxLength=50 };
-                WorkshopUI.Search(search);
+                GameUI.Search(search);
                 opts.AddChild(Styles.Grow(search));
             }
             else opts.AddChild(Styles.Grow(new Control()));
@@ -512,7 +512,7 @@ namespace SpaceAdventure.Game.UI
                     || r.Inputs.Exists(i=>defs.ItemName(i.Item).Contains(stationQuery,StringComparison.OrdinalIgnoreCase))).ToList();
                 if (visible.Count == 0)
                 {
-                    WorkshopUI.Text(results,_readyOnly ? "Nothing ready. Clear the filter to see missing materials." : "No matching recipes here.",WorkshopUI.Soft);
+                    GameUI.Text(results,_readyOnly ? "Nothing ready. Clear the filter to see missing materials." : "No matching recipes here.",GameUI.Soft);
                     return;
                 }
                 var selected = visible.Find(r => r.Id == _selection) ?? visible[0];
@@ -547,7 +547,7 @@ namespace SpaceAdventure.Game.UI
                 bool active = r.Id == selected.Id;
                 if (!training && station != "hand")
                 {
-                    var item = WorkshopUI.Entry(r.Name,WorkshopUI.Status(check),active,()=>select(r));
+                    var item = GameUI.Entry(r.Name,WorkshopUI.Status(check),active,()=>select(r));
                     item.AddThemeFontSizeOverride("font_size",16);
                     names.AddChild(item);
                     continue;

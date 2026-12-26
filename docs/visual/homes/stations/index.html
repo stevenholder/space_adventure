@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home stations • Sunward Divide</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#09171f;color:#f5f1e6;font:16px/1.45 system-ui,sans-serif;max-width:1700px;padding:2.6vw 4vw}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #344852;padding-bottom:18px}strong,small{letter-spacing:.16em;font-size:12px;color:var(--tone)}
+h1{font-size:clamp(28px,4vw,58px);font-weight:550;letter-spacing:-.04em;margin:16px 0 2px}
+button,a{color:inherit;font:inherit;cursor:pointer}button{background:none;border:0;padding:8px 12px;border-bottom:2px solid transparent}
+button[aria-pressed=true]{color:var(--tone);border-color:currentColor}button:hover{background:#203542}
+img{display:block;width:100%;height:64vh;object-fit:contain;background:#0c1c24;margin:20px auto 12px}p{color:#b4c5ce;margin:0}
+#plates{justify-content:flex-start;gap:6px}footer a{color:var(--tone)}@media(max-width:760px){img{height:auto}button{font-size:14px;padding:6px}}
+</style>
+<header><strong>SUNWARD DIVIDE &nbsp; / &nbsp; HOME STATIONS</strong><nav id="worlds" aria-label="World"></nav><a href="README.md">Station handoff</a><a href="../index.html">Surface atlas</a></header>
+<h1></h1><nav id="plates" aria-label="Plate"></nav>
+<a id="full" target="_blank" rel="noopener"><img alt=""></a>
+<footer><p id="caption"></p><a id="open" target="_blank" rel="noopener">Full resolution ↗</a></footer>
+<script>
+const worlds=['Tidemark','Cinderbank','Ilex'],cities=worlds.map(w=>w+" Station")
+const views=["Dock plan","Passenger deck","Life aboard","Export pier","Public interiors","Cargo operations"]
+const files=["dock","passenger","annex","pier","life","cargo"]
+const notes=["The public hangar stays separate from the proposed home lift and outbound freighter.","P1 serves the home capital. The two rear links require new openings.","Market, service counters and crew cabins open onto a common hall.","Inbound lift at top. Inspect and stage sealed cargo before loading the freighter below.","Read across each row for passenger arrival, market, cabin and café.","Read across each row for carrier, transfer lane, warehouse and home lift."]
+const $=s=>document.querySelector(s)
+let w=0,v=0
+function tabs(id,labels,fn){labels.forEach((l,i)=>{let b=document.createElement('button');b.textContent=l;b.onclick=()=>{fn(i);show()};$(id).append(b)})}
+tabs('#worlds',worlds,i=>w=i);tabs('#plates',views,i=>v=i)
+function show(){
+ document.body.style.setProperty('--tone',['#81ddff','#ffa77b','#8de4bd'][w])
+ for(let [id,active] of [['#worlds',w],['#plates',v]])Array.from($(id).children).forEach((b,i)=>b.setAttribute('aria-pressed',i===active))
+ let file=worlds[w].toLowerCase()+'-'+files[v]+'.webp'
+ $('h1').textContent=cities[w]+' / '+views[v]
+ $('img').src=$('#full').href=$('#open').href=file
+ $('img').alt=worlds[w]+' • '+$('h1').textContent
+ $('#caption').textContent=notes[v]
+}
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){v=(v+(e.key==='ArrowLeft'?5:1))%6;show()}})
+show()
+</script>
+</html>

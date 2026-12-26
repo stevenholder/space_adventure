@@ -20,6 +20,9 @@ namespace SpaceAdventure.Sim
         public const byte ClimbOver = 6;
         public const double ClimbMin = 0.5, ClimbMax = 1.3, ClimbReach = 0.6;
 
+        /// <summary>The eye over the feet of this body: a swimmer's is 0.2 m over the water.</summary>
+        public static double Eye(in State s) => s.Swims ? s.Water + Water.Eye : Eye(s.Move);
+
         /// <summary>The eye over the feet.</summary>
         public static double Eye(byte move) => move == Crouch ? 1.1 : Dashing(move) ? 0.8 : 1.7;
 
@@ -28,6 +31,9 @@ namespace SpaceAdventure.Sim
 
         /// <summary>No shot and no swing: a roll or a climb has the hands.</summary>
         public static bool HandsBusy(byte move) => move == Roll || move == Climb;
+
+        /// <summary>...and the water has them too.</summary>
+        public static bool HandsBusy(in State s) => HandsBusy(s.Move) || s.Swims;
 
         /// <summary>Stands the body up; after a slide or a roll the wait starts.</summary>
         public static void End(ref State s)
@@ -38,7 +44,7 @@ namespace SpaceAdventure.Sim
         }
 
         /// <summary>This tick's move. wish: the direction asked for, any length; sprint and jump: what aim and load left of them.</summary>
-        internal static void Begin(ref State s, int mask, int load, Vec3 wish, Vec3 up, Mode mode, bool sprint, bool jump, Collider[] cs)
+        internal static void Begin(ref State s, int mask, int load, Vec3 wish, Vec3 up, Mode mode, bool sprint, bool jump, Collider[] cs, TerrainField t)
         {
             if (!Dashing(s.Move) && s.MoveWait > 0) s.MoveWait--;
             if (load != Load.Free && load != Load.Over) { End(ref s); return; }
@@ -47,13 +53,19 @@ namespace SpaceAdventure.Sim
                 if (s.MoveTicks > 0) return;
                 End(ref s);
             }
+            if (mode == Mode.Swim) // the one move it has is out of the water
+            {
+                End(ref s);
+                if (jump) TryClimb(ref s, up, cs, s.Water + Water.SwimClimb, t);
+                return;
+            }
             if (Dashing(s.Move))
             {
-                if (s.MoveTicks > 0 && mode == Mode.Ground && !(s.Move == Slide && jump)) return;
+                if (s.MoveTicks > 0 && mode == Mode.Ground && s.Water <= Water.DashDepth && !(s.Move == Slide && jump)) return;
                 End(ref s);
             }
             bool crouch = (mask & Action.Crouch) != 0;
-            if (mode == Mode.Ground && s.MoveWait == 0 && load == Load.Free)
+            if (mode == Mode.Ground && s.MoveWait == 0 && load == Load.Free && s.Water <= Water.DashDepth)
             {
                 if ((mask & Action.Roll) != 0)
                 {
@@ -71,7 +83,7 @@ namespace SpaceAdventure.Sim
                     return;
                 }
             }
-            if (mode == Mode.Ground && jump && TryClimb(ref s, up, cs)) return;
+            if (mode == Mode.Ground && jump && TryClimb(ref s, up, cs, ClimbMax, null)) return;
             if (!crouch || (mode == Mode.Ground && jump)) s.Move = None;
             else if (mode != Mode.Air) s.Move = Crouch;   // in the air it keeps what it was
         }
@@ -93,19 +105,25 @@ namespace SpaceAdventure.Sim
         /// <summary>
         /// Begins a climb when a ledge is in front of a body on the ground: the
         /// highest box or tread top over the point ClimbReach ahead, between
-        /// ClimbMin and ClimbMax over the feet and no steeper than the walk
+        /// ClimbMin and most over the feet and no steeper than the walk
         /// limit, with room for the chest sphere on the way up, across and there.
+        /// bank is the ground of a swimmer, for whom that is a ledge too.
         /// </summary>
-        private static bool TryClimb(ref State s, Vec3 up, Collider[] cs)
+        private static bool TryClimb(ref State s, Vec3 up, Collider[] cs, double most, TerrainField bank)
         {
-            if (cs == null) return false;
+            cs ??= Array.Empty<Collider>();
             Vec3 at = s.Pos + s.Facing * ClimbReach;
             double high = 0;
+            if (bank != null)
+            {
+                double h = Water.BankAhead(at, bank);
+                if (h <= most) high = h;
+            }
             foreach (var c in cs)
             {
                 if (!Collide.TopFace(c, at, up, out Vec3 n, out Vec3 top) || Vec3.Dot(n, up) < Math.Cos(TerrainField.MaxSlope)) continue;
                 double h = Vec3.Dot(top - at, n) / Vec3.Dot(n, up);
-                if (h >= ClimbMin && h <= ClimbMax && h > high && Collide.OverTop(c, at + up * h)) high = h;
+                if (h >= ClimbMin && h <= most && h > high && Collide.OverTop(c, at + up * h)) high = h;
             }
             if (high == 0) return false;
             Vec3 to = at + up * high;

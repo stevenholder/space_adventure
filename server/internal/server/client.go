@@ -199,6 +199,9 @@ type client struct {
 	breach         breachState // breaking into a vehicle (locks.go)
 	shownWork      string      // the channel everybody has been told of (acts.go)
 	aggressorUntil uint32
+	// outlawUntil is the same for who hurt a guest or one of their own faction: that
+	// is no war, and the guards of their own capital hunt them too.
+	outlawUntil uint32
 	// fightUntil is the tick up to which a quit does not take the body along.
 	fightUntil uint32
 	// Its faction and standing (factions.go), guarded by srv.mu: the row follows
@@ -459,7 +462,7 @@ func (c *client) flags(tick uint32) uint8 {
 	if c.entity.State.Grounded {
 		f |= protocol.FlagGrounded
 	}
-	if w := c.input.Load(); w != nil && w.ActionMask&protocol.ActionSprint != 0 && w.ActionMask&protocol.ActionAim == 0 && !c.vitals.Downed() && c.entity.State.Move == sim.MoveNone {
+	if w := c.input.Load(); w != nil && w.ActionMask&protocol.ActionSprint != 0 && w.ActionMask&protocol.ActionAim == 0 && !c.vitals.Downed() && c.entity.State.Move == sim.MoveNone && !c.entity.State.Swims() {
 		f |= protocol.FlagSprinting // aim wins over sprint (Phase 28); a downed body crawls
 	}
 	if c.seat == 0 && !c.vitals.Downed() && !c.vitals.Dead() {

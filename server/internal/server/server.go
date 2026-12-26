@@ -498,6 +498,10 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		}
 		arch := reg.NPCs[h.Def]
 		for _, p := range defs.ComposeHerd(h, radiusFn) {
+			if at := terrain.Vec(p.Pos); t.Drowned(at) {
+				at = t.Dry(at)
+				p.Pos = [3]float64(at.Scale(t.SampleRadius(at)))
+			}
 			worldID++
 			var data any
 			if st := sim.CombatStateFor(p.Def, arch, p.Pos, p.Quat); st != nil {
@@ -977,7 +981,7 @@ func (s *Server) tick() {
 			if d < 5 { // a respawn teleport is not training
 				switch {
 				case c.seat == 0:
-					if w := c.input.Load(); w != nil && w.ActionMask&protocol.ActionSprint != 0 && w.ActionMask&protocol.ActionAim == 0 && c.entity.State.Grounded && c.entity.State.Move == sim.MoveNone {
+					if w := c.input.Load(); w != nil && w.ActionMask&protocol.ActionSprint != 0 && w.ActionMask&protocol.ActionAim == 0 && c.entity.State.Grounded && c.entity.State.Move == sim.MoveNone && !c.entity.State.Swims() {
 						c.sprintMeters += d
 					}
 				case c.seat == 1:
@@ -1297,7 +1301,11 @@ func (s *Server) clearSpawnAt(self uint32, st sim.State) sim.State {
 func (s *Server) findSpawn(self uint32, st sim.State) (sim.State, bool) {
 	side := terrain.Cross(st.Facing, terrain.Normalize(st.Pos))
 	ground := s.terrain.At(st.Pos)
+	wet := s.terrain.Drowned(st.Pos) // it was in the water before
 	free := func(p sim.Vec) bool {
+		if !wet && ground.Drowned(p) {
+			return false
+		}
 		for _, seat := range s.seats {
 			if seat.landing != nil && seat.landing.Pos.Sub(p).Len() < 2*sim.BodyRadius+0.1 {
 				return false
@@ -1331,7 +1339,7 @@ func (s *Server) findSpawn(self uint32, st sim.State) (sim.State, bool) {
 		for k := 0; k < 8; k++ {
 			a := math.Pi/2 + float64(k)*math.Pi/4 // side first: not in the line everyone spawns facing
 			dir := terrain.Normalize(st.Pos.Add(st.Facing.Scale(float64(ring) * math.Cos(a))).Add(side.Scale(float64(ring) * math.Sin(a))))
-			p := dir.Scale(ground.SampleRadius(dir))
+			p := dir.Scale(ground.ForBodies().SampleRadius(dir))
 			if free(p) {
 				st.Pos = p
 				st.Grounded = ground.Walkable(dir)
@@ -1830,13 +1838,13 @@ func (c *client) credit(p pending) {
 	c.srv.saveStanding(c, true)
 }
 
-// poseOf copies the requester's position, look and eye height under s.mu: the tick
+// poseOf copies the requester's position, look, eye height and whether it swims under s.mu: the tick
 // writes both in sim.Step while holding it, and a cmd runs on the socket's
 // read goroutine (a -race find, 2026-10-06).
-func (s *Server) poseOf(c *client) (pos, look sim.Vec, eye float64) {
+func (s *Server) poseOf(c *client) (pos, look sim.Vec, eye float64, swims bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return c.entity.State.Pos, c.lookDir(), c.entity.State.EyeHeight()
+	return c.entity.State.Pos, c.lookDir(), c.entity.State.EyeHeight(), c.seat == 0 && c.entity.State.Swims()
 }
 
 // doCmd builds the requester's server-truth cmdWorld and runs their cmd
@@ -1897,7 +1905,7 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	case protocol.OpGrab, protocol.OpLetGo:
 		return s.dragCmd(c, req)
 	}
-	pos, look, eye := s.poseOf(c)
+	pos, look, eye, swims := s.poseOf(c)
 	var result protocol.CmdResult
 	var before, after string
 	var inHand, nowInHand store.Stack
@@ -1930,6 +1938,7 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			Up:      terrain.Normalize(pos),
 			Look:    look,
 			Eye:     eye,
+			Swims:   swims,
 			FindNPC: s.findNPC,
 			Throw: func(item string, t defs.Throw) {
 				s.mu.Lock()

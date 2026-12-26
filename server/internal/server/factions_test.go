@@ -244,6 +244,38 @@ func TestFoes(t *testing.T) {
 		t.Error("the guards of a member near them look on")
 	}
 
+	// On safe ground the guards act against every aggressor, but not against one of
+	// their own who comes back from the war.
+	for _, r := range []struct {
+		who, whom string
+		by        []string
+	}{
+		{"", "", []string{"compact", "league", "assembly"}},
+		{"league", "", []string{"compact", "league", "assembly"}},
+		{"league", "league", []string{"compact", "league", "assembly"}},
+		{"league", "compact", []string{"compact", "assembly"}},
+	} {
+		a.with(r.who, nil)
+		b.with(r.whom, nil)
+		a.foeUntil, a.aggressorUntil, a.outlawUntil = nil, 0, 0
+		b.vitals.Health, b.vitals.InvulnTicks = 100, 0
+		hurt()
+		a.foeUntil = nil // whom a guard saw is another matter
+		for _, side := range append([]string{raiders}, factions...) {
+			if got := s.foe(side, a, true); got != slices.Contains(r.by, side) {
+				t.Errorf("%q hurt %q: hunted by %s on safe ground: %t", r.who, r.whom, side, got)
+			}
+		}
+		if s.foe("league", a, false) != (r.who == "compact") {
+			t.Errorf("%q hurt %q: hunted by the league everywhere", r.who, r.whom)
+		}
+		s.tickNo += uint32(aggressorSecs * sim.TickHz)
+		if s.foe("compact", a, true) {
+			t.Errorf("%q hurt %q: hunted for more than a minute", r.who, r.whom)
+		}
+	}
+	a.with("", nil)
+
 	// A guard's round does nothing to who is no foe.
 	a.foeUntil, a.vitals.InvulnTicks = nil, 0
 	full := a.vitals.Health

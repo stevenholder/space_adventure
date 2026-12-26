@@ -44,6 +44,9 @@ func handleUse(w cmdWorld, item string, reply func(uint8, []byte) protocol.CmdRe
 	if dead {
 		return refuse("dead")
 	}
+	if w.Swims && def.Consumable != nil && def.Consumable.Throw != nil {
+		return refuse("swimming")
+	}
 	if w.CoolingFor != nil {
 		if left := w.CoolingFor(item); left > 0 {
 			return reply(protocol.StatusRefused, encodeJSON(map[string]any{

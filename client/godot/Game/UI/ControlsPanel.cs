@@ -176,7 +176,7 @@ namespace SpaceAdventure.Game.UI
 
         private string tab = ""; // on foot, or what the rows of the page begin with
         private string feedback;
-        public ControlsView(Control root) : base(root, "Key bindings", 946, "G A M E    /    CONTROLS") { }
+        public ControlsView(Control root) : base(root, "Key bindings", 1120, "G A M E    /    CONTROLS") { }
 
         /// <summary>Boot._Input hands every key here while a bind is listening. Esc cancels; anything else binds.</summary>
         public void Capture(Key physical)
@@ -246,7 +246,7 @@ namespace SpaceAdventure.Game.UI
                     Rebuild();
                 }));
             }
-            Page("On foot", "");
+            Page("On foot & driving", "");
             Page("Ship", "ship_");
             Page("Quick slots", "hotbar");
             tabs.AddChild(Styles.Grow(new Control()));
@@ -277,7 +277,12 @@ namespace SpaceAdventure.Game.UI
                 (first ? left : right).AddChild(row);
                 bool waiting = Listening == id;
                 var key = Binds.Of(id);
-                var name = FrontierPanel.Label(Title(label),17,waiting ? Styles.Amber : Styles.Cream);
+                var name = FrontierPanel.Label(id switch {
+                    "forward"=>"Move forward / accelerate", "back"=>"Move back / reverse",
+                    "left"=>"Strafe / steer left", "right"=>"Strafe / steer right",
+                    "interact"=>"Interact / exit vehicle", _=>Title(label)
+                },18,waiting ? Styles.Amber : Styles.Cream);
+                name.AutowrapMode=TextServer.AutowrapMode.WordSmart;
                 name.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
                 row.AddChild(Styles.Grow(name));
                 var button = FrontierPanel.Button(waiting ? "Press a key" : Binds.Name(key),waiting,() => Listen(id));

@@ -1678,6 +1678,10 @@ def bridge_track():
                 box(x, k*(w+.1), .5, .3, .3, .5, warm)
     for x in sides:
         block(x*12.4, 0, -13, -.6, 2.4, 9, stone)
+        cap(rect(x*15, 0, 4, 11), .06, tarmac)                   # a sill without a rail: the road may turn right behind the bridge
+        lay(rect(x*15, 0, 4, 11), -.7, .06)
+        for a, b, w_, d in ((x*17, 0, .3, 11.3), (x*15, 5.5, 4.3, .3), (x*15, -5.5, 4.3, .3)):
+            box(a, b, -.62, w_, d, 1.34, stone, bevel=.03)
 
 
 @piece('Still water behind a weir, 36 by 44 m, where the ground of the world has no lattice fine enough for it', 200)

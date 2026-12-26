@@ -228,6 +228,8 @@ The server keeps no state. A client ends an emote when the body moves, does anyt
 
 ## Not in this
 
-- **Swimming and a shield**: the clips exist, the game has neither. Water you can swim in and an item
-  that blocks are their own designs.
+- **A shield**: the clips exist. An item that blocks is its own design.
+- **Swimming** is in `docs/FRONTIER.md` "Water". It is no `move` and not in the rows: a client sees from where a
+  body is drawn that it swims, and draws it lying at the surface with the arms of `crawl`, or upright with
+  `fall` while it treads, its hands empty. `climb` is the one move a swimmer has.
 - **Climbing from a jump, ladders, prone, leaning.**

@@ -61,6 +61,7 @@ type cmdWorld struct {
 	Up         sim.Vec
 	Look       sim.Vec
 	Eye        float64 // over Pos; 0 is a standing body's
+	Swims      bool    // no throw and no reload (docs/FRONTIER.md "Water")
 	// Throw launches a thrown charge from the player's hand along Look
 	// (use.go). Takes s.mu itself. Nil in fixtures that never throw.
 	Throw   func(item string, t defs.Throw)
@@ -371,6 +372,9 @@ func handleCmd(now time.Time, req protocol.Cmd, w cmdWorld) protocol.CmdResult {
 		// re-equip, because equipping is what resets the magazine.
 		if w.Ent == nil {
 			return refuse("refused")
+		}
+		if w.Swims {
+			return refuse("swimming")
 		}
 		wp, ok := sim.WeaponWith(w.Reg, w.Player)
 		if !ok {

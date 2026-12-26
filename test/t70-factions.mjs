@@ -172,7 +172,11 @@ try {
   a = await joins('member')
   check('C300 and a restart', last(a).faction === 'league', J(last(a)))
 
-  // 8
+  // 8: somebody new, for a member comes back in its own capital, and that has no recruiter in this world
+  a.ws.close()
+  a = await joins('leaver')
+  await go(a, at(a, of(a, 'npc.league.recruiter')[0]), 2)
+  await pledge(a, of(a, 'npc.league.recruiter')[0], true)
   const id = (def) => of(a, def)[0]
   await go(a, at(a, id('npc.compact.recruiter')), 2)
   r = await pledge(a, id('npc.compact.recruiter'), false)

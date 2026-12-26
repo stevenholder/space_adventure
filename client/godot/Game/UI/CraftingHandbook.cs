@@ -129,7 +129,7 @@ internal sealed class CraftingHandbook
         var top = Styles.Row(6);
         body.AddChild(top);
         var search = new LineEdit { PlaceholderText = "Search items, ingredients, skills or stations", Text = query };
-        WorkshopUI.Search(search);
+        GameUI.Search(search);
         top.AddChild(Styles.Grow(search));
         var tabs = Styles.Row(5);
         body.AddChild(tabs);
@@ -141,7 +141,7 @@ internal sealed class CraftingHandbook
         scroll.AddChild(Styles.Grow(left));
         var reading = new ScrollContainer { CustomMinimumSize = new(532,614), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         split.AddChild(Styles.Grow(reading));
-        var detail = WorkshopUI.Card(reading);
+        var detail = GameUI.Card(reading);
 
         static void Clear(Control parent)
         {
@@ -197,7 +197,7 @@ internal sealed class CraftingHandbook
             }
             var rows = category == "Start" && query == "" ? Starter.Where(i => Recipe(i) != null).ToList()
                 : ids.Where(Match).OrderBy(Name).ToList();
-            if (rows.Count == 0) WorkshopUI.Text(left,"No matches",WorkshopUI.Soft);
+            if (rows.Count == 0) GameUI.Text(left,"No matches",GameUI.Soft);
             if (selected == null || (Recipe(selected) == null && Data.Item(selected) == null)) selected = rows.FirstOrDefault();
             Button current = null;
             foreach (string id in rows)
@@ -214,7 +214,7 @@ internal sealed class CraftingHandbook
                     }
                     else state = WorkshopUI.Status(verdict);
                 }
-                var entry = WorkshopUI.Entry(Name(id),state,selected == id,() => Choose(id),Icons?.Get(id));
+                var entry = GameUI.Entry(Name(id),state,selected == id,() => Choose(id),Icons?.Get(id));
                 left.AddChild(entry);
                 if (selected == id) current = entry;
             }
@@ -243,7 +243,7 @@ internal sealed class CraftingHandbook
             var heading = Styles.Row(12);
             detail.AddChild(heading);
             if (Icons != null) heading.AddChild(new ItemSlot { Defs=Data,Icons=Icons,Static=true,Locker=true,CellSize=62,Item=selected,Qty=1 });
-            Styles.Grow(WorkshopUI.Text(heading,Name(selected),WorkshopUI.Paper,25,true));
+            Styles.Grow(GameUI.Text(heading,Name(selected),GameUI.Paper,25,true));
             var actions = Styles.Row(6);
             heading.AddChild(actions);
             actions.AddChild(FrontierPanel.Button("−",false,() => { batches = Math.Max(1,batches-1); Draw(); }));
@@ -255,16 +255,16 @@ internal sealed class CraftingHandbook
                 if (!tracked) OnTrack?.Invoke();
                 goal = amount; NodeId = ""; Draw();
             }));
-            var next = WorkshopUI.Card(detail,12,WorkshopUI.Gold);
-            WorkshopUI.Text(next,"NEXT STEP    /    " + Advice(selected,plan),WorkshopUI.Gold,19,true);
+            var next = GameUI.Card(detail,12,GameUI.Gold);
+            GameUI.Text(next,"NEXT STEP    /    " + Advice(selected,plan),GameUI.Gold,19,true);
             if (row != null)
             {
                 var summary = Styles.Row(8);
                 detail.AddChild(summary);
-                WorkshopUI.Tile(summary,"Made at",WorkshopPlan.Where(row),WorkshopUI.Ice);
-                WorkshopUI.Tile(summary,"Batches",batches.ToString());
-                WorkshopUI.Tile(summary,"Base time",CraftRules.Seconds(row.Seconds*batches));
-                WorkshopUI.Tile(summary,"Skill XP",$"+{row.XP*batches}",WorkshopUI.Good);
+                GameUI.Tile(summary,"Made at",WorkshopPlan.Where(row),GameUI.Ice);
+                GameUI.Tile(summary,"Batches",batches.ToString());
+                GameUI.Tile(summary,"Base time",CraftRules.Seconds(row.Seconds*batches));
+                GameUI.Tile(summary,"Skill XP",$"+{row.XP*batches}",GameUI.Good);
                 detail.AddChild(FrontierPanel.Heading("Full recipe    /    Have vs need    •    Select Guide for sources"));
                 foreach (var input in row.Inputs)
                 {

@@ -39,7 +39,7 @@ namespace SpaceAdventure.Sim
     }
 
     /// <summary>Per-tick movement mode partition (GDD integrator step 3).</summary>
-    public enum Mode { Ground, Slide, Air }
+    public enum Mode { Ground, Slide, Air, Swim }
 
     public static class Step
     {
@@ -99,20 +99,26 @@ namespace SpaceAdventure.Sim
             if (!Finite(look) || look.Length < Rules.EpsDegen) look = prevLook;
             look = look.Normalized();
 
-            t = t.At(s.Pos); // a deck's floor, or the planet
+            t = t.At(s.Pos).ForBodies(); // a deck's floor, or the planet with its water
 
             // 2. Frame and facing.
             Vec3 up = s.Pos.Normalized();
+            s.Water = t.Under(s.Pos);
+            if (s.Water > Water.BodyDraught + Rules.MaxStep) // put down under water: it comes up
+            {
+                s.Pos = up * t.SampleRadius(up);
+                s.Water = t.Under(s.Pos);
+            }
             look = ClampLook(look, up, s.Facing);
             Vec3 tang = look - up * Vec3.Dot(look, up);
             if (tang.Length >= Rules.FacingHold) s.Facing = tang.Normalized();
 
             // 3. Mode, from the state carried in.
             bool inContact = s.Pos.Length - t.SampleRadius(up) <= Rules.GroundSnap;
-            Mode mode = s.Grounded ? Mode.Ground : (inContact ? Mode.Slide : Mode.Air);
+            Mode mode = s.Water > Water.SwimDepth ? Mode.Swim : s.Grounded ? Mode.Ground : inContact ? Mode.Slide : Mode.Air;
 
             ApplyLocomotion(ref s, inp, up, mode, dt, t, moves: true);
-            if (s.Move == Move.Climb) { Move.Rise(ref s, up); return look; }
+            if (s.Move == Move.Climb) { Move.Rise(ref s, up); s.Water = t.Under(s.Pos); return look; }
 
             // 6. Integrate.
             Vec3 pOld = s.Pos;
@@ -128,9 +134,10 @@ namespace SpaceAdventure.Sim
             up = s.Pos.Normalized();
             Collide.ResolveColliders(ref s.Pos, ref s.Vel, up, ref s.Grounded,
                 inp.Colliders, d => t.SampleRadius(d));
-            SeatTops(ref s, pOld, high, mode == Mode.Ground, inp.Colliders, t, dt);
+            SeatTops(ref s, pOld, high, mode == Mode.Ground || mode == Mode.Swim, inp.Colliders, t, dt);
             t.Deck?.Keep(ref s.Pos, ref s.Vel, Collide.BodyRadius);
             if (Move.Dashing(s.Move) && Tangential(s.Vel, s.Pos.Normalized()).Length < Move.Stopped) Move.End(ref s);
+            s.Water = t.Under(s.Pos);
             return look;
         }
 
@@ -152,6 +159,9 @@ namespace SpaceAdventure.Sim
             else if (inp.Load == Load.Pinned) { mx = 0; my = 0; sprint = false; jump = false; }
             else if (inp.Load == Load.Downed || inp.Load == Load.Drag) { sprint = false; jump = false; aim = false; } // a crawl, or somebody in both hands
 
+            if (mode == Mode.Swim) { sprint = false; aim = false; }
+            double under = moves ? s.Water : 0; // decks have none
+
             // right = facing x up, NOT up x facing. In a right-handed frame the
             // latter points LEFT, which is what inverted A and D for all of M1
             // in BOTH sims at once — they agreed, so conformance stayed green.
@@ -159,28 +169,36 @@ namespace SpaceAdventure.Sim
 
             // 4. Acceleration.
             Vec3 wish = s.Facing * my + right * mx;
-            if (moves) Move.Begin(ref s, inp.ActionMask, inp.Load, wish, up, mode, sprint, jump, inp.Colliders);
+            if (moves) Move.Begin(ref s, inp.ActionMask, inp.Load, wish, up, mode, sprint, jump, inp.Colliders, t);
             if (s.Move == Move.Climb) return;   // Apply lifts the body
             bool hasTarget = wish.Length > Rules.EpsDegen;
             Vec3 target = Vec3.Zero;
             if (hasTarget)
-                target = wish.Normalized() *
-                    (inp.Load == Load.Downed ? Rules.CrawlSpeed
+            {
+                double speed = inp.Load == Load.Downed ? Rules.CrawlSpeed
                      : inp.Load == Load.Drag ? Rules.DragSpeed
                      : s.Move == Move.Crouch ? aim ? Move.CrouchAimSpeed : Move.CrouchSpeed
                      : aim ? Rules.WalkSpeed * Rules.AimMoveMult
-                         : sprint ? Rules.SprintSpeed * EffMult(inp.SprintMult) : Rules.WalkSpeed) * loadMult;
+                         : sprint ? Rules.SprintSpeed * EffMult(inp.SprintMult) : Rules.WalkSpeed;
+                if (mode == Mode.Swim) speed = Math.Min(speed, Water.SwimSpeed);
+                else if (under > 0) speed *= Water.Wading(under);
+                target = wish.Normalized() * (speed * loadMult);
+            }
 
             switch (mode)
             {
                 case Mode.Ground when Move.Dashing(s.Move):
                     Move.Dash(ref s, up);
+                    if (under > 0) s.Vel = s.Vel * Water.Wading(under);
                     jump = false;
                     break;
                 case Mode.Ground:
                     s.Vel = hasTarget
                         ? Approach(s.Vel, target, Rules.AccelGround * dt)
                         : s.Vel * Math.Exp(-Rules.FrictionGround * dt);
+                    break;
+                case Mode.Swim:
+                    Water.Swim(ref s, target, up, dt);
                     break;
                 case Mode.Slide:
                     {

@@ -15,7 +15,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { out } from "./town.mjs";
+import { out, piece, turn } from "./town.mjs";
 import { KIT, LIMIT, Place, dump, stream } from "./small.mjs";
 import { SPECIAL } from "./special.mjs";
 import { check } from "./places_check.mjs";
@@ -570,7 +570,24 @@ const all = dump(files()), here3 = (g) => { const f = Math.PI / 180; return [Mat
 const far = (a, b) => 5000 * Math.acos(Math.max(-1, Math.min(1, a.reduce((t, v, i) => t + v * b[i], 0))));
 const names = args.filter((a) => !a.startsWith("-")), done = [], used = {}, tally = {};
 fs.mkdirSync(out, { recursive: true });
-for (const g of all.values()) {
+// By the walls of a capital, laid out after all others: what those chose stays as it is.
+const LATE = ["service-08", "hamlet-09", "farm-18", "farm-22", "bunker-03"];
+/** What a capital has built around such a place: where, and how far it reaches. */
+function city(g) {
+  const res = [];
+  for (const n of g.Nodes) {
+    if (!/^[ACL]0$/.test(n.ID) || n.Far > 450) continue;
+    const { nodes } = JSON.parse(fs.readFileSync(path.join(root, "server/data/frontier/world.json"), "utf8")), c = nodes.find((k) => k.id === n.ID), R = 5000 * Math.PI / 180;
+    const e0 = (g.lon - c.lon) * R * Math.cos(g.lat * Math.PI / 180), n0 = (g.lat - c.lat) * R;
+    for (const p of JSON.parse(fs.readFileSync(path.join(out, `${n.ID}.json`), "utf8")).put) {
+      const e = p.east - e0, z = p.north - n0;
+      if (Math.hypot(e, z) > 90) continue;
+      for (const s of piece(p.id).solids) if (s.half && s.center[1] + s.half[1] > 0.5) { const [a, b] = turn(p.yaw ?? 0, s.center[0], s.center[2]); res.push({ id: p.id, e: e + a, n: z + b, r: Math.min(12, Math.hypot(s.half[0], s.half[2])) }); }
+    }
+  }
+  return res;
+}
+for (const g of [...all.values()].sort((a, b) => LATE.includes(a.id) - LATE.includes(b.id))) {
   const owner = g.Nodes.find((n) => n.Owner)?.Owner ?? "compact", f = { compact: "c", league: "l", assembly: "a" }[owner];
   const ground = g.Red > 0.5 ? "red" : g.Wet > 0.42 ? "wet" : "gold", pos = here3(g), rng = stream(g.id + "how");
   const near = done.filter((d) => d.type === g.type).map((d) => ({ ...d, d: far(d.pos, pos) })).sort((a, b) => a.d - b.d);
@@ -595,6 +612,11 @@ for (const g of all.values()) {
     people(p, g, { find, raiders });
     p.keepWalks();
     dress(p, g.type === "habitat" ? { rocks: 4, trees: 7, bushes: 9, r: 38 } : g.type === "hamlet" || g.type === "farm" ? { rocks: 2, trees: 6, bushes: 7, r: 34 } : { rocks: 4, trees: 4, bushes: 6, r: 28 });
+  }
+  if (LATE.includes(g.id)) {
+    const near = city(g), in_ = (q) => near.find((c) => Math.hypot(c.e - q.east, c.n - q.north) < c.r + 1.2);
+    for (const q of p.put) if (in_(q)) console.log(`${g.id}: ${q.id} at ${q.east} ${q.north} stands in the city's ${in_(q).id}`);
+    p.put = p.put.filter((q) => !(/tree|sapling|grove|fir|maple|shrub|fern|lupin|heath|brush|stones/.test(q.id) && in_(q)));
   }
   used[g.type + name] = (used[g.type + name] ?? 0) + 1;
   done.push({ id: g.id, type: g.type, pos, name, find: name === "by hand" ? null : find });

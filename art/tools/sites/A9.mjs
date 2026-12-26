@@ -5,9 +5,10 @@
  * node art/tools/sites/A9.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
-const t = new Town("A9", "assembly", { r: 140, floor: ["yard", "yard_half", "pad"], seed: 909 });
+const t = new Town("A9", "assembly", { r: 140, floor: ["verge_long", "verge", "verge_half", "verge_slim", "verge_patch", "yard", "yard_half", "pad"], seed: 909 });
 t.allow = [/^checkpoint .* stands on a road/];
 t.probe = "fir_b";
 t.pad(-66, -62, 62, 64, 0);
@@ -75,4 +76,5 @@ t.mark("capture", t.the("control", "capture"));
 t.mark("counter", t.the("desk", "work.0"), 0, 2.2);
 t.nodes.push({ def: "node.silica", east: -86, north: 40, grade: 2 });
 
+edges(t, { most: 900 });
 process.exit(t.finish("art/tools/sites/A9.mjs", [0, 0], arg("force")));

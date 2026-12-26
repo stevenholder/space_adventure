@@ -211,6 +211,8 @@ after every change to its site.
 capital, and what a player's truck takes to the counter and to the capture point, and says where one side is
 over a tenth behind. A crossing without a site is measured by the war's truck only.
 
+What the factions make of it, measured: [FRONTIER-BALANCE.md](FRONTIER-BALANCE.md).
+
 ## Criteria
 
 | # | |

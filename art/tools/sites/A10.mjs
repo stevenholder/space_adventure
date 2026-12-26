@@ -5,9 +5,10 @@
  * node art/tools/sites/A10.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
-const t = new Town("A10", "assembly", { r: 140, floor: ["yard", "yard_half", "boardwalk", "boardwalk_bend", "boardwalk_tee", "pad"], seed: 1010 });
+const t = new Town("A10", "assembly", { r: 140, floor: ["verge_long", "verge", "verge_half", "verge_slim", "verge_patch", "yard", "yard_half", "boardwalk", "boardwalk_bend", "boardwalk_tee", "pad"], seed: 1010 });
 t.allow = [/^checkpoint .* stands on a road/];
 t.probe = "fir_b";
 t.pad(-62, -40, 62, 60, 0);
@@ -72,7 +73,8 @@ for (const [id, e, n, y] of [
 for (const [e, n, y] of [[-22, 7.4, 180], [12, 7.4, 180], [-34, -7.4, 0], [38, -7.4, 0], [66, 8, 180], [-66, 7.6, 180], [30, 40, 180], [-20, 40, 0]]) t.set("lamp", e, n, y, { must: false });
 
 // ---- green: reeds at the water, thickets under the walls -----------------------------------------------------------------
-for (const [line, up] of [[lake, 11], [pool, 10]]) for (const [e, n, , yaw] of along([...line, line[0]], up)) if (Math.abs(e) < 112 && n > -100 && t.toRoad(e, n) > 4.5) t.tryAdd("reedbed", e + 2 * (t.rnd() - 0.5), n + 2 * (t.rnd() - 0.5), yaw + 90, Math.max(-1.3, Math.min(-0.1, t.ground(e, n))), 0.2, 1);
+const indoors = (e, n) => (Math.abs(e - 24) < 12.4 && Math.abs(n + 25) < 13.4) || Math.hypot(e - 50, n + 13) < 15;   // the store and the south guard house stand over the pool: no reeds through their floors
+for (const [line, up] of [[lake, 11], [pool, 10]]) for (const [e, n, , yaw] of along([...line, line[0]], up)) if (Math.abs(e) < 112 && n > -100 && t.toRoad(e, n) > 4.5 && !indoors(e, n)) t.tryAdd("reedbed", e + 2 * (t.rnd() - 0.5), n + 2 * (t.rnd() - 0.5), yaw + 90, Math.max(-1.3, Math.min(-0.1, t.ground(e, n))), 0.2, 1);
 for (const [e, n, y] of [[-20, -52.6, 0], [22, -53, 5], [44, -52.6, 0], [30, -43.8, 0], [46, -43.6, 0], [-22, -43.8, 0], [61.4, -36, 90], [51, -33, 90], [61.4, -22, 90]]) t.tryAdd("reedbed", e, n, y, -1.25, 0.1, 0.5);
 const outside = (e, n) => (e < -54 || e > 54 || n > 59.5) && n > -40 && t.ground(e, n) > -0.4;
 t.green([[["fir_a", "fir_b", "fir_b", "maple"], 3.2, 26], [["thicket"], 4.6, 34], [["rock_a", "rock_b", "fir_c"], 2.2, 12]], { reach: 112, edge: 0.2, where: outside });
@@ -88,10 +90,11 @@ t.garrison([
   ["guard", ...at("checkpoint", "post.0")], ["guard", ...at("rampart_steps", "post.0", 1)], ["guard", ...at("rampart_steps", "post.0", 2)],
   ["gunner", ...at("relay", "post.0")], ["guard", ...at("control", "post.1")], ["guard", ...at("seedvault", "post.0")],
   // out of sight
-  ["guard", -4.6, -28.6, 180, 0.08], ["gunner", -14.4, -17.4, 330, 4], ["guard", -8, 21, 200, 0.08], ["guard", 27.4, -29, 340, 0.08],
+  ["guard", -7.5, -29, 180, 0.08], ["gunner", -14.4, -17.4, 330, 4], ["guard", -8, 21, 200, 0.08], ["guard", 24.6, -26, 340, 0.08],
 ]);
 t.mark("capture", t.the("seedvault", "capture"));
 t.mark("counter", t.the("desk", "work.0"), 0, 2.4);
 t.nodes.push({ def: "node.resin", east: -86, north: -34, grade: 2 });
 
+edges(t, { most: 900 });
 process.exit(t.finish("art/tools/sites/A10.mjs", [0, 0], arg("force")));

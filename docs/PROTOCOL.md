@@ -525,7 +525,7 @@ swings, a player's thrown charge — lands only when the attacker AND the
 victim stand in contested space on that tick (positions now, never
 rewound). Friendly fire is on there: a party is no filter. A player who
 hurts another player, or a guard, is an AGGRESSOR for 60 s; `npc.guard`
-targets only aggressors standing in a safe zone. PvP pays no XP.
+targets only aggressors standing in a safe zone (in a capital of the frontier the faction's guards do). PvP pays no XP.
 
 No version bump: flag `0x20`, the two events, the three opcodes and the
 `security` key were all reserved or additive; an old client ignores them
@@ -875,7 +875,7 @@ Bodies per opcode:
 | `shop_buy` | `{"npc": <entity_id>, "item":"weapon.pulse", "qty":1}` — Phase 29: optional `"skin":"dune"` picks that stock row | `{"credits":750,"inventory":[{"item":"weapon.pulse","qty":1,"uid":17,…}]}` — a unique item lands as `qty` new instances, quality 50, no maker |
 | `equip` | `{"slot":"primary","item":"weapon.pulse"}` — slot is one of `defs.equip_slots`; an `accessory` item fits `accessory1`/`accessory2`; an empty `item` (and no `uid`) clears the slot (Phase 11.7). Phase 29: `{"slot","uid"}` wears that instance; an `item` naming a unique def picks one: the one already in that slot, else the first not worn elsewhere | `{"equipped":{"primary":{"item":"weapon.pulse","qty":1,"uid":17,…}, …}}` — the WHOLE worn map, every slot; Phase 29: slot → the worn stack/instance object (was slot → item id) |
 | `inventory` | `{}` | `{"credits":750,"inventory":[…],"equipped":{…}}` |
-| `reload` | `{}` | `{"magazine":30,"reserve":90}` — Phase 32: plus `"reload_time":2` (effective seconds after attachments and Marksmanship) and `"ammo":"ammo.cell"` (the type loaded). The reload is a CHANNEL: every `fire` before `reload_time` has passed is dropped (a weapon switch cancels it). The reserve is the chosen ammo type only: none of it carried = refused `no_ammo`, never another type. A magazine above the current capacity (a magazine attachment came off) is clamped and the surplus goes back to the bag, with no channel |
+| `reload` | `{}` | `{"magazine":30,"reserve":90}` — Phase 32: plus `"reload_time":2` (effective seconds after attachments and Marksmanship) and `"ammo":"ammo.cell"` (the type loaded). The reload is a CHANNEL: every `fire` before `reload_time` has passed is dropped (a weapon switch cancels it). The reserve is the chosen ammo type only: none of it carried = refused `no_ammo`, never another type. Refused `swimming` in deep water, as is a `use` that throws (docs/FRONTIER.md "Water"). A magazine above the current capacity (a magazine attachment came off) is clamped and the surplus goes back to the bag, with no channel |
 | `shop_sell` (Phase 12) | `{"npc": <entity_id>, "item":"mat.ore.iron", "qty":4}` — Phase 29: `{"npc","uid"}` sells one instance (refused `equipped` if worn); an `item` naming a unique def sells unworn instances only | `{"credits":762,"inventory":[…]}` — same shape as `shop_buy`; each sold stack/instance becomes a buyback row |
 | `gather` (Phase 12) | `{"node": <entity_id>}` | `{"node":1048577,"duration":2.85,"hand":false}` — `hand` (Phase 22) is the bare-hands channel |
 | `gather_cancel` (Phase 12) | `{}` | `{}` (refused `not_gathering` if no channel is running) — Phase 22: ends a craft too |

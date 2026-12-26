@@ -1,5 +1,9 @@
 # Home worlds • Industrial atlas
 
+Use the [combined Claude handoff](launch/LAUNCH-OPUS.md) and [launch facility atlas](launch/README.md) to join the home factories, site 4 loading halls and home station export piers. The shuttle stands on a separate elevated deck.
+
+Follow the [home station handoff](stations/README.md) and [offline station gallery](stations/index.html) from the capital lifts through Tidemark, Cinderbank and Ilex to their outbound freighters.
+
 [Open the offline atlas](index.html) · [Manufacturing](../frontier/HOME-MANUFACTURING-OPUS.md) · [Interplanetary freight](../frontier/INTERPLANETARY-SUPPLY-OPUS.md) · [Ground war](../frontier/SUPPLY-WAR-MASTER-OPUS.md)
 
 Start with **Tidemark** for visual development. Keep the Cinderbank 60-cell test as the first economic proof. Both can proceed independently. The three homes retain their current 1,500 m radius, safe status and passenger connections. This is a design proposal. No generated zones, prices, yield, cargo permissions or production rules change here.

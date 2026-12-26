@@ -92,6 +92,28 @@ body swims at 2.0 m/s with its eyes 0.2 m over the surface and cannot fire, thro
 anything over 0.5 m. A ground vehicle does not drive into more than 1.0 m: the drive is refused as on a
 slope that is too steep. Water does not hurt.
 
+Built with #541, the same in both sims (`server/internal/sim/water.go`, `client/shared/Sim/Water.cs`; the
+numbers are in `docs/GDD.md` "Water"). Nothing is on the wire: both ends have the world file, so both know how
+deep a body is. A place without a world file has no water and none of this.
+
+*Defaults chosen where the above is silent, open to review:*
+
+- **Depth is measured at the feet**, so on a bridge, a dam or a deck over the water there is none.
+- **Nothing sinks.** A body floats with its feet 1.5 m under, in all deeper water; a fall ends there, so the eye
+  never goes under and there is no underwater picture. The downed (0.8 m/s) and the dead float too, one who drags
+  another swims, and bags and drops float at the surface.
+- **Out again** over any bank one can walk, or with jump onto an edge, a deck or a bank up to 0.5 m over the water.
+- **Swimming takes the hands:** aim is ignored, shots and swings are dropped, `reload` and throwing are refused
+  `swimming`. Medicine and abilities work. Overweight swims at 1.5 m/s. No slide and no roll from 0.5 m of water on.
+- **Ground vehicles** stop where the water reaches 1.0 m over the ground and can always go back; in the water no
+  slope refuses them the way out. One that fell in floats with its wheels 1.0 m under and makes 2 m/s, only
+  towards the nearer of the two shores ahead and behind.
+- **Ships** stand on the ground only to 1.0 m. Over deeper water they float at 1.0 m, not landed, and can leave.
+- **Getting out of a seat** is on a side with at most 1.0 m of water where there is one; else one swims.
+- **NPCs** wade as slowly, and do not follow into deep water: they stop at its edge and shoot. One that is already
+  on its way home swims. Posts of wildlife and wander points are on dry ground.
+- **Nobody comes back, spawns or parks** in more than 0.3 m, and nothing is placed over more than 1.0 m.
+
 ## The building kit
 
 One faction one kit, over one set of measures, so that people, trucks and NPCs fit all of them.
@@ -172,10 +194,18 @@ it gets a round yard by its kind.
 round ends, a yard over 3 m wide, a footpath or a game trail under that.
 
 The small places are written by `art/tools/sites/places.mjs` ([art/README.md](../art/README.md)); do not edit
-their files by hand. 383 of the 388 stand: five of the map lie inside a capital's town and are left out
-(`service-08`, `hamlet-09`, `farm-18`, `farm-22`, `bunker-03`). A place belongs to the holder of the
+their files by hand. All 388 stand. Five of the map lay inside a capital's town: `hamlet-09`
+and `farm-18` stand at the foot of Haven Lock's west side where the map has them; `service-08` moved to the road
+to Beacon outside its storm gate, `farm-22` below Rainwell's north gardens, `bunker-03` beside Red Trestle's
+west gate. Within 420 m of a capital the ground is the city's: a small place there stands on its pads, or as high
+as `height` in world.json says, and shapes the land only round itself. A place belongs to the holder of the
 strategic node nearest to it: its buildings, colours and guards are that faction's. *Defaults:* raiders hold 9 bunkers, 13
 caves and 11 wrecks, all of them off the roads.
+
+A player can walk to every spot a piece marks for work, guard, stores and doors, and out again:
+`TestSmallPlacesAreWalked` walks one place of each kind with the game's own step, `SA_ALL=1` all of them. The
+foot of a stair or the edge of a deck must lie less than 0.15 m over the ground, or the body climbs it with
+its feet in the wood.
 
 The bridges of the roads (`bridges` of the plan) are pieces of the field kit too, but in no file: the server
 stands them when it opens the world, spans end to end with an end on each bank and piers to the bed

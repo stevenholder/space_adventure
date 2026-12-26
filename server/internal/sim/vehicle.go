@@ -147,7 +147,7 @@ func padScan(t *terrain.Field, from, bearing Vec, dist0, step float64, n int, oc
 	cand := up0
 	for k := 0; k < n; k++ {
 		cand = terrain.Normalize(p0.Add(bearing.Scale(dist0 + step*float64(k))))
-		if !t.Walkable(cand) {
+		if !t.Walkable(cand) || t.Drowned(cand) {
 			continue
 		}
 		slot := cand.Scale(t.SampleRadius(cand))

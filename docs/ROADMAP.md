@@ -1,5 +1,10 @@
 # Roadmap
 
+**Shared game UI (defaults chosen, open to review).** Playtest reading
+health against bright skies, finding rebound vehicle keys, comparing shop
+prices, finishing a tracked job and planning an unlock from Skills.
+Check long labels and large counters at smaller window sizes.
+
 **Personal tabs (defaults chosen, open to review).** B opens Backpack.
 Eight labeled icon tabs on the right switch the main view. Inventory search, sorting
 and comparison pins last until the panel closes. Playtest finding worn
@@ -74,6 +79,9 @@ first shared world with a neutral port, optional jobs,
 planet-wide PvP protection and three settlement sites. Follow with multiplayer
 contract tests and voluntary recruitment. The proposed system adds three
 faction worlds, one conflict planet and playable space around one star.
+The [Haven implementation roadmap](visual/haven/MASTER.md#implementation-roadmap)
+proposes fitting the Canopy road and testing one persistent Sluice Nine
+delivery before extending the other fronts. These are local planning steps.
 
 **#276 Colonist detail — defaults chosen, open to review.** The two playable
 Body A meshes can use up to 15,000 triangles each to preserve the sculpt
@@ -3218,3 +3226,7 @@ Phase 2's dispatch-ready briefs live in `docs/tasks/` in the `.omp/AGENTS.md`
 TASK/FILES/CONTRACT/STEPS/VERIFY/REPORT/BUDGET format. Every phase since has
 used its task table as the brief set, each row naming the contract paragraph
 it implements.
+
+## Haven H0/H1 (#752, defaults chosen, open to review)
+
+[Field survey](visual/haven/IMPLEMENTATION.md) keeps the six live origins. Reserve 65 m planning circles, a schematic 120 m front each side of the river and 10 m regional carriageways. These overlays confer no ownership or combat rights.

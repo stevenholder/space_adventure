@@ -1,0 +1,7 @@
+{
+ "id": "struct.assembly.verge_patch",
+ "solids": [
+  {"kind": "box", "center": [0.0, -0.13, 0.0], "half": [2.2, 0.15, 2.2], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

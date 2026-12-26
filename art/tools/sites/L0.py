@@ -192,6 +192,7 @@ FLAT = ('paving', 'path', 'pad', 'rails', 'yard', 'yardbig', 'yardhalf', 'kerb',
         'yardlong', 'yardstrip', 'yardwide', 'shoulderlong', 'shoulder', 'shoulderhalf', 'shoulderslim', 'lanelong', 'lane', 'lanehalf',
         'rimlong', 'rim', 'rimhalf', 'patch', 'patchsmall')
 ROCK = ('crag', 'cragtall', 'boulders', 'bluff')
+EAST = (380, 0), (407, 2.2), 6.5                                # the road to Anvil beyond our own: the network lays it
 DROP = {('store', -195, -233)}                                # what the checks threw out of plots()
 
 
@@ -796,13 +797,14 @@ def colours():
 
 
 def garrison():
-    """Who defends it. A third of them stand where nobody sees them from outside."""
+    """Who defends it. A third of them stand where nobody sees them from outside; four keep the peace on the landing, the safe zone."""
     for kind, e, n, yaw, h in (
             ('guard', -278.6, 8.4, 270, 0), ('guard', -272, -8, 270, 0), ('gunner', -220, 15, 270, 9.4),
-            ('guard', 364.6, -8.4, 90, 0), ('guard', 352.5, 7, 90, 0), ('gunner', 341, 9.6, 90, .28),
+            ('guard', 364.6, -8.4, 90, 0), ('gunner', 341, 9.6, 90, .28),
             ('guard', 2.6, -238, 180, 0), ('guard', -2.6, -238, 180, 0), ('gunner', 15, -188, 180, 9.4),
-            ('guard', -236, 82.6, 90, 4), ('guard', -236, 77.4, 90, 4), ('gunner', -241, 80, 90, 8.2), ('gunner', -242, 80, 90, 13.2),
-            ('guard', -249, 73, 90, 4), ('guard', -247, 88, 180, 4), ('gunner', 205, -42.2, 0, 8.5)):
+            ('guard', -236, 82.6, 90, 4), ('guard', -236, 77.4, 90, 4), ('gunner', -241, 80, 90, 8.2),
+            ('guard', -249, 73, 90, 4),
+            ('guard', -19, -12.4, 60, 0), ('guard', 19, -12.4, 300, 0), ('guard', -36, -34, 270, .08), ('gunner', -19, 51, 120, 0)):
         people.append({'def': 'npc.league.'+kind, 'east': e, 'north': n, 'yaw': yaw, 'height': h})
 
 
@@ -1055,7 +1057,7 @@ class Ground:
 
     def __init__(self):
         self.items = {}
-        self.lines = [(a, b, r['width']/2) for r in roads for a, b in zip(r['points'], r['points'][1:])]
+        self.lines = [(a, b, r['width']/2) for r in roads for a, b in zip(r['points'], r['points'][1:])]+[EAST]
         self.walks = [(a, b, p['height']) for p in people for a, b in zip(p.get('route', [[p['east'], p['north']]]), p.get('route', [0, [p['east'], p['north']]])[1:])]
         for p in put:
             self.keep(p)

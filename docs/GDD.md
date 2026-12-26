@@ -467,7 +467,7 @@ Implementers treat this as spec — every value is named, unit'd, and justified:
 | `normal_eps` | 2 | deg | finite-difference offset for the surface normal — ~5 m at the surface, ~1.5 grid cells, so the slope test is not kink-noisy |
 | `wall_tol` | 1e-3 | m | bisection tolerance for wall contact — 1 mm, far below the 5 % conformance tolerance |
 | `eps_degen` | 1e-6 | — | numeric-degeneracy threshold for direction normalization (unit-vector dot products) |
-| `eye_height` | 1.7 | m | camera offset above the foot position; the server's shots, NPC sight and look checks start there too. Crouched 1.1, sliding or rolling 0.8 |
+| `eye_height` | 1.7 | m | camera offset above the foot position; the server's shots, NPC sight and look checks start there too. Crouched 1.1, sliding or rolling 0.8, swimming 0.2 over the water |
 | `near_clip` | 0.05 | m | first-person near plane (client only); a default 0.1 m slices through the player's own chest when looking straight down — see "First-person body" |
 | `far_clip` | 10,000 | m | first-person far plane (client only): the horizon is 71 m away, the rest is for the station and the worlds in the sky |
 | `capsule_radius` | 0.4 | m | body collision radius, declared now so M1 prop collision and M2 vehicle collision have a number; M1 terrain collision uses the foot point and must not use this |
@@ -1134,6 +1134,28 @@ Edge cases already settled: backward thrust is `accel · 0.5` under the same
 speed); the same fixed-step semi-implicit integrator and replay reconciliation
 apply, with orientation normalized every step.
 
+## Water (#541)
+
+Only a place with a world file has water (docs/FRONTIER.md "Water": the rules in words and the defaults).
+Both sims take it from the file each tick; nothing is on the wire. `under` is metres of water over the feet,
+0 on dry land and on anything that stands over the water.
+
+| Name | Value | What |
+|---|---|---|
+| `swim_depth` | 1.0 m | deeper than this a body swims (mode SWIM), and a ground vehicle does not drive |
+| wading | `1 - 0.5 x under` | of every speed on foot, NPCs too |
+| `dash_depth` | 0.5 m | no slide or roll in more |
+| `swim_speed`, `swim_accel`, `swim_drag` | 2.0 m/s, 8 m/s^2, 3 1/s | overweight x 0.75, dragging 1.6 m/s, downed `crawl_speed` |
+| `swim_climb` | 0.5 m | the highest edge over the water that jump gets a swimmer onto |
+| `body_draught` | 1.5 m | how far under the feet of a floating body are: the eyes, at 1.7, are 0.2 over it |
+| `wheel_draught` | 1.0 m | the same for wheels and a ship's gear |
+| `afloat_vmax` | 2.0 m/s | a ground vehicle that fell into deep water |
+
+The ground a body or a vehicle meets is `max(ground, water - draught)`, so every rule for contact, falling and
+walls is the one for the ground. SWIM: the tangential velocity goes toward the wish at `swim_accel`, or fades with
+`swim_drag`; there is no jump, sprint, crouch, roll or slide. Hits: a swimmer can be hit up to 0.3 m over the water.
+A ship is landed only where the water is at most 1.0 m deep.
+
 ## Phase 5 — space regime, landing, ownership
 
 The flight model above is used as written ("The flight model — M2 context"
@@ -1560,15 +1582,17 @@ listed here adds it here first.
 
 | token | hex | used for |
 |---|---|---|
-| `ink` | `#10131A` | outlines, text on light, the notch cut |
-| `slate` | `#1B2029` | panel background (at 92% opacity over the world) |
-| `steel` | `#2A3140` | raised elements, input fields, bar troughs |
-| `cream` | `#E8E2D0` | primary text |
-| `dust` | `#9AA08E` | secondary text, disabled |
-| `amber` | `#FFAE19` | THE accent: credits, highlights, active edges, crits |
-| `danger` | `#FF4A3D` | health, damage numbers, destructive buttons |
-| `shield` | `#3FC1FF` | shield/energy, info |
-| `good` | `#7FD18A` | confirmations, gains |
+| `ink` | `#091422` | base panel and text on light backgrounds |
+| `slate` | `#122537` | raised cards and fields |
+| `steel` | `#30465D` | bar troughs and keycaps |
+| `edge` | `#3D5871` | dividers and outlines |
+| `cream` | `#F4F8FF` | primary text |
+| `dust` | `#C1CEDE` | supporting text |
+| `amber` | `#FFCA78` | credits, selections, primary actions and crits |
+| `danger` | `#FF4A3D` | damage and hazards |
+| `short` | `#FFAC94` | low health and missing resources |
+| `shield` | `#80DCFF` | information and progress |
+| `good` | `#94EDC4` | confirmations and gains |
 
 Rarity ramp (border band on item cards, name tint in lists):
 `common #B8B8A8` → `uncommon #4FD15C` → `rare #3FA9FF` →
@@ -1576,21 +1600,19 @@ Rarity ramp (border band on item cards, name tint in lists):
 
 ### Panel construction
 
-- Background `slate` @ 92%, border **3 px `ink`**, and when the panel is
-  active/focused an inner **1 px `amber`** edge.
+- Place raised cards on dark ink panels. Use a thin edge and an amber
+  rail on selected rows. Pair the color with a label or a pointer.
 - One corner (top-right by default) carries a **12 px notch cut** — the
   silhouette that says "this game" at a glance.
-- Panels tilt TOWARD their screen edge (the comic lean): **−2° on the
-  left side, +2° on the right, 0° for centered elements** like the
-  compass strip. Text inside stays unskewed past ±4° reading sizes.
-- Section headers: ALL CAPS, +8% letterspacing, `dust`, over a 2 px
-  `ink` rule.
+- Keep text level and align related values in columns. Use short cyan
+  section headings with a divider above dense groups of controls.
 
 ### Typography
 
 Display face: one vendored OFL font (condensed, chunky — headers, big
-numbers, damage popups). Body: the engine default sans. Sizes: body 14,
-header 16, HUD numerals 22, damage numbers 18 (crit 26).
+numbers, damage popups). Use the engine sans for reading. Target 18 px
+body copy, 16 px captions, 22–28 px headings and HUD numerals, and
+18 px damage numbers (26 px for critical hits).
 
 ### Combat feedback
 
@@ -2553,6 +2575,16 @@ Vehicles are then **crafted at the dock** and leave the shop.
   slot frees. The world's one Phase 4 rover stays, unowned.
 - **Not in 24.** Walls, plots, territory, more buildings; a second dock;
   anyone else's vehicles on your pad.
+
+### Field interface
+
+While browsing panels, keep a compact health readout and clear the
+objective and weapon plates. In play, show the tracked goal and the next
+step. Drivers and pilots see their mapped controls. The Vehicles tab
+groups location, access, cargo and seats above the control reference.
+Shop stock supports search by name, type or slot and sorting by price.
+The journal pairs remaining work with rewards. Skills show current
+proficiency separately from the selected unlock and its training options.
 
 ### Backpack and equipment
 
@@ -4622,8 +4654,12 @@ On the Contested Frontier (a planet with a world file), and nowhere else:
   below −25 with theirs, on sight. Everybody else they leave alone until that
   one hurts one of theirs, or a member with a guard within 60 m: then for 60 s.
   **Raiders attack everybody.**
-- **Never in a safe zone**, which are the three capitals; only who hurt a
-  guard or a member is hunted into one, for those 60 s.
+- **In a safe zone**, which are the three capitals, they leave even their
+  faction's foes alone. They act there as Colony Guards do: against an
+  **aggressor**, and against who hurt a guard or a member, for those 60 s. One of
+  their own who only hurt members of another faction is no aggressor to them: that
+  is the war. (Default chosen, open to review.) At each service of a capital a
+  guard has whoever stands there in sight.
 - **Guards of different factions, and raiders, fight each other.** Each looks
   twice a second for the nearest rival it sees within its aggro radius. An NPC
   killed by an NPC is dead at once and pays nobody.
