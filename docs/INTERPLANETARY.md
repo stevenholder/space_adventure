@@ -1,6 +1,6 @@
 # Freight from the home worlds to the Contested Frontier — contract (#547)
 
-The ledger and the rules of the route are built (`server/internal/freight`, `store/freight.go`); no server runs them yet. This is what the parallel tasks of the
+F1 is built (`server/internal/freight`, `store/freight.go`, `server/freight.go`) and off: a server runs it with `SA_FREIGHT=1`, or `demo` for the demonstration of I3, and never in production before the owner has decided what it carries. This is what the parallel tasks of the
 [interplanetary plan](visual/frontier/INTERPLANETARY-SUPPLY-OPUS.md) build to. Everything here is a default
 chosen by the agent, open to review. It starts after the ground baseline
 ([master plan](visual/frontier/SUPPLY-WAR-MASTER-OPUS.md) M0, M1), with the Compact's route, and one slice at a time.
@@ -83,6 +83,8 @@ ready = crates in all rows that are not `split`.
 
 ## The truck
 
+Until F4 it is only a time: the length of the shortest way through the faction's places, at a truck's speed. Then:
+
 A truck with lots is a job of the war with `good` `lots`: the same roads, crew, escort, raid and 700 m rule, but **not** one
 of the 6, at most 1 a faction, and never lost by chance. While these are shadow runs nobody can loot its lots: when its crew is dead
 they are back at the capital, with their receipt. If the depot is not the faction's any more, or the way is cut, it goes
@@ -95,11 +97,13 @@ of the route and then at most once a second what changed:
 
 ```
 {"full":true,
- "lots":[{"id":"C-0007","class":"ammo","qty":6,"at":"carrier","depot":"C5","slot":"A2","since":…,"due":…,"held":""}],
+ "lots":[{"id":"C-0007","class":"ammo","qty":6,"state":"carrier","depot":"C5","slot":"A2","since":…,"due":…,"held":""}],
  "gone":[],
- "runs":[{"id":"sounding","at":"flight","from":"origin","to":"pier","left":…,"due":…}]}
+ "runs":[{"id":"carrier","state":"out","since":…,"due":…}]}
 ```
 
+`runs` are the movers that are not at their stop, always all of them: `out` with lots until `due`, or `back`, empty. Who
+joins a faction or leaves it gets a full message again; without a faction it has no lot in it.
 Times are Unix milliseconds. Guests and other factions get neither lots nor times: they see the ships and trucks
 that are in their sight, without a number. There is no command: a client cannot move a lot.
 The three ends change together, as always; `make godot-codec`.

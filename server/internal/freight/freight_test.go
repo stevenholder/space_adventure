@@ -210,13 +210,16 @@ func (x *run) demonstration() {
 	x.t.Helper()
 	for i := range x.r.Ways {
 		w := &x.r.Ways[i]
-		for _, d := range w.Depots {
-			for _, c := range x.r.Classes {
-				x.make(w, fmt.Sprintf("%s-%s-%s", w.Capital, d, c), c, x.r.Crates, "", d)
-			}
+		lots, err := x.r.Demonstration(w, x.now)
+		if err != nil {
+			x.t.Fatal(err)
 		}
-		for _, c := range x.r.Heavies {
-			x.make(w, w.Capital+"-"+c, c, 1, w.Faction+"-"+c, w.Capital)
+		for range 2 { // asked twice, made once
+			for _, l := range lots {
+				if _, err := x.st.PutFreight(ctx, w.Home, []store.FreightRow{{Make: &l}}); err != nil {
+					x.t.Fatal(err)
+				}
+			}
 		}
 	}
 }

@@ -262,6 +262,15 @@ func runServer(args []string) error {
 		log.Printf("time: channels, machine jobs and respawns x%g (SA_TIME_SCALE — never in prod)", f)
 	}
 
+	// Sealed freight between the worlds, as shadow runs: "1", or "demo" for one
+	// demonstration a faction (docs/INTERPLANETARY.md). Dev fleets only until the
+	// owner has decided what it carries.
+	if v := os.Getenv("SA_FREIGHT"); v != "" {
+		if err := world.SetFreight(v); err != nil {
+			return fmt.Errorf("SA_FREIGHT: %w", err)
+		}
+	}
+
 	// Phase 16: a server with a store seats only account characters.
 	// SA_GUESTS=1 is the kind fleet's way back in (RUNBOOK "Who may join").
 	world.SetGuests(os.Getenv("SA_GUESTS") == "1")
