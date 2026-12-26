@@ -33,6 +33,7 @@ sides = (-1, 1)
 G = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0)))   # Blender -> the game's frame
 _kit, _solids, _points, _pits, _marks, _paints, _rows = '', [], [], [], {}, {}, []
 _fine = 0
+SOURCE = None   # the script that makes the pieces, where it is not frontier_<kit>.py
 
 
 def kit(name):
@@ -734,7 +735,7 @@ def _count(path):
 
 
 def _row(key, file, tris, tex, text, **more):
-    row = dict(id=f'struct.{_kit}.{key}', file=file, tris=tris, license='CC0', source=f'tools/bpy/frontier_{_kit}.py',
+    row = dict(id=f'struct.{_kit}.{key}', file=file, tris=tris, license='CC0', source='tools/bpy/'+(SOURCE or f'frontier_{_kit}.py'),
                description=text, author='Space Adventure', pbr=True, **more)
     if tex:
         row['textures'] = sorted(tex)

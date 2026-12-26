@@ -158,36 +158,32 @@ func Dir(lon, lat float64) Vec {
 	return Vec{math.Cos(lat*deg) * math.Sin(lon*deg), math.Cos(lat*deg) * math.Cos(lon*deg), math.Sin(lat * deg)}
 }
 
-// Frame is the ground around a place: its middle, and which way is east and north.
-type Frame struct{ Up, East, North Vec }
+// Frame is the ground around a place: its middle, which way is east and north, and how far
+// from the planet's middle its metres are measured.
+type Frame struct {
+	Up, East, North Vec
+	R               float64
+}
 
-func FrameAt(d Vec) Frame {
+// FrameAt measures its metres at height over the sea, as a zone does for what stands there
+// (defs.Zone.Level): a pad must lie under its building.
+func FrameAt(d Vec, height float64) Frame {
 	e, u, n := terrain.Tangent(d)
-	return Frame{u, e, n}
+	return Frame{u, e, n, Radius + height}
 }
 
-// At is the direction of a point e metres to the east and n to the north, over the ground.
+// At is the direction of a point e metres to the east and n to the north.
 func (f Frame) At(e, n float64) Vec {
-	d := math.Hypot(e, n)
-	if d < 1e-9 {
-		return f.Up
-	}
-	t := f.East.Scale(e / d).Add(f.North.Scale(n / d))
-	return terrain.Normalize(f.Up.Scale(math.Cos(d / Radius)).Add(t.Scale(math.Sin(d / Radius))))
+	return terrain.Normalize(f.Up.Scale(f.R).Add(f.East.Scale(e)).Add(f.North.Scale(n)))
 }
 
-// Local is the inverse of At.
+// Local is the inverse of At, for what is less than a quarter of the way round.
 func (f Frame) Local(d Vec) (e, n float64) {
-	e, n = d.Dot(f.East), d.Dot(f.North)
-	s := math.Hypot(e, n)
-	if s < 1e-12 {
-		return 0, 0
-	}
-	k := Radius * math.Atan2(s, d.Dot(f.Up)) / s
-	return e * k, n * k
+	k := f.R / d.Dot(f.Up)
+	return d.Dot(f.East) * k, d.Dot(f.North) * k
 }
 
-func (p *Plan) frame(id string) Frame { n := p.node[id]; return FrameAt(Dir(n.Lon, n.Lat)) }
+func (p *Plan) frame(id string) Frame { n := p.node[id]; return FrameAt(Dir(n.Lon, n.Lat), n.Height) }
 
 func num(v any) float64 { f, _ := v.(float64); return f }
 

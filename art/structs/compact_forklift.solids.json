@@ -1,0 +1,8 @@
+{
+ "id": "struct.compact.forklift",
+ "solids": [
+  {"kind": "box", "center": [0.0, 1.15, 0.1], "half": [0.675, 1.15, 1.45], "quat": [0.0, 0.0, 0.0, 1.0]},
+  {"kind": "box", "center": [0.0, 0.7, 1.55], "half": [0.55, 0.6, 0.55], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

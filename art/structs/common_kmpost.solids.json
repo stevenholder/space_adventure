@@ -1,0 +1,7 @@
+{
+ "id": "struct.common.kmpost",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.325, 0.0], "half": [0.195, 0.625, 0.135], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

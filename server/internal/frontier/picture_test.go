@@ -49,7 +49,7 @@ func draw(f *terrain.Fine, view, name string) {
 	const size = 1400
 	var lon, lat, reach float64
 	fmt.Sscanf(view, "%f,%f,%f", &lon, &lat, &reach)
-	frame := FrameAt(Dir(lon, lat))
+	frame := FrameAt(Dir(lon, lat), 0)
 	m := image.NewRGBA(image.Rect(0, 0, size, size))
 	parallel(size, func(y int) {
 		for x := range size {

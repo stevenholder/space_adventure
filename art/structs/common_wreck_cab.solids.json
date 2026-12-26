@@ -1,0 +1,8 @@
+{
+ "id": "struct.common.wreck_cab",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.8, 0.1], "half": [1.25, 0.85, 1.15], "quat": [0.0, 0.0, 0.0, 1.0]},
+  {"kind": "box", "center": [1.5, 0.5, -2.6], "half": [0.45, 0.5, 0.55], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

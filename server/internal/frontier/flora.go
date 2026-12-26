@@ -117,7 +117,7 @@ func (g *gen) grow(f *terrain.Fine) []Plant {
 				continue
 			}
 			// how steep it is
-			fr := FrameAt(d)
+			fr := FrameAt(d, 0)
 			e, no := f.Sample(fr.At(2, 0))-f.Sample(fr.At(-2, 0)), f.Sample(fr.At(0, 2))-f.Sample(fr.At(0, -2))
 			slope := math.Hypot(e, no) / 4
 			if tree && slope > .75 || slope > 1.1 {
