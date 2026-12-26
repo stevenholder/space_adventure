@@ -148,6 +148,12 @@ east, north, yaw, height), `people` and `nodes`. Heights are metres over the nod
 East and north are measured at the node's height, not at the sea's, for the ground as for the pieces: 400 m over a node 58 m high are 4.6 m less at the sea.
 No tree or rock of the land grows within 7 m of a piece.
 
+### Which way is east
+
+- Longitudes of the plan and the concept maps grow towards the player's LEFT when facing north.
+- The maps in `docs/visual` are therefore mirror images of the planet. Site files keep their `east` as it is: it is the
+  +X of the simulation, which the game's maps draw on the left and its compass calls west.
+
 A small place (`research-01` and the like, `sites` in world.json) has a file of the same form. It has no
 height of its own: its middle must lie on a `level` pad of height 0, and heights are over that.
 

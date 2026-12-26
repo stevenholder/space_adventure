@@ -9,7 +9,7 @@ internal static partial class Program
     private static void FlightChecks()
     {
         bool Near(double a, double b, double by = 1e-6) => Math.Abs(a - b) < by;
-        Vec3 up = new(0, 1, 0), north = new(0, 0, 1), east = new(1, 0, 0);
+        Vec3 up = new(0, 1, 0), north = new(0, 0, 1), east = new(-1, 0, 0);
         var stops = new[] { new Vec3(0, 1500, 0), new Vec3(0, 1502, 300) };
         FlightReading At(Vec3 pos, Vec3 vel, Vec3 nose, Vec3 top, int to = 1) => FlightDeckRules.Read(pos, vel, nose, top, 1499, stops, to);
 
@@ -18,8 +18,8 @@ internal static partial class Program
             Near(r.Speed, 5) && Near(r.Climb, 3) && Near(r.Altitude, 120) && Near(r.Ground, 120) && DashRules.Heading(r.North) == 0 && Near(r.Pitch, 0) && Near(r.Bank, 0));
         Check("flight: the pad ahead is ahead and below", Near(r.Aim, 0) && r.AimUp < -.3 && Near(r.Range, Math.Sqrt(118 * 118 + 300 * 300)));
         r = At(new(0, 1620, 0), default, east, up);
-        Check("flight: heading east, a pad to the north is where north is, a quarter turn to the right on this ball", DashRules.Heading(r.North) == 90 && Near(r.Aim, Math.PI / 2));
-        // Facing north on this ball east is to the left (Bearing.cs), so a lean to the right is to -X.
+        Check("flight: heading east, a pad to the north is where north is, a quarter turn to the left", DashRules.Heading(r.North) == 90 && Near(r.Aim, -Math.PI / 2));
+        // Facing north, east is on the right and is -X (Bearing.cs).
         double lean = .2;
         r = At(new(0, 1620, 0), default, north, new Vec3(-Math.Sin(lean), Math.Cos(lean), 0));
         Check("flight: leaning to the right is a bank to the right", Near(r.Bank, lean));
