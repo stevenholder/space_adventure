@@ -1,0 +1,41 @@
+[
+  {
+    "id": "C",
+    "name": "Stormgate Freight Quay",
+    "origin": [
+      -365,
+      180
+    ],
+    "sign": 1,
+    "store": "Sealed dry store",
+    "feature": "Drainage channels and paired amber lamps",
+    "cue": "Check seals for salt spray before shelving.",
+    "gate": "Davit road"
+  },
+  {
+    "id": "L",
+    "name": "Ore Lift Freight Bench",
+    "origin": [
+      -370,
+      200
+    ],
+    "sign": 1,
+    "store": "Bonded steel shed",
+    "feature": "Ochre roof rails and a red crane bridge",
+    "cue": "Weigh each pallet before assigning a truck.",
+    "gate": "Auger road"
+  },
+  {
+    "id": "A",
+    "name": "Rainwell Freight Terrace",
+    "origin": [
+      380,
+      -200
+    ],
+    "sign": -1,
+    "store": "Clean store",
+    "feature": "Raised walkways above the filter channels",
+    "cue": "Inspect folded wings in the dry bay.",
+    "gate": "Spore road"
+  }
+]

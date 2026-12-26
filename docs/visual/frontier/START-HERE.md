@@ -1,6 +1,8 @@
 # Sunward Divide / Contested Frontier
 ## World design • 5 km radius
 
+Continue surface deliveries with the [capital freight yards](aprons/README.md) and [five-stage unloading gallery](aprons/index.html). These proposals connect heavy shuttles to depot roads.
+
 For home-world shipments, see the [freighters and heavy shuttles](fleet/README.md) and [step-through cargo transfer](fleet/index.html). Build and test the Compact route first.
 
 For orbital hubs, open the [station interiors handoff](interiors/README.md) and [shift gallery](interiors/index.html). Three existing hangars lead to proposed shops, exchanges, canteens and crew quarters. Keep the rear wall closed until the annex has collision and walk support.

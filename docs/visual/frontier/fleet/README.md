@@ -1,5 +1,7 @@
 # Frontier freight fleet
 
+Continue the delivery at the [capital cargo aprons](../aprons/README.md). The [yard gallery](../aprons/index.html) follows receipt, storage and onward dispatch.
+
 Open the [eight-stage gallery](index.html) locally. Pick a faction, move the slider and open either ship sheet full size. Each painting shows three views. Each companion plan shows the deck and transfer sections. The [station handoff](../interiors/README.md) governs cargo custody and pier placement. Names, ships, dimensions and procedures here are proposed for blockout. No runtime assets or economy changes are included.
 
 | Route | Line freighter | Heavy shuttle | First art test |
