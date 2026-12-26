@@ -1,5 +1,7 @@
 # Capital freight yards
 
+Continue through the [six supply depots](../depots/README.md) to see how arriving trucks unload, crews store batches and smaller loads reach the outposts.
+
 Open the [offline gallery](index.html), choose a capital and follow one load from approach to convoy dispatch. Switch roads to compare the two first destinations. Each capital has an aerial painting, three ground views on one sheet, and three dimensioned planning sheets.
 
 These are proposed additions to the 5 km Frontier. Use the [district references](../capitals/README.md) for local landmarks, the [fleet sheets](../fleet/README.md) for the stern interface and the [station handoff](../interiors/README.md) for custody. The paintings establish scale, work and materials. Use the diagrams for blockout. No terrain, safe zones, roads, inventories or vehicles change in this package.

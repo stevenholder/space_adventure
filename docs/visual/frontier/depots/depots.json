@@ -1,0 +1,177 @@
+[
+  {
+    "id": "C5",
+    "name": "Davit",
+    "outpost": "Breakers",
+    "stops": [
+      [
+        "davits",
+        "Rescue lift"
+      ],
+      [
+        "freightyard",
+        "Freight stacks"
+      ],
+      [
+        "gearrack",
+        "West issue"
+      ]
+    ],
+    "labels": [
+      "Rescue kits",
+      "Dry cases",
+      "Tow gear"
+    ],
+    "actions": [
+      "A rigger catches the sling under the twin davits.",
+      "Dry the cases at the east freight stack.",
+      "Send kits west. Return via the south fuel loop."
+    ]
+  },
+  {
+    "id": "C6",
+    "name": "Beacon",
+    "outpost": "Buoy",
+    "stops": [
+      [
+        "transfer",
+        "West receipt"
+      ],
+      [
+        "coldstore",
+        "Cold store"
+      ],
+      [
+        "transfer",
+        "East issue",
+        1
+      ]
+    ],
+    "labels": [
+      "Chilled",
+      "Insulated",
+      "Cool packs"
+    ],
+    "actions": [
+      "Receive at the west bay beneath the amber lights.",
+      "Check a cold seal before racking the batch.",
+      "Call a truck to the east bay. Keep Kelp clear."
+    ]
+  },
+  {
+    "id": "L5",
+    "name": "Auger",
+    "outpost": "Hearth",
+    "stops": [
+      [
+        "scaleplate",
+        "North scale"
+      ],
+      [
+        "haulgarage",
+        "Garage cages"
+      ],
+      [
+        "slanthoist",
+        "Hoist dispatch"
+      ]
+    ],
+    "labels": [
+      "Spare parts",
+      "Tool cases",
+      "Sealed kits"
+    ],
+    "actions": [
+      "Weigh arrivals on the north scale.",
+      "Reconcile the ticket at the garage cage.",
+      "Use the west exit. Keep returns on the south lane."
+    ]
+  },
+  {
+    "id": "L6",
+    "name": "Anvil",
+    "outpost": "Sinter",
+    "stops": [
+      [
+        "enginestand",
+        "Intake stand"
+      ],
+      [
+        "engineshed",
+        "Engine shed"
+      ],
+      [
+        "scaleplate",
+        "East scale"
+      ]
+    ],
+    "labels": [
+      "Motor kits",
+      "Service bins",
+      "Seals"
+    ],
+    "actions": [
+      "Offload a motor at the western stand.",
+      "Split service kits inside the engine shed.",
+      "Use the east scale. Send repairs southwest."
+    ]
+  },
+  {
+    "id": "A5",
+    "name": "Calyx",
+    "outpost": "Pollen",
+    "stops": [
+      [
+        "calyx",
+        "Petal canopy"
+      ],
+      [
+        "nursery",
+        "Seed hall"
+      ],
+      [
+        "dispatch",
+        "West dispatch"
+      ]
+    ],
+    "labels": [
+      "Seed trays",
+      "Field kits",
+      "Dry stock"
+    ],
+    "actions": [
+      "Dismount under the canopy on the north circuit.",
+      "Check sealed nursery trays in the seed hall.",
+      "Call trucks west. Keep tank service south."
+    ]
+  },
+  {
+    "id": "A6",
+    "name": "Spore",
+    "outpost": "Seed",
+    "stops": [
+      [
+        "archcrane",
+        "Arch crane"
+      ],
+      [
+        "spore_rack",
+        "Pallet bank"
+      ],
+      [
+        "awning",
+        "Issue awning"
+      ]
+    ],
+    "labels": [
+      "Pallet A",
+      "Pallet B",
+      "Pallet C"
+    ],
+    "actions": [
+      "Bring trucks behind the arch crane.",
+      "Remove pallet loads as stock falls. Keep racks.",
+      "Stage picks at the awning for the eastern road."
+    ]
+  }
+]
