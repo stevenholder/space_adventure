@@ -233,3 +233,60 @@ func TestHomeStorePrices(t *testing.T) {
 		t.Logf("%-20s store %4.0f  raw %6.1f  work %5.1f s  the store takes %.0f%% of the raw", r.Item, price, each, b.seconds/float64(base(reg)[r.Item].Output.Qty), 100*price/each)
 	}
 }
+
+// Scrap comes from animals, and they are not killed with bare hands. No home has a weapon
+// for somebody who comes with none: nobody sells one, and none can be made of what is dug
+// and hunted there. What the nearest one lacks (#760). The station over Haven gives
+// every new character a pistol, so this meets whoever lost it.
+func TestHomeWeapons(t *testing.T) {
+	want := map[string]string{
+		"tidemark":   "melee.dagger lacks map[mat.carbon:2 mat.resin:2 mat.sulfur:1]",
+		"cinderbank": "melee.dagger lacks map[mat.resin:2]",
+		"ilex":       "throw.fire lacks map[mat.sulfur:2]",
+	}
+	for _, world := range slices.Sorted(maps.Keys(want)) {
+		reg, err := LoadPlanet(world)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stock := map[string]int{}
+		take := func(table string) {
+			for _, l := range reg.Loot[table] {
+				if reg.Items[l.Item].Tier == "raw" {
+					stock[l.Item] = 1 << 20
+				}
+			}
+		}
+		for _, z := range reg.Zones {
+			for _, e := range z.Entities {
+				if e.Type == "node" {
+					take(reg.Nodes[e.Def].Loot)
+				}
+				if n := reg.NPCs[e.Def]; len(n.Stock) > 0 {
+					t.Errorf("%s: %s sells something", world, e.Def)
+				}
+			}
+		}
+		for _, h := range reg.Herds {
+			take(reg.NPCs[h.Def].Loot)
+		}
+		best, least := "", 1<<20 // the easier recipe first, where two lack as much
+		for _, id := range slices.Sorted(maps.Keys(base(reg))) {
+			it := reg.Items[id]
+			if it.Weapon == nil && it.Melee == nil && (it.Consumable == nil || it.Consumable.Throw == nil) {
+				continue
+			}
+			short, n := order(t, reg, id, 1, stock).short, 0
+			for _, q := range short {
+				n += q
+			}
+			if n = 100*n + base(reg)[id].Level; n < least {
+				best, least = fmt.Sprintf("%s lacks %v", id, short), n
+			}
+		}
+		if best != want[world] {
+			t.Errorf("%s: %s, want %s", world, best, want[world])
+		}
+		t.Logf("%s: %s", world, best)
+	}
+}

@@ -5,6 +5,7 @@
  * node art/tools/sites/C3.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along, turn } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
 const t = new Town("C3", "compact", { r: 200, floor: ["yard", "paving", "paving_small", "pad", "wharf"], seed: 31 });
@@ -129,4 +130,5 @@ t.mark("capture", t.the("bargeshed", "capture"));
 t.mark("counter", t.the("bargeshed", "work.3"));
 for (const [def, e, n] of [["silica", -132, 100], ["silica", 146, 40], ["ore.iron", 34, 118], ["ore.copper", -146, 20], ["crystal", -100, 120], ["ice", 140, 104]]) t.nodes.push({ def: `node.${def}`, east: e, north: n, grade: 3 });
 
+edges(t, { most: 900, rounded: true });
 process.exit(t.finish("art/tools/sites/C3.mjs", [0, -20], arg("force")));

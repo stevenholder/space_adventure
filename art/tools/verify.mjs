@@ -59,6 +59,8 @@ const BUDGETS = [
   [/^npc\./, 9000],
   [/^ship\.shuttle(\.|$)/, 40000], // walked through and ridden in first person
   [/^ship\.scout(\.|$)/, 40000],   // flown in first person
+  [/^ship\.lift\..*\.lod1$/, 10000],
+  [/^ship\.lift\./, 40000],         // 36 by 44 m, its hold walked through; the measures are in freighters.mjs
   [/^ship\./, 15000],
   [/^vehicle\./, 40000], // baked from an HD source: 26k body, four 2.6k wheels, sat in
   [/^weapon\.sidearm$/, 14000], // baked from an HD source; held 40 cm from the eye
@@ -89,6 +91,9 @@ const BUDGETS = [
   [/^veg\./, 160],
   [/^struct\.haven\./, 25000], // Haven Port as shipped (#282, #329): the market 24,756, the apron 14,712
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k
+  [/^struct\.home\..*\.lod1$/, 7500],     // a home station's pier and annex: one of each at a station
+  [/^struct\.home\.\w+_(pier|annex)$/, 60000],
+  [/^struct\.home\./, 14000],
   [/^struct\./, 1500],
   [/^prop\.dock$/, 3000], // the 6 m dock pad + gantry (Phase 24), composed of MegaKit pieces
   // Phase 25 wave 2, decided per id (the camp props from the kits): the

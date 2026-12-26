@@ -22,14 +22,17 @@ import (
 	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/terrain"
 	"space-adventure/server/internal/war"
+
+	"github.com/gorilla/websocket"
 )
 
 // front is the frontier with one player on it, whose place and side a test sets.
 type front struct {
 	*Server
-	t  *testing.T
-	c  *client
-	at sim.Vec // where the player is held
+	t   *testing.T
+	c   *client
+	at  sim.Vec // where the player is held
+	url string
 
 	heard sync.Mutex
 	loads map[uint32]load // the last `load` they were told of each vehicle
@@ -39,7 +42,12 @@ func newFront(t *testing.T) *front { return frontOn(t, nil, "") }
 
 // frontOn is newFront with a database, and the player who has that token in it.
 func frontOn(t *testing.T, st *store.Store, token string) *front {
-	s, err := NewPlanet("frontier")
+	return planetOn(t, "frontier", st, token)
+}
+
+// planetOn is frontOn on any planet.
+func planetOn(t *testing.T, planet string, st *store.Store, token string) *front {
+	s, err := NewPlanet(planet)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,14 +60,22 @@ func frontOn(t *testing.T, st *store.Store, token string) *front {
 	s.SetGuests(true)
 	ts := httptest.NewServer(http.HandlerFunc(s.HandleWS))
 	t.Cleanup(ts.Close)
-	ws := hello(t, "ws"+strings.TrimPrefix(ts.URL, "http")+"?pack=1&war=1", token, "Ana")
-	ack, err := protocol.DecodeHelloAck(ws.nextOf(t, protocol.MsgHelloAck))
+	f := &front{Server: s, t: t, url: "ws" + strings.TrimPrefix(ts.URL, "http"), loads: map[uint32]load{}}
+	f.c = f.join(token)
+	return f
+}
+
+// join lets one more player in, who only listens.
+func (f *front) join(token string) (c *client) {
+	f.t.Helper()
+	ws := hello(f.t, f.url+"?pack=1&war=1", token, "Ana")
+	ack, err := protocol.DecodeHelloAck(ws.nextOf(f.t, protocol.MsgHelloAck))
 	if err != nil {
-		t.Fatal(err)
+		f.t.Fatal(err)
 	}
-	f := &front{Server: s, t: t, loads: map[uint32]load{}}
 	ws.conn.SetReadDeadline(time.Time{}) // the join's own; the test may take longer
-	go func() {                          // somebody who does not listen is dropped
+	ws.conn.SetWriteDeadline(time.Time{})
+	go func() { // somebody who does not listen is dropped
 		for {
 			_, data, err := ws.conn.ReadMessage()
 			if err != nil {
@@ -74,13 +90,24 @@ func frontOn(t *testing.T, st *store.Store, token string) *front {
 			}
 		}
 	}()
-	eventually(t, "joined", func() bool {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		f.c = s.clients[ack.EntityID]
-		return f.c != nil
+	stop := make(chan struct{})
+	f.t.Cleanup(func() { close(stop) })
+	go func() { // and so is who says nothing (silentTimeout), however slow the machine is
+		for ws.conn.WriteMessage(websocket.BinaryMessage, protocol.EncodePing(protocol.Ping{})) == nil {
+			select {
+			case <-stop:
+				return
+			case <-time.After(silentTimeout / 5):
+			}
+		}
+	}()
+	eventually(f.t, "joined", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		c = f.clients[ack.EntityID]
+		return c != nil
 	})
-	return f
+	return c
 }
 
 // side makes the player one of that faction.

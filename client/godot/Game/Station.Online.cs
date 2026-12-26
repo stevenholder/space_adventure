@@ -28,6 +28,7 @@ public partial class Boot
             var view = new SubViewport { OwnWorld3D = true, AudioListenerEnable3D = true };
             stationScreen.AddChild(view);
             privateStation = new Station {
+                PlayerSettings = _settings,
                 Sound = _sfx, Volume = StepVolume,
                 MenuOpen = () => StationMenuOpen,
                 ToggleMenu = ToggleGameMenu,

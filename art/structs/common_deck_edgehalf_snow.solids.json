@@ -1,0 +1,7 @@
+{
+ "id": "struct.common.deck_edgehalf_snow",
+ "solids": [
+  {"kind": "box", "center": [0.0, -0.16, 0.8], "half": [3.0, 0.15, 0.9], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

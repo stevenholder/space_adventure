@@ -44,8 +44,9 @@ of it; two builds with the same digest played the same day. The first seed is ru
 - A truck that the rule does not send, or does not when it should. `explain` in `dispatch_test.go` is the rule of
   FRONTIER-WAR.md "Freight" read a second time, and is held against each choice of each faction, every minute.
 - A capital, town, camp or depot that changes hands without a player (C307).
+- Factions that are more than one place apart at the end of a run without players (`TestFrontierBalance`).
 
-It does **not** fail for a bad balance: it prints the scorecard, and somebody reads it.
+It does **not** fail for any other bad balance: it prints the scorecard, and somebody reads it.
 
 ## The trace
 

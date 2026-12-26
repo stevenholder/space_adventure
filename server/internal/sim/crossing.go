@@ -20,6 +20,9 @@ type Crossing struct {
 
 // NewCrossing is from one place to another at t, in Unix seconds.
 func NewCrossing(from, to *defs.Place, t float64) Crossing {
+	if from == to { // what stays where it is
+		return Crossing{Turn: Quat{0, 0, 0, 1}}
+	}
 	c := Crossing{Turn: Quat(from.Turn(t)), Offset: Vec(from.Origin).Sub(Vec(to.Origin)), Spin: from.Spin()}
 	if from.Space() {
 		q := to.Turn(t)

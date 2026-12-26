@@ -260,7 +260,23 @@ namespace SpaceAdventure.Net
         [JsonProperty("pads")] public double[][] Pads { get; set; } = Array.Empty<double[]>();
         /// <summary>Boxes: middle, half size.</summary>
         [JsonProperty("solids")] public double[][] Solids { get; set; } = Array.Empty<double[]>();
-        [JsonIgnore] public Sim.Deck Deck => new(new Sim.Vec3(Pos[0], Pos[1], Pos[2]), Half[0], Half[1], Height);
+        /// <summary>More deck beside the hangar's: middle x and z, half size x and z.</summary>
+        [JsonProperty("floors")] public double[][] Floors { get; set; } = Array.Empty<double[]>();
+        /// <summary>Models that stand in it, in its frame; what is solid of them comes with the colliders.</summary>
+        [JsonProperty("pieces")] public StationPiece[] Pieces { get; set; } = Array.Empty<StationPiece>();
+        /// <summary>Lamps of the pieces: x, y, z, how far it reaches, how bright it is.</summary>
+        [JsonProperty("lights")] public double[][] Lights { get; set; } = Array.Empty<double[]>();
+        [JsonIgnore] public Sim.Deck Deck => new(new Sim.Vec3(Pos[0], Pos[1], Pos[2]), Half[0], Half[1], Height, Floors);
+    }
+
+    /// <summary>x, y, z in the station's frame, at rest; the yaw turns it from +Z towards +X.</summary>
+    public sealed class StationPiece
+    {
+        /// <summary>Which of them it is: HavenStation.Part finds what is drawn of it.</summary>
+        [JsonProperty("name")] public string Name { get; set; } = "";
+        [JsonProperty("asset")] public string Asset { get; set; } = "";
+        [JsonProperty("at")] public double[] At { get; set; } = new double[3];
+        [JsonProperty("yaw")] public double Yaw { get; set; }
     }
 
     /// <summary>Where vehicles are put away and brought out by a lift (server/internal/defs/ports.go Port).</summary>

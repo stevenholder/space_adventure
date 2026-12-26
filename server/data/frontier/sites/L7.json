@@ -194,7 +194,10 @@
  {"id":"struct.league.brush","east":62.74,"north":12.65,"yaw":204},
  {"id":"struct.league.brush","east":-64.69,"north":-45.27,"yaw":110},
  {"id":"struct.league.brush","east":-27.73,"north":67.89,"yaw":224},
- {"id":"struct.league.brush","east":23.4,"north":-51.76,"yaw":204}
+ {"id":"struct.league.brush","east":23.4,"north":-51.76,"yaw":204},
+ {"id":"struct.league.patchsmall","east":24.25,"north":-12.75,"yaw":281,"height":0},
+ {"id":"struct.league.patchsmall","east":24.25,"north":-9.75,"yaw":302,"height":0},
+ {"id":"struct.league.patchsmall","east":31.25,"north":9.25,"yaw":30,"height":0}
 ],
 "join": [
  ["basalt1","basalt2"],

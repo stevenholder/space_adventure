@@ -49,6 +49,7 @@ const (
 	MsgSnapshotDelta uint16 = 0x0019 // S→C, only with ?delta=1 (delta.go)
 	MsgPack          uint16 = 0x001A // S→C JSON {"place","sha256","bytes"}, before terrain (docs/FRONTIER.md)
 	MsgWar           uint16 = 0x001B // S→C JSON, only with ?war=1 (docs/FRONTIER-WAR.md)
+	MsgFreight       uint16 = 0x001C // S→C JSON, only with ?freight=1 (docs/INTERPLANETARY.md)
 )
 
 // entity_type values (PROTOCOL.md constants).

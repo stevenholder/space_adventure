@@ -190,6 +190,21 @@ check('deck scenario: grounded all the way across', deckGo.slice(30, 150).every(
 check('deck scenario: the edge holds', deckGo.every((r) => r.pos[2] <= 23.65 + 1e-9) && Math.abs(deckGo[149].pos[2] - 23.65) < 1e-9, `z ${deckGo[149].pos[2]}`)
 check('deck scenario: and lets a body along it', Math.abs(deckGo.at(-1).pos[0] - 3) > 3 && deckGo.at(-1).grounded, `x ${deckGo.at(-1).pos[0].toFixed(2)}`)
 
+// From the deck to its wing (x -24 to -16, z 21 to 61): over the seam, along it, against its
+// side and to its end.
+const wingScript = path.join(tmpdir(), `sa-t20-wing-${process.pid}.jsonl`)
+writeFileSync(wingScript, [{ state: { pos: [-19, 4000, 10], vel: [0, 0, 0], grounded: true, facing: deckLook } },
+  ...[[60, 0, 1, SPRINT], [60, 1, 1, 0], [90, -1, 0.3, SPRINT], [160, 0, 1, SPRINT], [30, 0, 0, 0], [220, 0, -1, 0]].flatMap(([n, x, y, mask]) =>
+    Array(n).fill({ input: { move_x: x, move_y: y, look: deckLook, action_mask: mask } }))].map((l) => JSON.stringify(l)).join('\n') + '\n')
+const wingGo = compare('the wing scenario', wingScript)
+rmSync(wingScript, { force: true })
+const wingX = wingGo.map((r) => r.pos[0]), wingZ = wingGo.map((r) => r.pos[2])
+check('wing scenario: grounded all the way, on one floor', wingGo.every((r) => r.grounded && Math.abs(r.pos[1] - 4000) < 1e-6))
+check('wing scenario: it goes over the seam and to the end', Math.abs(Math.max(...wingZ) - 60.65) < 1e-9, `z ${Math.max(...wingZ)}`)
+check('wing scenario: both sides hold beyond the deck', wingGo.every((r) => r.pos[2] < 23.65 || r.pos[0] > -23.65 - 1e-9 && r.pos[0] < -16.35 + 1e-9) &&
+  wingGo.some((r) => Math.abs(r.pos[0] + 23.65) < 1e-9) && wingGo.some((r) => Math.abs(r.pos[0] + 16.35) < 1e-9), `x ${Math.min(...wingX)} to ${Math.max(...wingX)}`)
+check('wing scenario: and back', wingZ.at(-1) < 45, `z ${wingZ.at(-1)}`)
+
 // The same on a deck a third of the way round the planet, whose floor is no
 // axis's (docs/WORLDS.md): the walk there is this one, turned with it.
 const side = { at: [3464.1016151, -2000, 0], up: [Math.sqrt(3) / 2, -0.5, 0], east: [-0.5, -Math.sqrt(3) / 2, 0] }

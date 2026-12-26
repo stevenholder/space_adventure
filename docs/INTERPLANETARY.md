@@ -1,6 +1,6 @@
 # Freight from the home worlds to the Contested Frontier — contract (#547)
 
-The ledger and the rules of the route are built (`server/internal/freight`, `store/freight.go`); no server runs them yet. This is what the parallel tasks of the
+F1 is built (`server/internal/freight`, `store/freight.go`, `server/freight.go`) and off: a server runs it with `SA_FREIGHT=1`, or `demo` for the demonstration of I3, and never in production before the owner has decided what it carries. This is what the parallel tasks of the
 [interplanetary plan](visual/frontier/INTERPLANETARY-SUPPLY-OPUS.md) build to. Everything here is a default
 chosen by the agent, open to review. It starts after the ground baseline
 ([master plan](visual/frontier/SUPPLY-WAR-MASTER-OPUS.md) M0, M1), with the Compact's route, and one slice at a time.
@@ -83,6 +83,8 @@ ready = crates in all rows that are not `split`.
 
 ## The truck
 
+Until F4 it is only a time: the length of the shortest way through the faction's places, at a truck's speed. Then:
+
 A truck with lots is a job of the war with `good` `lots`: the same roads, crew, escort, raid and 700 m rule, but **not** one
 of the 6, at most 1 a faction, and never lost by chance. While these are shadow runs nobody can loot its lots: when its crew is dead
 they are back at the capital, with their receipt. If the depot is not the faction's any more, or the way is cut, it goes
@@ -95,11 +97,13 @@ of the route and then at most once a second what changed:
 
 ```
 {"full":true,
- "lots":[{"id":"C-0007","class":"ammo","qty":6,"at":"carrier","depot":"C5","slot":"A2","since":…,"due":…,"held":""}],
+ "lots":[{"id":"C-0007","class":"ammo","qty":6,"state":"carrier","depot":"C5","slot":"A2","since":…,"due":…,"held":""}],
  "gone":[],
- "runs":[{"id":"sounding","at":"flight","from":"origin","to":"pier","left":…,"due":…}]}
+ "runs":[{"id":"carrier","state":"out","since":…,"due":…}]}
 ```
 
+`runs` are the movers that are not at their stop, always all of them: `out` with lots until `due`, or `back`, empty. Who
+joins a faction or leaves it gets a full message again; without a faction it has no lot in it.
 Times are Unix milliseconds. Guests and other factions get neither lots nor times: they see the ships and trucks
 that are in their sight, without a number. There is no command: a client cannot move a lot.
 The three ends change together, as always; `make godot-codec`.
@@ -110,6 +114,16 @@ From the last message only: a cradle in a slot, a crate on a rack, a shuttle on 
 cut short, a scene that is unloaded or a client that joins in the middle changes nothing. Sizes are those of the
 [ships](visual/frontier/fleet/README.md), the [piers](visual/frontier/interiors/README.md) and the
 [yards](visual/frontier/aprons/README.md); a cradle is at most 12 × 24 × 8 m, and its way 16 × 10 m clear.
+
+**The piers of the home stations** (#759) are `pieces` of the stations' rows ([WORLDS](WORLDS.md) "Stations"). A part that moves is a
+piece of its own, drawn in its pose at rest; `HavenStation.Part(station, name)` gives its node. X is +124 at Tidemark and
+Ilex, −140 at Cinderbank; "out" is the side that looks away from the station.
+
+| Part | Pivot, in the station's frame | Travel |
+|---|---|---|
+| `gate.lift.1` `.2` (Z −45.9), `gate.carrier.1` `.2` (Z −128.1) | on the floor, in the middle of the way | shut at rest; open 8.1 m along the leaf's own +X, into the wall |
+
+A gate that is drawn open is still shut for bodies: its solids stay on the server, so nobody walks out through it.
 
 ### The two cargo ships of the home leg
 
@@ -182,6 +196,12 @@ maps of the home worlds.
 
 - **Only cells on Cinderbank can be made from what one home has.** Everything else the store sells needs something from
   another world, on each of the three, and no home sells materials: the shop that does is on Haven.
+- **Every source is reached on foot, and one gets back** (`TestHomeNodesWalked`, `server/internal/server/homewalk_test.go`): the 16 nodes of
+  each capital, 218 m from its square, are a way of 222 to 310 m, 30 to 41 s at a sprint; both herds 273 to 296 m. (Searched
+  once on a grid of 1 m. The test looks faster and coarser, and logs ways up to 60 m longer.) An animal of the homes always
+  drops 2 scrap, so 60 cells take three of a herd of five.
+- **No home has a weapon for who comes with none** (`TestHomeWeapons`): nobody sells one, and each that can be made lacks something
+  there. The pistol and the 24 cells everybody gets on the station over Haven are enough; without them the scrap is out of reach.
 - Raw value of one piece, beside what the faction's store takes for it:
 
 | | Cell | Medkit | Grenade | Pulse Rifle | SMG | DMR | Bulwark suit |
