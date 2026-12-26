@@ -1,0 +1,7 @@
+{
+ "id": "struct.common.sign_bend",
+ "solids": [
+  {"kind": "box", "center": [0.0, 1.5, 0.0], "half": [0.07, 1.5, 0.07], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

@@ -1,0 +1,7 @@
+{
+ "id": "struct.common.shaft5",
+ "solids": [
+  {"kind": "box", "center": [0.0, -4.0, 0.0], "half": [1.8, 4.0, 0.85], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

@@ -180,7 +180,7 @@ const PLACES = {
     for (const e of [-24, 24, 72]) t.add("steps", e, -67, 180, -4);
     for (const [a, b] of [[-76, -28], [-20, 20], [28, 68]]) t.line("retain", [a, -66], [b, -66], 180, 8, -4);
     for (let e = -74; e <= 80; e += 4) t.add("path", e, -63.2, 0, 0);                        // a walk along its top
-    t.add("banner_long", -5.38, 15, 90, 8.6);
+    t.add("banner_long", -5.38, 19.5, 90, 8.6);
     t.keepDoors();
     t.keep.push({ e: -5, n: 84, r: 0 }, ...[[-20, 92], [94, 92], [36, 108], [102, 76], [4, 124.6], [-24, -60], [24, -60], [72, -60], [-24, -73], [24, -73], [72, -73]].map(([e, n]) => ({ e, n, r: 2.4 })));
     for (const [e, n, y] of [[-119, 58, 330], [-133, 40, 270], [-106, -34, 200], [-120, -58, 200], [-90, -36, 180], [92, 32, 60], [118, 46, 90], [108, -36, 120], [98, -50, 150], [-2, -15, 180], [14, -15, 180], [70, -15.4, 180], [-46, -16, 180], [-4, 36, 0], [1, 94, 180], [60, 94, 180]]) t.set("banner", e, n, y);
@@ -334,7 +334,7 @@ const PLACES = {
     t.marks.push({ id: "capture", ...spot(t.the("scalehall", "capture")) });
     t.mark("counter", t.the("store", "stock.3"));
     t.garrison([["guard", -61, -58, 190], ["guard", -118, 7, 270], ["guard", 110, 8.6, 60], ["guard", 44, -52, 170], ["gunner", ...post(t, "scalehall", "post.0", 0, 0)], ["gunner", ...post(t, "scalehall", "post.1", 0, 0)], ["gunner", ...post(t, "crusher", "post.0", 0, 180)], ["gunner", ...post(t, "sorthall", "post.0", 0, 180)], ["guard", 8, 26, 90, 0.08], ["guard", 66, 48, 270]]);
-    t.staff({ crusher: ["breaker", "millwright"], scalehall: ["planner", "trader"], sorthall: ["sorter", "sorter", "sorter", "analyst"], haulgarage: ["fitter", "tech"], shop: ["fitter"], store: ["porter"], mess: ["steward"], glasshouse: ["botanist"], cinderhouse: ["steward", "courier"], cinderhouse2: ["medic", "trader"] }, H, 20);
+    t.staff({ crusher: ["breaker", "millwright"], scalehall: ["planner", "trader"], sorthall: ["sorter", "sorter", "sorter", "analyst"], haulgarage: ["fitter", "tech"], shop: ["fitter"], store: ["porter"], mess: ["steward"], glasshouse: ["botanist"], cinderhouse: ["steward", "courier"], cinderhouse2: ["medic", "trader"] }, H, 15);
     t.walks([["orehand", [[-20, 41], [-8, 38], [-2, 38]]], ["stevedore", [[79, 25.6], [88, 25.6], [97, 25.6]]], ["belttech", [[-30, 46], [-20, 46], [-10, 46]]], ["courier", [[-10, -28.6], [4, -28.6], [20, -28.6]]], ["steward", [[-28, -41], [-6, -41], [12, -41]]], ["runner", [[-26, -67.6], [-6, -67.6], [14, -67.6]]],
       ["surveyor", [[-24, 30], [-34, 30], [-24, 15]]], ["loader", [[-70, -42], [-79, -42], [-87, -48]]], ["medic", [[36, -75], [48, -78], [60, -79]]], ["porter", [[80, -80], [88, -80], [104, -80]]], ["breaker", [[60, 74], [76, 72], [86, 72]]], ["custodian", [[-34, -30], [-34, -22], [-34, -14]]], ["tech", [[92, -14], [93, -26], [94, -40]]], ["analyst", [[-16, 74], [-16, 90], [-15, 97]]], ["marshal", [[-66, 8.4], [-74, 8.4], [-83, 8.4]]]], H);
     t.nodes.push({ def: "node.ore.iron", east: -60, north: 88, grade: 3 }, { def: "node.ore.iron", east: 112, north: 78, grade: 2 }, { def: "node.ore.copper", east: 60, north: 92, grade: 3 }, { def: "node.ore.copper", east: -108, north: 82, grade: 2 }, { def: "node.carbon", east: 112, north: -96, grade: 2 }, { def: "node.sulfur", east: -110, north: -98, grade: 2 });

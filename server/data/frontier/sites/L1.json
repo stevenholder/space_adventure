@@ -165,7 +165,7 @@
  {"id":"struct.league.path","east":70,"north":-63.2,"yaw":0,"height":0},
  {"id":"struct.league.path","east":74,"north":-63.2,"yaw":0,"height":0},
  {"id":"struct.league.path","east":78,"north":-63.2,"yaw":0,"height":0},
- {"id":"struct.league.banner_long","east":-5.38,"north":15,"yaw":90,"height":8.6},
+ {"id":"struct.league.banner_long","east":-5.38,"north":19.5,"yaw":90,"height":8.6},
  {"id":"struct.league.banner","east":-119,"north":58,"yaw":330,"height":0},
  {"id":"struct.league.banner","east":-133,"north":40,"yaw":270,"height":0},
  {"id":"struct.league.banner","east":-107.4,"north":-34,"yaw":200,"height":0},
@@ -818,6 +818,12 @@
 "join": [
  ["terracecut","terracesteps"],
  ["terracenose","terracesteps"]
+],
+"gates": [
+ [-155.2,86.33,-60.92],
+ [-99.91,-108.64,-137.4],
+ [129.01,-108.64,130.1],
+ [155.2,41.71,74.96]
 ],
 "marks": [
  {"id":"capture","east":-24.6,"north":14.4,"height":0},

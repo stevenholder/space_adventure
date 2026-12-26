@@ -598,6 +598,11 @@ eye is 40 cm away.
   `round_rect`, `crescent`, `along`), and on it `wall` with openings, `skirt` for bands, `floor` with holes
   and its boxes (`lay`), `vault`. What is drawn and what stops a body are the same planes. `card` places a
   cut-out sprig of `tex/frontier_sprigs.png` (`tools/bpy/frontier_sprigs.py`; a finish with `card=True`).
+- `tools/bpy/frontier_common.py [-- piece ...]` is the field kit too: the bridges of the roads (`bridge12`,
+  `truss12`, `pier12`, `shaft12`, `end12` and the same for 7 and 5 m, `walk` and `ropewalk` for people),
+  Stillwater's own bridge, relay and Sail Blades, field works, ruins, tents, machines, signs and wrecks.
+  A road bridge lies along Y with its deck at 0. `struct.common.flag`, `flag_pennant` and `flag_wall` are plain
+  cloths in the node `mark.flag`: the client gives them the colour of whoever holds the place.
 - Town greenery: `tree`, `shrub` and `crown` in `frontier_kit.py`, tufts of `tex/frontier_foliage.png`.
 - A tread is at most 3.8 m long: the server looks for treads 3 m around a body. `stairs()` cuts them.
 - `node tools/solids.mjs [id ...]` (part of `npm test`) walks every model on a 25 cm grid.
@@ -619,6 +624,10 @@ eye is 40 cm away.
   A site changes the ground it stands on: write the file, take the ground with
   `node tools/sites/heights.mjs C0 <out>` (any site), then `node tools/sites/C0.mjs --ground=<out>.h`.
   `tools/bpy/frontier_site.py` draws it on that ground (usage in the file).
+- The Compact's other places are `tools/sites/C<n>.mjs`, on more of `town.mjs`: `network()` (the roads the generator
+  draws there), `set` (moves a piece aside up to 3 m or reports it), `tiles`, `green`, `staff`, `walks`, `garrison`
+  and `mark` (docs/FRONTIER-WAR.md "In a site's file"), `finish`. Their own buildings are in
+  `tools/bpy/compact_places.py [-- piece ...]`, on top of the kit in `frontier_compact.py`.
 - `tools/bpy/frontier_league.py [-- piece ...]` is the Kiln League's kit: 84 pieces from a foundry hall to a
   bench. A decorated `def` is a piece, its text the description; `place(lathebed, x, y, z, turn)` puts a
   small piece into a building as furniture. The basin, steps and retaining walls are made for terraces of
