@@ -446,6 +446,9 @@ type Mission struct {
 	Starter       bool   `json:"starter,omitempty"`
 	ClaimMinutes  int    `json:"claim_minutes,omitempty"`
 	RepostMinutes int    `json:"repost_minutes,omitempty"`
+	// CooldownMinutes is how long after a completion the same player may not
+	// take it again (0: at once). Bounties have RepostMinutes.
+	CooldownMinutes int `json:"cooldown_minutes,omitempty"`
 }
 
 // Skill is one roster row (server/data/skills.json, Phase 11).
@@ -500,6 +503,9 @@ type StockRow struct {
 	// day (0 = no cap): the vendor's basic materials.
 	Daily int `json:"daily,omitempty"`
 }
+
+// KindRecruiter is an NPC one joins and leaves its faction at.
+const KindRecruiter = "recruiter"
 
 // NPC is one NPC archetype (server/data/npcs.json).
 type NPC struct {

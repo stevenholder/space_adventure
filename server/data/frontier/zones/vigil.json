@@ -11,6 +11,8 @@
     {"type": "npc", "pos": [0, 0, -12.5], "yaw": 0, "def": "npc.workbench"},
     {"type": "npc", "pos": [6.5, 0, -12.5], "yaw": 0, "def": "npc.forge"},
     {"type": "npc", "pos": [13, 0, -12.5], "yaw": 0, "def": "npc.dispatcher"},
+    {"type": "npc", "pos": [-26, 0, -10], "yaw": 0, "def": "npc.assembly.recruiter"},
+    {"type": "npc", "pos": [26, 0, -10], "yaw": 0, "def": "npc.assembly.quartermaster"},
     {"type": "npc", "pos": [-20, 0, 6], "yaw": 0, "def": "npc.haven.courier", "route": [[-20, 0, -20], [20, 0, -20], [20, 0, 6]]},
     {"type": "npc", "pos": [-7, 0, -34], "yaw": 0, "def": "npc.haven.guard"},
     {"type": "npc", "pos": [7, 0, -34], "yaw": 0, "def": "npc.haven.sentry"},

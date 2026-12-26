@@ -304,6 +304,7 @@ for (const [e, n, , yaw] of along([[-226, -236], [-164, -234]], 9).concat(along(
 
 // ---- people -----------------------------------------------------------------------------------------------------------------------------
 for (const [def, e, yaw] of [["npc.quartermaster", -13], ["npc.bank", -6.5], ["npc.workbench", 0], ["npc.forge", 6.5], ["npc.dispatcher", 13]].map((q) => [...q, 0])) t.person(def, [[e, -12.5, 0]], null, yaw);
+t.person("npc.compact.recruiter", [[-26, -10, 0]], null, 0); t.person("npc.compact.quartermaster", [[23.5, -10, 0]], null, 0);
 const H = "npc.haven.";
 t.person(H + "guard", [[-7, -36, 0]], null, 0); t.person(H + "sentry", [[7, -36, 0]], null, 0);
 t.person(H + "marshal", [[-46, 50, 0]], null, 90);

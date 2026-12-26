@@ -1,5 +1,4 @@
 {
-  "zone": "crossing",
   "gates": [[-370, 35.6, 300], [240, 0, 90]],
   "join": [["adit", "rails"], ["arcade", "arcade"], ["basin", "basin"], ["belt", "belt"], ["belt", "beltrise"], ["belt", "beltspan"], ["belt", "shop"], ["belt", "stove"], ["belt", "transfer"], ["beltrise", "orepile"], ["beltspan", "beltspan"], ["bluff", "bluff"], ["bluff", "boulders"], ["bluff", "crag"], ["bluff", "cragtall"], ["boulders", "boulders"], ["boulders", "crag"], ["boulders", "cragtall"], ["cart", "rails"], ["crag", "crag"], ["crag", "cragtall"], ["cragtall", "cragtall"], ["foundry", "transfer"], ["guard", "guard"], ["hopper", "orepile"], ["planter", "steps"], ["retain", "retain"], ["retain", "retainend"], ["retain", "steps"], ["steps", "steps"]],
   "level": [
@@ -3366,6 +3365,11 @@
     {"id":"counter","east":-173,"north":73.2,"height":0}
   ],
   "people": [
+    {"def":"npc.quartermaster","east":-13,"north":-14.8,"height":0},
+    {"def":"npc.bank","east":-6.5,"north":-14.8,"height":0},
+    {"def":"npc.workbench","east":0,"north":-14.8,"height":0},
+    {"def":"npc.forge","east":6.5,"north":-14.8,"height":0},
+    {"def":"npc.dispatcher","east":13,"north":-14.8,"height":0},
     {"def":"npc.haven.trader","east":22.7,"north":8,"yaw":90,"height":0},
     {"def":"npc.haven.trader","east":22.7,"north":20.4,"yaw":90,"height":0},
     {"def":"npc.haven.trader","east":33.9,"north":14.2,"yaw":270,"height":0},

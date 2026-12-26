@@ -1,6 +1,7 @@
 // Looks at a planet of a world file without a server (docs/FRONTIER.md):
 //   go run ./cmd/server pack -out f.pack          (in server/)
 //   ... --resolution 1600x900 -- -landReview f.pack -landViews views.txt -landShots dir [-landStay]
+// -landSolids draws the world's solids over it as red wire: what the server has walls of.
 // A line of views.txt: name longitude latitude metres-over-the-ground course pitch [field of view].
 // With -landStay the window stays and takes the list again whenever the file changes, until a line says quit.
 
@@ -26,6 +27,7 @@ internal sealed partial class LandReview : Node3D
     private WorldPack _pack;
     private MeshInstance3D _planet;
     private Land _land;
+    private MeshInstance3D _wire;
     private IEnumerator<int> _props;
     private Godot.Environment _env;
     private float _fog;
@@ -55,6 +57,36 @@ internal sealed partial class LandReview : Node3D
 
     private void Say(string what) => GD.Print(FormattableString.Invariant($"land review: {_clock.Elapsed.TotalSeconds:F1} s {what}"));
 
+    /// <summary>The edges of every solid within 400 m, once for each view.</summary>
+    private void Solids(Vector3 eye)
+    {
+        _wire?.Free();
+        var at = new List<Vector3>();
+        foreach (Sim.Collider c in _pack.Built)
+        {
+            Vector3 o = Frame.ToGodot(c.Center) - eye;
+            if (o.LengthSquared() > 160000) continue;
+            Basis b = Frame.BasisOf(c.Rot);
+            Vector3 x = b.X * (float)c.Half.X, y = b.Y * (float)c.Half.Y, z = b.Z * (float)c.Half.Z;
+            foreach (var (a, k, l) in new[] { (x, y, z), (y, z, x), (z, x, y) })
+                foreach (var (p, q) in new[] { (1, 1), (1, -1), (-1, 1), (-1, -1) })
+                {
+                    at.Add(o + k * p + l * q - a);
+                    at.Add(o + k * p + l * q + a);
+                }
+        }
+        var all = new Godot.Collections.Array();
+        all.Resize((int)Mesh.ArrayType.Max);
+        all[(int)Mesh.ArrayType.Vertex] = at.ToArray();
+        var lines = new ArrayMesh();
+        if (at.Count > 0) lines.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines, all);
+        AddChild(_wire = new MeshInstance3D
+        {
+            Mesh = lines, Position = eye,
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = Colors.Red, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, DisableFog = true },
+        });
+    }
+
     private void ReadViews()
     {
         string file = Boot.Arg("-landViews");
@@ -75,7 +107,7 @@ internal sealed partial class LandReview : Node3D
         if (_props != null)
         {
             for (ulong start = Time.GetTicksUsec(); _props != null && Time.GetTicksUsec() - start < 20000;)
-                if (!_props.MoveNext()) { _props = null; Say("props"); }
+    if (!_props.MoveNext()) { _props = null; Say("props"); }
                 else if (_props.Current == -1) break;
             return;
         }
@@ -116,6 +148,7 @@ internal sealed partial class LandReview : Node3D
         Vec3 way = (north * Math.Cos(c) + east * Math.Sin(c)) * Math.Cos(p) + up * Math.Sin(p);
         _eye.Fov = v.Fov;
         _eye.LookAtFromPosition(Frame.ToGodot(up * (ground + v.High)), Frame.ToGodot(up * (ground + v.High) + way * 100), Math.Abs(v.Pitch) > 85 ? Frame.ToGodot(north) : Frame.ToGodot(up));
+        if (Array.IndexOf(OS.GetCmdlineUserArgs(), "-landSolids") >= 0) Solids(_eye.Position);
         float air = Boot.AirAt((float)(ground + v.High - _pack.Ground.Datum), _pack.Ground);
         _env.FogDensity = _fog * air;
         (_env.Sky.SkyMaterial as ShaderMaterial)?.SetShaderParameter("air", air);

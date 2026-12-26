@@ -19,6 +19,7 @@ namespace SpaceAdventure.Game
         public string item;
         public string poi;
         public long reward;
+        public int cooldown_minutes;
     }
 
     public class MissionStateRow
@@ -26,6 +27,11 @@ namespace SpaceAdventure.Game
         public bool active;
         public int count;
         public int done;
+        public long ready_ms; // unix time from which it can be taken again
+
+        /// <summary>Whole minutes until then, 0 when it can be taken; a wrong clock here never says more than the job's own wait.</summary>
+        public int WaitMinutes(MissionRow job, long nowMs) =>
+            ready_ms <= nowMs || job == null ? 0 : (int)Math.Min(job.cooldown_minutes, (ready_ms - nowMs + 59_999) / 60_000);
     }
 
     /// <summary>The journal: offers from the last board visit, live state.</summary>

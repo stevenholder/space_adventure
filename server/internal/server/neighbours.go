@@ -164,7 +164,7 @@ func (s *Server) neighbourShip(e *sim.Ent, v *sim.ShipState, to *defs.Place) nei
 		if c.ident != nil && c.ident.mesh != nil {
 			r.Char = c.ident.mesh.char.ID
 		}
-		for slot, look := range map[string]string{slotHair: c.entity.Hair, slotSkin: c.entity.Skin, slotSuit: c.entity.Suit} {
+		for slot, look := range map[string]string{slotHair: c.entity.Hair, slotSkin: c.entity.Skin, slotSuit: c.entity.Suit, slotFaction: c.entity.Faction} {
 			if look != "" {
 				r.Worn[slot] = look
 			}

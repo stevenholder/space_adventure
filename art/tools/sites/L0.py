@@ -477,6 +477,8 @@ def trail():
 
 
 def crossing():
+    for i, clerk in enumerate(('quartermaster', 'bank', 'workbench', 'forge', 'dispatcher')):       # each before its stall
+        people.append({'def': 'npc.'+clerk, 'east': 6.5*(i-2), 'north': -14.8, 'yaw': 0, 'height': 0.})
     P('viaduct', 294, 0, 0, .1)               # its deck lies on the ground at both ends
     P('weigh', 205, -50, 0)
     P('portal', -262, 0, 90)
@@ -1350,7 +1352,7 @@ def tidy(v):
 def write():
     lay()
     doc = dict(level=level, cut=cut, roads=roads, put=put, marks=MARKS, people=people, nodes=nodes)
-    lines = [f'  {json.dumps(k)}: {json.dumps(v)}' for k, v in (('zone', 'crossing'), ('gates', [[-370, 35.6, 300], [240, 0, 90]]),        # for layout.py
+    lines = [f'  {json.dumps(k)}: {json.dumps(v)}' for k, v in (('gates', [[-370, 35.6, 300], [240, 0, 90]]),        # for layout.py
                                                              ('join', sorted(sorted(q)*(2 if len(q) == 1 else 1) for q in JOINED | {frozenset((a, b)) for a in ROCK for b in ROCK})))]
     lines += [f'  {json.dumps(k)}: [\n    '+',\n    '.join(json.dumps(tidy(r), separators=(',', ':')) for r in v)+'\n  ]' for k, v in doc.items()]
     OUT.parent.mkdir(parents=True, exist_ok=True)
