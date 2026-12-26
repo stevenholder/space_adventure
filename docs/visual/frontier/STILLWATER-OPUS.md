@@ -2,6 +2,8 @@
 
 We are continuing development of Sunward Divide.
 
+For the supply pass use the [depot operations handoff](depots/README.md). Start with Beacon to Buoy and preserve the existing counter, capture access and pedestrian routes.
+
 For later orbital work, see the [station interiors](interiors/README.md). The annexes and NPC schedules are design references outside the Stillwater slice. Preserve the existing passenger route.
 
 When working on the orbital transfer, use the [station operations handoff](stations/README.md) and [three-line timetable](stations/index.html). Keep the general arrival and shuttle overflow positions separate. Preserve P1 and the server's boarding checks.

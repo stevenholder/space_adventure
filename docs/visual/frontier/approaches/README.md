@@ -1,5 +1,7 @@
 # Stillwater approaches • Field atlas
 
+Pair Beacon and Auger with the [depot operations plans](../depots/README.md) for the handoffs to Buoy and Hearth.
+
 [Browse locally](index.html) · [Placement data](layouts.json) · [Stillwater crossing](../stillwater/README.md) · [World plan](../START-HERE.md)
 
 Begin with **Sailbank → Beacon → Buoy**. Take a fibre load out of the mill court, exchange it for medical cases and deliver them through the offset gates. Run the direct Sailbank–Buoy track separately with a stop at service-14. Both trips converge on the same eastern exit toward Stillwater. Each row below opens a dimensioned plan, an aerial painting and two perspectives on one plate. The [offline viewer](index.html) preserves the selected view when changing sites.

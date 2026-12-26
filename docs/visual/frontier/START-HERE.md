@@ -1,6 +1,8 @@
 # Sunward Divide / Contested Frontier
 ## World design • 5 km radius
 
+Follow trucks from the capitals through the [six depot operations plans](depots/README.md). The [interactive depot gallery](depots/index.html) pairs each loading yard with its frontline outpost and previews stock thresholds.
+
 Continue surface deliveries with the [capital freight yards](aprons/README.md) and [five-stage unloading gallery](aprons/index.html). These proposals connect heavy shuttles to depot roads.
 
 For home-world shipments, see the [freighters and heavy shuttles](fleet/README.md) and [step-through cargo transfer](fleet/index.html). Build and test the Compact route first.
