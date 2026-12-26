@@ -35,9 +35,14 @@ bpy.ops.export_scene.gltf(filepath=str(art/file), export_format='GLB', export_im
 manifest = art/'manifest.json'
 doc = json.loads(manifest.read_text(encoding='utf8'))
 key = 'struct.sluice.service'
-doc['assets'] = [a for a in doc['assets'] if a['id'] != key]
-doc['assets'].append(dict(id=key, file=file, tris=len(obj.data.polygons),
+row = dict(id=key, file=file, tris=len(obj.data.polygons),
     license='Tripo Studio output, redistribution confirmed by the owner', pbr=True,
     source='Tripo Studio HD v3.1, reduced in tools/bpy/sluice_service.py',
-    description='Twin vessel field service pump and pressure dial'))
+    description='Twin vessel field service pump and pressure dial')
+for i, asset in enumerate(doc['assets']):
+    if asset['id'] == key:
+        doc['assets'][i] = row
+        break
+else:
+    doc['assets'].append(row)
 manifest.write_text(json.dumps(doc, ensure_ascii=False, indent=2)+'\n', encoding='utf8')

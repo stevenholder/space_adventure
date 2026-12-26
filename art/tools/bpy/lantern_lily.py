@@ -81,8 +81,13 @@ bpy.ops.export_scene.gltf(filepath=str(art/file), export_format='GLB',
 manifest = art/'manifest.json'
 doc = json.loads(manifest.read_text(encoding='utf8'))
 key = 'struct.lantern.lily'
-doc['assets'] = [a for a in doc['assets'] if a['id'] != key]
-doc['assets'].append(dict(id=key, file=file, tris=len(mesh.polygons), license='CC0',
+row = dict(id=key, file=file, tris=len(mesh.polygons), license='CC0',
     source='tools/bpy/lantern_lily.py', author='Space Adventure',
-    description='Lantern wetlands lily from field/lantern.png via TRELLIS.2, reduced in Blender'))
+    description='Lantern wetlands lily from field/lantern.png via TRELLIS.2, reduced in Blender')
+for i, asset in enumerate(doc['assets']):
+    if asset['id'] == key:
+        doc['assets'][i] = row
+        break
+else:
+    doc['assets'].append(row)
 manifest.write_text(json.dumps(doc, ensure_ascii=False, indent=2)+'\n', encoding='utf8')
