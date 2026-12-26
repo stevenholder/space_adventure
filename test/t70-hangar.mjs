@@ -124,10 +124,9 @@ check('and she stands beside it', await until(() => kade.me().parentId === 0 && 
 await leave(kade)
 const others = await Promise.all([0, 1, 2, 3, 4].map((i) => join(`line${i}`)))
 const theirs = (c) => c.vehicles.find((v) => v.def === 'ship.v1')
-for (const [i, c] of others.entries()) c.spot = [front[0] - 1 + 0.8 * (i % 3), front[1] + (i > 2 ? 0.2 : -0.9)]
-check('five come to the kiosk', (await Promise.all(others.map((c) => goTo(c, c.spot, 0.6)))).every(Boolean))
+check('five come to the kiosk', (await Promise.all(others.map((c) => goTo(c, kiosk, 2.2)))).every(Boolean))
 // Every ship goes away first, so that every pad is free.
-check('and the two others', await goTo(late, [front[0] + 1.5, front[1]], 0.5) && await goTo(ana, [front[0] - 1.5, front[1]], 0.5))
+check('and the two others', await goTo(late, kiosk, 2.2) && await goTo(ana, kiosk, 2.2))
 const all = [...others, ana, late]
 const said = []
 await Promise.all(all.map(async (c) => {
