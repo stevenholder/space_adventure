@@ -125,6 +125,7 @@ namespace SpaceAdventure.Game
             PlayAt(at, swims ? _strokes[_wet++ % _strokes.Length] : _wades[_wet++ % _wades.Length], -19f, range);
         }
         public void DryFire() => Own("gun.dry", _dry, -8f);
+        public void LampSwitch() => Play2D(_dry, -14f, 1.5f);
         /// <summary>Phase 28: your shot was a headshot. Bright and short, never confused with the impact's smack.</summary>
         public void Headshot() => Play2D(_headshot, -9f);
         public void Swing(bool heavy) => Play2D(heavy ? _swingHeavy : _swing, -6f);

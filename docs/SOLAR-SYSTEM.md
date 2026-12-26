@@ -118,8 +118,11 @@ tests. It changes nothing for anybody else.
 ## Lights to carry
 
 `Y` switches a flashlight on foot and the headlights in a seat that drives or flies.
-The others see it: it is a bit on the row of the entity, named in PROTOCOL by the
-slice that builds it. No battery, no item, on from the start.
+It is one switch: who gets in with the flashlight on drives with the lights on. The
+others see it: the input carries it (`action_mask` `0x0100`) and a `worn` event with the
+slot `lamp` tells them ([PROTOCOL](PROTOCOL.md)). It is no bit on the entity's row: there
+is none left for a person. No battery, no item, off at every sign-in. A passenger has no
+light, and nobody sees better or worse to the wildlife for it.
 
 ## Round the sun
 
@@ -154,7 +157,7 @@ distance between two worlds.** Ask for where a place is, with the time.
 | S2 | Haven Station in Haven's place, with the migration | here |
 | S3 | `clock`, `day`, the border that turns, in the server, the client and the harness; no place turns yet | here |
 | S4 | Haven's sky, moon, light and lamps; Haven gets its `day` and the system its `year` | here |
-| S5 | Flashlight and headlights | |
+| S5 | Flashlight and headlights | here |
 | S6 | The other four worlds get their skies and their `day` | |
 
 | # | Criterion |

@@ -190,7 +190,7 @@ public partial class FrontierHud
             Hint(0,0,"Drive","forward","back");
             Hint(1,0,"Steer","left","right");
             Hint(0,1,"Exit","interact");
-            Hint(1,1,"Map","map");
+            Hint(1,1,"Lights","lamp");
         }
     }
 

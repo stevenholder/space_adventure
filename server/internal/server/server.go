@@ -906,6 +906,7 @@ func (s *Server) tick() {
 		if !c.frozen.Load() {
 			c.popInput()
 		}
+		s.stepLamp(c, tick)
 		switch {
 		case c.heldBy != nil: // stepDrags moves it, after everybody else
 		case c.seat == 0:
@@ -1298,6 +1299,9 @@ func lookFrames(e *entity) [][]byte {
 	}
 	if e.Faction != "" {
 		out = append(out, wornFrame(e.ID, slotFaction, e.Faction))
+	}
+	if e.Lamp != "" {
+		out = append(out, wornFrame(e.ID, slotLamp, e.Lamp))
 	}
 	return out
 }

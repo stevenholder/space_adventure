@@ -42,7 +42,8 @@ over the sun, and told why. The sun does no harm. Defaults chosen, open to revie
 port's east, stands 50 degrees high at noon and goes down in the west, and the far
 side of the planet is dark while the port is light. Every night has a full moon: on
 open ground one sees a person at 40 m without a lamp. Everybody sees the same hour.
-Night changes what is seen and no rule. Haven Station turns with the planet and
+Night changes what is seen and no rule. `Y` switches a flashlight, which is the
+headlights in a seat that drives or flies; the others see it. Haven Station turns with the planet and
 hangs over the port for good. The other four worlds stand still until their turn
 comes ([SOLAR-SYSTEM](SOLAR-SYSTEM.md)).
 

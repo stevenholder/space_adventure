@@ -50,6 +50,7 @@ type entity struct {
 	Skin     string
 	Suit     string
 	Faction  string // beside them, slot faction: a guest's too (factions.go)
+	Lamp     string // slot lamp: lampOn, or nothing (lamps.go)
 	State    sim.State
 	PrevLook sim.Vec
 
@@ -139,6 +140,7 @@ type client struct {
 	// Who does nothing for long makes room for who waits (idle.go).
 	active         atomic.Int64   // Unix ms of the last thing it did
 	lastInput      protocol.Input // reader only
+	lampTick       uint32         // when its lamp was switched last (lamps.go)
 	warned, picked time.Time      // under srv.mu
 
 	// sees is who of the far ones (sight.go) this player was told of; appeared

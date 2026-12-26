@@ -116,7 +116,7 @@ namespace SpaceAdventure.Game.UI
                 Keys(("Thrust","ship_forward","ship_back"),("Yaw","ship_left","ship_right"),("Roll","ship_roll_left","ship_roll_right"),("Lift","ship_up","ship_down"));
                 Keys(("Engines","ship_power",null),("Boost","ship_boost",null),("Cruise","ship_cruise",null),("Exit","interact",null));
             }
-            else Keys(("Drive","forward","back"),("Steer","left","right"),("Lock","lock",null),("Exit","interact",null));
+            else Keys(("Drive","forward","back"),("Steer","left","right"),("Lights","lamp",null),("Lock","lock",null),("Exit","interact",null));
             var actions = Styles.Row(8);
             body.AddChild(actions);
             PortOffer offer = shown.Offer;
