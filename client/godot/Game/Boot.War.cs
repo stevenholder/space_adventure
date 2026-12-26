@@ -390,6 +390,7 @@ public partial class Boot
             case "count": _freight.Count(int.Parse(a[2])); break;
             case "lend": _freight.Lend(); break;
             case "hurt": foreach (EntityView v in _views.All.Where(v => SideOf(v) != null)) v.MaxHealth = (ushort)(v.Health * 3 / 2); break; // their bars show
+            case "feed": FeedLine("you died"); break;
             case "pledge": _recruit.Go?.Invoke(); break;
             case "trade": Trade(a[2], int.Parse(a[3])); break;
             case "bag": _freight.Vehicle = 0; _freight.Rebuild(); break;

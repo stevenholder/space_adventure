@@ -350,6 +350,6 @@ internal sealed class StoreView : ModalView
         }
         body.AddChild(FrontierPanel.Label(Status == "" ? " " : Status, 17, Styles.Amber));
 
-        static string Left(int n) => n > 0 ? $"{n} in store" : "None left. More is made as raw freight comes in.";
+        static string Left(int n) => n > 0 ? $"{n} in store" : "Being made";
     }
 }
