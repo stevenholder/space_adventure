@@ -23,6 +23,28 @@ export class Crossing extends Town {
       return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v;
     } : (e, n) => super.height(e, n);
     this.missed = [];
+    const round = file && args.ground.replace(/[.]h$/, ".json");      // the roads as the generator runs them, up to eight metres off the plan's
+    if (round && round !== args.ground && fs.existsSync(round)) this.ways = JSON.parse(fs.readFileSync(round)).Ways.map((w) => ({ ...w, points: w.points.filter(([e, n]) => Math.hypot(e, n) < 260) })).filter((w) => w.width > 5 && w.points.length > 1);
+  }
+  /** The network's roads, as they run where that is known. */
+  network() {
+    const all = super.network();
+    for (const l of this.lines) {
+      const w = l.to && (this.ways ?? []).find((w) => w.id === `${this.id}-${l.to}` || w.id === `${l.to}-${this.id}`);
+      if (w) l.points = w.points.filter(([e, n]) => Math.hypot(e, n) < 170);
+    }
+    return all;
+  }
+  /** A point of the plan's road, on the road as it runs: [east, north, yaw]. */
+  onRoad(e, n, yaw) {
+    let best = 9, at = [e, n, yaw];
+    for (const w of this.ways ?? []) for (let i = 0; i + 1 < w.points.length; i++) {
+      const [a, b] = [w.points[i], w.points[i + 1]], x = b[0] - a[0], z = b[1] - a[1], t = Math.max(0, Math.min(1, ((e - a[0]) * x + (n - a[1]) * z) / (x * x + z * z || 1))), d = Math.hypot(e - a[0] - x * t, n - a[1] - z * t);
+      let to = Math.atan2(x, z) * 180 / Math.PI;
+      if (Math.cos((to - yaw) * Math.PI / 180) < 0) to += 180;
+      if (d < best) { best = d; at = [a[0] + x * t, a[1] + z * t, to]; }
+    }
+    return at;
   }
   /** above: what stands over the ground one walks on, like a high bridge. */
   isFloor(p) { return FLOOR.test(p.id) && !this.above?.test(p.id); }
@@ -65,8 +87,8 @@ export class Crossing extends Town {
     }
   }
   /** Things at the edge of a road: every `step` metres, `off` beyond its edge, on the sides given. */
-  verge(id, width, points, { step = 24, off = 1.2, sides = [1, -1], turned = 90, from = 0, by = 0 } = {}) {
-    along(points, step).slice(from).forEach(([e, n, , yaw], i) => { const s = sides[i % sides.length], [x, z] = turn(yaw, s * (width / 2 + off), by); this.tryAdd(id, e + x, n + z, yaw - s * turned, this.height(e + x, n + z), 0.1, 0.2); });
+  verge(id, width, points, { step = 24, off = 1.2, sides = [1, -1], turned = 90, from = 0, by = 0, road = 0.2 } = {}) {
+    along(points, step).slice(from).forEach(([e0, n0, , yaw0], i) => { const [e, n, yaw] = this.onRoad(e0, n0, yaw0), s = sides[i % sides.length], [x, z] = turn(yaw, s * (width / 2 + off), by); this.tryAdd(id, e + x, n + z, yaw - s * turned, this.height(e + x, n + z), 0.1, road); });
   }
   /** Where it is captured, where freight is bought and sold (docs/FRONTIER-WAR.md). */
   mark(id, east, north, height) { super.mark(id, { east, north, height: height ?? this.height(east, north) }); }
