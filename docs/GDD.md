@@ -2556,6 +2556,21 @@ Vehicles are then **crafted at the dock** and leave the shop.
 - **Not in 24.** Walls, plots, territory, more buildings; a second dock;
   anyone else's vehicles on your pad.
 
+### Backpack and equipment
+
+B opens the backpack with the character, equipped slots and quick slots.
+The right-hand tabs switch between Backpack, Outfit, Vehicles, Skills,
+Stats, Craft and Handbook. Escape returns to the backpack and then closes
+it. Shops, containers, loot and training keep their contextual layouts.
+
+Search by name, slot or maker. Filters and sorting affect only the view.
+Select a piece to compare with the equipped item for its slot. Pin a
+carried piece to compare it with another for that slot. The lower line
+shows the reference value and signed change. Gun values include fitted
+mods and ammunition. Armor class reflects quality and wear. Use Equip,
+right-click or drag to a compatible slot. Right-click worn gear to remove
+it. Changes still go through the server and identify individual items.
+
 ### The production chain — tiers, grades, machines (Phase 33)
 
 **Starter workshop.** An account can gather Scrap from wrecks by hand.
