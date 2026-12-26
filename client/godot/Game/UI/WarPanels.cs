@@ -29,6 +29,7 @@ internal static class WarRefusals
         "too_soon" => "You left a faction less than a day ago",
         "already" => "You are in a faction already",
         "wrong_npc" => "They cannot do that for you",
+        "not_dead" => "You are back already",
         "out" => "It has no supply left",
         "cut" => "It is cut off",
         "no_war" or "not_here" => "Not traded here",

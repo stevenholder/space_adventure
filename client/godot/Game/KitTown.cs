@@ -87,7 +87,7 @@ internal sealed class KitTown
 
     // ---- models --------------------------------------------------------------------
 
-    private static JObject Header(byte[] file, out int body)
+    internal static JObject Header(byte[] file, out int body)
     {
         int n = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(12));
         body = 20 + n + 8;

@@ -98,7 +98,7 @@ func codecEmit(path string) error {
 		`"trucks":[{"id":7,"faction":"compact","from":"C10","to":"X1","way":["C10","X1"],"at":412.5,"good":"supply","cases":20,"entity":168496141,"state":"driving"}],"gone":[6],`+
 		`"news":[{"kind":"taken","place":"X1","by":"compact","from":"league"}]}`)))
 	put("standing", protocol.EncodeEvent(protocol.Event{EntityID: 0x0A0B0C0D, EventID: protocol.EventStanding,
-		Data: []byte(`{"faction":"league","rank":"Trooper","standing":{"compact":-12,"league":31,"assembly":0},"left":1766600000}`)}))
+		Data: []byte(`{"faction":"league","rank":25,"standing":{"compact":-12,"league":31,"assembly":0},"left":1766600000}`)}))
 	// #486: a full snapshot_delta, one that changes, adds and takes away, and one
 	// after a gap. Near and slow, far, fast, and a thing without a rotation.
 	rows := []protocol.Entity{

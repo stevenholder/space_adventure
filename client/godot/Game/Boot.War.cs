@@ -344,6 +344,38 @@ public partial class Boot
         }
     }
 
+    /// <summary>-selftest: flags take the owner's colours, every kit's flag has a cloth, and each refusal has words.</summary>
+    private static void WarChecks(Action<string, bool> check)
+    {
+        var plan = Newtonsoft.Json.JsonConvert.DeserializeObject<WorldPack.Plan>("""{"nodes":[{"id":"C5","type":"depot","lon":10,"lat":0,"owner":"compact","name":"Davit"}],"sites":[],"ways":[]}""");
+        var war = new WarState(plan, 5000);
+        void Held(string by, bool all) => war.Apply(new WarMsg { Full = all, Places = new() { ["C5"] = new WarPlaceRow { Owner = by } } }, 0);
+        Held("compact", true);
+        var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, InstanceCount = 2 };
+        Vector3 at = Frame.ToGodot(war.Places["C5"].Dir * 5000);
+        var flags = new KitFlags();
+        flags.Stand(many, [new Transform3D(Basis.Identity, at), new Transform3D(Basis.Identity, -at)], "struct.compact.flagpole");
+        flags.Follow(war, .1f);
+        bool before = flags.Flown("C5").SequenceEqual([1f]);
+        Held("league", false);
+        flags.Follow(war, .1f);
+        check("war: a flag in a place takes its new owner's colours, one far from any keeps its own", before && flags.Flown("C5").SequenceEqual([2f]) && flags.Count == 2);
+        Held("", false);
+        flags.Follow(war, .1f);
+        check("war: nobody's place flies the grey one", flags.Flown("C5").SequenceEqual([0f]));
+
+        var assets = new AssetRegistry(new StandardMaterial3D());
+        string dir = System.IO.Path.Combine(assets.Root ?? "", "structs");
+        string[] bare = !System.IO.Directory.Exists(dir) ? ["no structs"] : System.IO.Directory.GetFiles(dir, "*.glb")
+            .Where(f => System.IO.Path.GetFileName(f).Split('_') is { Length: > 1 } n && (n[1].StartsWith("flag") || n[1].StartsWith("banner")))
+            .Where(f => KitFlags.ClothOf(KitTown.Header(System.IO.File.ReadAllBytes(f), out _)).Sheet == null).ToArray();
+        check($"war: every kit's flags and banners have a cloth{(bare.Length == 0 ? "" : ": not " + string.Join(", ", bare))}", bare.Length == 0);
+
+        string[] codes = ["out_of_range", "wrong_npc", "standing", "too_soon", "already", "not_yours", "enemy", "no_stock", "no_room", "no_money", "not_owned", "short", "no_bay", "one_only", "out", "cut", "not_dead", "no_war", "not_here"];
+        string[] mute = codes.Where(c => WarRefusals.Text(c) == c).ToArray();
+        check($"war: each refusal of the contract has words{(mute.Length == 0 ? "" : ": not " + string.Join(", ", mute))}", mute.Length == 0);
+    }
+
     /// <summary>The playtest's hand on the map and the counters (Boot.Playtest.cs).</summary>
     private void PtWar(string[] a)
     {

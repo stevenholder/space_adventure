@@ -4137,6 +4137,7 @@ namespace SpaceAdventure.Game
             Phase33Checks(Check); // Phase 33, Boot.Phase33.cs
             ArmsChecks(Check); // arms pass 4, Boot.Arms.cs
             Phase32Checks(Check); // Phase 32, Boot.Phase32.cs
+            WarChecks(Check); // the supply war, Boot.War.cs
             HavenGrove.SelfCheck(Check);
             HangarLift.SelfCheck(Check);
             PlaytestChecks(Check); // the 2026-12-20 playtest fixes, Boot.Playtest.cs

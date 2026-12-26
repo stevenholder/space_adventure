@@ -96,7 +96,7 @@ check('S->C pack', decoded[15], 'pack place=frontier sha=0a0a0a bytes=21743394')
 check('S->C war', decoded[16],
   'war full=True pays=1.8 base=12,7 draw=vehicle.rover X1=/40.5/league/61/False here=compact:2,:1 capture=1.5,-2,5003.25' +
   ' truck=7/compact/C10>X1/412.5/20/supply/168496141/driving gone=6 news=taken/X1/compact/league')
-check('S->C standing', decoded[17], 'standing faction=league rank=Trooper compact=-12 league=31 left=1766600000')
+check('S->C standing', decoded[17], 'standing faction=league rank=25 compact=-12 league=31 left=1766600000')
 // #486: the same three frames through both readers, C#'s and the harness's.
 const OWN = '7:0.1,0.2,0.3/0,0,0,1/0,0,0/300,1,88,0,0'
 const SNAPS = [
