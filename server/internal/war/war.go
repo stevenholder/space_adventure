@@ -187,6 +187,9 @@ type War struct {
 	Sums   Sums
 	News   []News // since the last time somebody took them
 	Wrecks []*Job // lost where nobody saw it; the server takes them too
+	// Turn is how trucks pass through a place from one link to another whose ends are apart: they
+	// leave the first cut metres before its end, go through metres and join the second joins on.
+	Turn func(place, from, to int) (cut, through, joins float64)
 
 	NextJob    int64
 	NextTrucks float64
