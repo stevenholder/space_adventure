@@ -1,0 +1,7 @@
+{
+ "id": "struct.compact.sign_bell",
+ "solids": [
+  {"kind": "box", "center": [0.0, 1.6, 0.0], "half": [0.08, 1.7, 0.08], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

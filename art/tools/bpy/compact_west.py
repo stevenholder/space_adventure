@@ -799,16 +799,21 @@ def tetrapods():
         solid(*o, 1.5*s, 1.5*s, 1.7*s, a)
 
 
-@piece('Surf along a shore, 12 m')
+foam_soft = paint('Foam', 'cfe3e4', .7, alpha=.26)
+foam_thin = paint('Thin foam', 'bcd9dc', .7, alpha=.13)
+
+
+@piece('Foam on the water before a shore, 12 m: patches, thick at the shore and thin outside')
 def surf():
     import random
     rng = random.Random(5)
-    for k, (y, w, z) in enumerate(((0, 1.6, .05), (2.6, 1., .03), (4.8, .6, .02))):
-        n = 12
-        a = [(-6+12*i/n, y+rng.uniform(-.5, .5), z) for i in range(n+1)]
-        b = [(p[0], p[1]+w*rng.uniform(.4, 1.2), z) for p in a]
-        for i in range(n):
-            face([a[i], a[i+1], b[i+1], b[i]], foam, (0, 0, 1))
+    for i in range(34):
+        q = rng.random()**1.7                              # how far out, most of it lies close by
+        x, y = rng.uniform(-6, 6), -.8+3.6*q
+        r, n, ph = rng.uniform(.35, .95)*(1-.55*q), 18, rng.random()*6
+        z = .03+.0012*i
+        p = [(x+1.5*r*(1+.28*math.sin(2*t+ph)+.16*math.sin(5*t+3*ph))*math.cos(t), y+.8*r*(1+.28*math.sin(3*t+ph)+.16*math.sin(4*t+ph))*math.sin(t), z) for t in (math.tau*k/n for k in range(n))]
+        face(p, foam_soft if q < .3 and i % 3 else foam_thin, (0, 0, 1))
     solid(0, 2, -1.6, .4, .4, .4)                         # every piece has one; this lies under the water
 
 

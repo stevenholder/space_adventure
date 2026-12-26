@@ -1,0 +1,7 @@
+{
+ "id": "struct.compact.kelpbed",
+ "solids": [
+  {"kind": "box", "center": [0.0, -2.4, 0.0], "half": [0.2, 0.2, 0.2], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}
