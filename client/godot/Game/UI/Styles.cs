@@ -119,7 +119,7 @@ namespace SpaceAdventure.Game.UI
         {
             var l = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore };
             if (size >= 22 && Display != null) l.AddThemeFontOverride("font", Display);
-            l.AddThemeFontSizeOverride("font_size", Math.Max(14,size));
+            GameUI.FontSize(l,Math.Max(14,size));
             l.AddThemeColorOverride("font_color", color);
             l.VerticalAlignment = VerticalAlignment.Center;
             return l;
@@ -209,7 +209,7 @@ namespace SpaceAdventure.Game.UI
         public static Button Button(string text, bool danger, Action onPressed)
         {
             var b = new Button { Text = text };
-            b.AddThemeFontSizeOverride("font_size", GameUI.Caption);
+            GameUI.FontSize(b,GameUI.Caption);
             b.AddThemeColorOverride("font_color", Ink);
             b.AddThemeColorOverride("font_hover_color", Ink);
             b.AddThemeColorOverride("font_pressed_color", Ink);
@@ -410,7 +410,7 @@ namespace SpaceAdventure.Game.UI
         internal static Button Button(string text, bool primary, Action press)
         {
             var b = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
-            b.AddThemeFontSizeOverride("font_size", 17);
+            GameUI.FontSize(b,17);
             b.AddThemeStyleboxOverride("normal", Surface(primary ? Gold : GameUI.Raised, primary ? Gold : GameUI.Edge, 9));
             b.AddThemeStyleboxOverride("hover", Surface(primary ? "ffda98" : GameUI.Trough, primary ? White : Cyan, 9));
             b.AddThemeStyleboxOverride("pressed", Surface(Cyan, White, 9));

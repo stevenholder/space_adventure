@@ -39,7 +39,7 @@ public partial class FrontierHud : Control
     public static Label Line(string text, int size, bool accent = false)
     {
         var label = new Label { Text = text, VerticalAlignment = VerticalAlignment.Center };
-        label.AddThemeFontSizeOverride("font_size",size);
+        GameUI.FontSize(label,size);
         label.AddThemeColorOverride("font_color",accent ? Gold : White);
         return label;
     }
@@ -53,11 +53,12 @@ public partial class FrontierHud : Control
         QueueRedraw();
     }
 
-    private float Width(string s, int size) => font.GetStringSize(s, HorizontalAlignment.Left, -1, size).X;
+    private float Width(string s, int size) => font.GetStringSize(s, HorizontalAlignment.Left, -1, GameUI.Pixels(size)).X;
 
     private void Text(float x, float y, string s, int size, Color color, float max = 0)
     {
-        while (max > 0 && size > 14 && Width(s, size) > max) size--;
+        size=GameUI.Pixels(size);
+        while (max > 0 && size > 14 && font.GetStringSize(s,HorizontalAlignment.Left,-1,size).X > max) size--;
         DrawString(font, new(x, y), s, HorizontalAlignment.Left, max > 0 ? max : -1, size, color);
     }
 

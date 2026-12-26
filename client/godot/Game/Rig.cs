@@ -115,29 +115,45 @@ namespace SpaceAdventure.Game
             }
             Click("Settings");
             await Wait(.3);
+            var values = new Queue<double>(new[] { .85, 1.25, .45, .7 });
             foreach (var slider in AssetRegistry.Descendants<HSlider>(this))
-                if (slider.IsVisibleInTree()) { slider.Value = .85; break; }
+                if (slider.IsVisibleInTree()) slider.Value = values.Dequeue();
+            Click("Compact");
+            await Wait(.2);
+            Click("Left");
+            await Wait(.2);
             await Tap(Key.Escape);
             var saved = new UI.Settings();
             saved.Load();
             if (!_gameMenu.Open || !Mathf.IsEqualApprox(saved.UiScale,.85f)) throw new InvalidOperationException("Settings persistence or back navigation failed");
+            if (!saved.Compact || !saved.ObjectiveLeft || !Mathf.IsEqualApprox(saved.TextScale,1.25f) ||
+                !Mathf.IsEqualApprox(saved.EdgeInset,.45f) || !Mathf.IsEqualApprox(saved.HudLift,.7f))
+                throw new InvalidOperationException("HUD preferences did not persist");
+            Click("Settings");
+            await Wait(.2);
+            Click("Reset interface & HUD");
+            await Tap(Key.Escape);
+            saved.Load();
+            if (saved.Compact || saved.ObjectiveLeft || saved.TextScale!=1 || saved.UiScale!=1 ||
+                saved.EdgeInset!=0 || saved.HudLift!=0) throw new InvalidOperationException("HUD reset did not persist");
             Click("Controls");
             await Wait(.3);
             Click("Quick slots");
-            Click("Q");
+            // T is free in flight. Swapping Q with Interact would collide with ship roll.
+            Click("T");
             await Tap(Key.Escape);
             if (_controlsView.Listening != null || !_controlsView.Open) throw new InvalidOperationException("Cancel failed");
-            Click("Q");
+            Click("T");
             await Tap(Key.F);
             UI.Binds.Reset();
             UI.Binds.Load();
-            if (UI.Binds.Of("hotbar6") != Key.F || UI.Binds.Of("interact") != Key.Q) throw new InvalidOperationException("Binding swap failed");
+            if (UI.Binds.Of("hotbar8") != Key.F || UI.Binds.Of("interact") != Key.T) throw new InvalidOperationException("Binding swap failed");
             Click("Reset all bindings");
             Click("[ Esc ]   Back");
             await Tap(Key.Escape);
             if (ModalOpen || UI.Binds.Of("interact") != Key.F) throw new InvalidOperationException("Reset or resume failed");
             if (UI.Settings.ConfigPath.StartsWith("user://menu-test-")) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(UI.Settings.ConfigPath));
-            GD.Print("MENU CHECK PASS: scale saved, cancel, key swap, reload, reset, back, resume");
+            GD.Print("MENU CHECK PASS: interface and HUD saved and reset, cancel, key swap, reload, reset, back, resume");
         }
 
         private bool _rigWalk;
