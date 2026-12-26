@@ -273,6 +273,7 @@ namespace SpaceAdventure.Game
                 // test against the crate, and the prompt offered to talk to it
                 // instead of picking the loot up.
                 if (v.Dead) continue;
+                if (v.PublicKind == CargoBody.Kind) continue; // nobody boards those
                 if (v.Type == EntityType.Ship && _character.Defs.Vehicle(v.Label) is { Crew: > 0 } cabin)
                 {
                     LookForSeat(v, cabin, eye, look, ref best);

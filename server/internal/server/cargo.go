@@ -208,7 +208,7 @@ func (s *Server) stepCargo() {
 		}
 		e.Pos, e.Vel, e.Quat, e.Flags = [3]float64(pos), [3]float64(vel), [4]float64(q), 0
 		if stands {
-			e.Vel, e.Flags = [3]float64{}, protocol.FlagGrounded
+			e.Vel, e.Flags = [3]float64{}, protocol.FlagGrounded|protocol.FlagEnginesOff
 		} else if s.isSpace(pos) {
 			e.Flags = protocol.FlagSpace
 		}

@@ -133,6 +133,7 @@ internal static partial class Program
         FeedChecks(w, Lon);
         GlobeChecks();
         PackChecks();
+        CargoChecks();
     }
 
     private static void FeedChecks(WarState w, Func<double, Vec3> lon)
@@ -222,6 +223,29 @@ internal static partial class Program
     }
 
     /// <summary>With SA_PLAN=the plan of a real pack: every place has its ways, and a truck its place on each.</summary>
+    /// <summary>The slots of the two cargo ships of the home leg lie in their holds, apart from each other (docs/INTERPLANETARY.md).</summary>
+    private static void CargoChecks()
+    {
+        foreach (var (mover, slots, half, stern, bow) in new[] { ("lift", 3, 8.0, -22.0, 12.0), ("carrier", 24, 12.0, -72.0, 72.0) })
+        {
+            var at = new List<(double X, double Z)>();
+            for (char p = 'A'; p <= 'I'; p++)
+                foreach (string n in new[] { "1", "2", "3", "4" })
+                    if (CargoHold.Place(mover, p + n, out double x, out double z)) at.Add((x, z));
+            bool inside = at.All(s => Math.Abs(s.X) + 1.2 <= half && s.Z - .9 >= stern && s.Z + .9 <= bow && (mover == "lift" || Math.Abs(s.Z) > 8));
+            Check("cargo: " + mover + " has " + slots + " slots, in the hold and apart", at.Count == slots && inside && at.Distinct().Count() == slots, at.Count.ToString());
+        }
+        Check("cargo: a heavy piece lies in the middle, and no slot is no place", CargoHold.Place("lift", "A", out _, out double mid) && mid == -5 && !CargoHold.Place("lift", "B", out _, out _) &&
+            CargoHold.Place("carrier", "B", out _, out double aft) && aft == -64 && !CargoHold.Place("carrier", "", out _, out _) && !CargoHold.Place("truck", "A1", out _, out _));
+        var book = new LotBook();
+        LotRow Lot(string id, string state) => new LotRow { Id = id, State = state };
+        book.Apply(new LotsMsg { Full = true, Lots = new() { Lot("b", "lift"), Lot("a", "lift"), Lot("c", "home") } });
+        book.Apply(new LotsMsg { Lots = new() { Lot("a", "origin") }, Gone = new() { "c" } });
+        Check("cargo: what changed changes, what is gone is gone", string.Join(",", book.At("lift").Select(l => l.Id)) == "b" && book.At("origin").Count() == 1 && book.Count == 2 && book.Turn == 2);
+        book.Apply(new LotsMsg { Full = true });
+        Check("cargo: a full message starts anew", book.Count == 0);
+    }
+
     private static void PackChecks()
     {
         string file = Environment.GetEnvironmentVariable("SA_PLAN");
