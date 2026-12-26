@@ -71,16 +71,18 @@ internal sealed class LandPaint
             w[7]=max(scree*.8,shoal*smoothstep(.35,.6,mid));
             w[3]=max(w[3],shoal*.7);
             float ice=max(smoothstep(.62,.95,cold+.18*(mid-.5)),smoothstep(125.,205.,y+80.*(broad-.5)+40.*(mid-.5)+110.*cold));
-            ice*=1.-smoothstep(.2,.42,slope+.16*(mid-.5)-.0026*max(y-130.,0.));
+            ice*=1.-smoothstep(.16,.34,slope+.30*(mid-.5)+.16*(small-.5)-.0013*max(y-170.,0.));
             for(int i=0;i<8;i++) w[i]*=1.-ice;
             w[8]=ice;
 
-            vec3 dry=mix(vec3(.58,.48,.26),vec3(.46,.41,.23),smoothstep(.3,.7,broad));
+            vec3 dry=mix(vec3(.60,.47,.22),vec3(.45,.40,.20),smoothstep(.3,.7,broad));
+            dry=mix(dry,vec3(.36,.37,.17),smoothstep(.52,.74,mid*.55+(1.-broad)*.45));  // greener in the hollows
+            dry=mix(dry,vec3(.50,.34,.19),.6*smoothstep(.62,.8,small*.35+mid*.65));     // and russet where it is dead
             vec3 green=mix(vec3(.31,.35,.16),vec3(.17,.25,.12),lush);
             vec3 tint=mix(dry,green,smoothstep(.3,.72,lush));
             tint=mix(tint,mix(vec3(.52,.31,.21),vec3(.45,.25,.17),broad),rust*.85);
             float bare=max(stone,scree*.7);
-            tint=mix(tint,mix(vec3(.36,.36,.36),vec3(.45,.26,.19),rust)*(.78+.44*mid),bare);
+            tint=mix(tint,mix(mix(vec3(.25,.255,.27),vec3(.37,.35,.32),smoothstep(.35,.65,broad+.3*(small-.5))),vec3(.45,.25,.17),rust)*(.7+.6*mid),bare);
             tint=mix(tint,vec3(.60,.65,.71),ice);
             tint=mix(tint,mix(vec3(.50,.45,.35),vec3(.47,.31,.22),rust),shoal*.85);
             tint*=.86+.28*mid;
@@ -152,7 +154,7 @@ internal sealed class LandPaint
 
     private const string WaterCode = """
         shader_type spatial;
-        render_mode cull_back, depth_draw_never;
+        render_mode cull_back, depth_draw_never, specular_disabled;
         // NOISE
         uniform sampler2D bed : hint_depth_texture, filter_nearest, repeat_disable;
         uniform vec3 planet; // where its middle is drawn
@@ -181,11 +183,12 @@ internal sealed class LandPaint
             NORMAL=mat3(VIEW_MATRIX)*ripple;
             float angle=clamp(dot(NORMAL,VIEW),0.,1.);
             float fresnel=.03+.97*pow(1.-angle,4.);
-            vec3 sea=mix(vec3(.23,.42,.40),vec3(.045,.20,.29),smoothstep(.1,6.,depth));
+            vec3 sea=mix(vec3(.17,.47,.45),vec3(.025,.21,.30),smoothstep(.1,7.,depth));
             float foam=(1.-smoothstep(.02,.3,depth))*smoothstep(.7,1.2,a+b+.3*sin(t*4.+x.x*.6))*calm*.7;
             vec3 look=reflect(-VIEW,NORMAL);
             vec3 ray=mat3(INV_VIEW_MATRIX)*look;
-            float sun=pow(max(dot(ray,normalize(sun_way)),0.),260.);
+            float toward=max(dot(ray,normalize(sun_way)),0.);
+            float sun=pow(toward,340.)*(.35+1.3*smoothstep(.5,.75,c))+.10*pow(toward,24.);
             float h=clamp(dot(ray,up),0.,1.);
             vec3 sky=mix(vec3(.70,.74,.77),vec3(.26,.42,.62),pow(h,.45));
             ALBEDO=mix(sea,vec3(.84,.9,.88),foam);

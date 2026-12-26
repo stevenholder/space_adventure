@@ -81,10 +81,10 @@ type town struct {
 
 func metres(d Vec) Vec { return d.Scale(Radius) }
 
-const openFar = 420.0
+const openFar = 900.0
 
-// openness is 0 on the ways and 1 far from them.
-func (g *gen) openness(d Vec) float64 {
+// openness is 0 on the ways and 1 far from them; room is how far that is, in metres.
+func (g *gen) openness(d Vec) (open, room float64) {
 	p, best := metres(d), openFar
 	for _, i := range g.openIndex.at(p) {
 		k := 1.0
@@ -94,12 +94,13 @@ func (g *gen) openness(d Vec) float64 {
 		best = math.Min(best, k*p.Sub(g.openAt[i]).Len())
 	}
 	best += 95*noise(d, 210, 14) + 45*noise(d, 80, 15) // no valley is as even as the road in it
-	return math.Pow(smooth(35, openFar-60, best), 1.25)
+	return math.Pow(smooth(35, 360, best), 1.25), best
 }
 
 // macro is the land with the wide valleys that the roads run in.
 func (g *gen) macro(d Vec) nature {
-	n := g.natural(d, g.openness(d))
+	open, room := g.openness(d)
+	n := g.natural(d, open, room)
 	p := metres(d)
 	var sum, weight, all float64
 	for _, i := range g.pullIndex.at(p) {
@@ -370,7 +371,8 @@ func newGen(p *Plan) *gen {
 		level := far
 		half := make([]float64, len(line))
 		for i := range line {
-			n := g.natural(line[i].Dir, g.openness(line[i].Dir))
+			open, room := g.openness(line[i].Dir)
+			n := g.natural(line[i].Dir, open, room)
 			if n.q < 25 {
 				least[i] = math.Max(least[i], n.level)
 			}
@@ -392,7 +394,7 @@ func newGen(p *Plan) *gen {
 		for i := 0; i+1 < len(line); i++ {
 			g.addChannel(channel{a: metres(line[i].Dir), b: metres(line[i+1].Dir), la: line[i].H, lb: line[i+1].H,
 				half: half[i], bed: lerp(1.1, 2.6, float64(i)/float64(len(line))), river: true, dry: i >= dry}, half[i])
-			if n := g.natural(line[i].Dir, 1); i%6 == 0 && n.h > line[i].H-1 {
+			if n := g.natural(line[i].Dir, 1, openFar); i%6 == 0 && n.h > line[i].H-1 {
 				g.addPull(line[i].Dir, line[i].H+2.6, half[i]+12, 400)
 			}
 		}
@@ -444,7 +446,7 @@ func newGen(p *Plan) *gen {
 		}
 		g.profile(w, bare, func(k int) float64 {
 			least := 3.0
-			if n := g.natural(w.Points[k].Dir, 0); n.q < 60 {
+			if n := g.natural(w.Points[k].Dir, 0, 0); n.q < 60 {
 				least = math.Max(least, n.level+2.5)
 			}
 			if over[k] > -far {

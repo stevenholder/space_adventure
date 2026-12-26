@@ -671,6 +671,7 @@ type Zone struct {
 	// Of a site file (site.go): heights count from here, a distance from the
 	// planet's middle, and not from the ground; and its kit pieces.
 	Level  *float64 `json:"-"`
+	Even   bool     `json:"-"` // a height is over the zone's middle, not over the ground there
 	Pieces []Piece  `json:"-"`
 }
 
