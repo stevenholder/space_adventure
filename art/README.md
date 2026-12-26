@@ -668,6 +668,11 @@ stops if one has.
   last of all, before the check. On a file another tool writes: `node tools/sites/edges.mjs L0 --ground=<out>.h
   --most=3400`; with `--look` instead of `--most` it only says how much bare edge there is and where. A kit needs an
   entry in its `KITS` and the flat pieces named there; those must count as floor in the layout checks.
+  `rounded: true` is for a layout that goes by the straight `links`: only the edges follow the roads as they run.
+  `houses: true` in a kit's entry keeps rims and shoulders out of buildings, `drop` lets a rim run down to ground that
+  lies lower than the slab, and `on: "snow"` takes the pieces `<id>_snow`. The Compact's pieces come from
+  `tools/bpy/frontier_compact_edges.py`, those for the aprons of the crossings from
+  `tools/bpy/frontier_field_edges.py` (`deck_edge*`, also `_snow` and `_red`).
 - `node tools/sites/league.mjs L5 --ground=<out of heights.mjs>.h` lays such a place out, checks it and
   writes it when nothing is wrong (`--force`: also when something is). `--look=e,n,width,depth` prints the
   heights one can walk on, `#` where something stands.

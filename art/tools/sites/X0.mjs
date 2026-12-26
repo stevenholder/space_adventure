@@ -4,6 +4,7 @@
  * lies in the loop of the track. The way round on foot is the cut through the ice, and the foot descent to Stillwater.
  */
 import { Crossing } from "./crossing.mjs";
+import { edges } from "./edges.mjs";
 import { along } from "./town.mjs";
 
 const t = new Crossing("X0", { seed: 11 });
@@ -81,4 +82,5 @@ t.worker("rigger", [[-43, -27, 0], [-43, -14, 0]], { 0: ["service", [-45, -26]],
 t.worker("ranger", [[-6, 13, 0], [-24, 20, 1]], { 0: ["watch", [0, 48, 14]] });
 for (const [def, e, n, grade] of [["node.ice", -90, -98, 4], ["node.ice", 128, 70, 4], ["node.ore.iron", 96, -70, 3]]) t.nodes.push({ def, east: e, north: n, grade });
 
+edges(t, { most: 450, on: "snow" });                 // the aprons end in spoil
 t.finish([-60, -11]);

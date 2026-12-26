@@ -5,6 +5,7 @@
  * node art/tools/sites/C5.mjs [--ground=<file of heights>] [--force]
  */
 import { Town } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
 const t = new Town("C5", "compact", { r: 150, floor: ["yard", "paving", "paving_small"], seed: 51 });
@@ -82,4 +83,5 @@ t.mark("capture", t.the("rescuehall", "capture"));
 t.mark("counter", t.the("rescuehall", "work.1"));
 t.nodes.push({ def: "node.ore.iron", east: 74, north: 52, grade: 3 }, { def: "node.silica", east: -72, north: -50, grade: 3 });
 
+edges(t, { most: 350, rounded: true });
 process.exit(t.finish("art/tools/sites/C5.mjs", [0, 10], arg("force")));
