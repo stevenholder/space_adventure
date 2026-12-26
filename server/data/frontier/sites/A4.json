@@ -12,11 +12,11 @@
  {"width":7,"points":[[-109,-9,0],[-109,-51,0],[-58,-65,0],[44,-65,0],[95,-51,0],[95,-9,0]]},
  {"width":2.5,"points":[[-109,-9,0],[-120.25,-2.25,0],[-124,16,0],[-124,48,0],[-106.25,64,0],[-53,64,0]]},
  {"width":2.5,"points":[[117,-9,0],[121.5,-2.25,0],[123,16,0],[123,48,0],[103.75,64,0],[46,64,0]]},
- {"width":2.5,"points":[[-124,24,0],[-45.4,24,0]]},
- {"width":2.5,"points":[[41.4,24,0],[123,24,0]]}
+ {"width":2.5,"points":[[-124,24,0],[-46.6,24,0]]},
+ {"width":2.5,"points":[[42.6,24,0],[123,24,0]]}
 ],
 "put": [
- {"id":"struct.assembly.market","east":-2,"north":24,"yaw":180,"height":0},
+ {"id":"struct.assembly.market","east":-3.5,"north":24,"yaw":180,"height":0},
  {"id":"struct.assembly.rootarch","east":-97,"north":-9,"yaw":90,"height":0},
  {"id":"struct.assembly.rootarch","east":74,"north":-9,"yaw":270,"height":0},
  {"id":"struct.assembly.freight","east":-78,"north":-41,"yaw":0,"height":0},
@@ -511,16 +511,16 @@
  ["boardwalk","boardwalk"]
 ],
 "marks": [
- {"id":"capture","east":-2,"north":19.6,"height":5.22},
+ {"id":"capture","east":-3.5,"north":19.6,"height":5.22},
  {"id":"counter","east":2,"north":10.5,"height":0}
 ],
 "people": [
- {"def":"npc.haven.stevedore","east":-3.47,"north":19.6,"height":0.08,"yaw":0,"route":[[-5.2,20.6,0.08]],"jobs":[{"stop":0,"action":"service","face":[-6.6,20.6,0.08]}]},
- {"def":"npc.haven.trader","east":-17,"north":20.4,"height":5.22,"yaw":180},
- {"def":"npc.haven.trader","east":6,"north":20.4,"height":5.22,"yaw":180},
- {"def":"npc.haven.grower","east":19.5,"north":20.4,"height":5.22,"yaw":180},
- {"def":"npc.haven.trader","east":-13,"north":27.5,"height":5.22,"yaw":0},
- {"def":"npc.haven.sorter","east":16,"north":27.5,"height":5.22,"yaw":0},
+ {"def":"npc.haven.stevedore","east":-4.97,"north":19.6,"height":0.08,"yaw":0,"route":[[-6.7,20.6,0.08]],"jobs":[{"stop":0,"action":"service","face":[-8.1,20.6,0.08]}]},
+ {"def":"npc.haven.trader","east":-18.5,"north":20.4,"height":5.22,"yaw":180},
+ {"def":"npc.haven.trader","east":4.5,"north":20.4,"height":5.22,"yaw":180},
+ {"def":"npc.haven.grower","east":18,"north":20.4,"height":5.22,"yaw":180},
+ {"def":"npc.haven.trader","east":-14.5,"north":27.5,"height":5.22,"yaw":0},
+ {"def":"npc.haven.sorter","east":14.5,"north":27.5,"height":5.22,"yaw":0},
  {"def":"npc.haven.stevedore","east":-66,"north":-47.8,"height":4,"yaw":180},
  {"def":"npc.haven.sorter","east":-76.8,"north":-48.1,"height":4,"yaw":180},
  {"def":"npc.haven.millwright","east":66.1,"north":-28.6,"height":0.08,"yaw":0,"route":[[64.6,-31.2,0.08]],"jobs":[{"stop":0,"action":"service","face":[64.6,-32.6,0.08]}]},
@@ -544,8 +544,8 @@
  {"def":"npc.haven.runner","east":-36,"north":72,"height":0,"yaw":0,"route":[[-2,70,0],[40,73,0]],"jobs":[{"stop":1,"action":"service","face":[40.7,74.2,0.0003051804378628731]}]},
  {"def":"npc.haven.courier","east":-44,"north":-15,"height":0,"yaw":0,"route":[[-20,-15,0],[30,-15,0]],"jobs":[{"stop":0,"action":"load","face":[-44,-15,0.0003051804378628731]},{"stop":1,"action":"deliver","face":[30.7,-13.8,0.0003051804378628731]}]},
  {"def":"npc.haven.porter","east":-60,"north":-20,"height":0,"yaw":0,"route":[[-40,-20,0],[-20.73,-17.27,0]],"jobs":[{"stop":0,"action":"load","face":[-60,-20,0.0003051804378628731]},{"stop":1,"action":"deliver","face":[-20.027207793864214,-16.072792206135787,0.0003051804378628731]}]},
- {"def":"npc.assembly.guard","east":-27.4,"north":20.8,"height":5.22,"yaw":180},
- {"def":"npc.assembly.gunner","east":23.4,"north":27.4,"height":5.22,"yaw":360},
+ {"def":"npc.assembly.guard","east":-28.9,"north":20.8,"height":5.22,"yaw":180},
+ {"def":"npc.assembly.gunner","east":21.9,"north":27.4,"height":5.22,"yaw":360},
  {"def":"npc.assembly.guard","east":-12.6,"north":-31.7,"height":4,"yaw":0},
  {"def":"npc.assembly.guard","east":-31.6,"north":77.2,"height":7.4,"yaw":180},
  {"def":"npc.assembly.guard","east":24.4,"north":78.2,"height":7.4,"yaw":180},

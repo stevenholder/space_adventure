@@ -494,14 +494,14 @@ def market():
         pts = [Vector((k*u, 0, q)) for u, q in ((26.6, 11.2), (28.6, 11.5), (31, 12.4), (33.2, 14.2))]
         blade(pts, (0, 1, 0), [9, 7.4, 4.2, .4], thick=.3, droop=.16)
     # The ramps.
-    long = 16.
+    long = 14.5
     for k in sides:
         fk.ramp(k*(hx+long), 0, FLOOR-.04, z, 270 if k > 0 else 90, 4.2, long, plank, shell, 1.0)
         for y in sides:
             rail([(k*(hx+long), y*2.0, FLOOR), (k*hx, y*2.0, z)], 0, ochre)
         rail([(k*(hx-.15), 2.1), (k*(hx-.15), hy-.2)], z, ochre)
         rail([(k*(hx-.15), -2.1), (k*(hx-.15), -hy+.2)], z, ochre)
-        for u in (hx+3.5, hx+7.5):
+        for u in (hx+3.5, hx+7):
             h = z*(1-(u-hx)/long)-.6
             for y in sides:
                 block(k*u, y*1.7, -.6, h, .4, .4, shell)
