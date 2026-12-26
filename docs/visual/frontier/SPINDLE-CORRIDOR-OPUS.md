@@ -1,5 +1,7 @@
 # Claude Opus — League supply corridor to Spindle
 
+Start with the [master implementation and faction balance plan](SUPPLY-WAR-MASTER-OPUS.md) for shared tests, simultaneous play on all three fronts and world-wide comparisons.
+
 **Cuttings L8 → Cinder Cut L2 → Anvil L6 → Sinter L10 → Spindle Y1**
 
 Build one playable route on the 5 km Frontier. The driver must be able to deliver on the rim while the escort fights for control in the wash. Prove those two elevations stay distinct across the longitude seam. Start with the first unverified milestone. End each slice with a reproducible test and evidence from the actual build.

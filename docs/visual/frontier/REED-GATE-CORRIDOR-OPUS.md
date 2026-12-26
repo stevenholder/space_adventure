@@ -1,5 +1,7 @@
 # Claude Opus — Assembly supply corridor to Reed Gate
 
+Start with the [master implementation and faction balance plan](SUPPLY-WAR-MASTER-OPUS.md) for shared tests, simultaneous play on all three fronts and world-wide comparisons.
+
 **Lichen A8 → High Weir A2 → Spore A6 → Seed A10 → Reed Gate Z1**
 
 Build one playable route on the 5 km Frontier. A driver should find the freight platform from the raised road while a defender can reach the relay from the reed walk. Prove that the two routes work even when the other is blocked. Start with the first unverified milestone. End each slice with a reproducible test and evidence from the actual build.

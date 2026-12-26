@@ -2,6 +2,8 @@
 
 We are continuing development of Sunward Divide.
 
+Start with the [master implementation and faction balance plan](SUPPLY-WAR-MASTER-OPUS.md) for shared tests, simultaneous play on all three fronts and world-wide comparisons.
+
 For the supply loop, start with the [five-site implementation and playtest plan](STILLWATER-CORRIDOR-OPUS.md). It covers the controlled relay, live routing and four-player crossing test.
 
 Follow the [League corridor from Cuttings to Spindle](SPINDLE-CORRIDOR-OPUS.md) and the [Assembly corridor from Lichen to Reed Gate](REED-GATE-CORRIDOR-OPUS.md) for the other two fronts.
