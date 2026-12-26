@@ -21,6 +21,8 @@ namespace SpaceAdventure.Game
         public static readonly string[] All = { Compact, League, Assembly };
         /// <summary>Below this a faction's people shoot at somebody of no faction (ROADMAP Phase 34).</summary>
         public const int Hated = -25;
+        /// <summary>What leaving costs, and how long until one may join again (ROADMAP Phase 34).</summary>
+        public const int LeaveCost = 30, LeaveHours = 24;
 
         public static bool Is(string id) => Array.IndexOf(All, id) >= 0;
 
@@ -213,6 +215,14 @@ namespace SpaceAdventure.Game
         public void Apply(WarStanding s)
         {
             Me = s;
+            Version++;
+        }
+
+        /// <summary>A place as a `freight` answer says it is, before the next message does.</summary>
+        public void Stocked(string place, string good, double stock)
+        {
+            if (!Places.TryGetValue(place ?? "", out WarPlace p)) return;
+            if (good == Freight.Raw) p.Now.Raw = stock; else p.Now.Supply = stock;
             Version++;
         }
 

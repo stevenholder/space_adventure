@@ -364,7 +364,7 @@ namespace SpaceAdventure.Game
             return line.Length > 0 ? char.ToUpperInvariant(line[0]) + line[1..] : line;
         }
 
-        private bool HasVerb(string label) =>
+        private bool HasVerb(string label) => Boot.WarService(label) != null ||
             !string.IsNullOrWhiteSpace(_character.Defs.Npc(label).Verb) || UI.FrontierHud.ServiceFor(_character.Defs, new EntityView { Type = EntityType.Npc, Label = label }) != null;
 
         private string NodeNote(EntityView v)

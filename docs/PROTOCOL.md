@@ -67,6 +67,7 @@ message that exceeds its direction's cap closes the connection (code 1009).
 | `0x0018` | `queue` | S→C | UTF-8 JSON through end of frame. Where the player stands in a line: the login line, from the gateway, before `hello_ack`; or the one in front of a full place, for everybody aboard a ship that waits there; `place`, `seconds` and the rest are explained there. Only to a client that connected with `?queue=1` ([PLAYER-LIMITS.md](PLAYER-LIMITS.md) "Wire") |
 | `0x0019` | `snapshot_delta` | S→C | "Snapshots that carry only what changed" below. Only to a client that connected with `?delta=1`, instead of `snapshot` |
 | `0x001A` | `pack` | S→C | UTF-8 JSON through end of frame, before `terrain`: the file with a place's ground, water, colliders and props ([FRONTIER.md](FRONTIER.md) "The world file"). Only to a client that connected with `?pack=1` |
+| `0x001B` | `war` | S→C | UTF-8 JSON through end of frame: the supply war of this place, whole on joining and then what changed ([FRONTIER-WAR.md](FRONTIER-WAR.md) "On the wire"). Only to a client that connected with `?war=1` |
 
 `entity` (inside `snapshot`) — **54 bytes, fixed**:
 
@@ -1153,6 +1154,12 @@ left to the GDD's prose.
   dominant axis as the face normal, then normalized.
 - **Normal / slope.** Use the GDD "Terrain sampling" finite-difference formula
   verbatim (same `normal_eps` on both ends).
+
+## The supply war (#547)
+
+The message `war` (`0x001B`), the event `0x0020` `standing` and the commands `0x0030` `pledge`,
+`0x0031` `freight`, `0x0032` `draw`, `0x0033` `respawn_at` and `0x0034` `faction_store` are in
+[FRONTIER-WAR.md](FRONTIER-WAR.md) "On the wire", with what each is refused for.
 
 ## Vehicles (#309)
 

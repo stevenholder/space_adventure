@@ -56,6 +56,9 @@
 //   lootstack <index>           take one zero-based row from the open container
 //   lootall                     take the remaining contents
 //   track <mission>             toggle tracking for an active mission
+//   war place <id> | me | far | zoom <m>   the frontier's map: a place, us, the other side, metres a pixel
+//   war count <n> | lend        at a counter: so many cases, the vehicles' page
+//   war dead                    the screen that asks where to come back, without dying
 //   note <text>                 a log line (the storyboard caption source)
 //   quit                        end the session
 
@@ -576,6 +579,7 @@ namespace SpaceAdventure.Game
                     break;
                 }
                 case "panel": OpenUiPanel(a[1]); await Wait(1.0); break;
+                case "war": PtWar(a); await Wait(1); break; // Boot.War.cs
                 case "mapstop": _map.PressStop(rest); await Wait(.3); break;
                 case "press": // the visible button that says so
                 {

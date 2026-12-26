@@ -67,6 +67,7 @@ public partial class FrontierHud
         var center=Size/2;
         DrawServices();
         SurfaceCompass(center.X);
+        DrawWar(center.X);
         if (!Instruments) Reticle(center);
         float bottom=Size.Y-38;
         float y=bottom-108;

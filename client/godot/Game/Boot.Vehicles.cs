@@ -37,6 +37,7 @@ namespace SpaceAdventure.Game
         {
             _interact.Sight = SightOf;
             _views.Mine = _owned.Mine;
+            _views.Side = SideOf;
         }
 
         private void GarageReady()

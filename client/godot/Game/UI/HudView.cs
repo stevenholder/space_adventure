@@ -123,6 +123,7 @@ namespace SpaceAdventure.Game.UI
         /// </summary>
         public void UpdateHealthBars(Camera3D cam, EntityViews views, bool visible)
         {
+            _field.Sides.Clear();
             _staleBars.Clear();
             foreach (var id in _healthBars.Keys) _staleBars.Add(id);
 
@@ -166,7 +167,9 @@ namespace SpaceAdventure.Game.UI
                     bar.box.Size = new Vector2(width + 2, height + 2);
                     float frac = v.HealthFraction;
                     bar.fill.Size = new Vector2(width * frac, height);
-                    bar.fill.Color = new Color(0.85f, 0.15f, 0.12f).Lerp(new Color(0.30f, 0.85f, 0.30f), frac);
+                    Stance? side = Side?.Invoke(v);
+                    bar.fill.Color = side is { } s ? FactionMark.Tint(s) : new Color(0.85f, 0.15f, 0.12f).Lerp(new Color(0.30f, 0.85f, 0.30f), frac);
+                    if (side is { } mark) _field.Sides.Add((bar.box.Position + new Vector2(-9, height * .5f + 1), mark));
                 }
             }
 
@@ -269,6 +272,11 @@ namespace SpaceAdventure.Game.UI
             if (respawnIn >= 0) _deathLine.Text = respawnIn > 0.05 ? $"RESPAWNING IN {System.Math.Ceiling(respawnIn):0}" : "RESPAWNING…";
         }
 
+        internal void SetWar(FrontierHud.WarView war) => _field.War = war;
+        /// <summary>The icons over what one can use, after UpdateWorldLabels has laid them out.</summary>
+        internal List<FrontierHud.Service> Services => _field.Services;
+        /// <summary>Whether a body is a friend, an enemy or neither; null for one that takes no side.</summary>
+        internal System.Func<EntityView, Stance?> Side;
         public void SetVitals(int health, int maxHealth) => _field.Health=(health,maxHealth);
         public void SetAmmo(int mag,int reserve,bool armed,string item,int capacity) =>
             _field.Ammo=(mag,reserve,armed,item,capacity);

@@ -230,6 +230,9 @@ namespace SpaceAdventure.Game
         /// <summary>Our own vehicles: Boot marks those, seen or not.</summary>
         public Func<uint, bool> Mine;
 
+        /// <summary>Whether a body of a faction is a friend or an enemy (Boot.War.cs); null for one that takes no side.</summary>
+        internal Func<EntityView, Stance?> Side;
+
         /// <summary>Who sits in a vehicle, name by seat.</summary>
         public Dictionary<int, string> SeatedIn(uint vehicle)
         {
@@ -242,6 +245,7 @@ namespace SpaceAdventure.Game
         /// <summary>The glyph a thing gets on the map (Map.cs draws these).</summary>
         private string MapIcon(EntityView v) => v.Type switch
         {
+            EntityType.Npc when Side?.Invoke(v) is { } side => side switch { Stance.Enemy => "hostile", Stance.Friend => "friendly", _ => "neutral" },
             EntityType.Player => "player",
             EntityType.Npc => v.Label switch
             {
