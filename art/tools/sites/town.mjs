@@ -10,7 +10,7 @@ const art = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const out = path.resolve(art, "../server/data/frontier/sites");
 const RAD = Math.PI / 180, CELL = 0.5;
 const TRUCK = { long: 8, wide: 2.8, turn: 10 };
-const OVER = /[.](slips|quay_steps|ditchbridge)$/;                   // buildings whose own floor stands over a pit
+const OVER = /[.](slips|quay_steps|ditchbridge|bargeshed|quaywall|quaywall_6|quaywall_steps|freightramp|kelpshed|boathouse|trench|trench_covered|trench_stairs|trench_end|trench_bridge)$/;                   // buildings whose own floor stands over a pit
 const cache = new Map();
 /** A piece's solids and points, each solid as its middle, axes and half sizes in the piece's own frame. */
 export function piece(id) {
@@ -145,7 +145,7 @@ export class Town {
   }
   toRoad(e, n) {
     let best = 1e9;
-    for (const l of this.lines) for (let i = 0; i + 1 < l.points.length; i++) {
+    for (const l of [...this.lines, ...(this.ways ?? [])]) for (let i = 0; i + 1 < l.points.length; i++) {
       const [a, b] = [l.points[i], l.points[i + 1]], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((e - a[0]) * dx + (n - a[1]) * dz) / (dx * dx + dz * dz || 1)));
       best = Math.min(best, Math.hypot(e - a[0] - dx * t, n - a[1] - dz * t) - l.width / 2);
     }
@@ -249,9 +249,11 @@ export class Town {
     }
     return all;
   }
-  /** The true ground, from heights.mjs; without the file what the pads say. */
+  /** The true ground and the ways on it, from heights.mjs; without the file what the pads say. */
   read(file) {
     if (!file) return (this.ground = (e, n) => this.height(e, n));
+    const round = file.replace(/[.]h$/, ".json");                            // the ways as they run beyond the plan's edge
+    if (round !== file && fs.existsSync(round)) this.ways = JSON.parse(fs.readFileSync(round)).Ways.map((w) => ({ ...w, points: w.points.filter(([e, n]) => Math.hypot(e, n) < 240) })).filter((w) => w.points.length > 1);
     const raw = fs.readFileSync(file), g = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), n = Math.sqrt(g.length), step = 800 / (n - 1);
     return (this.ground = (e, z) => { const x = Math.min(n - 1.001, Math.max(0, (e + 400) / step)), y = Math.min(n - 1.001, Math.max(0, (z + 400) / step)), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j; return (g[j * n + i] * (1 - a) + g[j * n + i + 1] * a) * (1 - b) + (g[(j + 1) * n + i] * (1 - a) + g[(j + 1) * n + i + 1] * a) * b; });
   }
