@@ -95,12 +95,12 @@ public partial class Boot
         foreach (var (place, _, node) in _stations) node.Position = Frame.ToGodot(MiddleOf(place) - Frame.Origin);
     }
 
-    /// <summary>The stations worth drawing: those over the planet we see, and open space's from Haven and out there.</summary>
+    /// <summary>The stations worth drawing: those over the planet we see.</summary>
     private void DrawStations()
     {
         List<PlaceDef> places = _character.Defs?.Places;
         if (places == null) return;
-        bool Wanted(PlaceDef p) => p == _drawn || p.Space && (_drawn?.Id == "haven" || _here == p);
+        bool Wanted(PlaceDef p) => p == _drawn;
         foreach (var gone in _stations.Where(s => !Wanted(places.Find(p => p.Id == s.Place.Id))).ToArray())
         {
             gone.Node.QueueFree();
@@ -419,7 +419,7 @@ public partial class Boot
     //
     // -rigTravel <seconds>: walk to our own ship, fly out into space, on for
     // that long, and back to the planet; quit 0 when both borders were crossed.
-    // -rigStation: from space to the station instead, land, walk, and quit there.
+    // -rigStation: up to the station over the port instead, land, walk, and quit there.
     // With -rigCruise <planet>: to that planet, over its border and to its station.
     // -rigTravelShots <dir>: a picture on the way at each stage.
 
@@ -502,16 +502,34 @@ public partial class Boot
         if (!await Until(() => _worldBuilt && _gotSnapshot && _here != null, 60)) { Fail("no world"); return; }
         if (!_here.Space)
         {
-            EntityView ship = null;
-            await Until(() => (ship = _views.All.Where(v => v.Type == EntityType.Ship && _owned.Mine(v.Id) && v.Root != null)
-                .OrderByDescending(v => v.Id).FirstOrDefault()) != null, 45); // with a window its model comes late
-            if (ship == null) { Fail("no ship of ours"); return; }
-            await ApproachTo(ship.Root.GlobalPosition, 5f);
-            _net.Send(Encode.Board(ship.Id, 1));
-            if (!await Until(() => Piloting && _ship.Ready, 5)) { Fail("could not board"); return; }
+            if (await Until(() => _seat == 0 && OnDeck, 3)) // signed in on foot at the station
+            {
+                for (double end = Clock.Now + 3; Clock.Now < end;) await Until(() => false, .2);
+                Shot("8-again");
+                GD.Print($"travel: on foot at {_predictor.State.Pos.X:F1} {_predictor.State.Pos.Z:F1}, {_views.All.Count(v => v.Type == EntityType.Ship)} ship(s)");
+                if (!await RigUndock(Until)) { Fail("did not get away"); return; }
+            }
+            else
+            {
+                EntityView ship = null;
+                await Until(() => (ship = _views.All.Where(v => v.Type == EntityType.Ship && _owned.Mine(v.Id) && v.Root != null)
+                    .OrderByDescending(v => v.Id).FirstOrDefault()) != null, 45); // with a window its model comes late
+                if (ship == null) { Fail("no ship of ours"); return; }
+                await ApproachTo(ship.Root.GlobalPosition, 5f);
+                _net.Send(Encode.Board(ship.Id, 1));
+                if (!await Until(() => Piloting && _ship.Ready, 5)) { Fail("could not board"); return; }
+                _rigCourse = new Vec3(.5, 1, .6); // clear of the station overhead
+                if (!await Until(() => _ship.State.Pos.Length > _terrain.Datum + 550, 40)) { Fail("no flight"); return; }
+            }
             _rigCourse = _ship.State.Pos;
-            if (!await Until(() => _ship.State.Pos.Length > _terrain.Datum + 550, 40)) { Fail("no flight"); return; }
             Shot("1-leaving");
+            if (Flag("-rigStation") && Arg("-rigCruise") == null)
+            {
+                if (!await RigDock(Until, Shot)) { Fail("not at the station"); return; }
+                GD.Print("travel: PASS docked");
+                GetTree().Quit(0);
+                return;
+            }
             if (!await Until(() => _here?.Space == true || _berth != null, 40)) { Fail("not in space"); return; }
             if (_berth != null) // space is full: wait here, and go when it is our turn
             {
@@ -524,13 +542,6 @@ public partial class Boot
                 _rigSpeed = null;
                 if (!await Until(() => { _rigCourse = _ship.State.Pos; return _here?.Space == true; }, 50)) { Fail("not in space after our turn"); return; }
             }
-        }
-        else if (_here?.Stations.Length > 0 && await Until(() => _seat == 0 && OnDeck, 3)) // signed in on foot at the station
-        {
-            for (double end = Clock.Now + 3; Clock.Now < end;) await Until(() => false, .2);
-            Shot("8-again");
-            GD.Print($"travel: on foot at {_predictor.State.Pos.X:F1} {_predictor.State.Pos.Z:F1}, {_views.All.Count(v => v.Type == EntityType.Ship)} ship(s)");
-            if (!await RigUndock(Until)) { Fail("did not get away"); return; }
         }
         else if (!await Until(() => Piloting && _ship.Ready, 10)) { Fail("not in our ship"); return; }
         Shot("2-arrived");
@@ -553,13 +564,6 @@ public partial class Boot
         }
         if (Flag("-rigWatch")) { await RigWatch(Until, Shot); GetTree().Quit(0); return; }
         if (Flag("-rigSteady")) { await RigSteady(Until, Shot); GetTree().Quit(0); return; }
-        if (_here?.Stations.Length > 0 && Flag("-rigStation"))
-        {
-            if (!await RigDock(Until, Shot)) { Fail("not at the station"); return; }
-            GD.Print("travel: PASS docked");
-            GetTree().Quit(0);
-            return;
-        }
         _rigCourse = _ship.State.Pos;
         double jumpOut = jump, worstOut = worst;
         await Until(() => false, outside);
@@ -581,7 +585,7 @@ public partial class Boot
 
     private bool OnDeck => _terrain.At(_predictor.State.Pos).Deck != null;
 
-    /// <summary>From space to the station: to its mouth, in, down, out of the seat and a walk.</summary>
+    /// <summary>To the station: to its mouth, in, down, out of the seat and a walk.</summary>
     private async System.Threading.Tasks.Task<bool> RigDock(Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until, Action<string> shot)
     {
         Deck deck = _station.Deck;
@@ -633,7 +637,7 @@ public partial class Boot
         return worst < .05 && _predictor.State.Grounded;
     }
 
-    /// <summary>To our parked ship, in, and out of the mouth: from there it is open space.</summary>
+    /// <summary>To our parked ship, in, and out of the mouth.</summary>
     private async System.Threading.Tasks.Task<bool> RigUndock(Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until)
     {
         EntityView ship = _views.All.FirstOrDefault(v => v.Type == EntityType.Ship && _owned.Mine(v.Id) && v.Root != null);

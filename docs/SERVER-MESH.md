@@ -41,7 +41,7 @@ D4 depends on the relay's cost; see "Baseline".
 | `tidemark`, `cinderbank`, `ilex` | surface | Homes of the Compact, the League and the Assembly. Protected |
 | `conflict` | surface | Open PvP. Entering shows the place's name, as everywhere. No warning, no confirmation |
 | `space` | space | The shared region between planets. Later split into lanes (`space.<name>`) when a measurement justifies it |
-| `space.haven-station` | station | Orbital station. Simulated by the `space` sector at first |
+| `space.haven-station` | station | Orbital station over Haven Port. No place of its own: it is in `haven` and that host simulates it. The id is from when it was in `space` |
 
 - IDs are lower case, stable and stored. Display names are separate and may
   change.
@@ -61,7 +61,7 @@ D4 depends on the relay's cost; see "Baseline".
 - The place ID is the value of today's `planet` column on `player` and
   `structure`. No second name for the same thing is added.
 - A **sector** is the set of places one process simulates: first `haven`, and
-  `space` with its station. It is configuration, not stored: the lease is per
+  `space`. It is configuration, not stored: the lease is per
   place, so moving a place to another host later changes no data. An
   **instance** is one copy of a place. Shared places have instance `0` only: a
   second pod with the same key must fail to get the lease, never open a second
@@ -82,7 +82,7 @@ ship nears. The distances are **defaults, open to review**:
 
 | | Default | At 40 m/s, 80 m/s with boost |
 |---|---|---|
-| Haven surface to its station | 3.85 km | 96 s, 48 s |
+| Haven surface to its station | 1 km | 25 s, 13 s |
 | Haven to a home world | 150 km | 63 min, 31 min |
 | Haven to `conflict` | 250 km | 104 min, 52 min |
 | Haven to the sun | 300 km | 2 h, 1 h |
@@ -720,9 +720,9 @@ The source's side is `server/internal/server/travel.go`, the destination's
 - A client that did not ask with `?mesh=1` slides along the wall 100 m past the
   border.
 - **Open space** has no ground, people or wildlife, and nobody can stand in it
-  except in its station (below). Getting up, dropping an item and placing a building are refused (the last two
+  or sign in on foot. Getting up, dropping an item and placing a building are refused (the last two
   with `no_ground`). A full join there sends no `terrain`. A login there sits
-  in the ship the character was saved in, or on the station's deck.
+  in the ship the character was saved in, or in a loaner near Haven's border.
 - A host takes the arrivals of a dead one before it is ready.
 - Metrics: `space_adventure_mesh_crossings_total{outcome}`,
   `space_adventure_mesh_freeze_seconds` (hosts) and
@@ -749,10 +749,11 @@ headless.
 
 ## The station (M3, third part)
 
-`space.haven-station` hangs 3,850 m over Haven's port (5,350 m from the centre): a hangar with one flat deck,
-open on one side. The `space` host simulates it, so flying in and out of it is
+`space.haven-station` hangs 1,000 m over Haven's port (2,500 m from the centre): a hangar with one flat deck,
+open on one side. Haven's host simulates it, so flying there from the port is
 no crossing, it has no lease of its own, and who stands there is in the place
-`space`. It is in `stations` of that place in `server/data/haven/system.json`: the
+`haven`. Until #742 it was in open space, at 3,850 m; migration 023 moved down who and what was
+saved there. It is in `stations` of `haven` in `server/data/haven/system.json`: the
 floor, the pads, and the boxes that stop ships, people and shots. Client and
 server build the same from it.
 
@@ -760,15 +761,15 @@ server build the same from it.
   weight, air, landing, walking. `terrain.Deck` replaces the terrain for
   whatever is over it, in both simulations (`At`), so no rule was added for
   walking or landing. It lies across the line from the place's middle, wherever over
-  the planet that is: the stations of the other planets ([WORLDS](WORLDS.md)) are simulated by
-  their planet's host in the same way.
+  the planet that is. The stations of the other planets ([WORLDS](WORLDS.md)) are the same.
 - **Landing.** Slower than the bounce speed, engine off. The station turns a
   ship upright while its engine is off; with thrust the pilot has it back.
-- **Out of the seat** only from a landed ship, onto the deck. Elsewhere in space
-  it is refused as before.
-- **The open side** holds people in and lets ships through. Anyone on foot in
-  space who is not on the deck is put back on it.
-- **Safe**, without PvP or death drops. Whoever dies in space comes back there.
+- **Out of the seat** as anywhere over a planet. In open space it is refused.
+- **The open side** holds people in and lets ships through.
+- **Safe**, without PvP or death drops.
+- **Open space has no station** and nobody is on foot there. Whoever has no ship, on signing in
+  or after dying, sits in a loaner of their own near Haven's border. A vehicle of theirs that is towed
+  there is stored at Haven Station.
 - **Signing in.** Who left on foot comes back on foot, at the same spot, on
   another host too: `safe_place` then holds the body's position and
   `"foot": true` (an addition to the JSON in "Durable records"). 
@@ -782,7 +783,7 @@ server build the same from it.
 home; `t54` docks the real client, walks, quits, comes back and flies home.
 
 **Defaults chosen, open to review:** the size (60 × 48 m, 14 m high), five pads,
-the position over the port, the righting, and that it is a plain dock. Shops, a
+the height of 1,000 m, as the other worlds' stations, the righting, and that it is a plain dock. Shops, a
 bank, missions and people there are not decided. Its look is
 [HAVEN_STATION](visual/HAVEN_STATION.md) (#298); what stops a ship is `solids`,
 fitted to what is drawn.

@@ -47,8 +47,8 @@ type Ferry struct {
 }
 
 // FerryEnd is a pad: x and z in the frame of a zone, the port's without one,
-// or a pad of a station, from 0: of the one with the id Station, open space's
-// without one. Yaw turns the nose from +Z towards +X.
+// or a pad, from 0, of the station with the id Station.
+// Yaw turns the nose from +Z towards +X.
 // Height is that of a deck over the planet's datum.
 type FerryEnd struct {
 	Zone    string     `json:"zone,omitempty"`
@@ -93,12 +93,8 @@ func (f *Ferry) check(reg *Registry) error {
 	if f.Far.Pad == nil {
 		return nil
 	}
-	p, st := reg.StationOf(f)
-	switch {
-	case st == nil || *f.Far.Pad < 0 || *f.Far.Pad >= len(st.Pads):
-		return fmt.Errorf("no station has pad %d", *f.Far.Pad)
-	case !p.Space() && p.ID != f.Planet():
-		return fmt.Errorf("%s is over %s", st.ID, p.ID)
+	if st := reg.StationOf(f); st == nil || *f.Far.Pad < 0 || *f.Far.Pad >= len(st.Pads) {
+		return fmt.Errorf("%s has no station %q with pad %d", f.Planet(), f.Far.Station, *f.Far.Pad)
 	}
 	return nil
 }
@@ -111,21 +107,19 @@ func (f *Ferry) Planet() string {
 	return f.Place
 }
 
-// StationOf is the station f flies to and the place that is in, nil for a line
-// between two places on the ground.
-func (reg *Registry) StationOf(f *Ferry) (*Place, *Station) {
-	if f.Far.Pad == nil {
-		return nil, nil
+// StationOf is the station f flies to, over the planet of its port; nil for a
+// line between two places on the ground.
+func (reg *Registry) StationOf(f *Ferry) *Station {
+	p := reg.PlaceByID(f.Planet())
+	if f.Far.Pad == nil || p == nil {
+		return nil
 	}
-	for i := range reg.System {
-		p := &reg.System[i]
-		for _, st := range p.Stations {
-			if st.ID == f.Far.Station || f.Far.Station == "" && p.Space() {
-				return p, st
-			}
+	for _, st := range p.Stations {
+		if st.ID == f.Far.Station {
+			return st
 		}
 	}
-	return nil, nil
+	return nil
 }
 
 // Values of Place.Closed.

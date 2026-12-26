@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -84,7 +85,7 @@ func TestManyShipsPark(t *testing.T) {
 	was := map[uint32]sim.Vec{}
 	s.mu.Lock()
 	for id, e := range s.world.Ents {
-		if _, ok := e.Data.(*sim.ShipState); ok {
+		if v := s.vehicleOf(e); v != nil && !v.temp && v.Def == sim.ShipID {
 			was[id] = sim.Vec(e.Pos)
 		}
 	}
@@ -98,7 +99,7 @@ func TestManyShipsPark(t *testing.T) {
 	for range 200 {
 		s.tick()
 	}
-	ships := shipsInWorld(s)
+	ships := slices.DeleteFunc(shipsInWorld(s), func(e *sim.Ent) bool { _, ok := was[e.ID]; return !ok }) // not the station's loaner
 	if len(ships) != n {
 		t.Fatalf("%d ships", len(ships))
 	}

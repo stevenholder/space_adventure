@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Two pilots fly from Haven to the station, land, step out and see each other;
- * one loses the line and is there again; the other flies home
+ * one loses the line and is there again; the other flies on into space
  * (docs/SERVER-MESH.md "The station"). The wire only; t54 docks the real client.
  *
  *   make harness-mesh ARGS="--gateway t55"
@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { OP, ACTION, len3, quatRotate } from './lib/wire.mjs'
 import { play, until, sleep, sub, add, flyAlong, walkAround, shipsOf, boardShip, land, stepOut } from './lib/pilot.mjs'
 
-const station = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places.find((p) => p.id === 'space').stations[0]
+const station = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places.find((p) => p.id === 'haven').stations[0]
 const at = (x, y, z) => add(station.pos, [x, y, z])
 const checks = []
 const check = (name, ok, detail = '') => {
@@ -24,7 +24,7 @@ const run = Date.now()
 const inv = async (c) => JSON.stringify((await c.cmd(OP.INVENTORY))?.body?.inventory)
 const phases = (c) => c.phases.map((p) => p.phase + (p.reason ? ':' + p.reason : '')).join()
 
-/** Joins, takes the ship and leaves Haven. */
+/** Joins, takes the ship and takes off. */
 async function launch (name) {
   const c = play(name, `t55-${name}-${run}`)
   await until(() => c.me() && shipsOf(c, name).length)
@@ -37,7 +37,6 @@ async function launch (name) {
 
 /** To the station's pad i, down, and out of the seat. */
 async function dock (c, name, i) {
-  await until(() => c.phases.some((p) => p.phase === 'arrive'), 60000)
   const down = await land(c, station, i)
   check(`${name} lands on the deck, upright`, down && Math.abs(c.ship().pos[1] - station.pos[1]) < 0.05 && quatRotate(c.ship().quat, [0, 1, 0])[1] > 0.99,
     sub(c.ship().pos, station.pos).map((v) => v.toFixed(2)).join())
@@ -81,8 +80,8 @@ a.steer = flyAlong(a, () => [0, a.ship().pos[1] - station.pos[1] > 5 ? 0 : 0.55,
 check('and flies out of the mouth', await until(() => a.ship().pos[2] > 80, 30000), sub(a.ship().pos, station.pos).map((v) => v.toFixed(0)).join())
 a.steer = flyAlong(a, () => [0.2, -0.4, 1])
 await until(() => a.ship().pos[2] > 400, 20000)
-a.steer = flyAlong(a, () => a.ship().pos.map((x) => -x))
-check('home to Haven', await until(() => a.phases.slice(seen).some((p) => p.phase === 'arrive' && p.place === 'haven'), 90000), phases(a))
+a.steer = flyAlong(a, () => a.ship().pos)
+check('on into space', await until(() => a.phases.slice(seen).some((p) => p.phase === 'arrive' && p.place === 'space'), 90000), phases(a))
 check('with the same bag as before', (await inv(a)) === a.bag)
 check('on one connection', a.hellos === 1 && a.closed === null)
 

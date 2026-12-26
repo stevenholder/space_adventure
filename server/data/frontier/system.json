@@ -14,7 +14,7 @@
       "kiosks": [{"at": [46.604, -0.68], "height": 2, "yaw": 236.037}]}
   ],
   "ferries": [
-    {"id": "station", "name": "Haven Station", "vehicle": "ship.shuttle", "flight": 60, "stand": [60, 60], "offset": 0, "port": {"at": [17, 44]}, "far": {"pad": 1}},
+    {"id": "station", "name": "Haven Station", "vehicle": "ship.shuttle", "flight": 60, "stand": [60, 60], "offset": 0, "port": {"at": [17, 44]}, "far": {"pad": 1, "station": "space.haven-station"}},
     {
       "id": "compact",
       "name": "Breakwater",
@@ -113,57 +113,18 @@
     }
   ],
   "places": [
-    {"id": "haven", "name": "Haven", "origin": [0, 0, 0], "radius": 1500, "leave": 2850, "enter": 2750},
     {
-      "id": "tidemark",
-      "name": "Tidemark",
-      "origin": [-48500, 32000, -138300],
-      "radius": 1500,
-      "enter": 2750,
-      "leave": 2850,
-      "stations": [{"id": "tidemark.station", "name": "Tidemark Station", "faction": "compact", "pos": [0, 2500, 0], "hull": "compact"}]
-    },
-    {
-      "id": "cinderbank",
-      "name": "Cinderbank",
-      "origin": [-145600, 32000, -16400],
-      "radius": 1500,
-      "enter": 2750,
-      "leave": 2850,
-      "stations": [{"id": "cinderbank.station", "name": "Cinderbank Station", "faction": "league", "pos": [0, 2500, 0], "hull": "league"}]
-    },
-    {
-      "id": "ilex",
-      "name": "Ilex",
-      "origin": [-36500, 142600, -29100],
-      "radius": 1500,
-      "enter": 2750,
-      "leave": 2850,
-      "stations": [{"id": "ilex.station", "name": "Ilex Station", "faction": "assembly", "pos": [0, 2500, 0], "hull": "assembly"}]
-    },
-    {
-      "id": "frontier",
-      "name": "Contested Frontier",
-      "origin": [-160200, 143400, -127600],
-      "radius": 5000,
-      "enter": 6250,
-      "leave": 6350,
-      "stations": [
-        {"id": "conflict.compact", "name": "Breakwater Watch", "faction": "compact", "pos": [0.0, 6000.0, 0.0], "hull": "compact"},
-        {"id": "conflict.league", "name": "Kiln Crossing", "faction": "league", "pos": [5196.1524, -3000.0, 0.0], "hull": "league"},
-        {"id": "conflict.assembly", "name": "Canopy Vigil", "faction": "assembly", "pos": [-5196.1524, -3000.0, 0.0], "hull": "assembly"}
-      ]
-    },
-    {"id": "sun", "name": "The Sun", "origin": [188100, 179300, 149900], "radius": 7500, "enter": 10000, "closed": "hot"},
-    {
-      "id": "space",
-      "name": "Open space",
+      "id": "haven",
+      "name": "Haven",
       "origin": [0, 0, 0],
+      "radius": 1500,
+      "enter": 2750,
+      "leave": 2850,
       "stations": [
         {
           "id": "space.haven-station",
           "name": "Haven Station",
-          "pos": [0, 5350, 0],
+          "pos": [0, 2500, 0],
           "half": [30, 24],
           "height": 14,
           "arrive": [0, -17],
@@ -209,6 +170,52 @@
           ]
         }
       ]
+    },
+    {
+      "id": "tidemark",
+      "name": "Tidemark",
+      "origin": [-48500, 32000, -138300],
+      "radius": 1500,
+      "enter": 2750,
+      "leave": 2850,
+      "stations": [{"id": "tidemark.station", "name": "Tidemark Station", "faction": "compact", "pos": [0, 2500, 0], "hull": "compact"}]
+    },
+    {
+      "id": "cinderbank",
+      "name": "Cinderbank",
+      "origin": [-145600, 32000, -16400],
+      "radius": 1500,
+      "enter": 2750,
+      "leave": 2850,
+      "stations": [{"id": "cinderbank.station", "name": "Cinderbank Station", "faction": "league", "pos": [0, 2500, 0], "hull": "league"}]
+    },
+    {
+      "id": "ilex",
+      "name": "Ilex",
+      "origin": [-36500, 142600, -29100],
+      "radius": 1500,
+      "enter": 2750,
+      "leave": 2850,
+      "stations": [{"id": "ilex.station", "name": "Ilex Station", "faction": "assembly", "pos": [0, 2500, 0], "hull": "assembly"}]
+    },
+    {
+      "id": "frontier",
+      "name": "Contested Frontier",
+      "origin": [-160200, 143400, -127600],
+      "radius": 5000,
+      "enter": 6250,
+      "leave": 6350,
+      "stations": [
+        {"id": "conflict.compact", "name": "Breakwater Watch", "faction": "compact", "pos": [0.0, 6000.0, 0.0], "hull": "compact"},
+        {"id": "conflict.league", "name": "Kiln Crossing", "faction": "league", "pos": [5196.1524, -3000.0, 0.0], "hull": "league"},
+        {"id": "conflict.assembly", "name": "Canopy Vigil", "faction": "assembly", "pos": [-5196.1524, -3000.0, 0.0], "hull": "assembly"}
+      ]
+    },
+    {"id": "sun", "name": "The Sun", "origin": [188100, 179300, 149900], "radius": 7500, "enter": 10000, "closed": "hot"},
+    {
+      "id": "space",
+      "name": "Open space",
+      "origin": [0, 0, 0]
     }
   ],
   "hulls": {

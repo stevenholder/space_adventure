@@ -17,7 +17,7 @@ the personal journal anywhere. Accept jobs and deliver scrap through F.
 Haven has a 1,500 m radius. The ship switches flight regimes at 110 m above
 the reference sphere with 10 m of hysteresis. The sector
 handoff is separate, at 1,350 m altitude outbound and 1,250 m inbound.
-Haven Station's deck sits 3,850 m above the port. The north-up atlas offers
+Haven Station's deck sits 1,000 m above the port, in Haven's own place. The north-up atlas offers
 a port plan and a regional relief map with voluntary navigation pins. Its
 third sheet is the system: the sun, the five worlds, the station, you, and the
 true distances. It opens first when you are in space. A world marked there has
@@ -1195,11 +1195,11 @@ autopilot and no fuel.
 | `cruise_turn` | 0.25 | rad/s | most yaw and pitch rate: a half turn in 13 s. Roll as usual |
 | `cruise_drop` | 0.5 | s | decay of any speed above 80 m/s once out of cruise |
 | `cruise_clear` | 1,250 | m | a zone reaches this far past `enter`: over 10 s at 80 m/s, so a crossing is reserved in normal flight |
-| `cruise_station` | 1,000 | m | radius of the zone around a station |
+| `cruise_station` | 1,000 | m | radius of the zone around a station of open space. None has been there since #742 |
 | `cruise_edge` | 400,000 | m | from the centre of open space; beyond it cruise only works inward |
 
 **Zones.** No ship cruises inside a zone: a ball around every world and the sun
-(radius `enter + cruise_clear`) and around each station (`cruise_station`). Both
+(radius `enter + cruise_clear`) and around each station of open space (`cruise_station`; today every station is over a planet, inside its zone). Both
 simulations derive them from `system.json`. With today's file: 4,000 m from the
 centre of Haven and of the homes, 5,000 m at the contested world, 11,250 m at the
 sun.
@@ -1238,13 +1238,11 @@ closed world stops a ship) to the same at the other end, charging on the way:
 
 | | |
 |---|---|
-| Haven to Tidemark, Cinderbank / Ilex | 2:41 / 2:49 |
+| Haven to Tidemark, Cinderbank, Ilex | 2:41 |
 | Haven to the contested world | 3:30 |
 | Haven to the sun | 3:52 |
 | Between homes, or a home and the contested world | 2:29 to 2:30 |
 | The longest: the contested world to the sun | 4:56 |
-
-Haven to Ilex takes longer because the way leads past the station.
 
 **Who and when.** Only the pilot's seat has it. The crew rides along and cannot
 stop it. A pilot who leaves the seat or signs out drops the ship out. Nothing can
@@ -4586,7 +4584,8 @@ to pick it up.
   zone's origin; everywhere else on the planet — the camp, the outpost, the
   range, the wilderness — is contested.
 - **Open space is contested**, whatever planet lies below; a station's deck is
-  safe. Zones are the ground's and do not reach up into it.
+  safe. Nobody is on foot in open space: whoever has no ship there, on signing in or after
+  dying, sits in a loaner near Haven's border (#742; default chosen, open to review). Zones are the ground's and do not reach up into it.
 - **The border rule**: a player's shot, swing or thrown charge hurts another
   player only when BOTH stand in contested space when it lands. Shooting out
   of, or into, a safe zone does nothing.

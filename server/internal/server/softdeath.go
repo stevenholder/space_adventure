@@ -294,11 +294,12 @@ func (s *Server) stepPlayerVitals() {
 		if bledOut {
 			s.onPlayerDeath(c, 0)
 		}
-		if respawned {
-			at := sim.SpawnStateAt(s.terrain, s.homeOrigin(c))
-			if st := s.spaceport(); st != nil {
-				at = s.onDeck(st, st.Arrive)
+		if respawned && s.inSpace() {
+			if c.seat == 0 {
+				s.standInSpace(c)
 			}
+		} else if respawned {
+			at := sim.SpawnStateAt(s.terrain, s.homeOrigin(c))
 			if st, ok := s.warRespawn(c); ok {
 				at = st
 			}

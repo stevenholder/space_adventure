@@ -184,12 +184,12 @@ data: better locks as a part to fit, better kits, a tracker, remote unlocking.
 - **Signing in again**, they sit in that vehicle if it is still in the same place
   and has a free seat: their own, or the next free one that is not the controls. The
   controls only where taking them makes nobody lose the vehicle.
-  Otherwise they are on foot at the place's port, the spawn pad or the station's
-  deck.
+  Otherwise they are on foot at the place's port or the spawn pad, and in open space in
+  a loaner near Haven's border.
 - **Left empty in open space**, nobody can reach it: there is no walking out
   there. After 10 s it is saved as `away` and no longer simulated or shown. When
   somebody who was saved in it signs in, it is back where it was, with them in it.
-- *Default:* after 24 h `away`, it is towed: stored at the place's main port.
+- *Default:* after 24 h `away`, it is towed: stored at Haven Station.
 
 ### Left lying about
 

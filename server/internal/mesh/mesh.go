@@ -313,6 +313,22 @@ func (h *Host) Vehicles(ctx context.Context, p Place) ([]store.Vehicle, error) {
 	return out, err
 }
 
+// Stow moves the towed vehicles of from, which has no port of its own, to one of
+// another place, and returns how many. That place's host finds them there.
+func (h *Host) Stow(ctx context.Context, from Place, to Place, port string) (n int64, err error) {
+	err = h.db.tx(ctx, "stowing vehicles", func(t *tx) (err error) {
+		if err = t.fence(h, from); err != nil {
+			return err
+		}
+		if n, err = t.exec(`UPDATE vehicle SET planet = $3, instance = $4, port = $5, rev = rev + 1
+			WHERE planet = $1 AND instance = $2 AND state = 'towed' AND arrival_id IS NULL`, from.ID, from.Instance, to.ID, to.Instance, port); err != nil {
+			return err
+		}
+		return t.live(h.UID)
+	})
+	return n, err
+}
+
 // VehicleIDs returns the ids of p's vehicles, and for each whether it is still
 // to be brought in with its crew: a crossing that no save of its host has
 // confirmed, and of which somebody is left.

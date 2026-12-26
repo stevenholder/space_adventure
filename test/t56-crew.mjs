@@ -2,8 +2,7 @@
 /**
  * Two friends fly from Haven to open space and back, each in their own ship
  * and in one party, while the party's third member stays at Haven and watches
- * (docs/SERVER-MESH.md "A party"). A player's ship has one seat (docs/SCOUT.md);
- * several people crossing in one hull is t60's shuttle.
+ * (docs/SERVER-MESH.md "A party"). A player's ship has one seat (docs/SCOUT.md).
  *
  *   make harness-mesh ARGS="--gateway t56"
  *   make mesh-up; make mesh-forward &  SA_PORT=18300 node test/t56-crew.mjs
@@ -59,8 +58,7 @@ await over(1, 90000)
 await sleep(700)
 check('both ships cross', both((c) => phases(c) === 'approach,hold,arrive' && c.ship()), `${phases(ada)} / ${phases(bo)}`)
 check('out there each sees the other in their seat', both((c) => aboard(c, 'ada') && aboard(c, 'bo')))
-const told = [...ada.spawns.values()].filter((s) => !s.data.startsWith('ship.shuttle'))
-check('nobody else is out there, only the station\'s loaner', told.length === 5 && told.some((s) => s.data === 'ship.v1\0\0loaner'), `${ada.spawns.size} entities told`)
+check('nobody else is out there', ada.spawns.size === 4, `${ada.spawns.size} entities told`)
 check('the party is still one', party(ada) === 'ada,bo,cy?>haven' && party(bo) === 'ada,bo,cy?>haven', `${party(ada)} / ${party(bo)}`)
 check('cy sees them fly on, both in their seats', aboard(cy, 'ada') && aboard(cy, 'bo') && Object.values(ships).every((id) => cy.spawns.has(id) && len3(cy.ents.get(id).pos) > 2850), party(cy))
 check('and knows where they are', await until(() => party(cy) === 'ada>space,bo>space,cy', 3000), party(cy))

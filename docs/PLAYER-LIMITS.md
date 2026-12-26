@@ -16,7 +16,7 @@ review.**
 |---|---|---|
 | Game | 200 | every character in the world or in private training, those who lost their connection and still stand there included |
 | Place: a planet | 96, of which 12 in reserve | characters in the place, and those on their way with a reservation. Private training does not count here |
-| Place: `space`, its station included | 128, of which 32 in reserve | the same |
+| Place: `space` | 128, of which 32 in reserve | the same |
 
 - The numbers come from the load test: see "What the nodes take". The line of the
   production site (1 Gbit/s up) is not what limits it: see "What a player costs".

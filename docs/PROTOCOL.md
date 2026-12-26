@@ -1259,11 +1259,11 @@ one. When the owner changes, `despawn` and
   `{"line","vehicle","state","tick","cases","leg","end","next","name","stops"}`. `line` is its id,
   `vehicle` the row it flies, which no other line does. `boarding`:
   the shuttle stands here and leaves at `tick`, its ramp shuts 4 s earlier;
-  `away`: it lands here at `tick`; `none`: no service, `tick` 0. Ticks are the
+  `away`: it lands at `tick`. Ticks are the
   snapshot's. `cases` is how much freight it shows (0 to 6), `leg` the seconds
   from one landing to the next one at the other end.
-  A line with both ends on this host also says `end`, where it stands or lands at
-  `tick` (absent: 0, the port; 1: the base), and `next`, the tick it lands at the other one.
+  `end` is where it stands or lands at `tick` (absent: 0, the port; 1: the far end), `next` the
+  tick it lands at the other one. Both ends are always on this host (#742).
   `name` is the far end's, `stops` where the shuttle stands at the port and there,
   `[[x,y,z],[x,y,z]]` in this host's coordinates: its instruments point at them.
 - `board` on the shuttle: the crew's seats answer `occupied`, any seat `locked`

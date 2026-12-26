@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -143,11 +144,22 @@ func newTravelRig(t *testing.T, space MeshOptions) *travelRig {
 	return r
 }
 
-// ship gives p one, towed: it stands where p comes in.
+// loanerOf is the loaner c sits in, or no vehicle's id.
+func (s *Server) loanerOf(c *client) uint32 {
+	if v := s.vehicleOf(s.world.Ents[c.seatVehicle]); v != nil && v.temp && c.seat == 1 {
+		return v.ent.ID
+	}
+	return math.MaxUint32
+}
+
+// ship gives p one, towed: it stands where p comes in, or in space high over Haven.
 func (r *travelRig) ship(p *store.Player, hold ...store.Stack) {
 	r.t.Helper()
 	v := store.Vehicle{ID: "ship-" + p.Name, Def: sim.ShipID, Owner: p.CharacterID, OwnerName: p.Name, Planet: p.Planet,
 		State: store.VehicleTowed, Port: defs.NoPort, Health: 400, Stacks: hold, MadeMs: 1, UsedMs: time.Now().UnixMilli()}
+	if p.Planet == "space" {
+		v.State, v.Port, v.Pos, v.Quat = store.VehicleWorld, "", [3]float64{0, 9000, 0}, [4]float64{0, 0, 0, 1}
+	}
 	if err := store.MakeVehicle(context.Background(), r.st.DB, &v); err != nil {
 		r.t.Fatal(err)
 	}
@@ -479,7 +491,7 @@ func TestTravelThereAndBack(t *testing.T) {
 	r.space.mu.Unlock()
 	r.haven.mu.Lock()
 	for _, e := range r.haven.world.Ents {
-		if v, ok := e.Data.(*sim.ShipState); ok {
+		if v, ok := e.Data.(*sim.ShipState); ok && !r.haven.vehicleOf(e).temp {
 			t.Errorf("a ship of %q is still at Haven", v.Name)
 		}
 	}
@@ -587,7 +599,7 @@ func TestTravelCrew(t *testing.T) {
 	pilot := r.space.pilot()
 	r.space.mu.Lock()
 	ship, bank := r.space.vehicleByID(pilot.seatVehicle)
-	if ship == nil || r.space.vehicleOf(ship).Owner != pilot.char || len(r.space.world.Ents) != 2 {
+	if ship == nil || r.space.vehicleOf(ship).Owner != pilot.char || len(r.space.world.Ents) != 1 {
 		t.Fatalf("the ship in space: %+v of %d", ship, len(r.space.world.Ents))
 	}
 	for seat, token := range map[uint16]string{1: pilotToken, 2: "tok-wren", 3: "tok-sol"} {
@@ -1090,7 +1102,7 @@ func TestTravelCrossingUndone(t *testing.T) {
 	var saved int
 	r.scan(&saved, `SELECT count(*) FROM vehicle WHERE id = $1`, other.ID)
 	r.space.mu.Lock()
-	if r.space.vehicles[ship] != nil || was.seat != 0 || saved != 1 || err != nil {
+	if r.space.vehicles[ship] != nil || was.seatVehicle != r.space.loanerOf(was) || saved != 1 || err != nil {
 		t.Errorf("space still has the ship: seat %d, the other saved %d times, %v", was.seat, saved, err)
 	}
 	r.space.mu.Unlock()

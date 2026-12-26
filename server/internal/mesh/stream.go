@@ -94,7 +94,6 @@ type Call struct {
 	Transfer   string          `json:"transfer"`
 	Characters []string        `json:"characters,omitempty"` // reserve, end
 	Ship       string          `json:"ship,omitempty"`       // reserve: which it is, the same at every asking
-	Ferry      bool            `json:"ferry,omitempty"`      // reserve: the shuttle, whose passengers cannot wait
 	Version    int             `json:"version,omitempty"`    // prepare, and all below
 	Tick       int64           `json:"tick,omitempty"`
 	Snapshot   json.RawMessage `json:"snapshot,omitempty"`

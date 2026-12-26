@@ -176,8 +176,8 @@ Ports are data, in `system.json`, because every host and client needs the names 
 `zone` (the middle one without it), as the shuttles' lines are. A station is a port when it has
 `kiosks`; its id and name are the port's, and its pads are all but the shuttle's. A spot is
 `{"no","at":[x,z],"height","yaw"}`; `no` is the number painted on a pad, and names it on the wire.
-`main` is where the vehicles of the place go that have no port of their own: Haven Port, and
-Haven Station for open space. Clients get all of it in `defs`.
+`main` is where the vehicles of the place go that have no port of their own: Haven Port. Open space
+has no port: what is towed there is stored at Haven Station. Clients get all of it in `defs`.
 
 ## Wire
 

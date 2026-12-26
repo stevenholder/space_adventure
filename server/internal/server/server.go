@@ -1508,8 +1508,12 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	s.seated[c] = struct{}{}
 
 	safe := s.savedHere(c, c.ident.player.Safe)
-	if c.landing == nil && !s.sitBack(c, safe) && s.inSpace() {
-		s.standInSpace(c, safe)
+	if c.landing == nil && !s.sitBack(c, safe) {
+		if s.inSpace() {
+			s.standInSpace(c)
+		} else {
+			s.standOnStation(c, safe)
+		}
 	}
 	c.ident.player.Safe = c.sat // nobody else has it yet
 	c.ident.start()

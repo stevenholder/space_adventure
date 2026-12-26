@@ -2,7 +2,6 @@ package server
 
 import (
 	"slices"
-	"space-adventure/server/internal/mesh"
 	"testing"
 	"time"
 
@@ -13,13 +12,12 @@ import (
 	"space-adventure/server/internal/store"
 )
 
-// The station in space (docs/SERVER-MESH.md "The station"): land, step out,
-// come back to it after a break, on another host too, and leave again.
+// The station over Haven (docs/SERVER-MESH.md "The station"): land, step out,
+// come back to it after a break, on another host too, and fly on into space.
 func TestHavenStation(t *testing.T) {
 	r := newTravelRig(t, MeshOptions{})
 	f := fly(t, r.url, "?mesh=1")
-	r.launch(r.haven, up.Scale(2830), up, 40)
-	f.await(protocol.PhaseArrive, 1)
+	eventually(t, "the pilot is in", func() bool { return r.haven.pilot() != nil })
 	rest := func(f *flyer) { // hands off the stick and engines off: the last input holds
 		f.quiet.Store(true)
 		time.Sleep(60 * time.Millisecond)
@@ -30,70 +28,56 @@ func TestHavenStation(t *testing.T) {
 		f.send(protocol.EncodeInput(protocol.Input{Seq: seq, Mode: 1, ActionMask: protocol.ActionEnginesOff}))
 	}
 	rest(f)
-	deck := sim.Vec(r.space.stations[0].Pos)
+	deck := sim.Vec(r.haven.stations[0].Pos)
 
 	look := func(read func(c *client) bool) func() bool {
 		return func() bool {
-			c := r.space.pilot()
+			c := r.haven.pilot()
 			if c == nil {
 				return false
 			}
-			r.space.mu.Lock()
-			defer r.space.mu.Unlock()
+			r.haven.mu.Lock()
+			defer r.haven.mu.Unlock()
 			return read(c)
 		}
 	}
 	onFoot := look(func(c *client) bool {
-		return c.seat == 0 && c.entity.State.Grounded && r.space.terrain.At(c.entity.State.Pos).Deck != nil
+		return c.seat == 0 && c.entity.State.Grounded && r.haven.terrain.At(c.entity.State.Pos).Deck != nil
 	})
 
-	// Nobody steps out into nothing, and nobody out of a ship that still flies.
-	f.send(protocol.EncodeDisembark())
-	time.Sleep(200 * time.Millisecond)
-	if onFoot() {
-		t.Fatal("stepped out into open space")
-	}
-
-	r.launch(r.space, deck.Add(sim.Vec{0, 3, 30}), sim.Vec{0, 0, -1}, 12)
+	r.launch(r.haven, deck.Add(sim.Vec{0, 3, 30}), sim.Vec{0, 0, -1}, 12)
 	eventually(t, "the ship lands", look(func(c *client) bool {
-		e, _ := r.space.vehicleByID(c.seatVehicle)
+		e, _ := r.haven.vehicleByID(c.seatVehicle)
 		return e != nil && e.Flags&protocol.FlagGrounded != 0 && sim.Vec(e.Vel).Len() < 0.01
 	}))
 	f.send(protocol.EncodeDisembark())
 	eventually(t, "the pilot stands on the deck", onFoot)
-	if !r.space.safeAt([3]float64(deck)) {
+	if !r.haven.safeAt([3]float64(deck)) {
 		t.Error("the deck is not safe")
 	}
 
-	// Whoever gets off it anyway is brought back, and so are the dead.
-	look(func(c *client) bool { c.entity.State.Pos = deck.Add(sim.Vec{0, -300, 0}); return true })()
-	eventually(t, "brought back", onFoot)
-	look(func(c *client) bool { c.vitals.Health, c.vitals.DeadTicks = 0, 2; return true })()
-	eventually(t, "alive on the deck", func() bool {
-		return onFoot() && look(func(c *client) bool { return c.vitals.Health > 0 })()
-	})
-
 	// The ship is put away at the station's kiosk and comes up by a lift of it.
+	port := r.haven.ports[slices.IndexFunc(r.haven.ports, func(p *port) bool { return p.ID == r.haven.stations[0].ID })]
 	hangar := func(op uint16) {
 		t.Helper()
-		c := r.space.pilot()
+		c := r.haven.pilot()
 		look(func(c *client) bool {
-			c.entity.State.Pos = r.space.ports[0].kiosks[0].Add(sim.Vec{0, 0, -1.5})
+			c.entity.State.Pos = port.kiosks[0].Add(sim.Vec{0, 0, -1.5})
 			return true
 		})()
-		if got := r.space.portCmd(c, protocol.Cmd{Opcode: op, Data: []byte(`{"vehicle":"ship-Kade"}`)}); got.Status != protocol.StatusOK {
+		if got := r.haven.portCmd(c, protocol.Cmd{Opcode: op, Data: []byte(`{"vehicle":"ship-Kade"}`)}); got.Status != protocol.StatusOK {
 			t.Fatalf("command %#x: %d %s", op, got.Status, got.Data)
 		}
 	}
 	hangar(protocol.OpVehicleStore)
 	eventually(t, "the ship is stored at the station", look(func(*client) bool {
-		v := r.space.vehicles["ship-Kade"]
-		return v.ent == nil && v.Port == r.space.stations[0].ID
+		v := r.haven.vehicles["ship-Kade"]
+		return v.ent == nil && v.Port == r.haven.stations[0].ID
 	}))
 	hangar(protocol.OpVehicleFetch)
 	time.Sleep(liftTicks * time.Second / sim.TickHz)
 	eventually(t, "the lift is up", look(func(*client) bool {
-		v := r.space.vehicles["ship-Kade"]
+		v := r.haven.vehicles["ship-Kade"]
 		return v.ent != nil && !v.busy()
 	}))
 
@@ -117,8 +101,8 @@ func TestHavenStation(t *testing.T) {
 			if d := c.entity.State.Pos.Sub(at).Len(); d > 1.5 {
 				t.Errorf("came back %.1f m from where it stood", d)
 			}
-			ship := r.space.vehicles["ship-Kade"].ent
-			if ship == nil || r.space.terrain.At(ship.Pos).Deck == nil || ship.Flags&protocol.FlagGrounded == 0 {
+			ship := r.haven.vehicles["ship-Kade"].ent
+			if ship == nil || r.haven.terrain.At(ship.Pos).Deck == nil || ship.Flags&protocol.FlagGrounded == 0 {
 				t.Errorf("no way home: %+v", ship)
 			}
 			return true
@@ -127,43 +111,85 @@ func TestHavenStation(t *testing.T) {
 	}
 
 	// The ship stands there meanwhile.
-	r.space.streamStay = 100 * time.Millisecond
+	r.haven.streamStay = 100 * time.Millisecond
 	at := quit(f)
 	eventually(t, "nobody is on the deck", func() bool {
-		r.space.mu.Lock()
-		defer r.space.mu.Unlock()
-		return len(r.space.clients) == 0 && r.space.vehicles["ship-Kade"].ent != nil
+		r.haven.mu.Lock()
+		defer r.haven.mu.Unlock()
+		return len(r.haven.clients) == 0 && r.haven.vehicles["ship-Kade"].ent != nil
 	})
 	f = back(at)
 
 	// Another host takes the place over and knows as much.
 	at = quit(f)
-	r.space.CloseAll()
-	r.space = startSector(t, r.st, "space", MeshOptions{})
+	r.haven.CloseAll()
+	r.haven = startSector(t, r.st, "haven", MeshOptions{})
 	f = back(at)
 
-	// Home again.
-	r.launch(r.space, up.Scale(2830), up.Scale(-1), 40)
+	// And on into space, where nobody steps out into nothing.
+	r.launch(r.haven, up.Scale(2830), up, 40)
 	f.await(protocol.PhaseArrive, 1)
-	if p := r.place(); p != "haven" {
-		t.Errorf("home is %s", p)
+	if p := r.place(); p != "space" {
+		t.Errorf("it is in %s", p)
 	}
+	f.send(protocol.EncodeDisembark())
+	time.Sleep(200 * time.Millisecond)
+	if c := r.space.pilot(); c == nil || c.seat != 1 {
+		t.Error("stepped out into open space")
+	}
+}
+
+// Open space has no station: whoever has no ship there gets a loaner of their
+// own, and what was left behind is stored at the station over Haven.
+func TestSpaceWithoutAShip(t *testing.T) {
+	r := newTravelRig(t, MeshOptions{})
+	fly(t, r.url, "?mesh=1")
+	r.launch(r.haven, up.Scale(2830), up, 40)
+	eventually(t, "in space", func() bool { return r.space.pilot() != nil })
+	c := r.space.pilot()
+	eventually(t, "the arrival is saved", func() bool { _, at, _, arriving := r.owns("ship-Kade"); return at == "space" && !arriving })
+
+	r.space.mu.Lock()
+	mine := c.seatVehicle
+	r.space.freeSeat(c)
+	c.sat = nil
+	r.space.mu.Unlock()
+	eventually(t, "in a loaner", func() bool {
+		r.space.mu.Lock()
+		defer r.space.mu.Unlock()
+		e, _ := r.space.vehicleByID(c.seatVehicle)
+		return c.seat == 1 && c.seatVehicle != mine && r.space.vehicleOf(e).temp
+	})
+	r.space.mu.Lock()
+	r.space.leaveWorld(r.space.vehicles["ship-Kade"], store.VehicleTowed) // a day later
+	r.space.mu.Unlock()
+	eventually(t, "Haven has it, at the station", func() bool {
+		r.haven.mu.Lock()
+		defer r.haven.mu.Unlock()
+		v := r.haven.vehicles["ship-Kade"]
+		return v != nil && v.State == store.VehicleTowed && v.Port == "space.haven-station" && len(v.Stacks) == 1
+	})
+	eventually(t, "and space does not", func() bool {
+		r.space.mu.Lock()
+		defer r.space.mu.Unlock()
+		return r.space.vehicles["ship-Kade"] == nil
+	})
 }
 
 // C267: nobody at the station is ever without a way home.
 func TestStationLoaner(t *testing.T) {
-	s, err := NewSpace()
+	s, err := NewHaven()
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.mesh = &meshState{place: mesh.Place{ID: "space"}, here: s.reg.PlaceByID("space")}
+	st := s.stations[0]
 	now := time.Now()
 	loaners := func() (out []*vehicle) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		s.keepLoaner(now)
 		for _, v := range s.byMade() {
-			if v.public {
+			if v.public && v.temp && s.ferryOf(v) == nil {
 				out = append(out, v)
 			}
 		}
@@ -178,15 +204,12 @@ func TestStationLoaner(t *testing.T) {
 	// nobody's.
 	c := &client{id: 7, char: "kade", entity: &entity{ID: 7, Name: "Kade"}}
 	s.mu.Lock()
-	s.standInSpace(c, nil)
-	if c.seat != 0 || s.terrain.At(c.entity.State.Pos).Deck == nil {
-		t.Fatalf("seat %d at %v", c.seat, c.entity.State.Pos)
-	}
+	c.entity.State = s.onDeck(st, st.Arrive)
 	if ok, theirs := s.controls(c, first[0], false); !ok || theirs {
 		t.Fatalf("the loaner: %v %v", ok, theirs)
 	}
 	first[0].bank().Seats[1] = c.id
-	first[0].ent.Pos = [3]float64(s.openSpace())
+	first[0].ent.Pos = [3]float64{0, 2700, 0}
 	first[0].ent.Flags = protocol.FlagSpace
 	s.mu.Unlock()
 
@@ -213,32 +236,30 @@ func TestStationLoaner(t *testing.T) {
 	defer s.mu.Unlock()
 	n := 0
 	for {
-		v := owned(s, sim.ShipID, "kade", "Kade")
-		if s.park(v, nil); v.ent == nil {
+		at, q, ok := s.freePad(st)
+		if !ok {
 			break
 		}
+		s.stand(owned(s, sim.ShipID, "kade", "Kade"), 0, at, q)
 		n++
 	}
-	if n != len(s.stations[0].Pads)-2 { // the loaner's and the shuttle's
-		t.Errorf("%d ships on %d pads", n, len(s.stations[0].Pads))
+	if n != len(st.Pads)-2 { // the loaner's and the shuttle's
+		t.Errorf("%d ships on %d pads", n, len(st.Pads))
 	}
 }
 
-// Open space is nobody's safe ground, whatever planet lies below; a deck is.
+// Open space is nobody's safe ground, whatever planet lies below.
 func TestOpenSpaceIsContested(t *testing.T) {
 	s, err := NewSpace()
 	if err != nil {
 		t.Fatal(err)
 	}
 	stranger := &client{char: "stranger"}
-	deck := sim.Vec(s.stations[0].Pos)
 	for _, tc := range []struct {
 		name string
 		at   sim.Vec
 		safe bool
 	}{
-		{"on the deck", deck, true},
-		{"off the deck", deck.Add(sim.Vec{0, 200, 0}), false},
 		{"over Haven", sim.Vec{0, 3000, 0}, false},
 		{"far out", sim.Vec{90000, 0, 0}, false},
 	} {
