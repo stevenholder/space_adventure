@@ -16368,6 +16368,16 @@
       "pbr": true
     },
     {
+      "id": "struct.kiln.liftyard",
+      "file": "structs/kiln_liftyard.glb",
+      "tris": 352,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Floor of the annex with the vehicle lift",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
       "id": "struct.breakwater.arch",
       "file": "structs/breakwater_arch.glb",
       "tris": 1120,
@@ -16824,6 +16834,36 @@
       "license": "CC0",
       "source": "tools/bpy/breakwater.py",
       "description": "Four empty bays for relief freight",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.liftdeck",
+      "file": "structs/breakwater_liftdeck.glb",
+      "tris": 1382,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Platform of the vehicle lift and its link to the landing",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.liftwell",
+      "file": "structs/breakwater_liftwell.glb",
+      "tris": 1292,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Caisson round the shaft of the vehicle lift, and its piles",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.parapet_short",
+      "file": "structs/breakwater_parapet_short.glb",
+      "tris": 264,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Half a storm parapet, for the link to the vehicle lift",
       "author": "Space Adventure",
       "pbr": true
     },
@@ -17424,6 +17464,36 @@
       "license": "CC0",
       "source": "tools/bpy/canopy.py",
       "description": "Lit inlay that leads to the landing",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.liftdeck",
+      "file": "structs/canopy_liftdeck.glb",
+      "tris": 1160,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Round deck of the vehicle lift with a short boardwalk",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.liftwell",
+      "file": "structs/canopy_liftwell.glb",
+      "tris": 1256,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Woven basket round the shaft of the vehicle lift, on forked trunks",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.tub",
+      "file": "structs/canopy_tub.glb",
+      "tris": 368,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Planted parapet of the smaller deck, with fern and fire orchid",
       "author": "Space Adventure",
       "pbr": true
     },
