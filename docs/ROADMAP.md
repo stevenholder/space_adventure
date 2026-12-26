@@ -74,6 +74,9 @@ first shared world with a neutral port, optional jobs,
 planet-wide PvP protection and three settlement sites. Follow with multiplayer
 contract tests and voluntary recruitment. The proposed system adds three
 faction worlds, one conflict planet and playable space around one star.
+The [Haven implementation roadmap](visual/haven/MASTER.md#implementation-roadmap)
+proposes fitting the Canopy road and testing one persistent Sluice Nine
+delivery before extending the other fronts. These are local planning steps.
 
 **#276 Colonist detail — defaults chosen, open to review.** The two playable
 Body A meshes can use up to 15,000 triangles each to preserve the sculpt

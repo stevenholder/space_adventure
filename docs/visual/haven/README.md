@@ -1,5 +1,7 @@
 # Haven • World and crossing atlas
 
+[Master world design](Master.html) · [Implementation roadmap](MASTER.md#implementation-roadmap) · [Markdown edition](MASTER.md)
+
 [Explore the offline atlas](Explore.html) · [Planet](Planet.webp) · [Haven as built](../../HAVEN.md)
 
 Design proposal for [#193](https://github.com/stevenholder/space_adventure/issues/193). The atlas brings together 185 paintings, 79 maps and plans and three colour sheets. Use the paintings for materials, sightlines and silhouettes. Use the plans for proposed dimensions. Keep the generated references outside runtime imports and the CC0 manifest.
@@ -157,6 +159,10 @@ The 168 × 12 m causeway runs north from the Compact shore. Fixed 60 m approache
 | [Breaker](breaker.webp) | Follow the rear ramp to the cave or watch skiffs leave below the hoist. A missed fuel delivery reduces the next launch group. |
 
 **First test.** Queue an ambulance while a tall launch waits west of the portal. A blocked sensor must hold the lift. An interrupted cycle keeps road gates closed until the deck is confirmed locked. Check rejoining mid-cycle, a player on the moving deck, a skiff under the span and a shore evacuation while the controls are lost. Boat operation and lift controls are proposed mechanics.
+
+## Reading and updating the master design
+
+Open Master.html for the illustrated offline reader and the overlay of game origins and atlas pins. Project source links in the reader point to the audited GitHub revision. The chapter itself and its images work offline. Edit MASTER.md first. From this directory in a checkout, run `node placement.cjs` to compare the six sites, then `node book.cjs` with marked 15.0.12 available to rebuild the reader. Review the placement table whenever the zone data or the survey changes.
 
 ## Placement and source
 
