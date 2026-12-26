@@ -1147,7 +1147,7 @@ every rule is a formula or a named reference to one.
 
 | name | value | unit | justification |
 |------|-------|------|---------------|
-| `space_height` | 110 | m | the regime boundary, measured from the DATUM and not from the ground below, so it never flickers over a mountain. Haven's highest ground (up to 210 m) reaches above it: a ship over a peak is in the space regime, and it still collides with the ground |
+| `space_height` | 110 | m | the regime boundary, measured from the DATUM and not from the ground below, so it never flickers over a mountain. Haven's highest ground (up to 210 m) reaches above it: a ship over a peak is in the space regime, and it still collides with the ground. Where the ground is a world file (docs/FRONTIER.md) it is 40 m over the file's highest possible ground instead: 800 m on the Contested Frontier |
 | `space_hyst` | 10 | m | hysteresis band: ENTER space at `space_height + space_hyst/2` over the datum (1,615 m from the centre), LEAVE at `space_height − space_hyst/2` (1,605 m). A hover exactly at the threshold changes regime at most once (C35) |
 | `land_speed_max` | 8 | m/s | max inward radial speed at contact that settles; ~vmax/5 — a deliberate flare, not a formality |
 | `bounce_k` | 0.3 | — | a hard landing reflects the radial velocity at this restitution instead of settling: the penalty is the bounce, tunnelling stays impossible either way (the origin-point clamp runs regardless) |

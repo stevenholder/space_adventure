@@ -135,7 +135,7 @@ public partial class Boot
         _stationWork = Work().GetEnumerator();
     }
 
-    private string TravelUrl(string url) => url + (url.Contains('?') ? "&" : "?") + "mesh=1&delta=1&queue=1";
+    private string TravelUrl(string url) => url + (url.Contains('?') ? "&" : "?") + "mesh=1&delta=1&queue=1&pack=1";
 
     /// <summary>Looks at a frame before the game does. True: it was for here.</summary>
     private bool TravelFrame(Net.Frame frame)
@@ -163,6 +163,10 @@ public partial class Boot
                 _aheadFrames.Clear();
                 _aheadWork = null;
                 return false;
+            case Msg.Pack:
+                _placed[frame.Type] = frame.Bytes;
+                _landingWork = Fetch(PackName.Read(frame.Reader)).GetEnumerator(); // no frame after it counts before it is here
+                return true;
             case Msg.Terrain:
                 _groundCame = true;
                 _standIn = false;
@@ -342,7 +346,7 @@ public partial class Boot
 
         // A planet's fog and its blue sky are its air. From space the one
         // would hide the planet and the other the stars.
-        float air = AirAt((float)((Frame.Where(_camera.GlobalPosition) - MiddleOf(_drawn)).Length - _drawnField.Datum));
+        float air = AirAt((float)((Frame.Where(_camera.GlobalPosition) - MiddleOf(_drawn)).Length - _drawnField.Datum), _drawnField.Fine);
         _air = air; // also without fog: signed in out here, no planet has brought its own yet
         if (_environment?.Environment is not { FogEnabled: true } env) return;
         if (_fogDensity < 0) _fogDensity = env.FogDensity;
@@ -351,8 +355,9 @@ public partial class Boot
         (env.Sky?.SkyMaterial as ShaderMaterial)?.SetShaderParameter("air", air);
     }
 
-    /// <summary>How much of the air is left this high over the datum: all of it at 40 m, none at 250.</summary>
-    internal static float AirAt(float h) => 1 - Mathf.SmoothStep(40f, 250f, h);
+    /// <summary>How much of the air is left this high over the datum: all of it at 40 m, none at 250. More where there are mountains.</summary>
+    internal static float AirAt(float h, FineGround ground = null) =>
+        ground == null ? 1 - Mathf.SmoothStep(40f, 250f, h) : 1 - Mathf.SmoothStep(300f, 1300f, h - (float)(ground.High - ground.Datum) * .5f); // over its mountains
 
     /// <summary>One frame of a planet not drawn before, a step at a time.</summary>
     private IEnumerable<int> Place(Net.Frame frame)
@@ -370,6 +375,11 @@ public partial class Boot
             _propColliders = SolidProps(props);
             yield break;
         }
+        if (frame.Type == Msg.Pack)
+        {
+            foreach (int step in Fetch(PackName.Read(frame.Reader))) yield return step;
+            yield break;
+        }
         if (frame.Type != Msg.Terrain)
         {
             _placing = true;
@@ -378,7 +388,7 @@ public partial class Boot
             yield break;
         }
         TerrainMsg t = Decode.Terrain(frame.Reader);
-        _drawnField = TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax);
+        _drawnField = Ground(t);
         _drawn = _ahead ?? _drawn;
         _standIn = false;
         DrawStations();
@@ -391,6 +401,12 @@ public partial class Boot
     private IEnumerable<int> Dress()
     {
         string id = _drawn?.Id ?? _character.Defs?.Planet?.Id ?? "haven";
+        if (_drawnField.Fine != null)
+        {
+            WorldLook.Over(id, _environment.Environment, _sun);
+            _planet.AddChild(new Node3D { Name = "TidalFlats" }); // Boot asks for it: the planet is dressed
+            return System.Array.Empty<int>();
+        }
         return id == "haven"
             ? HavenCoast.Install(_planet, _drawnField, _environment.Environment, _sun, _net.WorldSeed,
                 HavenGrove.Create(_assets, _drawnField, _net.WorldSeed, _rocks.Colliders))

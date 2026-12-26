@@ -22,6 +22,9 @@ namespace SpaceAdventure.Game
         [JsonProperty("sha256")] public string Sha { get; set; } = "";
         [JsonProperty("bytes")] public int Bytes { get; set; }
 
+        /// <summary>The message `pack`: the name, to the end of the frame.</summary>
+        public static PackName Read(WireReader r) => Parse(r.ReadUtf8(r.Remaining, "pack"));
+
         /// <summary>Null for one that could name a file of ours, or nothing.</summary>
         public static PackName Parse(string json)
         {
@@ -112,13 +115,14 @@ namespace SpaceAdventure.Game
             return new Vec3(Math.Cos(lat) * Math.Sin(lon), Math.Cos(lat) * Math.Cos(lon), Math.Sin(lat));
         }
 
-        /// <summary>How wet and how red the land is, 0 to 1.</summary>
-        public (float Wet, float Red) Cover(Vec3 d)
+        /// <summary>How wet, how red and how cold the land is, 0 to 1.</summary>
+        public (float Wet, float Red, float Cold) Cover(Vec3 d)
         {
             TerrainField.FaceOf(d, out int face, out double u, out double v);
             int w = Ground.N + 1;
             int c = (int)Math.Round((u + 1) / 2 * Ground.N), r = (int)Math.Round((v + 1) / 2 * Ground.N), i = (face * w + r) * w + c;
-            return (_cover[i] / 255f, _cover[Face.Count * w * w + i] / 255f);
+            int all = Face.Count * w * w;
+            return (_cover[i] / 255f, _cover[all + i] / 255f, _cover[2 * all + i] / 255f);
         }
 
         /// <summary>The trees and rocks as solids. Slow: not on the frame's thread.</summary>
