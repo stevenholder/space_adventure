@@ -160,7 +160,17 @@ instead of level ground; the third number of a point in `links` is then the heig
   +X of the simulation, which the game's maps draw on the left and its compass calls west.
 
 A small place (`research-01` and the like, `sites` in world.json) has a file of the same form. It has no
-height of its own: its middle must lie on a `level` pad of height 0, and heights are over that.
+height of its own: its middle must lie on a `level` pad of height 0, and heights are over that. Without `trod`
+it gets a round yard by its kind.
+
+`trod` (`width`, `points`) is where feet and wheels keep the ground bare, for the eye only: strips with
+round ends, a yard over 3 m wide, a footpath or a game trail under that.
+
+The small places are written by `art/tools/sites/places.mjs` ([art/README.md](../art/README.md)); do not edit
+their files by hand. 383 of the 388 stand: five of the map lie inside a capital's town and are left out
+(`service-08`, `hamlet-09`, `farm-18`, `farm-22`, `bunker-03`). A place belongs to the holder of the
+strategic node nearest to it: its buildings, colours and guards are that faction's. *Defaults:* raiders hold 9 bunkers, 13
+caves and 11 wrecks, all of them off the roads.
 
 The bridges of the roads (`bridges` of the plan) are pieces of the field kit too, but in no file: the server
 stands them when it opens the world, spans end to end with an end on each bank and piers to the bed
@@ -181,7 +191,7 @@ site with a file of its own brings its own bridges, as pieces with `bridge` or `
 | Outpost | 300 | 18 | 14 | 1 | a bunker or keep with `capture`, walls with two gates and a way over, 1 `bay` |
 | Camp | 220 | 16 | 6 | 4 | a work site with `capture`, 1 `bay` |
 | Crossing | 450 | 18 | 12, of nobody | 3 | `capture`, 1 `bay`, cover on each way in, a way round for people on foot |
-| Small place | 60 | 5 | 2 | 1 or 2 | one thing worth stopping for |
+| Small place | 60 | 5 | 2; 2 to 5 raiders where they hold it | 1 or 2 | one thing worth stopping for |
 
 - **To fight in:** every `capture` can be reached by three ways, one of them over a roof or an upper floor
   or under the ground; no gate or roof sees all three; from the last cover to the building is at

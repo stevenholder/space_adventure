@@ -2596,6 +2596,19 @@ def fishrack():
         box(3.2, -.5+1.1*i, .52, .75, .65, .06, ice)
 
 
+@piece('Board on two posts at a way in: what kind of place this is', ('_service', 'SERVICE', orange), ('_checkpoint', 'CHECKPOINT', white), ('_farm', 'FARM', yellow), ('_mine', 'MINE', rust), ('_radio', 'RADIO', white), ('_research', 'RESEARCH', orange), ('_hamlet', 'REST', yellow))
+def sign(text, c):
+    wide = .55+.27*len(text)
+    for s in sides:
+        post(s*(wide/2-.2), 0, 2.5, wood, .12, z0=-.4)
+    box(0, .09, 2.05, wide, .06, .62, dark)
+    with fine():
+        box(0, .125, 2.33, wide-.08, .02, .05, c)
+        box(0, .125, 1.77, wide-.08, .02, .05, c)
+    letters(text, 0, .125, 2.05, .36, 0, c)
+    solid(0, .05, 1.2, wide, .3, 2.4)
+
+
 def main():
     want = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     for name in PIECES:

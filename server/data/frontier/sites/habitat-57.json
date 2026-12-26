@@ -1,0 +1,57 @@
+{
+"id": "habitat-57",
+"made_by": "art/tools/sites/places.mjs (towers)",
+"level": [
+ {"east":0,"north":0,"width":20.5,"depth":18.5,"height":0,"yaw":126.69}
+],
+"cut": [],
+"roads": [],
+"trod": [
+ {"width":7,"points":[[1.6,-1.2],[7.22,-5.38]]},
+ {"width":1.5,"points":[[6.59,1.85],[4.25,2.25],[4.25,0.25],[26.75,-32.25],[26.75,-33.25],[26.08,-33.16],[26.75,-33.25],[26.25,-31.25],[4.25,0.75],[4.75,2.25],[6.59,1.85],[6.59,1.85]]},
+ {"width":0.8,"points":[[39.35,-16.33],[39.39,-9.51],[31.32,-11.66],[39.35,-16.33],[39.35,-16.33]]},
+ {"width":0.8,"points":[[19.85,-41.88],[8.71,-43.47],[14.82,-30.76],[19.85,-41.88],[19.85,-41.88]]},
+ {"width":0.8,"points":[[39.21,9.93],[27.98,4.18],[33.03,16.52],[39.21,9.93],[39.21,9.93]]}
+],
+"put": [
+ {"id":"struct.wild.hive","east":23.21,"north":-2.33,"yaw":334.45},
+ {"id":"struct.wild.hive","east":24.04,"north":-12.93,"yaw":215.46},
+ {"id":"struct.wild.hive","east":13.25,"north":-17.36,"yaw":269.17},
+ {"id":"struct.wild.hive","east":14.89,"north":-28.55,"yaw":249.72},
+ {"id":"struct.wild.hive","east":35.82,"north":-5.49,"yaw":166.48},
+ {"id":"struct.wild.hive","east":28.47,"north":-23.71,"yaw":103.64},
+ {"id":"struct.wild.hide","east":7.59,"north":1.82,"yaw":136.69},
+ {"id":"struct.wild.log_hollow","east":0.85,"north":-23.45,"yaw":156.69},
+ {"id":"struct.wild.salt","east":25.5,"north":-32.72,"yaw":126.69},
+ {"id":"struct.wild.menhir","east":-13.57,"north":-5.54,"yaw":280.3},
+ {"id":"struct.wild.stones","east":-7.33,"north":18.8,"yaw":163.56},
+ {"id":"struct.wild.stones","east":-27.5,"north":2.99,"yaw":211.53},
+ {"id":"struct.wild.stones","east":33.63,"north":-21.36,"yaw":172.83},
+ {"id":"struct.wild.stones","east":-4.8,"north":32.18,"yaw":71.96},
+ {"id":"struct.compact.grove_low","east":6.72,"north":23.71,"yaw":3.43},
+ {"id":"struct.compact.tree","east":-22.49,"north":-21.9,"yaw":215.87},
+ {"id":"struct.compact.tree","east":29.81,"north":-36.2,"yaw":39.4},
+ {"id":"struct.compact.tree","east":30.2,"north":-3.81,"yaw":246.52},
+ {"id":"struct.compact.sapling","east":18.99,"north":27.44,"yaw":126.06},
+ {"id":"struct.compact.sapling","east":10.88,"north":36.74,"yaw":147.62},
+ {"id":"struct.compact.tree","east":34.85,"north":2.29,"yaw":221.91},
+ {"id":"struct.compact.shrubs","east":13.09,"north":12.42,"yaw":256.59},
+ {"id":"struct.compact.heath","east":13.23,"north":24.03,"yaw":201.02},
+ {"id":"struct.compact.heath","east":34.78,"north":-27.99,"yaw":242.67},
+ {"id":"struct.compact.shrubs","east":24.5,"north":8.05,"yaw":117.3},
+ {"id":"struct.compact.shrubs","east":21.28,"north":1.12,"yaw":327.93},
+ {"id":"struct.compact.shrubs","east":-20.86,"north":3.59,"yaw":311.6},
+ {"id":"struct.compact.heath","east":-13.7,"north":-34.58,"yaw":128.88},
+ {"id":"struct.compact.shrubs","east":7.53,"north":-40.68,"yaw":132.52},
+ {"id":"struct.compact.shrubs","east":-18.82,"north":-15.03,"yaw":151.33}
+],
+"people": [
+ {"def":"npc.haven.ranger","east":6.59,"north":1.85,"yaw":92,"route":[[4.25,2.25],[4.25,0.25],[26.75,-32.25],[26.75,-33.25],[26.08,-33.16],[26.75,-33.25],[26.25,-31.25],[4.25,0.75],[4.75,2.25],[6.59,1.85]],"jobs":[{"stop":4,"action":"watch","face":[25.5,-32.72]},{"stop":9,"action":"watch","face":[7.59,1.82]}]},
+ {"def":"npc.herd.armabee","east":39.35,"north":-16.33,"yaw":44,"route":[[39.39,-9.51],[31.32,-11.66],[39.35,-16.33]],"jobs":[{"stop":0,"action":"watch","face":[37.17,-7.51]},{"stop":1,"action":"watch","face":[28.87,-9.66]},{"stop":2,"action":"watch","face":[41.32,-14.33]}]},
+ {"def":"npc.herd.armabee","east":19.85,"north":-41.88,"yaw":305,"route":[[8.71,-43.47],[14.82,-30.76],[19.85,-41.88]],"jobs":[{"stop":0,"action":"watch","face":[9.94,-41.47]},{"stop":1,"action":"watch","face":[14.37,-28.76]},{"stop":2,"action":"watch","face":[17.02,-39.88]}]},
+ {"def":"npc.herd.armabee","east":39.21,"north":9.93,"yaw":49,"route":[[27.98,4.18],[33.03,16.52],[39.21,9.93]],"jobs":[{"stop":0,"action":"watch","face":[29.14,6.18]},{"stop":1,"action":"watch","face":[31.04,18.52]},{"stop":2,"action":"watch","face":[41.49,11.93]}]}
+],
+"nodes": [
+ {"def":"node.silica","east":-5.27,"north":-20.95,"grade":3}
+]
+}

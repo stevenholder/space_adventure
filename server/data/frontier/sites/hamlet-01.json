@@ -1,0 +1,82 @@
+{
+"id": "hamlet-01",
+"made_by": "art/tools/sites/places.mjs (by hand)",
+"level": [
+ {"east":0,"north":4,"width":71,"depth":23.4,"height":0,"yaw":180},
+ {"east":0,"north":4,"width":64.76,"depth":32.76,"height":0,"yaw":180},
+ {"east":0,"north":4,"width":55.4,"depth":39,"height":0,"yaw":180}
+],
+"cut": [
+ {"polygon":[[-4,-71.2],[-15,-65.09],[-23.35,-58.24],[-26.54,-48.75],[-30.49,-38.42],[-28.14,-26.23],[-14.4,-24.07],[-4,-23.2],[7.56,-21.84],[17.31,-28.31],[24.16,-38.07],[20.2,-49.1],[12.52,-56.16],[8.16,-67.32]],"depth":-6.6,"water":-5}
+],
+"roads": [],
+"trod": [
+ {"width":10.34,"points":[[26,12.2],[26,9.54]]},
+ {"width":10.34,"points":[[15,12.2],[15,9.54]]},
+ {"width":10.34,"points":[[4,12.2],[4,9.54]]},
+ {"width":13.5,"points":[[-9,13.03],[-9,12.95]]},
+ {"width":10.34,"points":[[-20.38,11.31],[-19.47,8.81]]},
+ {"width":15,"points":[[0,-2],[0,-9]]},
+ {"width":1.5,"points":[[13,0],[10.25,0.75],[-19.25,0.25],[-19.34,-6.06],[-16.75,-5.25],[3.75,-10.25],[10,-9.9],[15.75,-10.25],[15.75,0.25],[13.75,0.75],[13,0],[13,0]]},
+ {"width":1.5,"points":[[-6.7,13.9],[-6.25,11.25],[-7.25,3.75],[-7.25,-1.25],[-4.7,-3.4],[-4.25,-1.25],[-5,3.1],[-7.25,3.75],[-6.25,12.25],[-6.7,13.9],[-6.7,13.9]]},
+ {"width":1.5,"points":[[-22.26,0.95],[-6.27,3.73],[-22.26,0.95],[-22.26,0.95]]},
+ {"width":1.5,"points":[[-13,-8],[10.25,-3.75],[10.25,0.25],[12.25,0.75],[14.27,0.27],[-1.75,10.25],[-3,10],[-6.75,10.25],[-7.25,8.25],[-13,-8],[-13,-8]]},
+ {"width":1.5,"points":[[17,-8],[11.25,-10.25],[4.75,-10.25],[4.5,-9.9],[-1.75,-10.25],[-5.25,-3.75],[-7,-4],[17.25,-3.75],[17,-8],[17,-8]]}
+],
+"put": [
+ {"id":"struct.wild.stilthouse_rose","east":26,"north":14,"yaw":180},
+ {"id":"struct.wild.stilthouse_teal","east":15,"north":14,"yaw":180},
+ {"id":"struct.wild.stilthouse_straw","east":4,"north":14,"yaw":180},
+ {"id":"struct.wild.bakehouse","east":-9,"north":15,"yaw":180},
+ {"id":"struct.wild.stilthouse_teal","east":-21,"north":13,"yaw":160},
+ {"id":"struct.wild.stall_c","east":13,"north":-1,"yaw":0},
+ {"id":"struct.wild.stall_l","east":7.5,"north":-1,"yaw":0},
+ {"id":"struct.wild.stall_a","east":2,"north":-1,"yaw":0},
+ {"id":"struct.wild.stall_l","east":10,"north":-8.5,"yaw":180},
+ {"id":"struct.wild.stall_c","east":4.5,"north":-8.5,"yaw":180},
+ {"id":"struct.wild.pier","east":-6,"north":-18.8,"yaw":270,"height":0},
+ {"id":"struct.wild.pier","east":-6,"north":-22.6,"yaw":270,"height":0},
+ {"id":"struct.wild.pier","east":-6,"north":-26.4,"yaw":270,"height":0},
+ {"id":"struct.wild.pier","east":-6,"north":-30.2,"yaw":270,"height":0},
+ {"id":"struct.wild.pier","east":-9.6,"north":-34.6,"yaw":180,"height":0},
+ {"id":"struct.wild.fishrack","east":-13,"north":-9,"yaw":0},
+ {"id":"struct.wild.fishrack","east":-19,"north":-7,"yaw":340},
+ {"id":"struct.wild.tug","east":-17,"north":-36,"yaw":240,"height":-6.4},
+ {"id":"struct.wild.washing","east":-25,"north":3,"yaw":120},
+ {"id":"struct.wild.well","east":-5,"north":5,"yaw":180},
+ {"id":"struct.wild.flags","east":18,"north":-8,"yaw":270},
+ {"id":"struct.wild.campfire","east":-7,"north":-3,"yaw":180},
+ {"id":"struct.wild.woodpile","east":-3,"north":9,"yaw":180},
+ {"id":"struct.wild.mast","east":30,"north":1,"yaw":180},
+ {"id":"struct.assembly.lamp","east":18,"north":6,"yaw":180},
+ {"id":"struct.assembly.lamp","east":0,"north":6,"yaw":180},
+ {"id":"struct.assembly.lamp","east":-16,"north":5,"yaw":180},
+ {"id":"struct.assembly.lamp","east":-9,"north":-13,"yaw":180},
+ {"id":"struct.wild.stones","east":-31.61,"north":10.78,"yaw":121.31},
+ {"id":"struct.wild.stones","east":-32.77,"north":-19.59,"yaw":45.74},
+ {"id":"struct.wild.stones","east":32.13,"north":19.21,"yaw":3.76},
+ {"id":"struct.wild.stones","east":29.47,"north":-20.92,"yaw":253.33},
+ {"id":"struct.wild.outcrop","east":-5.66,"north":38.27,"yaw":128.93},
+ {"id":"struct.wild.outcrop","east":-32.67,"north":23.47,"yaw":244.6},
+ {"id":"struct.compact.heath","east":28.19,"north":24.36,"yaw":68.59},
+ {"id":"struct.compact.heath","east":24.63,"north":-24.36,"yaw":284.47},
+ {"id":"struct.compact.heath","east":-16.82,"north":26.72,"yaw":167.73},
+ {"id":"struct.compact.shrubs","east":32.41,"north":-5.69,"yaw":188.16},
+ {"id":"struct.compact.heath","east":24.94,"north":-4.63,"yaw":334.71},
+ {"id":"struct.compact.shrubs","east":-30.43,"north":-14.37,"yaw":162.74},
+ {"id":"struct.compact.shrubs","east":3.94,"north":40.55,"yaw":127.96},
+ {"id":"struct.compact.sapling","east":-29.21,"north":-6.01,"yaw":292.19},
+ {"id":"struct.compact.sapling","east":21.13,"north":23.18,"yaw":321.88},
+ {"id":"struct.compact.sapling","east":29.34,"north":21.8,"yaw":142.77}
+],
+"people": [
+ {"def":"npc.haven.trader","east":13,"north":0,"yaw":180,"route":[[10.25,0.75],[-19.25,0.25],[-19.34,-6.06],[-16.75,-5.25],[3.75,-10.25],[10,-9.9],[15.75,-10.25],[15.75,0.25],[13.75,0.75],[13,0]],"jobs":[{"stop":2,"action":"deliver","face":[-19,-7]},{"stop":5,"action":"shop","face":[10,-8.5]},{"stop":9,"action":"shop","face":[13,-1]}]},
+ {"def":"npc.haven.steward","east":-6.7,"north":13.9,"yaw":0,"route":[[-6.25,11.25],[-7.25,3.75],[-7.25,-1.25],[-4.7,-3.4],[-4.25,-1.25],[-5,3.1],[-7.25,3.75],[-6.25,12.25],[-6.7,13.9]],"jobs":[{"stop":3,"action":"service","face":[-5.9,-3.4]},{"stop":5,"action":"service","face":[-5,4.3]},{"stop":8,"action":"service","face":[-6.7,15.1]}]},
+ {"def":"npc.haven.custodian","east":-22.26,"north":0.95,"yaw":300,"route":[[-6.27,3.73],[-22.26,0.95]],"jobs":[{"stop":0,"action":"service","face":[-5,5]},{"stop":1,"action":"service","face":[-23.29,1.55]}]},
+ {"def":"npc.haven.porter","east":-13,"north":-8,"yaw":180,"route":[[10.25,-3.75],[10.25,0.25],[12.25,0.75],[14.27,0.27],[-1.75,10.25],[-3,10],[-6.75,10.25],[-7.25,8.25],[-13,-8]],"jobs":[{"stop":3,"action":"deliver","face":[13,-1]},{"stop":5,"action":"load","face":[-3,9]},{"stop":8,"action":"load","face":[-13,-9]}]},
+ {"def":"npc.haven.courier","east":17,"north":-8,"yaw":90,"route":[[11.25,-10.25],[4.75,-10.25],[4.5,-9.9],[-1.75,-10.25],[-5.25,-3.75],[-7,-4],[17.25,-3.75],[17,-8]],"jobs":[{"stop":2,"action":"watch","face":[4.5,-8.5]},{"stop":5,"action":"watch","face":[-7,-3]},{"stop":7,"action":"watch","face":[18,-8]}]}
+],
+"nodes": [
+ {"def":"node.resin","east":-28,"north":20,"grade":5}
+]
+}

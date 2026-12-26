@@ -186,7 +186,7 @@ internal sealed class KitTown
                 if (image.GetWidth() != size || image.GetHeight() != size) image.Resize(size, size, Image.Interpolation.Lanczos);
                 image.Convert(Image.Format.Rgba8);
                 image.GenerateMipmaps(normal);
-                if (!Look.Forward) image.Compress(Image.CompressMode.S3Tc); // as in LandPaint.cs
+                if (!Look.Forward) image.CompressFromChannels(Image.CompressMode.S3Tc, Image.UsedChannels.Rgba); // all in one format, also those without alpha
                 read[i] = image;
             });
             var stack = new Texture2DArray();

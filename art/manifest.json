@@ -15733,6 +15733,144 @@
       ]
     },
     {
+      "id": "struct.wild.sign_service",
+      "file": "structs/wild_sign_service.glb",
+      "tris": 213,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Board on two posts at a way in: what kind of place this is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.sign_checkpoint",
+      "file": "structs/wild_sign_checkpoint.glb",
+      "tris": 250,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Board on two posts at a way in: what kind of place this is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.sign_farm",
+      "file": "structs/wild_sign_farm.glb",
+      "tris": 141,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Board on two posts at a way in: what kind of place this is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.sign_mine",
+      "file": "structs/wild_sign_mine.glb",
+      "tris": 116,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Board on two posts at a way in: what kind of place this is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.sign_radio",
+      "file": "structs/wild_sign_radio.glb",
+      "tris": 158,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Board on two posts at a way in: what kind of place this is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.sign_research",
+      "file": "structs/wild_sign_research.glb",
+      "tris": 262,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Board on two posts at a way in: what kind of place this is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.wild.sign_hamlet",
+      "file": "structs/wild_sign_hamlet.glb",
+      "tris": 160,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_wild.py",
+      "description": "Board on two posts at a way in: what kind of place this is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
       "id": "struct.orbital.hull",
       "file": "structs/orbital_hull.glb",
       "tris": 2384,
