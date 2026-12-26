@@ -150,6 +150,9 @@ east, north, yaw, height), `people` and `nodes`. Heights are metres over the nod
 East and north are measured at the node's height, not at the sea's, for the ground as for the pieces: 400 m over a node 58 m high are 4.6 m less at the sea.
 No tree or rock of the land grows within 7 m of a piece.
 
+In `layouts.json`, `fall` (optional: `[rise per metre east, rise per metre north]`) lets a place lie on a slope
+instead of level ground; the third number of a point in `links` is then the height of the road over the node.
+
 ### Which way is east
 
 - Longitudes of the plan and the concept maps grow towards the player's LEFT when facing north.
