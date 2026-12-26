@@ -35,7 +35,7 @@ type planetTour struct {
 }
 
 var onTour = sync.OnceValues(func() (*planetTour, error) {
-	s, err := NewPlanet("frontier")
+	s, err := NewPlanet("conflict")
 	if err != nil {
 		return nil, err
 	}

@@ -525,7 +525,7 @@ func TestBackInOnesOwnCapital(t *testing.T) {
 // C303: and so when it joins.
 func TestJoinsInOnesOwnCapital(t *testing.T) {
 	st := openTestStore(t)
-	if err := st.PutPlayer(context.Background(), &store.Player{Token: "tok-ana", Name: "Ana", Planet: "frontier", Allegiance: store.Allegiance{Faction: "league"}}); err != nil {
+	if err := st.PutPlayer(context.Background(), &store.Player{Token: "tok-ana", Name: "Ana", Planet: "conflict", Allegiance: store.Allegiance{Faction: "league"}}); err != nil {
 		t.Fatal(err)
 	}
 	f := frontOn(t, st, "tok-ana")
