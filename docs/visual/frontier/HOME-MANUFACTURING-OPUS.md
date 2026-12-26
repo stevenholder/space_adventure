@@ -1,12 +1,14 @@
 # Claude Opus — Home-world manufacturing and equipment issue
 
+Use the [home-world industrial atlas](../homes/README.md) and [offline map viewer](../homes/index.html) for Tidemark, Cinderbank and Ilex. Start visual blockout at Lantern Reach and keep the 60-cell economy pilot at Hearthfall. Survey proposed routes before enabling deliveries.
+
 Build a reproducible path from a gathered resource to one legitimately issued item. Start on **Cinderbank** with one local sulfur, one local carbon and six traceable scrap. Make 60 Energy Cells, ship them to Red Trestle and simulate a single authorized issue. Repeat on Tidemark and Ilex. Prove conservation before adding a factory district or modifying the economy.
 
 ## 1. Start here and coordinate the work
 
 Read [repository rules](../../../AGENTS.md), [ownership](../../../.omp/AGENTS.md), [roadmap](../../ROADMAP.md), [handoff](../../HANDOFF.md), [worlds](../../WORLDS.md), [production rules](../../GDD.md), [generated recipe tree](../../RECIPE-TREE.md), [war contract](../../FRONTIER-WAR.md), [interplanetary freight](INTERPLANETARY-SUPPLY-OPUS.md) and [ground master](SUPPLY-WAR-MASTER-OPUS.md). Record the starting main SHA, check issue owners and split independent tasks into separate branches and PRs. Document shared contracts before parallel implementation.
 
-**First PR.** Audit current home services and write a deterministic cost and shortage test using existing content. Attach a per-world resource matrix, the 60-cell calculation and the first missing dependency. Work locally with finite fixtures and no changes to live stock. The production budgets, sourcing options and issue model below are proposals for simulation. Record adopted defaults in the roadmap and corresponding contracts before enabling them.
+**Baseline delivered in #726.** Reuse the [home cost tests](../../../server/internal/defs/homecost_test.go) and [freight contract](../../INTERPLANETARY.md). Next walk the sources, time the handoffs and identify the first inaccessible service. Work locally with finite fixtures and no changes to live stock. The production budgets, sourcing options and issue model below are proposals for simulation. Record adopted defaults in the roadmap and corresponding contracts before enabling them.
 
 | Can begin now | Needs a playable location or integration |
 | --- | --- |
@@ -26,7 +28,7 @@ The middle column counts the checked-in capital node definitions, four of each t
 | Kiln League · [Hearthfall, Cinderbank](../../../server/data/cinderbank/zones/capital.json) | Iron ore, copper ore, sulfur, carbon | Run quarry loads to the smelter. Make ingots and steel, then use the forge for cell components. Test the grade, switchback, pedestrian crossing and weigh station. Ship through Cinderbank Station to Red Trestle L0. |
 | Canopy Assembly · [Ringwood, Ilex](../../../server/data/ilex/zones/capital.json) | Resin, crystal, carbon, silica | Move resin and crystal from forest hills to a covered workshop. Make focus crystals and glass, then polymer with sourced sulfur. Test wet crossings, foot access and separated loading. Ship through Ilex Station to Rainwell A0. |
 
-**Prevent supply deadlocks.** Scrap and hide are absent from all three capital node lists. For the first cell run Cinderbank needs six external scrap, Ilex needs six scrap and one sulfur, and Tidemark needs those plus one carbon. Do not infer that an entire planet lacks a resource from its capital file. Generate a raw-by-world report with source, grade, tool, yield, respawn, travel time, stock limit and acquisition price. Mark unverified sources unavailable in the self-sufficiency test.
+**Prevent supply deadlocks.** All three worlds have scrap and hide in wildlife drops. None of the capital mining nodes supplies them. For 60 cells gather six scrap locally. Cinderbank has all required inputs, Ilex lacks one sulfur and Tidemark lacks one sulfur and one carbon. Check actual drop frequency and safe access before estimating throughput. Report grade, tool, yield, respawn, travel time, stock limit and acquisition price.
 
 Run three sourcing modes against identical orders.
 
@@ -109,7 +111,7 @@ node test/t72-frontier-war.mjs
 dotnet build client/godot/SpaceAdventure.csproj
 ```
 
-Add proposed table-driven tests named `TestHomeSources`, `TestHomeBatchCost`, `TestHomeCustody` and `TestHomeIssue` beside existing tests. Include run commands in the PR. The world harness tests passenger service. Add new home-world scenarios for gathering and manufacturing. Use SQLite for isolated durability and the freight plan's disposable PostgreSQL mesh tests for inter-host recovery. Follow repository client self-test and kind requirements.
+Reuse `TestHomeSources`, `TestHomeBatchCost`, `TestHomeSixtyCells` and `TestHomeStorePrices`. Check actual server quotes for rounding. The audit displays 14.4 as 14 for a medkit while the store rounds up to 15. Add proposed `TestHomeCustody` and `TestHomeIssue` cases beside existing tests. Include run commands in the PR. The world harness tests passenger service. Add new home-world scenarios for gathering and manufacturing. Use SQLite for isolated durability and the freight plan's disposable PostgreSQL mesh tests for inter-host recovery. Follow repository client self-test and kind requirements.
 
 | Test | Setup and pass condition |
 | --- | --- |
