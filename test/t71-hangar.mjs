@@ -6,7 +6,7 @@
  * lift, and nobody walks over the opening; it is there after they were away, and
  * comes up again with what was in it. Then a line for more vehicles than pads.
  *
- *   node test/run-all.mjs t70
+ *   node test/run-all.mjs t71
  *
  * Needs guests, and SA_START with cells and ship.v1 (vehicle.rover too for two checks more). Haven Port
  * has to be empty but for them: a host of its own.
@@ -28,7 +28,7 @@ function finish () {
 
 const run = Date.now(), J = JSON.stringify, LIFT = 160
 const join = async (name) => {
-  const c = play(name, `t70-${name}-${run}`)
+  const c = play(name, `t71-${name}-${run}`)
   if (!await until(() => c.me() && c.vehicles && c.defs, 20000)) check(`${name} joins`, false, `closed ${c.closed}, vehicles ${J(c.vehicles)}`)
   return c
 }

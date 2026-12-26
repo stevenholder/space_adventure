@@ -200,7 +200,7 @@ One issue and one pull request each.
 | H0 | **Why pilots got stuck** at a full port (#518): run its test again and look. If ships were in the ships' way, the numbers here hold; if the bots walked into them, it says so and the test changes | |
 | H1 | the lift: model, movement, the opening in the ground, as a prototype to look at | |
 | H2 | ports as data in `defs`, the kiosk's model, the column; no change to play | |
-| H3 | the server's rules, the line, the lift's box in both simulations, harness `t70` | H2 |
+| H3 | the server's rules, the line, the lift's box in both simulations, harness `t71` | H2 |
 | H4 | the client: the tab, the kiosk's screen, the lift where players see it, sounds, pictures of the ground vehicles | H1, H2 |
 | H5 | the other ports: lifts at the capitals and outposts, a pad at each of Haven's three bases, with a picture of each place first | H3, H4 |
 | H6 | the load test of #509 again with stored ships | H3 |
