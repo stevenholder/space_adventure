@@ -1,0 +1,57 @@
+{
+"id": "habitat-25",
+"made_by": "art/tools/sites/places.mjs (nests)",
+"level": [
+ {"east":0,"north":0,"width":20.5,"depth":18.5,"height":0,"yaw":118.86},
+ {"east":28.26,"north":1.55,"width":8,"depth":8,"height":1,"yaw":118.86},
+ {"east":26.18,"north":-16.71,"width":8,"depth":8,"height":0.9,"yaw":118.86},
+ {"east":11.06,"north":-25.51,"width":8,"depth":8,"height":0.1,"yaw":118.86}
+],
+"cut": [],
+"roads": [],
+"trod": [
+ {"width":7,"points":[[1.75,-0.97],[7.88,-4.34]]},
+ {"width":1.5,"points":[[1.88,-7.56],[1.75,-4.25],[3.75,-3.75],[17.93,-3.03],[1.75,-3.75],[1.88,-7.56],[1.88,-7.56]]},
+ {"width":0.8,"points":[[33.11,-15.93],[33.47,-4.14],[38.1,-4.3],[33.11,-15.93],[33.11,-15.93]]},
+ {"width":0.8,"points":[[20.24,-35],[25.25,-35.25],[25.38,-24.41],[28.33,-27.19],[22.25,-35.25],[20.24,-35],[20.24,-35]]},
+ {"width":0.8,"points":[[42.87,3.23],[31.97,0.02],[42.99,13.12],[42.87,3.23],[42.87,3.23]]}
+],
+"put": [
+ {"id":"struct.wild.nest","east":28.26,"north":1.55,"yaw":263.83},
+ {"id":"struct.wild.nest","east":26.18,"north":-16.71,"yaw":184.11},
+ {"id":"struct.wild.nest","east":11.06,"north":-25.51,"yaw":138.07},
+ {"id":"struct.wild.hide","east":2.84,"north":-7.28,"yaw":118.86},
+ {"id":"struct.wild.outcrop_moss","east":18.19,"north":-37.43,"yaw":318.86},
+ {"id":"struct.wild.menhir","east":18.66,"north":-3.43,"yaw":118.86},
+ {"id":"struct.wild.engine_rust","east":9.93,"north":15.92,"yaw":25.13},
+ {"id":"struct.wild.stones_moss","east":21.22,"north":15.33,"yaw":68.07},
+ {"id":"struct.wild.stones_moss","east":21.43,"north":29.82,"yaw":327.8},
+ {"id":"struct.wild.stones_moss","east":-16.21,"north":15.06,"yaw":349.98},
+ {"id":"struct.wild.stones_moss","east":-24.33,"north":-6.65,"yaw":60.21},
+ {"id":"struct.assembly.maple","east":-11.45,"north":19.57,"yaw":23.79},
+ {"id":"struct.assembly.fir_b","east":-0.42,"north":-32.98,"yaw":259.73},
+ {"id":"struct.assembly.maple","east":-15.57,"north":31.45,"yaw":7.63},
+ {"id":"struct.assembly.fir_b","east":12.48,"north":-32.13,"yaw":99.7},
+ {"id":"struct.assembly.fir_b","east":-19.83,"north":-8.56,"yaw":313.03},
+ {"id":"struct.assembly.fir_b","east":19.89,"north":24.86,"yaw":232.39},
+ {"id":"struct.assembly.fir_b","east":44.22,"north":-13.88,"yaw":193.85},
+ {"id":"struct.assembly.lupin","east":41.26,"north":-16.67,"yaw":326.53},
+ {"id":"struct.assembly.lupin","east":17.28,"north":13.58,"yaw":28.94},
+ {"id":"struct.assembly.lupin","east":-3.88,"north":-11.35,"yaw":62.62},
+ {"id":"struct.assembly.lupin","east":-33.59,"north":1.01,"yaw":127.57},
+ {"id":"struct.assembly.fern","east":13.76,"north":9.5,"yaw":209.01},
+ {"id":"struct.assembly.fern","east":-1.37,"north":-26.63,"yaw":102.23},
+ {"id":"struct.assembly.fern","east":23.2,"north":0.08,"yaw":299.74},
+ {"id":"struct.assembly.fern","east":24.89,"north":19.06,"yaw":279.79},
+ {"id":"struct.assembly.lupin","east":-19.29,"north":5.69,"yaw":176.33}
+],
+"people": [
+ {"def":"npc.haven.ranger","east":1.88,"north":-7.56,"yaw":74,"route":[[1.75,-4.25],[3.75,-3.75],[17.93,-3.03],[1.75,-3.75],[1.88,-7.56]],"jobs":[{"stop":2,"action":"watch","face":[18.66,-3.43]},{"stop":4,"action":"watch","face":[2.84,-7.28]}]},
+ {"def":"npc.herd.pigeon","east":33.11,"north":-15.93,"yaw":40,"route":[[33.47,-4.14],[38.1,-4.3],[33.11,-15.93]],"jobs":[{"stop":0,"action":"watch","face":[31.12,-2.14]},{"stop":1,"action":"watch","face":[41.02,-2.3]},{"stop":2,"action":"watch","face":[34.76,-13.93]}]},
+ {"def":"npc.herd.pigeon","east":20.24,"north":-35,"yaw":47,"route":[[25.25,-35.25],[25.38,-24.41],[28.33,-27.19],[22.25,-35.25],[20.24,-35]],"jobs":[{"stop":1,"action":"watch","face":[26.61,-22.41]},{"stop":2,"action":"watch","face":[29.18,-25.19]},{"stop":4,"action":"watch","face":[22.41,-33]}]},
+ {"def":"npc.herd.pigeon","east":42.87,"north":3.23,"yaw":49,"route":[[31.97,0.02],[42.99,13.12],[42.87,3.23]],"jobs":[{"stop":0,"action":"watch","face":[30.75,2.02]},{"stop":1,"action":"watch","face":[43.26,15.12]},{"stop":2,"action":"watch","face":[45.15,5.23]}]}
+],
+"nodes": [
+ {"def":"node.resin","east":-5.15,"north":-1.39,"grade":3}
+]
+}

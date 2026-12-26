@@ -1,0 +1,71 @@
+{
+"id": "habitat-37",
+"made_by": "art/tools/sites/places.mjs (grove)",
+"level": [
+ {"east":0,"north":0,"width":20.5,"depth":18.5,"height":0,"yaw":119.58}
+],
+"cut": [],
+"roads": [],
+"trod": [
+ {"width":7,"points":[[1.74,-0.99],[7.83,-4.44]]},
+ {"width":1.5,"points":[[7.67,3.04],[5.25,3.25],[5.25,1.75],[7.75,-0.25],[24.89,-7.79],[5.25,0.75],[5.25,2.75],[7.25,3.25],[7.67,3.04],[7.67,3.04]]},
+ {"width":0.8,"points":[[34.91,-9.94],[27.94,-11.19],[30.69,-2.54],[34.91,-9.94],[34.91,-9.94]]},
+ {"width":0.8,"points":[[24.95,-21.14],[24.39,-9.66],[19.54,-14.8],[24.95,-21.14],[24.95,-21.14]]},
+ {"width":0.8,"points":[[25.48,4.64],[20.27,-1.7],[36,-0.15],[25.48,4.64],[25.48,4.64]]}
+],
+"put": [
+ {"id":"struct.compact.tree","east":20.83,"north":4.28,"yaw":70.79},
+ {"id":"struct.compact.sapling","east":30.74,"north":5.55,"yaw":7.97},
+ {"id":"struct.compact.tree","east":35.49,"north":-6.35,"yaw":298.02},
+ {"id":"struct.compact.sapling","east":33.05,"north":-18.76,"yaw":138.02},
+ {"id":"struct.compact.sapling","east":23.15,"north":-28.09,"yaw":72.14},
+ {"id":"struct.compact.sapling","east":10.13,"north":-28.75,"yaw":40.48},
+ {"id":"struct.compact.grove_low","east":3.9,"north":-19.46,"yaw":312.61},
+ {"id":"struct.compact.sapling","east":37.63,"north":-16.76,"yaw":116.05},
+ {"id":"struct.wild.log_hollow","east":13.65,"north":-18.09,"yaw":229.58},
+ {"id":"struct.wild.hide","east":8.67,"north":3.13,"yaw":129.58},
+ {"id":"struct.wild.salt","east":25.08,"north":-8.49,"yaw":119.58},
+ {"id":"struct.compact.heath","east":17.17,"north":-21.64,"yaw":164.96},
+ {"id":"struct.compact.shrubs","east":35.95,"north":-20.87,"yaw":224.28},
+ {"id":"struct.compact.heath","east":25.56,"north":-17.5,"yaw":67.39},
+ {"id":"struct.compact.heath","east":2.46,"north":-7.12,"yaw":315.89},
+ {"id":"struct.compact.heath","east":32.43,"north":2,"yaw":234.46},
+ {"id":"struct.compact.shrubs","east":29.78,"north":-3.26,"yaw":312.84},
+ {"id":"struct.compact.heath","east":30.74,"north":-12.22,"yaw":66.04},
+ {"id":"struct.compact.shrubs","east":12.01,"north":-10.7,"yaw":355.49},
+ {"id":"struct.compact.heath","east":29.63,"north":-30.48,"yaw":286.34},
+ {"id":"struct.compact.heath","east":9.53,"north":-25.91,"yaw":76.36},
+ {"id":"struct.compact.shrubs","east":39.39,"north":-10.09,"yaw":164.34},
+ {"id":"struct.compact.shrubs","east":20.15,"north":-2.24,"yaw":309.88},
+ {"id":"struct.wild.walker","east":12.39,"north":15.3,"yaw":192.07},
+ {"id":"struct.wild.stones","east":31.49,"north":16.72,"yaw":310.29},
+ {"id":"struct.wild.stones","east":14.26,"north":25.96,"yaw":309.26},
+ {"id":"struct.wild.stones","east":-12.32,"north":-23.95,"yaw":162.66},
+ {"id":"struct.wild.stones","east":-6.55,"north":-30.27,"yaw":267.44},
+ {"id":"struct.compact.sapling","east":9.86,"north":-32.85,"yaw":70.38},
+ {"id":"struct.compact.grove_low","east":-31.67,"north":7.09,"yaw":356.14},
+ {"id":"struct.compact.tree","east":-3.21,"north":19.98,"yaw":134.83},
+ {"id":"struct.compact.grove_low","east":21.79,"north":19.42,"yaw":357.31},
+ {"id":"struct.compact.grove_low","east":-34.75,"north":-5.99,"yaw":261.17},
+ {"id":"struct.compact.grove_low","east":39.76,"north":21.58,"yaw":298.58},
+ {"id":"struct.compact.sapling","east":16.57,"north":-38.34,"yaw":352.92},
+ {"id":"struct.compact.heath","east":-24.92,"north":-17.3,"yaw":38.32},
+ {"id":"struct.compact.shrubs","east":8.36,"north":9.33,"yaw":264.38},
+ {"id":"struct.compact.heath","east":6.09,"north":-37.32,"yaw":9.18},
+ {"id":"struct.compact.heath","east":-4.09,"north":13.66,"yaw":108.74},
+ {"id":"struct.compact.shrubs","east":-12.38,"north":-14.98,"yaw":240.08},
+ {"id":"struct.compact.heath","east":15.36,"north":22,"yaw":344.29},
+ {"id":"struct.compact.heath","east":16.63,"north":7.02,"yaw":65.05},
+ {"id":"struct.compact.shrubs","east":-17.03,"north":-4.27,"yaw":299.73},
+ {"id":"struct.compact.shrubs","east":21.29,"north":-38.5,"yaw":258.72}
+],
+"people": [
+ {"def":"npc.haven.ranger","east":7.67,"north":3.04,"yaw":85,"route":[[5.25,3.25],[5.25,1.75],[7.75,-0.25],[24.89,-7.79],[5.25,0.75],[5.25,2.75],[7.25,3.25],[7.67,3.04]],"jobs":[{"stop":3,"action":"watch","face":[25.08,-8.49]},{"stop":7,"action":"watch","face":[8.67,3.13]}]},
+ {"def":"npc.herd.bunny","east":34.91,"north":-9.94,"yaw":348,"route":[[27.94,-11.19],[30.69,-2.54],[34.91,-9.94]],"jobs":[{"stop":0,"action":"watch","face":[30.41,-9.19]},{"stop":1,"action":"watch","face":[31.7,-0.54]},{"stop":2,"action":"watch","face":[34.47,-7.94]}]},
+ {"def":"npc.herd.bunny","east":24.95,"north":-21.14,"yaw":13,"route":[[24.39,-9.66],[19.54,-14.8],[24.95,-21.14]],"jobs":[{"stop":0,"action":"watch","face":[26.85,-7.66]},{"stop":1,"action":"watch","face":[16.66,-12.8]},{"stop":2,"action":"watch","face":[25.43,-19.14]}]},
+ {"def":"npc.herd.bunny","east":25.48,"north":4.64,"yaw":24,"route":[[20.27,-1.7],[36,-0.15],[25.48,4.64]],"jobs":[{"stop":0,"action":"watch","face":[19.94,0.3]},{"stop":1,"action":"watch","face":[37.4,1.85]},{"stop":2,"action":"watch","face":[26.38,6.64]}]}
+],
+"nodes": [
+ {"def":"node.silica","east":5.62,"north":10.82,"grade":3}
+]
+}

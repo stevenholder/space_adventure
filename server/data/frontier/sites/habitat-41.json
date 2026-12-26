@@ -1,0 +1,57 @@
+{
+"id": "habitat-41",
+"made_by": "art/tools/sites/places.mjs (nests)",
+"level": [
+ {"east":0,"north":0,"width":20.5,"depth":18.5,"height":0,"yaw":15.88},
+ {"east":-7.86,"north":27.19,"width":8,"depth":8,"height":0.4,"yaw":15.88},
+ {"east":10.41,"north":29.27,"width":8,"depth":8,"height":1.9,"yaw":15.88},
+ {"east":22.37,"north":16.51,"width":8,"depth":8,"height":1.7,"yaw":15.88}
+],
+"cut": [],
+"roads": [],
+"trod": [
+ {"width":7,"points":[[0.55,1.92],[2.46,8.66]]},
+ {"width":1.5,"points":[[5.58,3.91],[3.25,2.75],[-0.25,15.75],[-0.45,18.22],[2.75,3.25],[4.25,2.75],[5.58,3.91],[5.58,3.91]]},
+ {"width":0.8,"points":[[1.46,32.82],[4.98,42.94],[-1.73,45.94],[1.46,32.82],[1.46,32.82]]},
+ {"width":0.8,"points":[[12.59,31.83],[25.78,25.11],[15.11,41.03],[12.75,34.75],[12.59,31.83],[12.59,31.83]]},
+ {"width":0.8,"points":[[-20.28,38.97],[-10.63,27.68],[-19.25,31.75],[-19.41,32.75],[-20.28,38.97],[-20.28,38.97]]}
+],
+"put": [
+ {"id":"struct.wild.nest","east":-7.86,"north":27.19,"yaw":205.79},
+ {"id":"struct.wild.nest","east":10.41,"north":29.27,"yaw":78.49},
+ {"id":"struct.wild.nest","east":22.37,"north":16.51,"yaw":142.03},
+ {"id":"struct.wild.hide","east":6.45,"north":4.4,"yaw":15.88},
+ {"id":"struct.wild.outcrop_moss","east":32.39,"north":26.14,"yaw":215.88},
+ {"id":"struct.wild.menhir","east":-0.85,"north":18.95,"yaw":15.88},
+ {"id":"struct.wild.nest","east":15.53,"north":-7.21,"yaw":182.36},
+ {"id":"struct.wild.stones_moss","east":-29.08,"north":-11.71,"yaw":59.7},
+ {"id":"struct.wild.stones_moss","east":-18.62,"north":-10.55,"yaw":91.31},
+ {"id":"struct.wild.stones_moss","east":-14.08,"north":-24.74,"yaw":221.54},
+ {"id":"struct.wild.stones_moss","east":29.39,"north":-13.32,"yaw":55.08},
+ {"id":"struct.assembly.fir_c","east":-31.25,"north":0.85,"yaw":227.06},
+ {"id":"struct.assembly.maple","east":-13.24,"north":-8.8,"yaw":108.44},
+ {"id":"struct.assembly.fir_b","east":39.04,"north":1.71,"yaw":234.5},
+ {"id":"struct.assembly.fir_c","east":23.22,"north":-2.27,"yaw":215.54},
+ {"id":"struct.assembly.fir_c","east":-19.44,"north":-21.68,"yaw":32.2},
+ {"id":"struct.assembly.fir_b","east":14.46,"north":-25.07,"yaw":238.91},
+ {"id":"struct.assembly.maple","east":24.27,"north":-14.73,"yaw":272.82},
+ {"id":"struct.assembly.fern","east":8.68,"north":12.6,"yaw":250.96},
+ {"id":"struct.assembly.shrub","east":7.19,"north":24.4,"yaw":168.87},
+ {"id":"struct.assembly.shrub","east":11.36,"north":17.14,"yaw":298.06},
+ {"id":"struct.assembly.shrub","east":9.94,"north":0.24,"yaw":115.66},
+ {"id":"struct.assembly.lupin","east":-27.47,"north":-2.42,"yaw":128.49},
+ {"id":"struct.assembly.lupin","east":27.68,"north":-14.68,"yaw":288.32},
+ {"id":"struct.assembly.shrub","east":13.7,"north":10.59,"yaw":325.46},
+ {"id":"struct.assembly.lupin","east":-2.29,"north":-28.03,"yaw":71.89},
+ {"id":"struct.assembly.fern","east":27.39,"north":19.22,"yaw":218.64}
+],
+"people": [
+ {"def":"npc.haven.ranger","east":5.58,"north":3.91,"yaw":61,"route":[[3.25,2.75],[-0.25,15.75],[-0.45,18.22],[2.75,3.25],[4.25,2.75],[5.58,3.91]],"jobs":[{"stop":2,"action":"watch","face":[-0.85,18.95]},{"stop":5,"action":"watch","face":[6.45,4.4]}]},
+ {"def":"npc.herd.pigeon","east":1.46,"north":32.82,"yaw":309,"route":[[4.98,42.94],[-1.73,45.94],[1.46,32.82]],"jobs":[{"stop":0,"action":"watch","face":[1.99,44.94]},{"stop":1,"action":"watch","face":[-4.41,47.94]},{"stop":2,"action":"watch","face":[-1,34.82]}]},
+ {"def":"npc.herd.pigeon","east":12.59,"north":31.83,"yaw":56,"route":[[25.78,25.11],[15.11,41.03],[12.75,34.75],[12.59,31.83]],"jobs":[{"stop":0,"action":"watch","face":[25.93,27.11]},{"stop":1,"action":"watch","face":[14.78,43.03]},{"stop":3,"action":"watch","face":[15.51,33.83]}]},
+ {"def":"npc.herd.pigeon","east":-20.28,"north":38.97,"yaw":341,"route":[[-10.63,27.68],[-19.25,31.75],[-19.41,32.75],[-20.28,38.97]],"jobs":[{"stop":0,"action":"watch","face":[-12.22,29.68]},{"stop":2,"action":"watch","face":[-18.3,34.75]},{"stop":3,"action":"watch","face":[-20.97,40.97]}]}
+],
+"nodes": [
+ {"def":"node.resin","east":7.05,"north":23.98,"grade":3}
+]
+}

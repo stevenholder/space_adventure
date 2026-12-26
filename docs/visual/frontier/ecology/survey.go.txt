@@ -1,0 +1,171 @@
+package frontier
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"space-adventure/server/data"
+	"testing"
+)
+
+func TestEcologySurvey(t *testing.T) {
+	root := os.Getenv("SA_TILES")
+	if root == "" {
+		t.Skip()
+	}
+	p, err := Load(data.Frontier())
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := newGen(p)
+	save := func(name string, b []byte) {
+		if e := os.WriteFile(filepath.Join(root, name), b, 0644); e != nil {
+			t.Fatal(e)
+		}
+	}
+	dump := func(name string, x any) {
+		b, e := json.Marshal(x)
+		if e != nil {
+			t.Fatal(e)
+		}
+		save(name, b)
+	}
+	plants := g.grow(g.lattice())
+	t.Log(len(plants), "trees and rocks")
+	// Editorial habitat key. Index order matches the field guide.
+	pixel := func(d Vec, b []byte) {
+		h, w, wet, river := g.ground(d)
+		x, y := mapPoint(d)
+		l := atlas(x, y, g.shelfAt(x, y))
+		water := h < 0 || wet && h < w
+		dry := false
+		m := metres(d)
+		for _, i := range g.chanIndex.at(m) {
+			c := g.channels[i]
+			if c.dry {
+				if a, _ := c.reach(m, d); a < 48 {
+					dry = true
+					break
+				}
+			}
+		}
+		lake := false
+		for _, q := range l.lake {
+			if q < 65 {
+				lake = true
+			}
+		}
+		switch {
+		case d[2] < -.72 && !water:
+			b[0] = 10
+		case water && !lake && !river && l.coast < -110:
+			b[0] = 11
+		case l.polar < 60:
+			b[0] = 4
+		case (wet && river && w > 0 || lake) && (water || river || h < 65):
+			b[0] = 1
+		case water && l.coast < 0:
+			b[0] = 9
+		case water:
+			b[0] = 1
+		case h > 330:
+			b[0] = 3
+		case h > 150 || l.polar < 900 || g.frost(d) > .4:
+			b[0] = 2
+		case dry:
+			b[0] = 6
+		case l.wet > .4 && (l.coast < 260 || h < 5):
+			b[0] = 8
+		case l.coast < 110:
+			b[0] = 9
+		case l.red > .45:
+			b[0] = 5
+		case l.wet > .4:
+			b[0] = 7
+		default:
+			b[0] = 0
+		}
+		binary.LittleEndian.PutUint16(b[1:], uint16(int16(h*10)))
+		if water {
+			b[3] = 1
+		}
+		for _, i := range g.bedIndex.at(m) {
+			if a, _ := g.beds[i].reach(m); a < 2 {
+				b[3] = 2
+				break
+			}
+		}
+	}
+	const n = 3600
+	globe := make([]byte, n*n*2)
+	parallel(n/2, func(y int) {
+		for x := range n {
+			pixel(Dir(float64(x)/10-180, 90-float64(y)/10), globe[(y*n+x)*4:])
+		}
+	})
+	save("planet.bin", globe)
+	sites := []Local{}
+	for _, s := range g.Locals {
+		if s.Type == "habitat" || s.Access == "sea / air" {
+			sites = append(sites, s)
+		}
+	}
+	targets := [][2]float64{{39, 17.8}, {56.8, 23.8}, {-50.2, 50.2}, {70.2, 43.2}, {0, 72}, {111.8, -4}, {170, -12}, {-111.6, -3.8}, {-94.8, -9.2}, {-26, -20}, {-20, -60}, {40, -47}}
+	for k, v := range targets {
+		best := 1e9
+		s := Local{ID: []string{"steppe", "lake", "timber", "alpine", "polar", "dry", "wash", "forest", "marsh", "coast", "island", "sea"}[k], Lon: v[0], Lat: v[1]}
+		for y := 10; y < 1790; y += 2 {
+			for x := 10; x < 3590; x += 2 {
+				i := (y*n + x) * 4
+				if int(globe[i]) != k || globe[i+3] == 2 {
+					continue
+				}
+				lon, lat := float64(x)/10-180, 90-float64(y)/10
+				cost := math.Hypot(lon-v[0], lat-v[1])
+				if cost >= best {
+					continue
+				}
+				for _, a := range []int{-8, -4, 4, 8} {
+					for _, b := range []int{-8, -4, 4, 8} {
+						if int(globe[i+(a*n+b)*4]) != k {
+							cost += .4
+						}
+					}
+				}
+				if cost < best {
+					best = cost
+					s.Lon = lon
+					s.Lat = lat
+				}
+			}
+		}
+		t.Log(s.ID, s.Lon, s.Lat, best)
+		sites = append(sites, s)
+	}
+	dump("sites.json", sites)
+	for _, s := range sites {
+		f := FrameAt(Dir(s.Lon, s.Lat), 0)
+		const dim = 256
+		tile := make([]byte, dim*dim*4)
+		parallel(dim, func(j int) {
+			for i := range dim {
+				pixel(f.At(float64(i-128)*3, float64(128-j)*3), tile[(j*dim+i)*4:])
+			}
+		})
+		save(s.ID+".bin", tile)
+		marks := [][3]int{}
+		for _, q := range plants {
+			d := q.Dir()
+			if d.Dot(f.Up) < .993 {
+				continue
+			}
+			x, y := d.Dot(f.East)*Radius, d.Dot(f.North)*Radius
+			if math.Abs(x) < 384 && math.Abs(y) < 384 {
+				marks = append(marks, [3]int{int(math.Round(x)), int(math.Round(y)), int(q.Kind)})
+			}
+		}
+		dump(s.ID+".json", marks)
+	}
+}

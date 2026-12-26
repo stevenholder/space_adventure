@@ -1,0 +1,51 @@
+{
+"id": "wreck-17",
+"made_by": "art/tools/sites/places.mjs (hold and tail, raiders)",
+"level": [
+ {"east":0.69,"north":-13.98,"width":53,"depth":33,"height":0,"yaw":177.15},
+ {"east":0.69,"north":-13.98,"width":45.8,"depth":43.8,"height":0,"yaw":177.15},
+ {"east":0.69,"north":-13.98,"width":35,"depth":51,"height":0,"yaw":177.15}
+],
+"cut": [],
+"roads": [],
+"trod": [
+ {"width":7,"points":[[0.1,-2],[0.45,-8.99]]},
+ {"width":2.2,"points":[[9.53,-10.54],[9.53,-10.54]]},
+ {"width":2.2,"points":[[-9.24,-15.48],[-9.24,-15.48]]},
+ {"width":2.2,"points":[[3.9,2.2],[3.9,2.2]]}
+],
+"put": [
+ {"id":"struct.wild.hold","east":9.68,"north":-13.54,"yaw":202.15},
+ {"id":"struct.wild.tail","east":-8.6,"north":-28.46,"yaw":17.15},
+ {"id":"struct.wild.engine","east":-12.54,"north":-9.63,"yaw":117.15},
+ {"id":"struct.wild.wing","east":15.52,"north":-30.27,"yaw":257.15},
+ {"id":"struct.wild.scatter","east":1.19,"north":-23.97,"yaw":217.15},
+ {"id":"struct.wild.scatter","east":18.18,"north":-3.1,"yaw":177.15},
+ {"id":"struct.wild.graves","east":-16.13,"north":2.2,"yaw":87.15},
+ {"id":"struct.wild.woodpile","east":-2.6,"north":-8.14,"yaw":207.15},
+ {"id":"struct.wild.log_hollow","east":-10.1,"north":9.03,"yaw":274.48},
+ {"id":"struct.wild.stones","east":18.11,"north":-15.65,"yaw":300.26},
+ {"id":"struct.wild.stones","east":19.14,"north":3.94,"yaw":4.43},
+ {"id":"struct.wild.stones","east":17.82,"north":-8.59,"yaw":277.08},
+ {"id":"struct.wild.stones","east":-21.03,"north":1.15,"yaw":210.9},
+ {"id":"struct.compact.sapling","east":-21.76,"north":-20.21,"yaw":286.27},
+ {"id":"struct.compact.sapling","east":17.07,"north":12.62,"yaw":176.65},
+ {"id":"struct.compact.tree","east":10.98,"north":-33.75,"yaw":144.51},
+ {"id":"struct.compact.tree","east":8.73,"north":9.78,"yaw":16.36},
+ {"id":"struct.compact.shrubs","east":-13.38,"north":-22.25,"yaw":355.71},
+ {"id":"struct.compact.heath","east":-20.62,"north":12.77,"yaw":71.19},
+ {"id":"struct.compact.shrubs","east":10.12,"north":-4.9,"yaw":188.57},
+ {"id":"struct.compact.heath","east":-16.76,"north":-16.04,"yaw":289.14},
+ {"id":"struct.compact.heath","east":-8.99,"north":4.58,"yaw":3.47},
+ {"id":"struct.compact.shrubs","east":-8.68,"north":-0.32,"yaw":172.43}
+],
+"people": [
+ {"def":"npc.raider.guard","east":9.53,"north":-10.54,"yaw":327},
+ {"def":"npc.raider.gunner","east":-9.24,"north":-15.48,"yaw":17},
+ {"def":"npc.raider.guard","east":3.9,"north":2.2,"yaw":357}
+],
+"nodes": [
+ {"def":"node.wreck","east":9.23,"north":2.98,"grade":3},
+ {"def":"node.wreck","east":-12.64,"north":-0.61,"grade":3}
+]
+}
