@@ -3081,6 +3081,12 @@ The owner approved building the planet of `docs/visual/frontier`, and the decisi
 the shared contract are in [FRONTIER](FRONTIER.md). It is built as place `frontier` beside the live
 `conflict` and replaces it only with the owner's approval.
 
+Owner, 2026-12-25: the work follows the
+[master plan of the supply war](visual/frontier/SUPPLY-WAR-MASTER-OPUS.md) in its order, with measurements before
+any balance number changes. The new planet takes the place of `conflict` after the simulated balance runs have
+passed, and then with the owner's approval. The three [capital freight yards](visual/frontier/aprons/README.md) are
+built after the three supply corridors work.
+
 ## Moves, shown actions and dragging (#496, decided 2026-12-25; defaults open to review)
 
 The owner decided: build every animation other players cannot see yet, reload first; a weapon swap has an
