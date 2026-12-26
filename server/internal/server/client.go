@@ -190,6 +190,8 @@ type client struct {
 	breach         breachState // breaking into a vehicle (locks.go)
 	shownWork      string      // the channel everybody has been told of (acts.go)
 	aggressorUntil uint32
+	// fightUntil is the tick up to which a quit does not take the body along.
+	fightUntil uint32
 	// Whom it drags, and who drags it (drag.go). Guarded by srv.mu.
 	drags, heldBy *client
 	crawled       bool // it lay on its belly at its last step

@@ -222,7 +222,8 @@ func (c *client) forgetConnection() {
 
 // outlive is called when connection l of a gateway has ended, by its reader.
 // True: the body ends too, now. It is false when another connection has the
-// body, at once or within streamStay.
+// body, at once or within streamStay. Who quits takes the body along, except
+// out of a fight.
 func (c *client) outlive(l *link, quit bool) bool {
 	s := c.srv
 	c.awaitCrossing()
@@ -236,7 +237,7 @@ func (c *client) outlive(l *link, quit bool) bool {
 		l.close()
 		return false
 	}
-	if quit || ended(c) || c.entity == nil || c.training != nil || s.closing {
+	if quit && !s.inFight(c) || ended(c) || c.entity == nil || c.training != nil || s.closing {
 		s.mu.Unlock()
 		return true
 	}
