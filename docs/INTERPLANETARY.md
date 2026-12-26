@@ -155,7 +155,8 @@ The passengers' round of 240 s knows nothing of them, and they nothing of it.
   station where passengers arrive. What is parked there is moved to the nearest free place.
 - A ship is flown once its vehicle is in `vehicles.json`; until then the lots go on without being seen.
 - **When:** it stands at the stop before it until `runs` says `out`; the last lots are aboard then. It is at the next stop at
-  `due`, and `back` begins there: it stands for the first fifth of that time and is back at its end. The freighter is seen for the first and the
+  `due`, and `back` begins there: it stands there for the first fifth of that time, to be
+  unloaded, and at its own end for the last quarter, to be loaded. The freighter is seen for the first and the
   last 40 s of a trip; between them it is nowhere.
 
 ## Checks
