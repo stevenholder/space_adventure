@@ -1,5 +1,7 @@
 # Contested Frontier • Supply depots, camps and outposts
 
+For the receiving bays, warehouse shifts and outpost dispatch routes, open the [depot operations handoff](../depots/README.md) or [offline gallery](../depots/index.html).
+
 [Offline gallery](index.html) · [World plan](../START-HERE.md) · [Town atlas](../towns/README.md) · [Capital atlas](../capitals/README.md)
 
 Each site has a north-up plan, an aerial painting and two ground perspectives on one sheet. Use the plans for dimensions and the paintings for materials, light and everyday activity. The upper scene shows the approach. The lower scene follows a crew on foot. Camera markers A and B are suggestions. The paintings can differ in layout and show additional scenery beyond the site.

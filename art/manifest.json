@@ -42203,6 +42203,28 @@
         "tex/frontier_rock_n.jpg",
         "tex/frontier_rock_r.jpg"
       ]
+    },
+    {
+      "id": "freight.supply",
+      "file": "items/freight_supply.glb",
+      "tris": 5488,
+      "source": "tools/bpy/freight.py",
+      "description": "Supply case: a shut white hard case with an orange lid, graphite corner posts, ribbed sides, two steel latches over a black seal, bar handles and a card with three bars. Stacks on its corners. Base at the origin, up +Y, 0.60 m long, 0.40 m wide and 0.37 m tall.",
+      "license": "CC0",
+      "source_url": "tools/bpy/freight.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "freight.raw",
+      "file": "items/freight_raw.glb",
+      "tris": 8550,
+      "source": "tools/bpy/freight.py",
+      "description": "Raw freight: an open bin of dark steel, slatted with rough timber between its corner posts, heaped with rust-red and green ore, a sawn beam and a bent pipe; a white tag on the frame. Stacks on its corners. Base at the origin, up +Y, 0.60 m long, 0.40 m wide and 0.37 m tall.",
+      "license": "CC0",
+      "source_url": "tools/bpy/freight.py",
+      "author": "Space Adventure",
+      "pbr": true
     }
   ],
   "palettes": {
