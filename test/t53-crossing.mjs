@@ -67,7 +67,9 @@ let r = crossed(0)
 // docs/SOLAR-SYSTEM.md "A border that turns": out by how Haven stands, back by the opposite.
 const haven = a.defs.system.find((p) => p.id === 'haven')
 const turned = (c, n, way) => {
-  const at = phase('arrive', n), was = turnOf(haven, c.clock() - (performance.now() - at.at) / 1000), q = at.turn ?? [0, 0, 0, 1]
+  const at = phase('arrive', n)
+  if (!at) return { ok: false, detail: 'it did not arrive' }
+  const was = turnOf(haven, c.clock() - (performance.now() - at.at) / 1000), q = at.turn ?? [0, 0, 0, 1]
   const off = 2 * Math.acos(Math.min(1, Math.abs(q[3] * was[3] + way * (q[0] * was[0] + q[1] * was[1] + q[2] * was[2])))) * 180 / Math.PI
   return { ok: off < 0.1 && !at.turn === !haven.day && !at.spin === !haven.day, detail: haven.day ? `${off.toFixed(3)} degrees off, spin ${at.spin}` : 'it stands still' }
 }
