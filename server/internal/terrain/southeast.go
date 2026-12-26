@@ -31,6 +31,7 @@ type District struct {
 	People []struct {
 		Def   string
 		Pos   Vec
+		Yaw   float64
 		Route [][3]float64
 	}
 }

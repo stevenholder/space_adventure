@@ -95,7 +95,7 @@ func TestSoutheast(t *testing.T) {
 		site  int
 		stops [][3]float64
 	}{
-		{"Market keeper", 1, [][3]float64{{9, -13, 0}, {5, -8, .24}, {-10, -8, .24}, {-10, 7, .24}, {-30, 7, .24}, {-31, 9, .24}}},
+		{"Market keeper", 1, [][3]float64{{9, -13, 0}, {5, -8, .24}, {-10, -8, .24}, {-10, 7, .24}, {-30, 7, .24}, {-31, 11.1, .24}}},
 		{"Pump shop", 1, [][3]float64{{27, -13, 0}, {27, 4, 0}, {27, 15, 0}, {25, 17, 0}}},
 		{"Boarding house", 1, [][3]float64{{9, -13, 0}, {5, -8, .24}, {-39, -8, .24}, {-39, 21, .24}, {-38, 34, 0}}},
 		{"Lookout", 2, [][3]float64{{0, 0, 0}, {6, 5, 0}, {27, 5, 14}, {25, 9, 14}}},
@@ -122,6 +122,22 @@ func TestSoutheast(t *testing.T) {
 					}
 					sim.Step(&p, sim.Input{MoveY: 1, Look: goal.Sub(p.Pos), Colliders: s.collidersNear(0, p.Pos)}, p.Facing, s.terrain, sim.DT)
 				}
+			}
+			if visit.name == "Market keeper" {
+				for _, e := range s.worldEnts {
+					if e.Def != "npc.nera" {
+						continue
+					}
+					look := cmdWorld{Pos: p.Pos, Up: terrain.Normalize(p.Pos), Look: north}
+					if !inRange(look, s.reg.NPCs[e.Def], e.Pos) {
+						t.Fatal("out of trading range from the customer side")
+					}
+					if sim.Rotate(e.Quat, sim.Vec{0, 0, 1}).Dot(north) > -.99 {
+						t.Fatal("Nera turned away from the aisle")
+					}
+					return
+				}
+				t.Fatal("no market keeper")
 			}
 		})
 	}
