@@ -36428,12 +36428,17 @@
     {
       "id": "struct.wild.cave_ice",
       "file": "structs/wild_cave_ice.glb",
-      "tris": 4804,
+      "tris": 5876,
       "license": "CC0",
       "source": "tools/bpy/frontier_wild.py",
-      "description": "The Blue Vault: a hall of glacier ice, 30 m through, with a side chamber",
+      "description": "The Blue Vault: a hall of glacier ice, 30 m through",
       "author": "Space Adventure",
-      "pbr": true
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg"
+      ]
     },
     {
       "id": "struct.wild.outcrop",
@@ -39286,12 +39291,17 @@
     {
       "id": "struct.wild.cave_ice.lod1",
       "file": "structs/wild_cave_ice.lod1.glb",
-      "tris": 1140,
+      "tris": 1397,
       "license": "CC0",
       "source": "tools/bpy/frontier_wild.py",
-      "description": "The Blue Vault: a hall of glacier ice, 30 m through, with a side chamber, from afar",
+      "description": "The Blue Vault: a hall of glacier ice, 30 m through, from afar",
       "author": "Space Adventure",
-      "pbr": true
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg"
+      ]
     },
     {
       "id": "struct.wild.drift_mine.lod1",
