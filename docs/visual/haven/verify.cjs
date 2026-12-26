@@ -32,6 +32,40 @@ async function check() {
   await require("./port/verify.cjs")();
   await require("./bases/verify.cjs")();
   const gallery = fs.readFileSync("Explore.html", "utf8");
+  const fieldNotes = fs.readFileSync("warfare/README.md", "utf8");
+  const fronts = ["narrows", "iron", "sluice"];
+  const charts = [
+    "alliance-lines",
+    "freehold-lines",
+    ...fronts.flatMap((id) => [id + "-lines", id + "-states"]),
+  ];
+  const scenes = [
+    "dispatch",
+    "column",
+    "ambush",
+    "rig",
+    "relief",
+    "spill",
+    ...fronts.flatMap((id) =>
+      ["raid", "repair", "open"].map((state) => id + "-" + state),
+    ),
+  ];
+  for (const id of [...charts, ...scenes]) {
+    const file = id + ".webp";
+    const src = "warfare/" + file;
+    const meta = await sharp(src).metadata();
+    assert.equal(meta.format, "webp");
+    if (charts.includes(id))
+      assert.deepEqual([meta.width, meta.height], [2400, 1800]);
+    else assert(meta.width >= 1500 && meta.height >= 850, src);
+    assert(
+      gallery.includes('src="' + src + '"') &&
+        gallery.includes('href="' + src + '"'),
+      src,
+    );
+    assert(fieldNotes.includes("](" + file + ")"), file);
+  }
+  console.log("8 logistics charts and 15 battlefront paintings verified");
   const guide = fs.readFileSync("people/README.md", "utf8");
   const paintings = fs.readdirSync("people").filter((f) => f.endsWith(".webp"));
   assert.equal(paintings.length, 15);
