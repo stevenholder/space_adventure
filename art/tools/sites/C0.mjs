@@ -94,13 +94,13 @@ for (let i = 0; i < 32; i++) {
 }
 for (const [e, n, y] of [[-98, 0, 270], [98, 0, 90], [0, -98, 180]]) t.add("portal", e, n, y, 0);
 for (let e = -96; e <= 96; e += 16) t.add("yard", e, 0, 90, 0);
+const tileset = new Map();
 for (let e = -100; e <= 100; e += 8) for (let n = -100; n <= 100; n += 8) {
   const far = Math.hypot(Math.abs(e) + 4, Math.abs(n) + 4), gate = Math.min(Math.abs(e), Math.abs(n)) < 20 && Math.max(Math.abs(e), Math.abs(n)) < 104;
   if (Math.abs(n) < 8 || (far > 100 && !gate)) continue;
-  t.tiles ??= new Map();
-  t.tiles.set(`${e},${n}`, [e, n]);
+  tileset.set(`${e},${n}`, [e, n]);
 }
-pave(t.tiles);
+pave(tileset);
 /** Tiles of 8 m, joined to 16 where four lie together. */
 function pave(tiles, h = 0) {
   for (const [k, [e, n]] of tiles) {
@@ -306,22 +306,19 @@ for (const [e, n, , yaw] of along([[-226, -236], [-164, -234]], 9).concat(along(
 for (const [def, e, yaw] of [["npc.quartermaster", -13], ["npc.bank", -6.5], ["npc.workbench", 0], ["npc.forge", 6.5], ["npc.dispatcher", 13]].map((q) => [...q, 0])) t.person(def, [[e, -12.5, 0]], null, yaw);
 t.person("npc.compact.recruiter", [[-26, -10, 0]], null, 0); t.person("npc.compact.quartermaster", [[23.5, -10, 0]], null, 0);
 const H = "npc.haven.";
-t.person(H + "guard", [[-7, -36, 0]], null, 0); t.person(H + "sentry", [[7, -36, 0]], null, 0);
-t.person(H + "marshal", [[-46, 50, 0]], null, 90);
 t.person(H + "courier", [[-20, 6, 0], [-20, -20, 0], [20, -20, 0], [20, 6, 0]], [{ stop: 0, action: "deliver", face: [-20, -21.5, 0] }, { stop: 2, action: "load", face: [20, 8, 0] }]);
 t.person(H + "breaker", [[29.4, -20, 0], [29.4, -56, 0], [18, -58, 0]], [{ stop: 1, action: "service", face: [18, -60, 0] }]);
 
 // Whoever works stands where the pieces say so: to and fro at a machine, still at a post or up a floor.
 t.map(ground);
-const trade = { garage: ["millwright", "fitter", "tech"], store: ["stevedore", "sorter", "loader"], market: ["trader"], desal: ["tech", "controller", "belttech"], clinic: ["medic"], slips: ["bosun", "rigger", "fitter"], pilot: ["controller", "planner"], beacon: ["tech", "millwright"], terminal: ["steward", "yardmaster"], citadel: ["planner", "analyst", "steward"], portal: ["sentry"], lock: ["rigger", "guard"] };
+const trade = { garage: ["millwright", "fitter", "tech"], store: ["stevedore", "sorter", "loader"], market: ["trader"], desal: ["tech", "controller", "belttech"], clinic: ["medic"], slips: ["bosun", "rigger", "fitter"], pilot: ["controller", "planner"], beacon: ["tech", "millwright"], terminal: ["steward", "yardmaster"], citadel: ["planner", "analyst", "steward"], lock: ["rigger", "bosun"] };
 for (const p of [...t.put]) {
   const id = p.id.split(".").at(-1), who = trade[id];
   if (!who) continue;
-  for (const [i, q] of [...t.points(p, "work"), ...t.points(p, "post")].entries()) {
-    const post = q.name.startsWith("post"), def = H + (post ? ["guard", "sentry", "marshal"][i % 3] : who[i % who.length]), [x, z] = turn(q.yaw, 0, 1.4);
-    if (post && i % 2) continue;
+  for (const [i, q] of [...t.points(p, "work")].entries()) {
+    const def = H + who[i % who.length], [x, z] = turn(q.yaw, 0, 1.4);
     const back = [30, -30, 60, -60, 90, -90, 150, 180].flatMap((a) => [3, 2]. map((d) => turn(q.yaw + 180 + a, 0, d))).map(([a, b]) => [q.east + a, q.north + b]).find((b) => t.clear([q.east, q.north], b));
-    if (post || Math.abs(q.height - p.height) > 0.3 || !back) t.person(def, [[q.east, q.north, q.height]], null, ((q.yaw % 360) + 360) % 360);
+    if (Math.abs(q.height - p.height) > 0.3 || !back) t.person(def, [[q.east, q.north, q.height]], null, ((q.yaw % 360) + 360) % 360);
     else t.person(def, [[...back, q.height], [q.east, q.north, q.height]], [{ stop: 0, action: id === "market" ? "shop" : "service", face: [q.east + x, q.north + z, q.height] }]);
   }
 }
@@ -332,12 +329,12 @@ const walks = [
   ["courier", ring(8, 28, 122.4)], ["custodian", ring(52, 66, 122.4)], ["runner", ring(100, 114, 122.4)], ["porter", ring(150, 166, 122.4)], ["planner", ring(196, 208, 122.4)], ["courier", ring(228, 240, 122.4)], ["steward", ring(276, 288, 122.4)], ["surveyor", ring(328, 344, 122.4)],
   ["porter", [[-26, 20], [-26, 40], [-38, 42]]], ["porter", [[-44, 34], [-43, 20], [-30, 12]]], ["loader", [[46, 38], [46, 22], [56, 18]]], ["stevedore", [[72, 20], [56, 24]]], ["handler", [[17, 34], [17, 58], [17, 72]]], ["handler", [[-18, 34], [-18, 70]]],
   ["trader", [[-16, 14], [16, 14]]], ["custodian", [[-6, -26], [-6, -38], [-6, -54]]], ["steward", [[9, -24], [9, -54]]], ["analyst", [[-60, -6.9], [-30, -6.9]]], ["planner", [[30, 7.2], [60, 7.2]]], ["runner", [[-84, 6.9], [-52, 6.9]]], ["courier", [[84, -7], [46, -7]]],
-  ["botanist", [[118, 176], [134, 176], [134, 187]]], ["steward", [[160, 176], [174, 176]]], ["guard", [[146, 187], [146, 175]]], ["planner", [[146, 199], [128, 199]]], ["analyst", [[150, 199], [168, 199]]],
+  ["botanist", [[118, 176], [134, 176], [134, 187]]], ["steward", [[160, 176], [174, 176]]], ["planner", [[146, 199], [128, 199]]], ["analyst", [[150, 199], [168, 199]]],
   ["grower", [[-176, 160.6], [-150, 160.6]]], ["runner", [[-140, 160.8], [-112, 160.8]]], ["custodian", [[-200, 190.8], [-160, 190.8]]], ["courier", [[-150, 190.8], [-116, 190.8]]], ["botanist", [[-196, 220.8], [-150, 220.8]]], ["runner", [[-140, 220.8], [-112, 220.8]]],
   ["trader", [[204, 58.6], [262, 58.6]]], ["porter", [[258, 49.4], [204, 49.4]]], ["courier", [[210, 66], [222, 66]]], ["loader", [[-222, 80], [-250, 80]]], ["fitter", [[-250, 70], [-220, 70]]],
   ["tech", [[-184, -76], [-184, -102]]], ["controller", [[-252, -70.6], [-234, -70.6]]], ["medic", [[-122, -176], [-140, -176]]], ["steward", [[-150, -175.4], [-166, -175.4]]],
   ["bosun", [[-20, -216.8], [-60, -216.8]]], ["stevedore", [[-4, -217.6], [30, -217.6]]], ["loader", [[-12, -230], [8, -230]]], ["rigger", [[30, -231], [50, -231]]], ["bosun", [[37.2, -244], [37.2, -276]]], ["rigger", [[44, -262], [68, -262]]], ["fitter", [[-18, -241], [18, -241]]], ["sampler", [[-123.6, -246], [-123.6, -266], [-150, -267]]],
-  ["ranger", [[112, -188], [112, -218]]], ["surveyor", [[210, -108], [210, -134]]], ["guard", [[222, -50], [262, -50], [324, -50]]], ["courier", [[324, -33], [282, -33], [224, -33]]], ["sentry", [[196, -48], [196, -52]]],
+  ["surveyor", [[210, -108], [210, -134]]], ["courier", [[324, -33], [282, -33], [224, -33]]],
   ["runner", [[-150, 8.4], [-216, 8.4]]], ["grower", [[-216, -8.6], [-150, -8.6]]], ["trader", [[-256, 8.4], [-222, 8.4]]], ["steward", [[-256, -8.6], [-222, -8.6]]],
 ];
 let lost = 0;
@@ -349,10 +346,23 @@ for (const [who, way] of walks) {
     if (q) ok.push(q);
   }
   if (ok.length < 2) { lost++; continue; }
-  const top = ([e, n]) => [e, n, t.m.g[t.m.at(e, n)]], last = ok.length - 2, act = { porter: "deliver", loader: "deliver", stevedore: "deliver", courier: "deliver", trader: "shop", guard: "watch", sentry: "watch", ranger: "watch" }[who] ?? "service";
+  const top = ([e, n]) => [e, n, t.m.g[t.m.at(e, n)]], last = ok.length - 2, act = { porter: "deliver", loader: "deliver", stevedore: "deliver", courier: "deliver", trader: "shop", }[who] ?? "service";
   t.person(H + who, ok.map(top), [...(act === "deliver" && last ? [{ stop: 0, action: "load", face: top(ok[0]) }] : []), { stop: last, action: act, face: top([ok.at(-1)[0] + 0.7, ok.at(-1)[1] + 1.2]) }]);
 }
 if (lost) console.log(`${lost} walks have no room`);
+// The garrison: two at each gate of the ring, one of them on it; the storm gate, the garage, the harbour, the Citadel.
+t.garrison([
+  ["gunner", -98, 0, 270, 11], ["guard", -101.4, -8.2, 270, 0], ["gunner", 98, 0, 90, 11], ["guard", 101.4, 8.2, 90, 0], ["gunner", 0, -98, 180, 11], ["guard", 8.2, -101.4, 180, 0],
+  ["guard", 142.4, 201.8, 180, 8], ["gunner", 146, 210.4, 180, 17.3], ["guard", 160, 214, 270, 8.08],
+  ["gunner", 212, -41, 270, 11], ["guard", 208.6, -49.2, 270, 0], ["guard", 313, -33, 0, 0.14],
+  ["guard", -244.6, 64.6, 0, 3], ["gunner", -248, 106.8, 180, 7.2],
+  ["gunner", -84.8, -227.8, 180, 5], ["guard", 8.6, -203.6, 180, 0],
+]);
+t.join.push(["arc", "arc"], ["arc", "arc_steps"], ["lock", "portal"]);
+t.mark("capture", t.the("citadel", "capture"));
+t.mark("recruit", t.the("citadel", "work.1"));
+t.mark("store", t.the("citadel", "work.3"));
+t.mark("counter", t.the("store", "work.1", 2));          // the port exchange, on the road to the storm gate
 
 
 // ---- checked and written ------------------------------------------------------------------------------------------------------------------

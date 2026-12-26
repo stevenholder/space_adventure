@@ -141,6 +141,14 @@ type client struct {
 	lastInput      protocol.Input // reader only
 	warned, picked time.Time      // under srv.mu
 
+	// sees is who of the far ones (sight.go) this player was told of; appeared
+	// and vanished are those of this tick, for the snapshot; more: others are
+	// near who were not told of yet. Guarded by srv.mu.
+	sees               map[uint32]bool
+	appeared, vanished []uint32
+	more               bool
+	lookedFrom         [3]float64
+
 	// coming: let into the world, not in it yet (admit). Guarded by srv.mu.
 	coming bool
 

@@ -172,6 +172,9 @@ func (s *Server) stepNPCs(tick uint32) {
 			s.holdHerdRespawn(n) // dead NPCs keep health 0 until the respawn
 			continue
 		}
+		if n.ent.Asleep {
+			continue
+		}
 		if n.ent.Flags&protocol.FlagDead != 0 {
 			n.clearLeg()
 			n.dropped = false // respawning: arm the next death's roll
@@ -235,7 +238,7 @@ func (s *Server) stepNPCs(tick uint32) {
 				n.closeIn = want
 				n.swapTicks = ticksOf(npcSwapSeconds)
 				n.melee, n.ranged = ai.MeleeState{}, ai.RangedState{}
-				s.broadcast(equippedFrame(n.ent.ID, s.npcHeld(n.ent.ID, arch)))
+				s.tell(n.ent, equippedFrame(n.ent.ID, s.npcHeld(n.ent.ID, arch)))
 			}
 			if n.swapTicks > 0 {
 				n.swapTicks--
@@ -308,9 +311,14 @@ func attackStarted(windupBefore, windupAfter int, landed bool) bool {
 // can swing (the client plays the model's `attack` clip). Cosmetic: the
 // damage still lands on its own schedule, through damagePlayer or a projectile.
 func (s *Server) broadcastAttack(attacker, target uint32) {
-	s.broadcast(protocol.EncodeEvent(protocol.Event{
+	f := protocol.EncodeEvent(protocol.Event{
 		EntityID: attacker, EventID: protocol.EventAttack, Data: appendU32(nil, target),
-	}))
+	})
+	if e := s.world.Ents[attacker]; e != nil {
+		s.tell(e, f)
+	} else {
+		s.broadcast(f)
+	}
 }
 
 // clearLeg forgets the wander leg and any pause: the next PATROL stint
@@ -646,6 +654,10 @@ func (s *Server) nextWorldID() uint32 {
 // No "same count, nothing changed" shortcut: an add and a remove in one tick
 // (a loot drop as a round dies) keep the count and hid both.
 func (s *Server) syncWorldEnts() {
+	if s.worldTurn == s.world.Turn() && len(s.fresh) == 0 {
+		return
+	}
+	s.worldTurn = s.world.Turn()
 	order := s.world.Order()
 	had := make(map[uint32]bool, len(s.worldEnts))
 	for _, e := range s.worldEnts {
@@ -661,17 +673,22 @@ func (s *Server) syncWorldEnts() {
 		live[id] = true
 		ents = append(ents, e)
 		if !had[id] {
-			s.broadcast(protocol.EncodeSpawn(protocol.Spawn{
-				EntityID:   e.ID,
-				EntityType: uint16(e.Kind),
-				Data:       spawnData(e),
-			}))
+			frame := protocol.EncodeSpawn(protocol.Spawn{EntityID: e.ID, EntityType: uint16(e.Kind), Data: spawnData(e)})
+			for _, c := range s.clients {
+				if s.inSight(c, e) {
+					s.see(c, e)
+					c.send(msg{data: frame})
+				}
+			}
 		}
 	}
 	for _, e := range s.worldEnts {
 		if !live[e.ID] {
 			if s.ghosts()[e.ID] == nil { // it crossed a border, and flies on over there
-				s.broadcast(protocol.EncodeDespawn(protocol.Despawn{EntityID: e.ID}))
+				s.tell(e, protocol.EncodeDespawn(protocol.Despawn{EntityID: e.ID}))
+			}
+			for _, c := range s.clients {
+				delete(c.sees, e.ID)
 			}
 			s.history.Forget(e.ID)
 		}
@@ -681,8 +698,12 @@ func (s *Server) syncWorldEnts() {
 	// learns the shot happened (the hit event alone names no projectile).
 	for _, e := range s.fresh {
 		if !live[e.ID] {
-			s.broadcast(protocol.EncodeSpawn(protocol.Spawn{EntityID: e.ID, EntityType: uint16(e.Kind), Data: spawnData(e)}))
-			s.broadcast(protocol.EncodeDespawn(protocol.Despawn{EntityID: e.ID}))
+			for _, c := range s.clients {
+				if s.inSight(c, e) {
+					c.send(msg{data: protocol.EncodeSpawn(protocol.Spawn{EntityID: e.ID, EntityType: uint16(e.Kind), Data: spawnData(e)})})
+					c.send(msg{data: protocol.EncodeDespawn(protocol.Despawn{EntityID: e.ID})})
+				}
+			}
 		}
 	}
 	s.fresh = s.fresh[:0]
