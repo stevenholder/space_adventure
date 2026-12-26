@@ -23,7 +23,7 @@ internal static class Haven
         if (guide.Owned) return $"[{bags}] Backpack   /   Equip the drill in TOOL";
         if (!guide.Ready) return yard
             ? $"SALVAGE YARD   /   Recover red-striped engines   •   {guide.Scrap} more scrap for a drill"
-            : $"Optional drill   /   {guide.Scrap} more scrap from the west salvage yard";
+            : $"Optional drill   /   {guide.Scrap} more scrap from the east salvage yard";
         return yard ? $"[{bags}] Backpack → Craft   /   {guide.Next}" : $"Optional drill   /   {guide.Next}";
     }
 
@@ -42,7 +42,7 @@ internal static class Haven
             return ammo == "ammo.cell" ? "Buy cells from Mira" :
                 string.IsNullOrEmpty(ammo) ? "Find ammunition" : $"Find {player.Defs.ItemName(ammo)}";
         }
-        return markers ? "Hunt BLOB ▼ targets • 80 m east of the mast" : "Hunt blobs • 80 m east of the mast";
+        return markers ? "Hunt BLOB ▼ targets • 80 m west of the mast" : "Hunt blobs • 80 m west of the mast";
     }
 
     private const string Ink = "162631", Steel = "475463", Cream = "f5eed6", Amber = "ffa637";
@@ -74,11 +74,11 @@ internal static class Haven
             "causeway" => ("NORTH CAUSEWAY", "N    /    BREAKWATER COMPACT"),
             "market" => ("MARKET", "VEX • JOBS   /   MIRA • TRADE"),
             "shop" => ("FOUNDRY", "WORKBENCH    /    FORGE"),
-            "salvage" => ("WEST YARD", "W  SALVAGE   /   SW  CANOPY"),
-            "quarry" => ("EAST MINE", "E  ORE + HERD   /   SE  KILN"),
+            "salvage" => ("EAST YARD", "E  SALVAGE   /   SE  CANOPY"),
+            "quarry" => ("WEST MINE", "W  ORE + HERD   /   SW  KILN"),
             "compact" => ("BREAKWATER COMPACT", "N    /    RESCUE DEPOT"),
-            "league" => ("KILN LEAGUE", "SE    /    METALWORKS"),
-            "assembly" => ("CANOPY ASSEMBLY", "SW    /    SURVEY LAB"),
+            "league" => ("KILN LEAGUE", "SW    /    METALWORKS"),
+            "assembly" => ("CANOPY ASSEMBLY", "SE    /    SURVEY LAB"),
             _ => ("HAVEN", "")
         };
         bool trail = asset.StartsWith("haven.trail.");
@@ -88,8 +88,8 @@ internal static class Haven
             Bar(node,new(0,.8f,0),new(.18f,1.9f,.18f),Ink);
             Bar(node,new(0,1.6f,0),new(.42f,.8f,.24f),color);
             Bar(node,new(0,2.08f,0),new(.4f,.12f,.24f),Cream,0,true);
-            Type(node,1.62f,.13f,id switch { "compact"=>"N", "league"=>"SE", _=>"SW" },.21f,Cream);
-            Type(node,1.62f,-.13f,id switch { "compact"=>"S", "league"=>"NW", _=>"NE" },.21f,Cream);
+            Type(node,1.62f,.13f,id switch { "compact"=>"N", "league"=>"SW", _=>"SE" },.21f,Cream);
+            Type(node,1.62f,-.13f,id switch { "compact"=>"S", "league"=>"NE", _=>"NW" },.21f,Cream);
             return;
         }
         if (id is "market" or "port" or "shop")
@@ -133,8 +133,8 @@ internal static class Haven
             "port" => ("LANDING PAD   01", "FOUNDRY   /   MARKET"),
             "causeway" => ("HAVEN PORT", "LANDING FIELD"),
             "compact" => ("HAVEN PORT","S    /    RETURN TRAIL"),
-            "league" => ("HAVEN PORT","NW    /    RETURN TRAIL"),
-            "assembly" => ("HAVEN PORT","NE    /    RETURN TRAIL"),
+            "league" => ("HAVEN PORT","NE    /    RETURN TRAIL"),
+            "assembly" => ("HAVEN PORT","NW    /    RETURN TRAIL"),
             _ => ("HAVEN PORT","MARKET   /   FOUNDRY")
         };
         Bar(node,new(0,y,-.21f),new(w,1.08f,.09f),Ink);
@@ -219,7 +219,7 @@ public partial class Boot
         yield return Local("Mira  /  Market", "Trade scrap for credits, buy gear and cells.", -6.65, 6.05);
         yield return Local("Foundry", "Craft gear at the bench and forge.", 5.5, 5.9);
         yield return Local("Salvage Yard", "First Scrap  /  Gather 10 scrap.", -27, 0);
-        yield return Local("East mine", "Ore for the foundry.", 26, 0);
+        yield return Local("West mine", "Ore for the foundry.", 26, 0);
         // docs/SHUTTLE.md "Where": the foot of the shuttle's ramp and the middle of the bays.
         yield return Local("Shuttle Pad", "Free shuttle to Haven Station.", 17, 32);
         yield return Local("Pad 02", "Free shuttles to the three bases.", 8, 68);
@@ -241,7 +241,7 @@ public partial class Boot
             }
         }
         double radius = _character.Defs.Planet.Radius;
-        yield return Local("Eastern herd", "Pest Control  /  Accept at Vex or Oru first.", radius * System.Math.Tan(80/radius), 0);
+        yield return Local("Western herd", "Pest Control  /  Accept at Vex or Oru first.", radius * System.Math.Tan(80/radius), 0);
     }
 
     private string HavenWorkshopHint(bool yard)
@@ -270,16 +270,16 @@ public partial class Boot
         {
             int n = _character.Count("mat.scrap");
             return new("First Scrap", n >= 10 ? "Turn in 10 scrap at Vex or Oru" :
-                "Recover scrap at the Salvage Yard", "West gate • 180 CR on delivery", System.Math.Min(n, 10), 10);
+                "Recover scrap at the Salvage Yard", "East gate • 180 CR on delivery", System.Math.Min(n, 10), 10);
         }
         if (tracked == "mission.scout.outpost" && _missionLog.State.TryGetValue("mission.scout.outpost", out var freight) && freight.active)
         {
             int n = _character.Count("mat.scrap");
             return new("Lost Freight", n >= 10 ? "Turn in 10 scrap at Vex or Oru" : "Collect 10 scrap at the old scrapyard",
-                n >= 10 ? "200 CR on delivery" : $"West gate, then northwest • [{mapKey}] Pin site", System.Math.Min(n, 10), 10);
+                n >= 10 ? "200 CR on delivery" : $"East gate, then northeast • [{mapKey}] Pin site", System.Math.Min(n, 10), 10);
         }
         if (tracked == "mission.scout.camp" && _missionLog.State.TryGetValue("mission.scout.camp", out var relay) && relay.active)
-            return new("Silent Relay", "Scout the abandoned camp northeast of port", $"[{mapKey}] Pin site");
+            return new("Silent Relay", "Scout the abandoned camp northwest of port", $"[{mapKey}] Pin site");
         bool nearPort = Viewer.Pos.Y > 0 && Viewer.Pos.X*Viewer.Pos.X + Viewer.Pos.Z*Viewer.Pos.Z < 24*24 ||
             Viewer.Pos.Y > 0 && System.Math.Abs(Viewer.Pos.X) < 34 && Viewer.Pos.Z is > 22 and < 78; // the landing field
         if (Viewer.Pos.Y > 0 && Viewer.Pos.X is < -20 and > -34 && System.Math.Abs(Viewer.Pos.Z)<10.5)
@@ -290,14 +290,14 @@ public partial class Boot
         if (_map.Pin is { } pin && !Flag("-uiNoMarkers"))
         {
             float metres = pin.Distance(Frame.ToGodot(Viewer.Pos), (float)_character.Defs.Planet.Radius);
-            if (pin.Name == "Eastern herd" && _missionLog.State.TryGetValue("mission.cull.wild", out var hunt) && hunt.active)
+            if (pin.Name == "Western herd" && _missionLog.State.TryGetValue("mission.cull.wild", out var hunt) && hunt.active)
                 return default;
             if (metres < 3 || (metres < 15 && pin.Name is "Old scrapyard" or "Abandoned camp"))
                 return new(pin.Name, pin.Activity, $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Canopy Assembly")
-                return new(pin.Name, "West gate, then follow the southwest road through the river valley", $"[{mapKey}] Manage pin");
+                return new(pin.Name, "East gate, then follow the southeast road through the river valley", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Kiln League")
-                return new(pin.Name, "East gate, then follow the southeast road to the basalt ridge", $"[{mapKey}] Manage pin");
+                return new(pin.Name, "West gate, then follow the southwest road to the basalt ridge", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Breakwater Compact")
                 return new(pin.Name, "Past the landing pad and the ship berths to the north gate, then follow the causeway", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name is ("Shuttle Pad" or "Pad 02") && Viewer.Pos.Z < 22)
@@ -305,9 +305,9 @@ public partial class Boot
             if (nearPort && pin.Name == "Cargo Yard" && Viewer.Pos.Z < 22)
                 return new(pin.Name, "Cargo gate behind the landing pad, then through the yellow portal", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Old scrapyard")
-                return new(pin.Name, "Take the west gate past the market, then head northwest beyond the wrecks", $"[{mapKey}] Manage pin");
+                return new(pin.Name, "Take the east gate past the market, then head northeast beyond the wrecks", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Abandoned camp")
-                return new(pin.Name, "Take the east gate past the foundry, then head northeast", $"[{mapKey}] Manage pin");
+                return new(pin.Name, "Take the west gate past the foundry, then head northwest", $"[{mapKey}] Manage pin");
             if (pin.Name is "Old scrapyard" or "Abandoned camp")
                 return new(pin.Name, "Look for the tower, wrecks and mineral deposits", $"[{mapKey}] Manage pin");
         }

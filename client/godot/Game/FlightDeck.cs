@@ -222,7 +222,7 @@ namespace SpaceAdventure.Game
             if (double.IsFinite(Read.North))
                 for (int d = 0; d < 360; d += 15)
                 {
-                    double seen = Read.North - d * Math.PI / 180;
+                    double seen = Read.North + d * Math.PI / 180;
                     if (d % 90 != 0) DrawLine(hub + Round(seen, r - 4), hub + Round(seen, r - (d % 45 == 0 ? 26 : 16)), Dim, 4, true);
                     else { Vector2 at = hub + Round(seen, r - 26); Say("NESW".Substring(d / 90, 1), at.X, at.Y, 44, d == 0 ? Accent : Ink); }
                 }
@@ -457,7 +457,7 @@ namespace SpaceAdventure.Game
             {
                 for (int d = 0; d < 360; d += 10)
                 {
-                    float off = (float)DashRules.Wrap(Read.North - d * Math.PI / 180);
+                    float off = (float)DashRules.Wrap(Read.North + d * Math.PI / 180);
                     if (Mathf.Abs(off) > reach) continue;
                     float px = hub.X + off / reach * half;
                     DrawLine(new Vector2(px, d % 30 == 0 ? 92 : 101), new Vector2(px, 113), Light, 5);

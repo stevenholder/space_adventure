@@ -141,7 +141,7 @@ namespace SpaceAdventure.Game.UI
                 }
                 Place("Vex","Vex  /  Missions");
                 Place("Salvage Yard","Salvage Yard");
-                Place("Eastern herd","Eastern herd");
+                Place("Western herd","Western herd");
             }
             int offset = listOffset;
             scroll.GetVScrollBar().ValueChanged += v => listOffset = (int)v;
@@ -217,7 +217,7 @@ namespace SpaceAdventure.Game.UI
                 {
                     string place = mid switch
                     {
-                        "mission.cull.wild" => "Eastern herd",
+                        "mission.cull.wild" => "Western herd",
                         "mission.first_scrap" => Carried?.Invoke("mat.scrap") >= 10 ? "Vex  /  Missions" : "Salvage Yard",
                         "mission.scout.outpost" => Carried?.Invoke("mat.scrap") >= 10 ? "Vex  /  Missions" : "Old scrapyard",
                         "mission.scout.camp" => "Abandoned camp",

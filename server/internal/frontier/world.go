@@ -373,6 +373,18 @@ func (g *gen) outline() (o Outline) {
 	return o
 }
 
+// frost is 1 where a site has snow all year, and 0 well outside of it: its edge is 150 m of thinning
+// snow, and wanders, so that it is no ring.
+func (g *gen) frost(d Vec) (cold float64) {
+	m := metres(d)
+	for _, f := range g.frosts {
+		if far := f.at.Sub(m).Len(); far < f.r+260 {
+			cold = math.Max(cold, smooth(f.r+150, f.r, far+70*noise(d, 160, 47)+30*noise(d, 50, 48)))
+		}
+	}
+	return cold
+}
+
 // cover is how wet, how red and how cold the land is, for its colours.
 func (g *gen) cover() []byte {
 	const n = latticeN + 1
@@ -384,7 +396,7 @@ func (g *gen) cover() []byte {
 			x, y := mapPoint(terrain.Normalize(terrain.DirOf(face, 2*float64(col)/latticeN-1, 2*float64(row)/latticeN-1)))
 			l := atlas(x, y, 0)
 			k := face*n*n + row*n + col
-			b[k], b[all+k], b[2*all+k] = uint8(l.wet*255), uint8(l.red*255), uint8(255*smooth(900, 0, l.polar))
+			b[k], b[all+k], b[2*all+k] = uint8(l.wet*255), uint8(l.red*255), uint8(255*math.Max(smooth(900, 0, l.polar), g.frost(terrain.Normalize(terrain.DirOf(face, 2*float64(col)/latticeN-1, 2*float64(row)/latticeN-1)))))
 		}
 	})
 	return b

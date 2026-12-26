@@ -185,7 +185,7 @@ func (g *gen) habitat(d Vec, h float64, l land) (kind int, chance float64) {
 		return boulder, stones
 	}
 	pick = (hash(int64(d[0]*1e6), int64(d[1]*1e6), int64(d[2]*1e6), 46) + 1) / 2
-	cold := l.polar < 900 || h > 150
+	cold := l.polar < 900 || h > 150 || g.frost(d) > .4+.5*(pick-.5)
 	switch {
 	case h > 330:
 		return pine, 0

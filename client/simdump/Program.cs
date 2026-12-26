@@ -656,8 +656,8 @@ internal static partial class Program
         // same tangent point still reads dead ahead.
         double lofted = Bearing.To(pos, fwd, new Vec3(0, 190, 10));
         Check("bearing ignores altitude", Math.Abs(lofted) < 1e-12, F(lofted));
-        var westward = Bearing.Cardinals(pos, new Vec3(-12, 0, -5));
-        Check("pad wreck is closest to west", Math.Abs(westward.west) < Math.PI / 4);
+        var eastward = Bearing.Cardinals(pos, new Vec3(-12, 0, -5));
+        Check("the pad's wreck, at -X, is closest to east", Math.Abs(eastward.east) < Math.PI / 4);
         bool fullTurn = true;
         for (int deg = -360; deg <= 360; deg++)
         {
@@ -665,10 +665,10 @@ internal static partial class Program
             var look = new Vec3(-Math.Sin(yaw), 0, Math.Cos(yaw));
             var card = Bearing.Cardinals(pos, look);
             fullTurn &= Math.Abs(Math.IEEERemainder(card.north + yaw, 2 * Math.PI)) < 1e-6
-                && Math.Abs(Math.IEEERemainder(card.west + yaw - Math.PI / 2, 2 * Math.PI)) < 1e-6;
+                && Math.Abs(Math.IEEERemainder(card.east + yaw - Math.PI / 2, 2 * Math.PI)) < 1e-6;
         }
-        Check("compass turns continuously through wrap", fullTurn);
-        var equator = Bearing.Cardinals(new Vec3(150, 0, 0), new Vec3(0, -1, 0));
+        Check("compass turns continuously through wrap, and a turn to the right goes north, east, south, west", fullTurn);
+        var equator = Bearing.Cardinals(new Vec3(150, 0, 0), new Vec3(0, 1, 0));
         Check("east follows local up", Math.Abs(equator.east) < 1e-6);
         var pole = Bearing.Cardinals(new Vec3(0, 0, 150), new Vec3(1, 0, 0));
         Check("north at pole uses zone fallback", Math.Abs(pole.north) < 1e-6);

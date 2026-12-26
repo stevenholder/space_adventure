@@ -24,6 +24,7 @@ type pull struct {
 	at         Vec // metres
 	h          float64
 	near, away float64
+	fall       Vec // how the ground rises there, metres to a metre
 }
 
 // bed is a flat piece of ground, a road's or a pad's, with slopes around it.
@@ -71,6 +72,7 @@ type gen struct {
 	localH    map[string]float64
 
 	towns   []town
+	frosts  []town
 	Bridges []Bridge
 }
 
@@ -112,7 +114,7 @@ func (g *gen) macro(d Vec) nature {
 		}
 		k := 1 - s/q.away
 		k = k * k / (s*s + 3000)
-		sum += k * q.h
+		sum += k * (q.h + q.fall.Dot(p.Sub(q.at))*math.Min(1, 60/(s+1)))
 		weight += k
 		u := math.Max(.02, (s-q.near)/(q.away-q.near))
 		u *= u * u
@@ -271,7 +273,7 @@ func (g *gen) dug(d Vec) (top, water float64) {
 func (g *gen) addPull(at Vec, h, near, away float64) {
 	p := metres(at)
 	g.pullIndex.add(len(g.pulls), p, p, away)
-	g.pulls = append(g.pulls, pull{p, h, near, away})
+	g.pulls = append(g.pulls, pull{at: p, h: h, near: near, away: away})
 }
 
 func (g *gen) addBed(b bed, r float64) {
@@ -551,6 +553,9 @@ func (g *gen) makeCuts() {
 	for _, n := range g.Nodes {
 		f, l := g.frame(n.ID), g.Layouts[n.ID]
 		if s := g.Sites[n.ID]; s != nil {
+			if s.Frost > 0 {
+				g.frosts = append(g.frosts, town{metres(f.Up), s.Frost})
+			}
 			for _, c := range s.Cut {
 				g.cut(f, c, n.Height, cmp.Or(c.Wall, 2.5))
 			}
@@ -595,6 +600,11 @@ func (g *gen) makeSites() {
 				for no := -r; no <= r; no += r / 3 {
 					if math.Hypot(e, no) <= r*1.01 {
 						g.addPull(f.At(e, no), n.Height, 40, 320)
+						if l != nil {
+							q := &g.pulls[len(g.pulls)-1]
+							q.h += l.Fall[0]*e + l.Fall[1]*no
+							q.fall = f.East.Scale(l.Fall[0]).Add(f.North.Scale(l.Fall[1]))
+						}
 					}
 				}
 			}

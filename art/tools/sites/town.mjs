@@ -10,7 +10,7 @@ const art = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const out = path.resolve(art, "../server/data/frontier/sites");
 const RAD = Math.PI / 180, CELL = 0.5;
 const TRUCK = { long: 8, wide: 2.8, turn: 10 };
-const OVER = /[.](slips|quay_steps|ditchbridge)$/;                   // buildings whose own floor stands over a pit
+const OVER = /[.](slips|quay_steps|ditchbridge|bargeshed|quaywall|quaywall_6|quaywall_steps|freightramp|kelpshed|boathouse|trench|trench_covered|trench_stairs|trench_end|trench_bridge)$/;                   // buildings whose own floor stands over a pit
 const cache = new Map();
 /** A piece's solids and points, each solid as its middle, axes and half sizes in the piece's own frame. */
 export function piece(id) {
@@ -145,7 +145,7 @@ export class Town {
   }
   toRoad(e, n) {
     let best = 1e9;
-    for (const l of this.lines) for (let i = 0; i + 1 < l.points.length; i++) {
+    for (const l of [...this.lines, ...(this.ways ?? [])]) for (let i = 0; i + 1 < l.points.length; i++) {
       const [a, b] = [l.points[i], l.points[i + 1]], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((e - a[0]) * dx + (n - a[1]) * dz) / (dx * dx + dz * dz || 1)));
       best = Math.min(best, Math.hypot(e - a[0] - dx * t, n - a[1] - dz * t) - l.width / 2);
     }
@@ -177,7 +177,7 @@ export class Town {
       const hit = new Set();
       for (const [e, z, , yaw] of along(l.points)) for (let k = -l.width / 2 + 0.3; k <= l.width / 2 - 0.3; k += 0.5) {
         const [x, y] = turn(yaw, k, 0), c = m.at(e + x, z + y);
-        if (c >= 0 && m.no[c] && !hit.has(m.who[c])) { hit.add(m.who[c]); bad.push(`${name(this.put[m.who[c]])} stands on a road at ${r2(e + x)} ${r2(z + y)}`); }
+        if (c >= 0 && (m.no[c] === 1 || (l.width > 3 && m.no[c])) && !hit.has(m.who[c])) { hit.add(m.who[c]); bad.push(`${name(this.put[m.who[c]])} stands on a road at ${r2(e + x)} ${r2(z + y)}`); }
       }
     }
     // On foot: 0.35 m to each side, steps of 0.45 m at most from cell to cell.
@@ -242,13 +242,18 @@ export class Town {
       this.lines.push({ width, points: pts.map((p) => [...p, 0]), main: width > 5, to });
       const edge = [pts[0], pts.at(-1)].sort((a, b) => Math.hypot(...b) - Math.hypot(...a))[0];
       all.push({ to, type, east: edge[0], north: edge[1] });
-      if (width > 5) this.gates.push([...edge.map((v) => r2(v * 0.97)), r2(Math.atan2(edge[0], edge[1]) / RAD)]);   // for layout.py: where trucks come in
+      if (width > 5) {                                                        // for layout.py: where trucks come in, or, where the pads end before, where the way leaves them
+        const out = [edge.map((v) => v * 0.97), ...along(edge === pts[0] ? pts : [...pts].reverse(), 2)].map((q) => q.slice(0, 2)), q = out.find(([e, n]) => this.onAnyPad(e, n, 4.5)) ?? out[0];
+        this.gates.push([...q.map(r2), r2(Math.atan2(q[0], q[1]) / RAD)]);
+      }
     }
     return all;
   }
-  /** The true ground, from heights.mjs; without the file what the pads say. */
+  /** The true ground and the ways on it, from heights.mjs; without the file what the pads say. */
   read(file) {
     if (!file) return (this.ground = (e, n) => this.height(e, n));
+    const round = file.replace(/[.]h$/, ".json");                            // the ways as they run beyond the plan's edge
+    if (round !== file && fs.existsSync(round)) this.ways = JSON.parse(fs.readFileSync(round)).Ways.map((w) => ({ ...w, points: w.points.filter(([e, n]) => Math.hypot(e, n) < 240) })).filter((w) => w.points.length > 1);
     const raw = fs.readFileSync(file), g = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), n = Math.sqrt(g.length), step = 800 / (n - 1);
     return (this.ground = (e, z) => { const x = Math.min(n - 1.001, Math.max(0, (e + 400) / step)), y = Math.min(n - 1.001, Math.max(0, (z + 400) / step)), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j; return (g[j * n + i] * (1 - a) + g[j * n + i + 1] * a) * (1 - b) + (g[(j + 1) * n + i] * (1 - a) + g[(j + 1) * n + i + 1] * a) * b; });
   }
@@ -332,7 +337,7 @@ export class Town {
     const line = (v) => " " + JSON.stringify(v), list = (k) => `"${k}": [\n${this[k].map(line).join(",\n")}\n]`;
     const put = this.put.map(({ with: _, ...p }) => p);
     fs.mkdirSync(out, { recursive: true });
-    fs.writeFileSync(path.join(out, `${this.id}.json`), `{\n"id": "${this.id}",\n"made_by": "${notes}",\n${["level", "cut", "roads"].map(list).join(",\n")},\n"put": [\n${put.map(line).join(",\n")}\n],\n${[...["join", "gates", "marks"].filter((k) => this[k].length), "people", "nodes"].map(list).join(",\n")}\n}\n`);
+    fs.writeFileSync(path.join(out, `${this.id}.json`), `{\n"id": "${this.id}",\n"made_by": "${notes}",\n${this.frost ? `"frost": ${this.frost},\n` : ""}${["level", "cut", "roads"].map(list).join(",\n")},\n"put": [\n${put.map(line).join(",\n")}\n],\n${[...["join", "gates", "marks"].filter((k) => this[k].length), "people", "nodes"].map(list).join(",\n")}\n}\n`);
     return put.length;
   }
 }

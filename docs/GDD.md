@@ -778,7 +778,7 @@ on the port (metres along the surface, north up), in this order:
    keeps the cube seams continuous.
 2. **Ridges:** eight placed hills, 70 to 170 m high. The southern volcanic spine
    and the shoulders around Kiln are among them.
-3. **Water:** the inlet north of the port and the western river. Their bed lies
+3. **Water:** the inlet north of the port and the eastern river. Their bed lies
    about 3 m under the datum.
 4. **Roads and sites:** the ground is levelled along the roads, around the five
    regional sites and at the port. A causeway crosses the inlet, a ford the river.
@@ -2953,7 +2953,7 @@ the starter kill mission, so the loop is teachable without leaving
 spawn.
 
 **The starter fight (loop polish 2).** The starter kill mission is **Pest
-control** (`mission.cull.wild`): four green blobs from the east herd, about
+control** (`mission.cull.wild`): four green blobs from the west herd, about
 100 m from the pad (23 hp, 5 dmg/s each; a Scout-armored player survives
 ~19 s of one, a Crude Pocket Pulser kills one in under a second). It pays
 200 CR (loop defaults 2026-12-20, was 120): the cells a new player burns on
@@ -4039,8 +4039,9 @@ east_p   ← cross(dir, north_p)
 world_quat ← quatFromBasis(east_p, dir, north_p) · local_quat
 ```
 
-Local `+y` is up, `+x` is east, `+z` is north, and the frame is right-handed —
-so a zone file reads like a flat level, which is the whole point.
+Local `+y` is up, `+x` is the `east` of the data, `+z` is north, and the frame is right-handed —
+so a zone file reads like a flat level, which is the whole point. This `east` is on the
+left of who faces north: the compass and the maps call it west (docs/FRONTIER.md "Which way is east").
 
 Two details that are easy to get wrong and expensive to find later:
 
@@ -4399,6 +4400,11 @@ to pick it up.
   it. In a fight is anybody a creature or a player hurt in the last 10 s, and
   anybody who hurt a player. A fall is no fight. (10 s and 10 s: defaults
   chosen, open to review.)
+- **The game says so first.** In a fight, "Quit game", "Return to character
+  select" and closing the window open a page that says what stays behind and
+  counts down until leaving is free; the player stays or leaves anyway. Who
+  is down in contested space is told that leaving is dying there. Closing the
+  window a second time closes it. (Default chosen, open to review.)
 - **The bank**: a Bank Terminal (`npc.bank`) stands in every safe zone. 60
   stacks, one bank per character (every terminal opens it), never dropped,
   kept through death and restart. Guests' banks last the session.
