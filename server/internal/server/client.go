@@ -215,10 +215,9 @@ type client struct {
 	// defaults: the count lives on the instance, sim.UseUID), paid by the
 	// gear sweep like wearPending.
 	usesPending []sim.Use
-	// damageMult scales resolved shot damage (Marksmanship); lootExtra is
+	// lootExtra is
 	// the extra-roll chance on a kill's loot table (Scavenging), and
 	// lootExtraPOI the same inside a discovered POI (the Recon synergy).
-	damageMult   float64
 	lootExtra    float64
 	lootExtraPOI float64
 	// respawnAt is the place on the frontier it chose to come back at (capture.go).

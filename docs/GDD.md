@@ -2734,7 +2734,7 @@ the planet's sun), then STATS, then SKILLS. **B** opens the backpack: a
   weapon numbers (damage, rpm, rounds, range) or armor value; stack;
   the item's `desc` line; the move hint.
 - **STATS** are the numbers the game computes, never invented ones:
-  health, armor (sum of worn `armor.value`), damage (weapon × Marksmanship),
+  health, armor (sum of worn `armor.value`), damage (weapon, ammo and fitted gear),
   fire rate, sprint (× Athletics), rover/ship bonus, loot rolls, buy
   prices, discovery range, credits, bag. **SKILLS**: the ten, with level.
 - Panels stack. C and B are meant to be open together (that is what
@@ -3027,6 +3027,27 @@ points to allocate — what you did is what you are. Levels both scale
 numbers (efficacy) and open doors (unlocks), some skills feed each
 other (declared synergies), and the whole sheet is the character.
 
+### Skills and unlocks
+
+The Skills key (K by default) opens a tree for each skill. Recipe and
+gathering nodes come from the current definitions. A skill gate governs
+making an item or gathering a resource. A player can use equipment made
+by somebody else. Proficiency previews show cumulative bonuses at selected
+levels. They do not add gates. Click a recipe to open its Handbook page,
+or track one level target on the HUD. A skill pin and a crafting pin
+replace each other. Neither changes XP or mission progress.
+
+Marksmanship changes reload duration after magazine attachments. Multiply
+by `1 − min(0.10, 0.001 × (level − 1))`. A level 99 rifle reload takes
+1.804 seconds instead of 2.0 before rounding up to the next server tick.
+Shot damage is independent of skill in PvP and PvE. Range, hit location,
+weapon, ammo, equipment and armor still matter.
+
+Construction levels 15, 30, 50, 75 and 99 each add one unfinished order
+to each personal workshop queue, starting from five. A Field Workbench
+shares the workbench queue and a Kiln shares the forge queue. The 40-stack
+tray limit, machines and isolated training orders are unchanged.
+
 ### The roster
 
 Thirteen skills. Seven train in Phase 11 against verbs the game already
@@ -3036,7 +3057,7 @@ Phase 22's refinery (Construction greyed until Phase 23).
 
 | skill | trains by | efficacy (per level, linear to 99) | unlocks (data-driven) |
 |---|---|---|---|
-| **Marksmanship** | damage dealt (2 XP/point), kills (+40, warlord +400) | +0.4% weapon damage | future weapon tiers |
+| **Marksmanship** | damage dealt (2 XP/point), kills (+40, warlord +400) | −0.1% reload duration | all weapons usable at level 1 |
 | **Athletics** | metres sprinted (1 XP/10 m), jumps landed (1 XP) | +0.15% sprint speed | — |
 | **Driving** | metres driven as the driver (1 XP/10 m) | +0.3% rover accel | future vehicle tiers |
 | **Piloting** | metres flown as pilot (1 XP/10 m), clean landings (+50) | +0.3% ship handling | future ship tiers |
@@ -3269,7 +3290,7 @@ time, and how many are next and stored, on a fixed instrument panel.
 
 | parameter | value | note |
 |---|---|---|
-| `bench_queue` | 5 | unfinished batches per pilot and station kind |
+| `bench_queue` | 5–10 | unfinished batches per pilot and station kind, based on Construction |
 | `bench_store` | 40 | item stacks a table holds, finished and on order together; an empty table takes a batch of any size |
 
 `bench_store` is a default chosen, open to review. Both are the basic table's:
@@ -3596,7 +3617,7 @@ creatures, wildlife, target dummies or vehicles — takes `headshot_mult` from a
 hit whose point lies within the top `head_zone` = **0.30 m** of its hitbox
 height, measured along the VICTIM's own rewound up from its rewound feet (the
 crown cap above the height counts as head). Damage is
-`round(damage · falloff · marksmanship · headshot_mult)` — the multiplier
+`round(damage · falloff · headshot_mult)` — the multiplier
 after falloff, before rounding. Player hitscan shots only: melee, bursts and
 NPC fire never headshot. The `hit` event carries a headshot flag (PROTOCOL
 `hit` flags).

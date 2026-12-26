@@ -1,8 +1,4 @@
-// The skills panel (K) and the XP feed. Ten rows — name, level, progress
-// bar to next, the multiplier the level buys — reserved rows greyed, synergy
-// arrows drawn under their source. The feed drips awards at the right edge
-// and shouts LEVEL UP across the middle.
-
+using System.Collections.Generic;
 using Godot;
 using SpaceAdventure.Net;
 
@@ -14,7 +10,7 @@ namespace SpaceAdventure.Game.UI
         private readonly Character _character;
 
         public SkillsView(Control root, SkillSheet sheet, Character character)
-            : base(root, "Skills", 440)
+            : base(root, "Skills & unlocks", 1260, .09f, category: "C H A R A C T E R    /    PROGRESSION")
         {
             _sheet = sheet;
             _character = character;
@@ -25,7 +21,8 @@ namespace SpaceAdventure.Game.UI
         /// <summary>What a level buys, in the GDD roster's words.</summary>
         internal static string EfficacyText(string kind, double bonus) => kind switch
         {
-            "damage_mult" => $"+{Pct(bonus)} weapon damage",
+            "reload_speed" => $"−{Pct(bonus)} reload time",
+            "craft_speed" => $"−{Pct(bonus)} crafting time",
             "sprint_mult" => $"+{Pct(bonus)} sprint speed",
             "drive_mult" => $"+{Pct(bonus)} rover acceleration",
             "flight_mult" => $"+{Pct(bonus)} ship thrust",
@@ -43,92 +40,236 @@ namespace SpaceAdventure.Game.UI
             "loot_extra_roll" => $"+{Pct(bonus)} loot rolls" + (sy.Where == "poi" ? " in discovered POIs" : ""),
             "sell_bonus" => $"+{Pct(bonus)} sell prices",
             "gather_speed" => $"−{Pct(bonus)} drill time",
+            "craft_speed" => $"−{Pct(bonus)} crafting time",
             _ => $"+{Pct(bonus)} {sy.What}",
         };
+
+        internal System.Action<RecipeDef> OpenRecipe;
+        private string selected = "construction";
+        private int focus;
+        private string tracked;
+        private int target;
+        internal System.Action OnTrack;
+
+        internal void Untrack() => tracked = null;
+        internal FrontierHud.SurfaceGoal? Goal()
+        {
+            if (tracked == null) return null;
+            var sk = _character.Defs.Skills?.Find(s => s.Id == tracked);
+            if (sk == null) return null;
+            int need = (int)SkillCurve.PointsForLevel(target);
+            int have = (int)System.Math.Min(need,_sheet.XP.GetValueOrDefault(tracked));
+            return new($"{sk.Name}   /   Level {target}",
+                have >= need ? "Goal reached. Choose your next unlock." : "Train by " + CharacterView.SkillTraining(tracked),
+                $"[{Binds.Name(Binds.Of("skills"))}] Skills    /    {need-have:N0} XP remaining",have,need,"S K I L L S");
+        }
+        private static readonly Color Paper = new(FrontierPanel.White), Ice = new(FrontierPanel.Cyan);
+
+        private static Label Copy(VBoxContainer column, string text, Color color, int size = 17)
+        {
+            var label = FrontierPanel.Label(text,size,color);
+            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            column.AddChild(label);
+            return label;
+        }
+
+        private static VBoxContainer Column(HBoxContainer parent, int width)
+        {
+            var col = Styles.Column(8);
+            col.CustomMinimumSize = new(width,0);
+            parent.AddChild(col);
+            return col;
+        }
+
+        private void SelectSkill(string id)
+        {
+            selected = id;
+            focus = 0;
+            Rebuild();
+        }
 
         protected override void Fill(VBoxContainer body)
         {
             var defs = _character.Defs;
-            if (defs.Skills == null || defs.Skills.Count == 0)
+            if (defs.Skills == null || defs.Skills.Count == 0 || !_sheet.Loaded)
             {
-                Line(body, "no roster yet", Styles.Dust);
+                Line(body,"Loading progression…",Styles.Dust);
                 return;
             }
-            if (!_sheet.Loaded) Line(body, "fetching the sheet…", Styles.Dust, 12);
+            var sk = defs.Skills.Find(s => s.Id == selected) ?? defs.Skills[0];
+            selected = sk.Id;
+            int level = _sheet.Level(selected);
+            long xp = _sheet.XP.GetValueOrDefault(selected);
+            long floor = SkillCurve.PointsForLevel(level);
+            long next = SkillCurve.PointsForLevel(level + 1);
+            bool max = level == SkillCurve.MaxLevel;
+            var tree = Proficiency.Tree(defs,selected);
+            int auto = Proficiency.Focus(tree,level);
+            var chosen = tree.Find(n => n.Level == focus) ?? tree.Find(n => n.Level == auto);
 
-            string NameOf(string id) => defs.Skills.Find(s => s.Id == id)?.Name ?? id;
-
-            foreach (var sk in defs.Skills)
+            var layout = Styles.Row(24);
+            body.AddChild(layout);
+            var list = Column(layout,244);
+            list.AddThemeConstantOverride("separation",4);
+            void Group(string name, params string[] ids)
             {
-                bool reserved = sk.Reserved;
-                int level = reserved ? 1 : _sheet.Level(sk.Id);
-                long xp = _sheet.XP.TryGetValue(sk.Id, out long v) ? v : 0;
-                long floor = SkillCurve.PointsForLevel(level);
-                long next = SkillCurve.PointsForLevel(level + 1);
-                Color ink = reserved ? Styles.Dust : Styles.Cream;
-
-                var row = Styles.Column(1);
-
-                // One line: name, what the level buys (dust), the level. Ten
-                // rows have to fit a 720p frame with the arrows under them.
-                string tip = reserved ? "Phase 12 — the artisan loop"
-                    : EfficacyText(sk.Efficacy?.Kind ?? "", _sheet.EfficacyBonus(defs, sk.Id));
-                var head = Styles.Row(10);
-                head.AddChild(Styles.Display_(sk.Name, 14, ink));
-                head.AddChild(Styles.Grow(Styles.Display_(tip, 12, Styles.Dust)));
-                head.AddChild(Styles.Display_($"LV {level}", 14, reserved ? Styles.Dust : Styles.Amber));
-                row.AddChild(head);
-
-                var (bar, fill) = Styles.Bar(reserved ? Styles.Steel : Styles.Shield, 8);
-                float frac = level >= SkillCurve.MaxLevel ? 1f
-                    : next > floor ? Mathf.Clamp((float)(xp - floor) / (next - floor), 0f, 1f) : 0f;
-                Styles.SetFill(fill, frac);
-                if (!reserved)
+                list.AddChild(FrontierPanel.Heading(name));
+                foreach (var id in ids)
                 {
-                    var num = Styles.Display_(level >= SkillCurve.MaxLevel ? "99" : $"{xp - floor} / {next - floor}", 12, Styles.Cream);
-                    num.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-                    num.GrowHorizontal = Control.GrowDirection.Begin;
-                    num.OffsetRight = -4; num.OffsetTop = -4;
-                    bar.AddChild(num);
+                    var skill = defs.Skills.Find(s => s.Id == id);
+                    if (skill == null) continue;
+                    var b = FrontierPanel.Button("  " + skill.Name,selected == id,() => SelectSkill(id));
+                    b.Alignment = HorizontalAlignment.Left;
+                    var badge = FrontierPanel.Label(_sheet.Level(id).ToString("00"),16,
+                        selected == id ? new Color("081925") : Ice);
+                    badge.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+                    badge.OffsetRight = -14;
+                    badge.HorizontalAlignment = HorizontalAlignment.Right;
+                    badge.MouseFilter = Control.MouseFilterEnum.Ignore;
+                    b.AddChild(badge);
+                    list.AddChild(b);
                 }
-                row.AddChild(bar);
-
-                // Synergy arrows: a bar and a chevron in Good under the
-                // SOURCE row, pointing at the partner it feeds.
-                if (defs.Synergies != null)
-                {
-                    foreach (var sy in defs.Synergies)
-                    {
-                        if (sy.Source != sk.Id) continue;
-                        var arrow = Styles.Row(0);
-                        arrow.AddChild(new Control { CustomMinimumSize = new Vector2(10, 0) });
-                        arrow.AddChild(new ColorRect
-                        {
-                            Color = Styles.Good, CustomMinimumSize = new Vector2(16, 2),
-                            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore,
-                        });
-                        var chevron = new StyleBoxFlat { DrawCenter = false, BorderColor = Styles.Good, BorderWidthTop = 2, BorderWidthRight = 2 };
-                        var tipEl = new Panel
-                        {
-                            CustomMinimumSize = new Vector2(6, 6), PivotOffset = new Vector2(3, 3),
-                            Rotation = Mathf.DegToRad(45), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
-                            MouseFilter = Control.MouseFilterEnum.Ignore,
-                        };
-                        tipEl.AddThemeStyleboxOverride("panel", chevron);
-                        arrow.AddChild(tipEl);
-                        arrow.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
-                        arrow.AddChild(Styles.Display_(
-                            $"{NameOf(sy.Target)}  {SynergyText(sy, _sheet.SynergyBonus(sy))}", 11, Styles.Good));
-                        row.AddChild(arrow);
-                    }
-                }
-                body.AddChild(row);
             }
+            Group("Industry","construction","engineering","smithing","chemistry");
+            Group("Fieldwork","mining","salvaging","scavenging","commerce");
+            Group("Combat & travel","marksmanship","athletics","recon","driving","piloting");
 
-            body.AddChild(Styles.Gap(4));
-            Line(body, $"{_sheet.Discovered.Count} POIs discovered  ·  K closes", Styles.Dust, 12);
+            var middle = Column(layout,490);
+            var title = Styles.Row(8);
+            middle.AddChild(title);
+            title.AddChild(Styles.Grow(FrontierPanel.Label(sk.Name,29,Paper)));
+            title.AddChild(FrontierPanel.Label($"LEVEL   {level} / 99",18,Styles.Amber));
+            var (bar,fill) = Styles.Bar(Styles.Shield,9);
+            Styles.SetFill(fill,max ? 1 : (float)(xp-floor)/(next-floor));
+            middle.AddChild(bar);
+            Copy(middle,max ? $"{xp:N0} XP   /   Maximum level" :
+                $"{xp:N0} XP total     •     {next-xp:N0} XP to level {level+1}",Styles.Dust);
+            middle.AddChild(FrontierPanel.Heading("Unlock tree"));
+            var path = Styles.Column(0);
+            middle.AddChild(path);
+            foreach (var node in tree)
+            {
+                bool earned = node.Level <= level;
+                bool active = node == chosen;
+                bool upcoming = !earned && node.Level == auto;
+                var row = Styles.Row(0);
+                row.CustomMinimumSize = new(490,55);
+                path.AddChild(row);
+                var rank = FrontierPanel.Label($"LV {node.Level:00}",16,active ? Styles.Amber : earned ? Ice : Styles.Dust);
+                rank.CustomMinimumSize = new(56,0);
+                row.AddChild(rank);
+                row.AddChild(new SkillBranch {
+                    First = node == tree[0], Last = node == tree[^1], Earned = earned, Active = active,
+                    CustomMinimumSize = new(46,55), MouseFilter = Control.MouseFilterEnum.Ignore
+                });
+                string text = node.Level == 1 && !node.Unlock ? "Base proficiency" : node.Unlock || node.Level == 99 ? node.Summary : Proficiency.Gain(defs,selected,node.Level);
+                var button = FrontierPanel.Button("  " + text,active,() => { focus = node.Level; Rebuild(); });
+                button.Alignment = HorizontalAlignment.Left;
+                button.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+                button.CustomMinimumSize = new(384,43);
+                button.ClipText = true;
+                button.TooltipText = $"{node.Cost:N0} total XP  •  {text}";
+                var state = FrontierPanel.Label(earned ? "OPEN" : upcoming ? "NEXT" : node.Unlock ? "LOCKED" : "GOAL",15,
+                    active ? new Color("081925") : earned ? Ice : Styles.Dust);
+                state.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+                state.OffsetRight = -12;
+                state.HorizontalAlignment = HorizontalAlignment.Right;
+                state.MouseFilter = Control.MouseFilterEnum.Ignore;
+                button.AddChild(state);
+                row.AddChild(button);
+            }
+            Copy(middle,"Choose a level to preview its rewards.",Styles.Dust,16);
+
+            var right = Column(layout,415);
+            right.AddChild(FrontierPanel.Heading("Current proficiency"));
+            Copy(right,level == 1 ? "Base proficiency" : Proficiency.Gain(defs,selected,level),Ice,21);
+            if (selected == "construction")
+                Copy(right,$"{Proficiency.WorkshopLimit(level)} orders at each table type. Bench and forge queues run separately.",Paper);
+            if (selected == "marksmanship")
+                Copy(right,"The same hit deals the same damage at every level. Your reload improves by 0.1% per level after the first.",Paper);
+            if (selected == "recon") Copy(right,$"{_sheet.Discovered.Count} locations discovered",Paper);
+            Copy(right,"Train by " + CharacterView.SkillTraining(selected),Styles.Dust);
+            foreach (var sy in defs.Synergies ?? new())
+            {
+                if (sy.Source != selected && sy.Target != selected) continue;
+                string partner = sy.Source == selected ? sy.Target : sy.Source;
+                string link = sy.Source == selected ? "Helps " : "From ";
+                right.AddChild(FrontierPanel.Button(link + CraftRules.SkillName(defs,partner) + "  /  " +
+                    SynergyText(sy,_sheet.SynergyBonus(sy)),false,() => SelectSkill(partner)));
+            }
+            right.AddChild(Styles.Gap(5));
+            right.AddChild(FrontierPanel.Heading($"Level {chosen.Level}   /   " +
+                (chosen.Level <= level ? "Unlocked" : $"{chosen.Cost-xp:N0} XP remaining")));
+            if (chosen.Level > 1)
+                Copy(right,Proficiency.Gain(defs,selected,chosen.Level) + " at this level",Styles.Amber,18);
+            if (chosen.Level > level && (tracked != selected || target != chosen.Level))
+                right.AddChild(FrontierPanel.Button($"Track level {chosen.Level} on HUD",true,() => {
+                    tracked = selected;
+                    target = chosen.Level;
+                    OnTrack?.Invoke();
+                    Rebuild();
+                }));
+            if (tracked != null)
+                right.AddChild(FrontierPanel.Button($"Unpin   /   {CraftRules.SkillName(defs,tracked)} {target}",false,() => { Untrack(); Rebuild(); }));
+            if (chosen.Capacity > 0)
+                Copy(right,$"Queue up to {chosen.Capacity} unfinished orders at the workbench and {chosen.Capacity} at the forge. This unlocks automatically.",Paper);
+            if (selected == "marksmanship")
+            {
+                double seconds = _character.PrimaryWeapon?.ReloadTime ?? 0;
+                if (seconds > 0)
+                    Copy(right,$"Equipped weapon   /   {seconds * _sheet.ReloadFactor(defs):0.###} s now, {seconds * (1 - (chosen.Level - 1) * sk.Efficacy.PerLevel):0.###} s at level {chosen.Level}.",Paper);
+            }
+            if (chosen.Level > level && selected == "construction" && level == 1)
+            {
+                var bench = RecipeTree.RecipeFor(defs,"structure.bench");
+                var chest = RecipeTree.RecipeFor(defs,"structure.chest");
+                if (bench != null && chest != null)
+                {
+                    Copy(right,$"Train now   /   Workbench +{bench.XP} XP   •   Chest +{chest.XP} XP",Paper);
+                    right.AddChild(FrontierPanel.Button("Plan a Workbench",false,() => OpenRecipe?.Invoke(bench)));
+                }
+            }
+            if (chosen.Recipes.Count != 0 || chosen.Sources.Count != 0)
+            {
+                if (chosen.Recipes.Count != 0) Copy(right,"Select a recipe to plan it in the Handbook.",Styles.Dust,16);
+                var scroll = new ScrollContainer { CustomMinimumSize = new(415,chosen.Recipes.Count + chosen.Sources.Count <= 2 ? 112 : 226), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+                right.AddChild(scroll);
+                var rewards = Styles.Column(6);
+                scroll.AddChild(Styles.Grow(rewards));
+                foreach (var r in chosen.Recipes)
+                {
+                    var b = FrontierPanel.Button($"{r.Name}   /   {r.XP:N0} XP",false,() => OpenRecipe?.Invoke(r));
+                    b.Alignment = HorizontalAlignment.Left;
+                    b.TooltipText = WorkshopPlan.Where(r);
+                    rewards.AddChild(b);
+                }
+                foreach (var source in chosen.Sources)
+                    Copy(rewards,$"{source.Name}  /  {source.XP} XP per tool use\n{defs.ItemName(source.Tool)}" +
+                        (source.Tool == "tool.drill.mk2" ? " required" : " recommended"),Paper);
+            }
+            else if (chosen.Capacity == 0)
+                Copy(right,"Proficiency grows each level. This checkpoint shows your total bonus.",Styles.Dust);
         }
     }
+
+    // The rail and branches inherit the row height when UI scaling changes.
+    internal partial class SkillBranch : Control
+    {
+        internal bool First, Last, Earned, Active;
+        public override void _Draw()
+        {
+            var center = new Vector2(15,Size.Y/2);
+            var line = new Color("426072");
+            var ink = Active ? Styles.Amber : Earned ? Styles.Shield : line;
+            if (!First) DrawLine(new(15,0),center,Earned ? Styles.Shield : line,3);
+            if (!Last) DrawLine(center,new(15,Size.Y),line,3);
+            DrawLine(center,new(Size.X,center.Y),ink,2);
+            DrawCircle(center,Active ? 11 : 8,new Color("081925"));
+            DrawArc(center,Active ? 11 : 8,0,Mathf.Tau,32,ink,2,true);
+            if (Active || Earned) DrawCircle(center,5,ink);
+        }
+    }
+
 
     /// <summary>XP drip at the right edge; LEVEL UP banner across the middle.</summary>
     public sealed class SkillsFeed

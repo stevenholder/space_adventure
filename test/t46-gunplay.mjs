@@ -336,20 +336,10 @@ async function shootAt(id, height) {
   look = tangent(dir, myUp()); mask = ACTION.AIM; send(0, 0); await sleep(300)
   const sent = f32(norm(sub(add(displayed(id), mul(norm(displayed(id)), height)), add(me(), mul(myUp(), 1.7)))))
   const mark = events.length
-  const m = marksMult()
   send(0, 0)
   ws.send(fire(seq - 1, sent))
   const e = await wait(() => events.slice(mark).find(x => x.ev === EVENT.HIT && x.id === id && decodeHit(x.data).shooter === myId), 1500)
-  return { hit: e ? decodeHit(e.data) : null, len: e?.data.length, mult: m, range: dist(me(), ents.get(id)?.pos ?? me()) }
-}
-// Marksmanship scales every shot (1 + 0.004 per level above 1, skills.json),
-// and the first kill levels it, so each expectation uses the level this
-// client was told about (skill_xp, unicast with entity id 0) when it fired.
-const MARKS_PER_LEVEL = defs.skills?.find?.(k => k.id === 'marksmanship')?.efficacy?.per_level ?? 0.004
-const marksMult = () => {
-  const xp = events.filter(x => x.ev === EVENT.SKILL_XP).map(x => { try { return JSON.parse(x.data.toString('utf8')) } catch { return {} } })
-    .filter(o => o.skill === 'marksmanship').at(-1)
-  return 1 + MARKS_PER_LEVEL * ((xp?.level ?? 1) - 1)
+  return { hit: e ? decodeHit(e.data) : null, len: e?.data.length, range: dist(me(), ents.get(id)?.pos ?? me()) }
 }
 const raiderDef = defs.items?.find?.(i => i.id === 'armor.suit.raider') ?? defs.items?.['armor.suit.raider']
 const raiderEnergy = raiderDef?.armor?.resist?.energy ?? 0
@@ -369,13 +359,13 @@ console.log(`${stamp()} head shot on grunt ${headId}: ${JSON.stringify(head)}`)
 console.log(`${stamp()} body shot on grunt ${bodyId}: ${JSON.stringify(body)}`)
 check('(d) two standing gate grunts found', !!headId && !!bodyId, `${headId}, ${bodyId}`)
 check('(d) a head-height shot is a headshot for round(2 x body damage)',
-      head?.hit?.headshot === true && head.hit.damage === armored(HEAD_MULT * DMR_DAMAGE * head.mult) && head.len === 21 &&
+      head?.hit?.headshot === true && head.hit.damage === armored(HEAD_MULT * DMR_DAMAGE) && head.len === 21 &&
       head.hit.zone === 'head' && head.hit.armored && !head.hit.stopped, // Phase 30: zone bits; the Raider helmet, penetrated
-      head?.hit ? `damage ${head.hit.damage} (want ${armored(HEAD_MULT * DMR_DAMAGE * head.mult)}: round(2 x ${DMR_DAMAGE} x ${head.mult}) through Raider energy ${raiderEnergy}), flags ${head.hit.flags}, ${head.len} B, ${head.range.toFixed(1)} m` : 'no hit')
+      head?.hit ? `damage ${head.hit.damage} (want ${armored(HEAD_MULT * DMR_DAMAGE)}: round(2 x ${DMR_DAMAGE}) through Raider energy ${raiderEnergy}), flags ${head.hit.flags}, ${head.len} B, ${head.range.toFixed(1)} m` : 'no hit')
 check('(d) a body shot does body damage and no headshot flag',
-      body?.hit?.headshot === false && body.hit.damage === armored(DMR_DAMAGE * body.mult) && body.len === 21 &&
+      body?.hit?.headshot === false && body.hit.damage === armored(DMR_DAMAGE) && body.len === 21 &&
       body.hit.zone === 'torso' && body.hit.armored && !body.hit.stopped,
-      body?.hit ? `damage ${body.hit.damage} (want ${armored(DMR_DAMAGE * body.mult)}), flags ${body.hit.flags}, ${body.len} B, ${body.range.toFixed(1)} m` : 'no hit')
+      body?.hit ? `damage ${body.hit.damage} (want ${armored(DMR_DAMAGE)}), flags ${body.hit.flags}, ${body.len} B, ${body.range.toFixed(1)} m` : 'no hit')
 
 clearInterval(heartbeat)
 clearTimeout(ceiling)

@@ -357,8 +357,8 @@ func handleCmd(now time.Time, req protocol.Cmd, w cmdWorld) protocol.CmdResult {
 
 	case protocol.OpInventory:
 		return reply(protocol.StatusOK, encodeJSON(map[string]any{
-			"bench":     progressOf(w.Player.BenchOrder, now),
-			"forge":     progressOf(w.Player.ForgeOrder, now),
+			"bench":     progressOf(w.Player.BenchOrder, now, workshopLimit(w.Player)),
+			"forge":     progressOf(w.Player.ForgeOrder, now, workshopLimit(w.Player)),
 			"credits":   w.Player.Credits,
 			"inventory": w.Player.Inventory,
 			"equipped":  w.Player.Equipped,
@@ -377,6 +377,8 @@ func handleCmd(now time.Time, req protocol.Cmd, w cmdWorld) protocol.CmdResult {
 			return refuse(sim.ReasonNotOwned)
 		}
 
+		// Apply proficiency once to a copy, after folding the magazine attachment.
+		wp.ReloadTime *= reloadFactor(w.Reg, w.Player)
 		// Magazine is read and written under s.mu, as fireLocked does.
 		capacity := wp.Magazine
 		var mag, reserve int
@@ -550,7 +552,7 @@ func handleCmd(now time.Time, req protocol.Cmd, w cmdWorld) protocol.CmdResult {
 			if w.Collected != nil {
 				w.Collected(taken)
 			}
-			return reply(protocol.StatusOK, encodeJSON(map[string]any{station: progressOf(*slot, now), "collected": taken[0].Recipe, "orders": len(taken)}))
+			return reply(protocol.StatusOK, encodeJSON(map[string]any{station: progressOf(*slot, now, workshopLimit(w.Player)), "collected": taken[0].Recipe, "orders": len(taken)}))
 		}
 		if !known {
 			return refuse(sim.ReasonUnknownRecipe)
@@ -569,7 +571,7 @@ func handleCmd(now time.Time, req protocol.Cmd, w cmdWorld) protocol.CmdResult {
 			if err := startBench(w.Reg, w.Player, r, body.Qty, pick, now, w.BenchBonus); err != nil {
 				return refuseErr(err)
 			}
-			return reply(protocol.StatusOK, encodeJSON(map[string]any{station: progressOf(*slot, now)}))
+			return reply(protocol.StatusOK, encodeJSON(map[string]any{station: progressOf(*slot, now, workshopLimit(w.Player))}))
 		}
 		if w.Craft == nil {
 			return refuse("busy")

@@ -1,5 +1,12 @@
 # Roadmap
 
+**Skills and unlocks — defaults chosen, open to review.** Keep the 13
+classless skills and existing XP. Marksmanship now cuts reload duration
+by 0.1% per level after level one, with no shot damage multiplier.
+Construction raises bench and forge capacity at 15, 30, 50, 75 and 99.
+Compare equal-loadout PvP and workshop throughput in playtests. Existing
+recipe requirements remain in place. See [Skills and unlocks](GDD.md#skills-and-unlocks).
+
 **Starter workshop and crafting handbook — defaults chosen, open to review.**
 The Field Workbench costs six Scrap and the Kiln eight. Both use existing
 station art and personal trays. The first project leads to 30 Energy Cells.

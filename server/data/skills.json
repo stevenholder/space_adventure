@@ -2,7 +2,7 @@
  "$comment": "The skill roster (docs/GDD.md 'Skills'). Trained BY DOING: the award table maps verbs to XP, the curve is RuneScape's exactly (internal/skills pins the landmarks), efficacy rows scale numbers per level, synergies are the declared cross-skill bonuses the panel draws, and unlock_requirements gate purchases by level (empty at launch: gates exist for FUTURE tiers, nothing shipped is gated). Phase 12 gave the three artisan skills their verbs (gather_speed shortens the channel, craft_extra rolls a bonus output); nothing is reserved any more.",
  "version": 1,
  "skills": [
-  {"id": "marksmanship", "name": "Marksmanship", "efficacy": {"kind": "damage_mult", "per_level": 0.004}},
+  {"id": "marksmanship", "name": "Marksmanship", "efficacy": {"kind": "reload_speed", "per_level": 0.001}},
   {"id": "athletics", "name": "Athletics", "efficacy": {"kind": "sprint_mult", "per_level": 0.0015}},
   {"id": "driving", "name": "Driving", "efficacy": {"kind": "drive_mult", "per_level": 0.003}},
   {"id": "piloting", "name": "Piloting", "efficacy": {"kind": "flight_mult", "per_level": 0.003}},

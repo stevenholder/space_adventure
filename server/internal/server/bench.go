@@ -26,7 +26,19 @@ type benchProgress struct {
 	Limit int             `json:",omitempty"`
 }
 
-func progressOf(order *store.BenchOrder, now time.Time) *benchProgress {
+// Extra orders are personal. The tray and training station keep their existing limits.
+func workshopLimit(p *store.Player) int {
+	level := skillLevel(p, "construction")
+	limit := benchQueue
+	for _, threshold := range [...]int{15, 30, 50, 75, 99} {
+		if level >= threshold {
+			limit++
+		}
+	}
+	return limit
+}
+
+func progressOf(order *store.BenchOrder, now time.Time, limit int) *benchProgress {
 	if order == nil {
 		return nil
 	}
@@ -36,7 +48,7 @@ func progressOf(order *store.BenchOrder, now time.Time) *benchProgress {
 			Remaining: float64(max(0, o.ReadyMS-now.UnixMilli())) / 1000})
 	}
 	head := rows[0]
-	head.Queue, head.Limit = rows[1:], benchQueue
+	head.Queue, head.Limit = rows[1:], limit
 	return &head
 }
 
@@ -57,7 +69,7 @@ func startBench(reg *defs.Registry, p *store.Player, r defs.Recipe, qty int, pic
 			start = time.UnixMilli(o.ReadyMS)
 		}
 	}
-	if working >= benchQueue {
+	if working >= workshopLimit(p) {
 		return sim.RefusalError{Reason: "queue_full"}
 	}
 	bag := p.Clone()

@@ -23,9 +23,6 @@ const eyeHeightMeters = terrain.EyeHeightMeters
 
 // Shot is a single hitscan shot request to resolve.
 type Shot struct {
-	// DamageMult scales the weapon's damage before rounding (Phase 11
-	// Marksmanship efficacy). 0 means 1: a fresh player is bit-identical.
-	DamageMult float64
 	// EyeHeight is how far above the shooter's recorded position the shot
 	// starts, along its rewound up. 0 means the eye recorded with it, or
 	// eyeHeightMeters (a standing body); a seated shooter's recorded position is the seat, whose eye is
@@ -222,10 +219,6 @@ func ResolveShot(w *World, h *History, s Shot, wp defs.Weapon,
 		return ray, Hit{}, false
 	}
 
-	mult := s.DamageMult
-	if mult <= 0 {
-		mult = 1
-	}
 	head := s.Headshots && bestDef.Headshots &&
 		inHeadZone(bestPoint, bestFeet, terrain.Normalize(bestUp), bestDef.Hitbox.Height)
 	headMult := 1.0
@@ -235,7 +228,7 @@ func ResolveShot(w *World, h *History, s Shot, wp defs.Weapon,
 			headMult = defs.DefaultHeadshotMult
 		}
 	}
-	damage := int(math.Round(float64(wp.Damage) * falloffAt(bestT, wp) * mult * headMult))
+	damage := int(math.Round(float64(wp.Damage) * falloffAt(bestT, wp) * headMult))
 	zone := ZoneOf(bestPoint, bestFeet, terrain.Normalize(bestUp), bestDef.Hitbox.Height, bestDef.Hitbox.Radius, dir)
 	if bestBody {
 		return ray, Hit{Victim: bestID, Point: bestPoint, Damage: damage, Headshot: head, Zone: zone, Body: true}, true

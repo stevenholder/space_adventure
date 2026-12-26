@@ -22,6 +22,7 @@ namespace SpaceAdventure.Game.UI
         public readonly CraftList List;
         /// <summary>Phase 30: the REPAIR tab (benches only) instead of the recipes.</summary>
         public bool RepairTab;
+        private readonly SkillSheet _skills;
         private readonly Character _character;
         private readonly Icons _icons;
         private readonly Func<ushort> _nextSeq;
@@ -31,6 +32,7 @@ namespace SpaceAdventure.Game.UI
             Func<ushort> nextSeq, Action<byte[]> send)
             : base(root, "Workbench", 890, 0.10f, category: "W O R K S H O P    /    PRODUCTION")
         {
+            _skills = skills;
             _character = character;
             _icons = icons;
             _nextSeq = nextSeq;
@@ -168,7 +170,7 @@ namespace SpaceAdventure.Game.UI
                 body.AddChild(Styles.Gap(4));
             }
             bool strip = Queues && Bench != 0 && Table != null && !(Station == "bench" && RepairTab);
-            if (strip) body.AddChild(new QueueStrip { Table = () => Table(Station), Defs = _character.Defs, Icons = _icons, Take = TakeAll,
+            if (strip) body.AddChild(new QueueStrip { Capacity = Proficiency.WorkshopLimit(_skills.Level("construction")), Table = () => Table(Station), Defs = _character.Defs, Icons = _icons, Take = TakeAll,
                 Changed = () => { if (Status == "") return; Status = ""; Rebuild(); } }); // "the queue is full" is over once it moves
             List.Short = strip;
             if (Station == "bench" && RepairTab) FillRepair(body);
@@ -184,13 +186,14 @@ namespace SpaceAdventure.Game.UI
         }
     }
     /// <summary>
-    /// #475: the table's queue over its recipes. Five places, the running
+    /// #475: the table's queue over its recipes. The running
     /// order first with its clock, then what is stored in the table and the
     /// button that empties it.
     /// </summary>
     internal sealed partial class QueueStrip : HBoxContainer
     {
         private const int Cell = 54, StoredShown = 5;
+        public int Capacity = 5;
         public Func<BenchOrder> Table;
         public Net.Defs Defs;
         public Icons Icons;
@@ -238,14 +241,14 @@ namespace SpaceAdventure.Game.UI
             var ready = all.FindAll(o => o.Ready);
             var work = all.FindAll(o => !o.Ready);
             _stored = ready.Count;
-            int limit = Math.Max(_shown?.Limit ?? 0, Math.Max(5, work.Count));
+            int limit = Math.Max(_shown?.Limit ?? Capacity, work.Count);
 
             var queue = Styles.Column(5);
             AddChild(queue);
             queue.AddChild(FrontierPanel.Heading($"Queue   /   {work.Count} of {limit}"));
             var cells = Styles.Row(6);
             queue.AddChild(cells);
-            for (int i = 0; i < limit; i++)
+            for (int i = 0; i < Math.Min(5, limit); i++)
             {
                 var col = Styles.Column(3);
                 cells.AddChild(col);
@@ -261,6 +264,7 @@ namespace SpaceAdventure.Game.UI
                 if (order != null && i == 0) (_running, _fill, _clock) = (order, fill, note);
             }
 
+            if (work.Count > 5) queue.AddChild(FrontierPanel.Label($"+{work.Count - 5} more in queue", 15, Styles.Dust));
             var store = Styles.Column(5);
             AddChild(Styles.Grow(store));
             store.AddChild(FrontierPanel.Heading("Stored in the table"));

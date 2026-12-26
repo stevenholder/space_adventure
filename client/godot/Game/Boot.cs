@@ -1071,6 +1071,12 @@ namespace SpaceAdventure.Game
             _partyView = new PartyView(_ui.Root, _partyState, () => _character.Defs?.Places, NearbyPlayers, NextCmdSeq, b => _net.Send(b));
             _partyFrames = new PartyFrames(_ui.Root);
             _skillsView = new SkillsView(_ui.Root, _skills, _character);
+            _skillsView.OpenRecipe = recipe => {
+                CloseAllPanels();
+                _handbook.SelectRecipe(recipe);
+                ToggleLocker(false);
+                _locker.Handbook();
+            };
             _skillsFeed = new SkillsFeed(_ui.Root);
             Phase31Init(); // Boot.Phase31.cs: the downed screen, security tag, plates, the cone's downed prompt
             Phase33Init(); // Boot.Phase33.cs: the machine panel, the recipe tree

@@ -2386,7 +2386,6 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 		Tick:          tick,
 		RewindTicks:   rewindTicks,
 		ConeHalfAngle: coneDeg * math.Pi / 180,
-		DamageMult:    c.damageMult,
 		EyeHeight:     eyeHeight,
 		Headshots:     true,
 		Protect:       s.protectEnt,

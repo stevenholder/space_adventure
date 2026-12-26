@@ -83,6 +83,14 @@ internal sealed class CraftingHandbook
         return $"Make {r.Name} ×{p.Runs * r.Output.Qty} • {WorkshopPlan.Where(r)}";
     }
 
+    internal void SelectRecipe(RecipeDef recipe)
+    {
+        selected = Output(recipe);
+        query = "";
+        category = "All";
+        batches = 1;
+    }
+
     internal void Placed(string id)
     {
         if (pinned != id || goal != 1) return;
@@ -98,13 +106,15 @@ internal sealed class CraftingHandbook
         goal = Recipe(pinned).Output.Qty;
     }
 
+    internal System.Action OnTrack;
+    internal void Untrack() { pinned = null; NodeId = ""; }
     internal bool Tracking => pinned != null;
     internal string NodeId { get; private set; }
     internal FrontierHud.SurfaceGoal Goal()
     {
         var p = Plan(pinned, goal);
         NodeId = p.SourceItem == null ? "" : WorkshopPlan.Source(p.SourceItem);
-        return new(Name(pinned), Advice(pinned,p), NodeId != "" ? $"[{Binds.Name(Binds.Of("map"))}] Local map   /   {Area(p.SourceItem)} on Haven" : $"[{Binds.Name(Binds.Of("bags"))}] Backpack   /   Handbook", Math.Min(p.Have,goal),goal);
+        return new(Name(pinned), Advice(pinned,p), NodeId != "" ? $"[{Binds.Name(Binds.Of("map"))}] Local map   /   {Area(p.SourceItem)} on Haven" : $"[{Binds.Name(Binds.Of("bags"))}] Backpack   /   Handbook", Math.Min(p.Have,goal),goal,"C R A F T I N G");
     }
 
     internal void Fill(VBoxContainer body)
@@ -203,7 +213,9 @@ internal sealed class CraftingHandbook
             actions.AddChild(FrontierPanel.Button("+",false,() => { batches = Math.Min(100,batches+1); Draw(); }));
             bool tracked = pinned == selected && goal == amount;
             actions.AddChild(FrontierPanel.Button(tracked ? "Unpin" : "Pin to HUD",true,() => {
-                pinned = tracked ? null : selected; goal = amount; NodeId = ""; Draw();
+                pinned = tracked ? null : selected;
+                if (!tracked) OnTrack?.Invoke();
+                goal = amount; NodeId = ""; Draw();
             }));
             Line("NEXT   " + Advice(selected,plan),Styles.Amber);
             if (plan.Next is { Station: "hand" } hand)

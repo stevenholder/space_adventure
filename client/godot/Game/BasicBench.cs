@@ -25,7 +25,7 @@ internal sealed class BenchOrder
         if (a == null || b == null) return a == b;
         var x = a.All();
         var y = b.All();
-        if (x.Count != y.Count) return false;
+        if (a.Limit != b.Limit || x.Count != y.Count) return false;
         for (int i = 0; i < x.Count; i++)
             if (x[i].Recipe != y[i].Recipe || x[i].Units != y[i].Units || System.Math.Abs(x[i].Left - y[i].Left) > .25) return false;
         return true;

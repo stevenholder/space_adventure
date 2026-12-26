@@ -38,8 +38,8 @@ namespace SpaceAdventure.Game
 
         private FrontierHud.SurfaceGoal? WorkshopGoal()
         {
-            if (_handbook?.Tracking != true || ModalOpen || _map.Open || _hud.Dead || _selfDowned || _seat != 0)
-                return null;
+            if (ModalOpen || _map.Open || _hud.Dead || _selfDowned || _seat != 0) return null;
+            if (_handbook?.Tracking != true) return _skillsView?.Goal();
             if (Clock.Now >= _nextWorkshopUpdate)
             {
                 _workshopGoal = _handbook.Goal();
@@ -78,6 +78,8 @@ namespace SpaceAdventure.Game
                     _bagsView.Craft.SetQty(recipe.Id,runs);
                     _locker?.Craft?.Invoke();
                 }, () => _missionLog.State.TryGetValue("mission.first_scrap", out var job) && job.active);
+            _skillsView.OnTrack = _handbook.Untrack;
+            _handbook.OnTrack = () => { _skillsView.Untrack(); _nextWorkshopUpdate = 0; };
             _treeView = new RecipeTreeView(_ui.Root, _character, _skills);
             _machineView = new MachineView(_ui.Root, _character, _skills, _icons, NextCmdSeq, b => _net.Send(b), () => Clock.Now)
             {
@@ -409,6 +411,21 @@ namespace SpaceAdventure.Game
             Defs real = LoadServerDefs(out string from);
             if (from == "server/data")
             {
+                var construction = Proficiency.Tree(real,"construction");
+                Check("skills: first unlock and queue milestones",Proficiency.Focus(construction,1) == 2 &&
+                    construction.Find(n => n.Level == 2).Recipes.Exists(r => r.Output.Item == "structure.smelter") &&
+                    Proficiency.WorkshopLimit(14) == 5 && Proficiency.WorkshopLimit(15) == 6 &&
+                    Proficiency.WorkshopLimit(99) == 10 && Proficiency.Focus(construction,99) == 99);
+                foreach (var recipe in real.Recipes)
+                    if (!Proficiency.Tree(real,recipe.Skill).Exists(m => m.Level == recipe.Level && m.Recipes.Contains(recipe)))
+                        Check("skills: recipe gate " + recipe.Id,false);
+                var testSheet = new SkillSheet { Loaded = true };
+                var levels = new Defs { Skills = new List<SkillDef> {
+                    new() { Id = "marksmanship", Efficacy = new() { Kind = "reload_speed", PerLevel = .001 } }
+                } };
+                Check("skills: starting reload",testSheet.ReloadFactor(levels) == 1);
+                testSheet.XP["marksmanship"] = SkillCurve.PointsForLevel(99);
+                Check("skills: veteran reload",System.Math.Abs(testSheet.ReloadFactor(levels)-.902) < 1e-9);
                 var cells = RecipeTree.RecipeFor(real,"ammo.cell");
                 var plan = new WorkshopPlan(real,"ammo.cell",cells,60,_ => 0);
                 Check("handbook: 60 cells from six scrap and one each sulfur and carbon",
