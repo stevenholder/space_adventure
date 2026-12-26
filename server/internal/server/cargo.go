@@ -21,6 +21,7 @@ import (
 const (
 	cargoShut  = .06 // of a trip it stands with its doors closing
 	cargoStays = .2  // of the way back it stands with them open: it is unloaded
+	cargoLoads = .25 // of the way back, its end, it stands where it began, open: it is loaded
 	cargoSeen  = 40. // seconds of a freighter's trip that it is seen, first and last
 	cargoAside = 88. // m the freighter slides to or from its pier
 	cargoSlide = 15. // seconds that takes
@@ -95,7 +96,8 @@ func (s *Server) cargoAt(c *cargoShip, part float64, back bool) (pos sim.Vec, q 
 		case part < cargoStays:
 			up, stands = 1, true
 		default:
-			up = 1 - (part-cargoStays-cargoShut)/(1-cargoStays-cargoShut)
+			stands = part >= 1-cargoLoads
+			up = 1 - (part-cargoStays-cargoShut)/(1-cargoStays-cargoShut-cargoLoads)
 		}
 		pos, q = s.liftPath(c).at(max(0, min(1, up)), 0)
 		return pos, q, true, stands
@@ -109,7 +111,7 @@ func (s *Server) cargoAt(c *cargoShip, part float64, back bool) (pos sim.Vec, q 
 		here, stands, t = part < seen, part == 0, part/seen*cargoSeen
 	case c.home:
 		off := min(.5, cargoSeen/max(1, c.mover.Back))
-		here, comes, t = part > 1-off, true, (1-part)/off*cargoSeen
+		here, stands, comes, t = part > 1-cargoLoads-off, part >= 1-cargoLoads, true, (1-cargoLoads-part)/off*cargoSeen
 	case !back:
 		here, comes, t = part > 1-seen, true, (1-part)/seen*cargoSeen
 	default:
