@@ -1,5 +1,7 @@
 # Stillwater approaches • Field atlas
 
+Follow deliveries into Buoy and Hearth with the [outpost supply plans](../outposts/README.md).
+
 Pair Beacon and Auger with the [depot operations plans](../depots/README.md) for the handoffs to Buoy and Hearth.
 
 [Browse locally](index.html) · [Placement data](layouts.json) · [Stillwater crossing](../stillwater/README.md) · [World plan](../START-HERE.md)

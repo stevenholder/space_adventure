@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frontline stores • Sunward Divide</title>
+<style>body{max-width:1620px;margin:auto;background:#091a26;color:#faf2da;padding:3vw;font:18px/1.5 system-ui}h1{font-size:clamp(30px,4vw,64px);margin:0}small,output{color:#8de4d6}select,button{padding:10px 14px;border:1px solid #597283;background:#183247;color:inherit;border-radius:5px;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#ffd17f;color:#091a26}nav,aside{display:flex;gap:12px;flex-wrap:wrap;align-items:center}aside{background:#112b38;padding:18px}input{accent-color:#85e6da}section{display:grid;grid-template-columns:1fr 1fr;gap:12px}img{width:100%}#rack{display:grid;grid-template-columns:repeat(20,1fr);gap:5px;margin-top:16px}i{background:#233e50;height:16px}b{display:block;background:#85e6da;height:100%}@media(max-width:850px){section{grid-template-columns:1fr}}</style>
+<small>SUNWARD DIVIDE    /    FRONTLINE STORES</small><h1 id="route"></h1>
+<nav><select id="site" aria-label="Outpost"><option>C9 · Breakers</option><option>C10 · Buoy</option><option>L9 · Hearth</option><option>L10 · Sinter</option><option>A9 · Pollen</option><option>A10 · Seed</option></select>
+<button id="b0">Arrival</button><button id="b1">Troop issue</button><button id="b2">Vehicle service</button></nav>
+<p id="action"></p><section id="views"></section>
+<h2>Supply preview</h2>
+<aside><label>Cases <input type="range" id="stock" min="0" max="80" value="20"> <output id="count"></output></label>
+<label><input type="checkbox" id="cut"> Road network cut</label>
+<label><input type="checkbox" id="busy"> First bay occupied</label>
+<button id="add">Receive up to 20</button></aside>
+<div id="rack"></div><p id="note" aria-live="polite"></p>
+<small>Offline preview · each bar represents four cases. Respawn and vehicle loan are independent alternatives. Assumes an eligible member and clear remaining bays. Click a sheet for full size.</small>
+<script>
+const data=[{"id":"C9","name":"Breakers","from":"C5","front":"Z1","stops":[["truck","East truck stand",2],["bunker","Dry lockers"],["boatshed","Rescue service"]],"actions":["Check the Davit load off the east approach.","Pass dry kits through the bunker counter.","Keep the sea wall steps clear for foot traffic."],"kit":"Rescue pack","depot":"Davit","crossing":"Reed Gate","points":[["East truck stand",68,-11.4],["Dry lockers",58,-20],["Rescue service",-18,-20]],"bays":[["boatshed",-12,-19.6],["bunker",61.2,-19.1]],"marks":[{"id":"capture","east":-12,"north":31.6,"height":0.08},{"id":"counter","east":53.4,"north":-22.4,"height":0.08}]},{"id":"C10","name":"Buoy","from":"C6","front":"X1","stops":[["truck","Covered dismount"],["bunker","Insulated store"],["shelter","Service shelter",2]],"actions":["Unload under cover off the offset highway.","Take cold cases to the southeast bunker.","Keep carts clear of the single draw bay."],"kit":"Cold case","depot":"Beacon","crossing":"Stillwater","points":[["Covered dismount",-1.01,-14.39],["Insulated store",32.4,-12],["Service shelter",14.8,-25.6]],"bays":[["bunker",35.6,-11.1]],"marks":[{"id":"capture","east":0,"north":25,"height":4.8},{"id":"counter","east":27.8,"north":-14.4,"height":0.08}]},{"id":"L9","name":"Hearth","from":"L5","front":"X1","stops":[["crates","East receiving",2],["store","Parts store"],["loft","Crawler service"]],"actions":["Take receipt east of the keep.","Pass packs from the west store.","Stage parts by the loft. Preserve the high walk."],"kit":"Service kit","depot":"Auger","crossing":"Stillwater","points":[["East receiving",33.6,18],["Parts store",-35,25],["Crawler service",28,-21]],"bays":[["store",-30.5,20.6],["loft",23.5,-16.4]],"marks":[{"id":"capture","east":23.8,"north":25.4,"height":0},{"id":"counter","east":-34.2,"north":24,"height":0}]},{"id":"L10","name":"Sinter","from":"L6","front":"Y1","stops":[["cabin","West check-in"],["store","Filter store"],["sinterhall","Service hall"]],"actions":["Keep the truck outside the west truss gate.","Issue sealed filters at the outer store.","Keep both trench exits open during service."],"kit":"Filter pack","depot":"Anvil","crossing":"Spindle","points":[["West check-in",-60,-20],["Filter store",-56,23],["Service hall",1,24]],"bays":[["sinterhall",13,19.4],["store",-51.5,18.6]],"marks":[{"id":"capture","east":35.6,"north":35,"height":0},{"id":"counter","east":-55.2,"north":22,"height":0}]},{"id":"A9","name":"Pollen","from":"A5","front":"Y1","stops":[["crates","South transfer"],["store","Field store"],["fuelstand","Rover service"]],"actions":["Use the south lane below the arch.","Pass kits across the desk under the petals.","Return carts south of the infantry walk."],"kit":"Field kit","depot":"Calyx","crossing":"Spindle","points":[["South transfer",11,-11],["Field store",1.6,-24.6],["Rover service",-4,-38.8]],"bays":[["store",3.4,-22.4]],"marks":[{"id":"capture","east":11.1,"north":18,"height":0.08},{"id":"counter","east":-8.6,"north":-16.3,"height":0}]},{"id":"A10","name":"Seed","from":"A6","front":"Z1","stops":[["petals","West canopy"],["store","Dry store"],["cart","Service cart"]],"actions":["Receive under the petals before the gate.","Take dry cases to the store beside the vault.","Keep heavy traffic off the reed walk."],"kit":"Dry pack","depot":"Spore","crossing":"Reed Gate","points":[["West canopy",-63,20],["Dry store",24,-25],["Service cart",30.99,-9.61]],"bays":[["store",25.8,-22.8]],"marks":[{"id":"capture","east":-6.9,"north":-25.2,"height":0.08},{"id":"counter","east":13.6,"north":-12.1,"height":0}]}],limits={"cap":80,"ratio":0.25,"load":20},el=id=>document.getElementById(id)
+let stage=0
+function update(){
+ const t=data[el('site').selectedIndex],a=+el('stock').value,l=limits,cut=el('cut').checked
+ el('count').textContent=a+' / '+l.cap
+ const supplied=a>=l.cap*l.ratio,state=a===0?'Out':supplied?'Supplied':'Short'
+ const bay=el('busy').checked?1:0
+ const loan=!supplied?'insufficient stock':bay>=t.bays.length?'no free bay':'V'+(bay+1)+' · '+(a-10)+' cases left'
+ el('note').textContent=state+' | Respawn: '+(cut?'cut off':a===0?'no stock':(a-1)+' cases left')+' | Vehicle loan: '+loan
+ el('add').disabled=cut||a>=l.cap
+ el('rack').innerHTML=Array.from({length:20},(_,i)=>'<i><b style="width:'+Math.min(100,Math.max(0,(a*20/l.cap-i)*100))+'%"></b></i>').join('')
+}
+function render(){
+ const t=data[el('site').selectedIndex]
+ el('route').textContent=t.depot+' → '+t.name+' · '+t.crossing+' road'
+ el('action').textContent=t.points[stage][0]+' · '+t.actions[stage]
+ for(let i=0;i<3;i++){el('b'+i).setAttribute('aria-pressed',stage===i);el('b'+i).onclick=()=>{stage=i;render()}}
+ const pair=[['yard','issue'],['issue','bays'],['bays','yard']][stage]
+ el('views').innerHTML=pair.map(k=>{let f=t.id+'-'+k+'.webp';return '<a href="'+f+'"><img src="'+f+'" alt="'+t.name+' '+k+'"></a>'}).join('')
+ update()
+}
+el('site').onchange=render
+for(let k of ['stock','busy','cut'])el(k).oninput=update
+el('add').onclick=()=>{if(!el('add').disabled)el('stock').value=Math.min(limits.cap,+el('stock').value+limits.load);update()}
+render()
+</script></html>

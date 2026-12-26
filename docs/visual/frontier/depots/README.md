@@ -1,5 +1,7 @@
 # Supply depots • From convoy to outpost
 
+Continue with the [frontline outpost handoff](../outposts/README.md) for receiving, storage, troop issue and vehicle bays at all six destinations.
+
 Open the [offline gallery](index.html). Select a depot and step through receiving, storage and dispatch. The final step places the depot beside its destination. Try 200 and 201 cases in the depot with 12 at the outpost, then cut the road. The stock preview is illustrative and runs locally.
 
 | Example route | Art | Operations | Destination |
