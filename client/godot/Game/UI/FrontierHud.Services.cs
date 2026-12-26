@@ -20,6 +20,7 @@ public partial class FrontierHud
             if (v.Label == "npc.quartermaster") return "Vex";
             if (v.Label == "npc.dispatcher") return "Oru";
             if (v.Label == "npc.mira") return "Mira";
+            if (v.Label == "npc.nera") return "Nera";
             if (v.Label == "npc.bank") return "Bank";
         }
         string station = v.Type switch {
@@ -39,7 +40,7 @@ public partial class FrontierHud
         if (ServiceFor(defs, v) is { } service)
             return service switch {
                 "Vex" or "Oru" => new(Glyph.Talk, service, 1.84f, 18, true, "Missions"),
-                "Mira" => new(Glyph.Shop, service, 1.84f, 18, true, "Shop"),
+                "Mira" or "Nera" => new(Glyph.Shop, service, 1.84f, 18, true, "Shop"),
                 "Bank" => new(Glyph.Bank, service, 1.15f, 18, true),
                 "Forge" => new(Glyph.Gear, service, 1.8f, 18, true),
                 _ => new(Glyph.Gear, service, 1.5f, 18, true)

@@ -872,6 +872,7 @@ func load(fsys fs.FS) (*Registry, error) {
 	reg.Zones["compact"] = fitBaseField(fitWatchtower(reg.Zones["compact"]))
 	reg.Zones["league"] = fitBaseField(reg.Zones["league"])
 	reg.Zones["assembly"] = fitBaseField(reg.Zones["assembly"])
+	addSoutheast(reg)
 	return reg, nil
 }
 
@@ -1160,6 +1161,8 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 	// quartermaster and the dispatcher hand out work.
 	vex := reg.NPCs["npc.quartermaster"]
 	reg.NPCs["npc.mira"] = NPC{ID: "npc.mira", Name: "Shopkeeper Mira", Asset: "char.player.f", Kind: "shop", Verb: "Trade with", Stock: vex.Stock}
+	// Reedmarket uses the same stock and per-character item caps as the Port.
+	reg.NPCs["npc.nera"] = NPC{ID: "npc.nera", Name: "Market keeper Nera", Asset: "char.player.f", Kind: "shop", Verb: "Trade with", Stock: vex.Stock}
 	for _, id := range []string{"npc.quartermaster", "npc.dispatcher"} {
 		board := reg.NPCs[id]
 		board.Kind, board.Stock = "board", nil

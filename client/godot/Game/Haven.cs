@@ -241,6 +241,9 @@ public partial class Boot
             }
         }
         double radius = _character.Defs.Planet.Radius;
+        if (System.Linq.Enumerable.Any(_character.Defs.Security,s=>s.Zone=="south00"))
+        foreach(var district in HavenRegion.Sites)
+            yield return new(district.Name,district.Biome,HavenRegion.V(district.Up)*(1500+district.Level),true);
         yield return Local("Western herd", "Pest Control  /  Accept at Vex or Oru first.", radius * System.Math.Tan(80/radius), 0);
     }
 

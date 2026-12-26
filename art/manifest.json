@@ -44298,6 +44298,27 @@
       "source": "tools/bpy/lantern_lily.py",
       "author": "Space Adventure",
       "description": "Lantern wetlands lily from field/lantern.png via TRELLIS.2, reduced in Blender"
+    },
+    {
+      "id": "struct.reed.pump",
+      "file": "structs/reed_pump.glb",
+      "tris": 1228,
+      "license": "CC0",
+      "source": "tools/bpy/reed_pump.py",
+      "description": "Portable filter skid with twin cartridges, gauges and return line",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_shell.jpg",
+        "tex/frontier_shell_n.jpg",
+        "tex/frontier_shell_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
     }
   ],
   "palettes": {

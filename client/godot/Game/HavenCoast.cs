@@ -420,7 +420,7 @@ internal static class HavenCoast
     }
 
     public static IEnumerable<int> Install(MeshInstance3D planet, TerrainField ground,
-        Godot.Environment env, DirectionalLight3D sun, uint seed, HavenGrove grove = null)
+        Godot.Environment env, DirectionalLight3D sun, uint seed, HavenGrove grove = null, bool southeast = false)
     {
         Weather(env, sun);
         planet.MaterialOverride = Paint(Land);
@@ -448,7 +448,8 @@ internal static class HavenCoast
         var reach=new Vector3(-.5f,0,.8660254f);
         fill.LookAtFromPosition(basin*1569+reach*39-reach.Cross(basin)*26,basin*1500-reach*7,basin);
         yield return 42;
-        foreach (int step in Scatter(planet, ground, seed, grove)) yield return step;
+        if (southeast) foreach (int step in HavenRegion.Build(planet,ground)) yield return step;
+        foreach (int step in Scatter(planet, ground, seed, grove, southeast)) yield return step;
         if (grove != null) planet.AddChild(grove);
     }
 
@@ -484,7 +485,7 @@ internal static class HavenCoast
     }
 
     // A handful of instanced meshes, rooted on the same sphere as movement.
-    private static IEnumerable<int> Scatter(MeshInstance3D root, TerrainField field, uint seed, HavenGrove grove)
+    private static IEnumerable<int> Scatter(MeshInstance3D root, TerrainField field, uint seed, HavenGrove grove, bool southeast)
     {
         var rng = new RandomNumberGenerator { Seed=seed };
         float Rand(float a,float b) => rng.RandfRange(a,b);
@@ -590,7 +591,7 @@ internal static class HavenCoast
             Vector2 radial=q.Normalized()*Mathf.Sin(angle);
             var up=new Vector3(radial.X,Mathf.Cos(angle),radial.Y);
             float h=(float)field.SampleRadius(Frame.ToSim(up).Normalized());
-            if (h<1499) continue;
+            if (h<1499 || southeast && HavenRegion.Clear(up)) continue;
             var basis=new Basis(new Quaternion(Vector3.Up,up))*new Basis(Vector3.Up,Rand(0,Mathf.Tau));
             var point=up*h;
             bool dry=q.X>235 && q.Y<120;
@@ -756,6 +757,61 @@ internal static class HavenCoast
         {
             foreach (var wild in new[]{remote,canopy,basalt}) wild.RemoveAll(t => HavenGrove.Covers(t.Origin));
             brush.RemoveAll(t => grove.InTheWay(t.Origin)); // the grass stays, between the trees
+        }
+        if (southeast)
+        {
+            // A separate stream keeps existing groves and seed-dependent dressing stable.
+            var wild = new RandomNumberGenerator { Seed = seed+756 };
+            foreach(var site in HavenRegion.Sites)
+            {
+                var centre=HavenRegion.V(site.Up);
+                var west=centre.Cross(Vector3.Back).Normalized();
+                var siteNorth=west.Cross(centre);
+                var (patches, height, stone)=site.Biome switch {
+                    "Gorge" => (200, 1.6f, .42f),
+                    "Lantern" => (93, .8f, .06f),
+                    "Mistwood" => (220, 1.85f, .18f),
+                    _ => (0, 1f, .1f)
+                };
+                for(int j=0;j<patches;j++)
+                {
+                    float a=wild.RandfRange(0,Mathf.Tau);
+                    var cluster=centre*1500+(west*Mathf.Cos(a)+siteNorth*Mathf.Sin(a))*wild.RandfRange(53,285);
+                    for(int i=0;i<12;i++)
+                    {
+                        var d=(cluster+west*wild.RandfRange(-14,14)+siteNorth*wild.RandfRange(-14,14)).Normalized();
+                        var axis=Frame.ToSim(d).Normalized();
+                        float elevation=(float)field.SampleRadius(axis)-1500;
+                        if(elevation < -1.6f) continue;
+                        var baseAt=d*(1500+elevation);
+                        var turn=new Basis(new Quaternion(Vector3.Up,d))*new Basis(Vector3.Up,wild.RandfRange(0,Mathf.Tau));
+                        float s=wild.RandfRange(.65f,1.42f)*height;
+                        if(elevation < -.45f)
+                        {
+                            rushes.Add(new(turn.ScaledLocal(Vector3.One*s*2.5f),baseAt));
+                            continue;
+                        }
+                        if(HavenRegion.Clear(d)) continue;
+                        double slope=Vec3.Dot(axis,field.SurfaceNormal(axis));
+                        if(slope<.97 || wild.Randf()<stone)
+                        {
+                            float size=wild.RandfRange(1.5f,4.5f);
+                            basalt.Add(new(turn.ScaledLocal(new(size,size*.78f,size*.7f)),baseAt-d*.48f));
+                            continue;
+                        }
+                        brush.Add(new(turn.ScaledLocal(Vector3.One*2.2f*s),baseAt));
+                        if(i%3!=0 || elevation<0)continue;
+                        remote.Add(new(turn.ScaledLocal(new(.5f*s,6*s,.5f*s)),baseAt+d*(2.5f*s)));
+                        for(int k=0;k<3;k++)
+                        {
+                            float yaw=k*2.094f;
+                            var tip=new Vector3(Mathf.Cos(yaw)*1.4f,5.3f+k*.65f,Mathf.Sin(yaw)*1.4f);
+                            canopy.Add(new(turn.ScaledLocal(new(3.2f*s,1.3f*s,3.1f*s)),baseAt+turn*(tip*s)));
+                        }
+                    }
+                }
+                yield return 42;
+            }
         }
         Batch(root,"Floating rosettes",new CylinderMesh { TopRadius=1,BottomRadius=.91f,Height=.012f, RadialSegments=10 },
             pads,"276447","b2cd47","shader_type spatial; void fragment(){ALBEDO=COLOR.rgb; ROUGHNESS=.43;}",true,true);

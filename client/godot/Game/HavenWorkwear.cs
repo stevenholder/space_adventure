@@ -136,7 +136,7 @@ internal static class HavenWorkwear
                 Box(waist,new(side*.125f,.994f,-.156f),new(.021f,.016f,.005f),trim);
             }
         }
-        if(role is "npc.mira" or "npc.haven.trader" or "npc.haven.runner" or "npc.dispatcher" or "npc.quartermaster")
+        if(role is "npc.nera" or "npc.mira" or "npc.haven.trader" or "npc.haven.runner" or "npc.dispatcher" or "npc.quartermaster")
         {
             var collar=Mount("spine_03");
             Color fabric=role=="npc.dispatcher" ? dark : trim;

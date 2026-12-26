@@ -68,7 +68,7 @@ func TestHavenFootTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.CloseAll()
-	if len(s.residents) != 36 { // Port 14, Breakwater 7, Kiln 9, Canopy 6.
+	if len(s.residents) != 42 { // Port 14, Breakwater 7, Kiln 9, Canopy 6, Reedmarket 6.
 		t.Fatalf("got %d residents", len(s.residents))
 	}
 	stops := make([]int, len(s.residents))

@@ -411,7 +411,7 @@ public partial class Boot
         }
         return id == "haven"
             ? HavenCoast.Install(_planet, _drawnField, _environment.Environment, _sun, _net.WorldSeed,
-                HavenGrove.Create(_assets, _drawnField, _net.WorldSeed, _rocks.Colliders))
+                HavenGrove.Create(_assets, _drawnField, _net.WorldSeed, _rocks.Colliders), _character.Defs.Security.Any(s=>s.Zone=="south00"))
             : WorldLook.Install(id, _planet, _drawnField, _environment.Environment, _sun, _net.WorldSeed, _character.Defs, _drawn, _assets);
     }
 
