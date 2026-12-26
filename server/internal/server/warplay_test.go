@@ -270,6 +270,11 @@ func TestLoadIsSeen(t *testing.T) {
 		})
 	}
 	told(load{0, 13})
+	wait := func(s float64) { f.mu.Lock(); j.Wait = s; f.mu.Unlock() }
+	wait(f.war.Rules.Truck.Loading / 2) // half of the time to load it is over
+	told(load{0, 6})
+	wait(0)
+	told(load{0, 13})
 	f.mu.Lock()
 	c.cars[0].Stacks = append(c.cars[0].Stacks[:0:0], store.Stack{Item: "freight.raw", Qty: 4}, store.Stack{Item: "freight.supply", Qty: 2}, store.Stack{Item: "mat.scrap", Qty: 9})
 	f.mu.Unlock()
@@ -282,6 +287,40 @@ func TestLoadIsSeen(t *testing.T) {
 	defer f.heard.Unlock()
 	if _, ok := f.loads[escort]; ok {
 		t.Error("told of the load of a car without one")
+	}
+}
+
+// People and lines of a place do what its store lets them, and nothing goes into it or out of it for that.
+func TestWorkNeedsFreight(t *testing.T) {
+	f := newFront(t)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	town := slices.IndexFunc(f.war.Places, func(p war.Place) bool { return p.Kind == "town" })
+	p := &f.war.Places[town]
+	ent := &sim.Ent{ID: 1 << 30, Pos: [3]float64{0, 5000, 0}, Quat: [4]float64{0, 0, 0, 1}}
+	r := newResident(ent, [][3]float64{{1, 5000, 0}}, map[int]defs.ResidentJob{0: {Action: "service", When: "work"}, 1: {Action: "load", When: "supply"}})
+	r.place = p.ID
+	for _, c := range []struct {
+		stop        int
+		supply, raw float64
+		does        bool
+	}{{0, 50, 20, true}, {0, 50, .9, false}, {0, f.war.Holds(town, war.Supply), 20, false}, {1, 1, 0, true}, {1, 0, 50, false}} {
+		p.Stock = [2]float64{c.supply, c.raw}
+		r.next, r.carrying = c.stop, false
+		r.show(0)
+		f.arrive(&r)
+		if does := ent.Flags&protocol.ResidentMask != 0; does != c.does || r.waits == c.does || r.pause <= 0 {
+			t.Errorf("stop %d with %v: does it %v, waits %v for %d", c.stop, p.Stock, does, r.waits, r.pause)
+		}
+		if p.Stock != [2]float64{c.supply, c.raw} {
+			t.Errorf("the store has %v", p.Stock)
+		}
+	}
+	// it comes: they begin without a step
+	p.Stock[war.Supply] = 5
+	f.perform(&r)
+	if r.waits || ent.Flags&protocol.ResidentMask != protocol.ResidentActive {
+		t.Error("they still wait")
 	}
 }
 

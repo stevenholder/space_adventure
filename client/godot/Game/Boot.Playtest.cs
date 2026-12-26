@@ -124,6 +124,13 @@ namespace SpaceAdventure.Game
             return Frame.Draw(new Vec3(x, Math.Sqrt(r * r - x * x - z * z), z).Normalized() * (r + y));
         }
 
+        /// <summary>A spot of a place, east and north of its middle as in its site file, up from where our feet are.</summary>
+        private Vector3 PtSite(string place, double east, double north, double up)
+        {
+            Vec3 m = _war.Places[place].Dir, n = new Vec3(0, 0, 1).RejectFrom(m).Normalized(), e = Vec3.Cross(m, n);
+            return Frame.Draw((m * _war.Datum + e * east + n * north).Normalized() * (_predictor.State.Pos.Length + up));
+        }
+
         private (int All, int Over, double Most) _corrections;
         private void Corrected(double by) => _corrections = (_corrections.All + 1, _corrections.Over + (by > .01 ? 1 : 0), Math.Max(_corrections.Most, by));
 
@@ -1052,8 +1059,8 @@ namespace SpaceAdventure.Game
                     GD.Print($"pt: to {a[1]} {a[2]}: at {PtHere()}");
                     break;
                 }
-                case "look": // look <x> <y> <z>: at that point of the same frame
-                    _fps.FaceToward(Eye, PtSpot(F(a[1]), F(a[2]), F(a[3])));
+                case "look": // look <x> <y> <z>: at that point of the same frame; look <place> <east> <north> <up>: as its site file has it, up from our feet
+                    _fps.FaceToward(Eye, a.Length == 5 ? PtSite(a[1], F(a[2]), F(a[3]), F(a[4])) : PtSpot(F(a[1]), F(a[2]), F(a[3])));
                     await Wait(0.3);
                     GD.Print($"pt: look: '{_interact.Prompt}' from {PtHere()}");
                     break;

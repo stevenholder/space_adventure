@@ -19,6 +19,7 @@ type Placement struct {
 	Grade int
 	Route [][3]float64
 	Jobs  map[int]ResidentJob
+	Place string // whose people they are: Zone.Place
 }
 
 // vec3 helpers — the composition below follows docs/GDD.md "Static
@@ -279,6 +280,7 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 			Grade: nodeGrade(z, e),
 			Route: route,
 			Jobs:  jobs,
+			Place: z.Place,
 		})
 	}
 
