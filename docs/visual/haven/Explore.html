@@ -4,6 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   /><title>Haven • World atlas</title>
+  <link rel="stylesheet" href="atmosphere/compare.css" />
   <style>
     * {
       box-sizing: border-box;
@@ -157,6 +158,7 @@
     }
   </style>
   <nav>
+    <a href="#atmosphere">Weather and light</a>
     <a href="#warfare">Warfare</a>
     <a href="#people">People and life</a>
     <a href="#wilderness">Wilderness</a> <a href="#starter">Starter areas</a>
@@ -183,6 +185,8 @@
       and a different way to keep the colony supplied.
     </p>
     <p>
+      <a href="#atmosphere"><small>See Haven through the day ↓</small></a>
+      &nbsp;
       <a href="#warfare"><small>Compare the battlefronts ↓</small></a> &nbsp;
       <a href="#port"><small>Explore Haven Port • 10 stops ↓</small></a> &nbsp;
       <a href="#starter"><small>First excursions ↓</small></a> &nbsp;
@@ -1309,6 +1313,328 @@
     </article>
   </section>
   <main></main>
+  <section id="atmosphere">
+    <small>Haven / Weather and light</small>
+    <h2>A day at Haven Port</h2>
+    <nav aria-label="Atmosphere chapter">
+      <a href="#sky-weather">Eight regions ↓</a
+      ><a href="#sky-orbit">Night sky and orbit ↓</a
+      ><a href="atmosphere/README.md">Lighting notes ↗</a>
+    </nav>
+    <p>
+      Follow the beacon arch from the last watch to midnight. Choose a painting
+      below, then drag across the picture or use the slider to reveal the
+      reference on the left. The afternoon shower is one possible turn in the
+      weather.
+    </p>
+    <div class="light-study">
+      <div class="light-view" hidden>
+        <div class="light-frame">
+          <img loading="lazy" alt="" src="port.webp" /><img
+            loading="lazy"
+            alt=""
+            src="atmosphere/predawn.webp"
+          />
+        </div>
+        <label
+          >Reference<input
+            type="range"
+            min="0"
+            max="100"
+            value="0"
+            aria-label="Port lighting reference coverage"
+          />Study</label
+        >
+      </div>
+      <div class="light-strip">
+        <a
+          href="atmosphere/predawn.webp"
+          data-base="port.webp"
+          data-label="High sun"
+          data-note="Low fog hides the quay below the pad. The amber arch locates the market before the first shuttle lands. Follow the lights at ankle height to stay clear of the cargo lane."
+          ><img
+            loading="lazy"
+            src="atmosphere/predawn.webp"
+            alt="Last watch at Haven Port"
+          />Last watch</a
+        >
+        <a
+          href="atmosphere/dawn.webp"
+          data-base="port.webp"
+          data-label="High sun"
+          data-note="Light from the left catches the grass tips and the shuttle skin first. Let the harbour emerge in layers. The nearest wheel should stay legible against the cool side of the hull."
+          ><img
+            loading="lazy"
+            src="atmosphere/dawn.webp"
+            alt="Sunrise at Haven Port"
+          />Sunrise</a
+        >
+        <a
+          href="port.webp"
+          data-base="atmosphere/midnight.webp"
+          data-label="Midnight"
+          data-note="Use the original port painting to judge local colour. The white hull, cream towers and saffron awnings should still look like different materials in full sun."
+          ><img
+            loading="lazy"
+            src="port.webp"
+            alt="High sun at Haven Port"
+          />High sun</a
+        >
+        <a
+          href="atmosphere/shower.webp"
+          data-base="port.webp"
+          data-label="High sun"
+          data-note="The headland disappears before the beacon does. Shelter the workers under canvas and stretch the lamps into the puddles. Keep the painted pad line visible through the glare."
+          ><img
+            loading="lazy"
+            src="atmosphere/shower.webp"
+            alt="Afternoon rain at Haven Port"
+          />Afternoon rain</a
+        >
+        <a
+          href="atmosphere/afterglow.webp"
+          data-base="port.webp"
+          data-label="High sun"
+          data-note="The light now comes from the right. Look for the first apartment windows above the harbour and the last warm reflections on the apron. The road dries more slowly in the shadow of the shuttle."
+          ><img
+            loading="lazy"
+            src="atmosphere/afterglow.webp"
+            alt="Afterglow at Haven Port"
+          />Afterglow</a
+        >
+        <a
+          href="atmosphere/midnight.webp"
+          data-base="port.webp"
+          data-label="High sun"
+          data-note="Trace the elevated road by its lamps. Keep the water darker than the landing field and pick out the edge of the pad in cool light. The arch and the forge should each lead to a different doorway."
+          ><img
+            loading="lazy"
+            src="atmosphere/midnight.webp"
+            alt="Midnight at Haven Port"
+          />Midnight</a
+        >
+      </div>
+      <h3 aria-live="polite">Last watch</h3>
+      <p class="light-caption"></p>
+      <nav aria-label="Port lighting files">
+        <a class="light-full" href="atmosphere/predawn.webp">Full study ↗</a
+        ><a class="light-source" href="port.webp">Reference ↗</a
+        ><a href="atmosphere/cycle-sheet.webp">Colour sheet ↗</a>
+      </nav>
+    </div>
+  </section>
+  <section id="sky-weather">
+    <small>Haven / Field conditions</small>
+    <h2>Weather across eight regions</h2>
+    <p>
+      Choose a region and move the divider to compare it with its original
+      wilderness painting. Look for a landmark that still tells you where to go
+      when the horizon disappears.
+    </p>
+    <div class="light-study">
+      <div class="light-view" hidden>
+        <div class="light-frame">
+          <img loading="lazy" alt="" src="wilderness/basin.webp" /><img
+            loading="lazy"
+            alt=""
+            src="atmosphere/basin.webp"
+          />
+        </div>
+        <label
+          >Reference<input
+            type="range"
+            min="0"
+            max="100"
+            value="0"
+            aria-label="Regional weather reference coverage"
+          />Study</label
+        >
+      </div>
+      <div class="light-strip">
+        <a
+          href="atmosphere/basin.webp"
+          data-base="wilderness/basin.webp"
+          data-label="Estuary meadows reference"
+          data-note="An incoming bank swallows the quay, then the next bend. The blue posts nearest the bus stay visible in pairs. As the grass warms, the causeway clears before the channels."
+          ><img
+            loading="lazy"
+            src="atmosphere/basin.webp"
+            alt="Tidal fog • Estuary meadows"
+          />Estuary meadows</a
+        >
+        <a
+          href="atmosphere/sound.webp"
+          data-base="wilderness/sound.webp"
+          data-label="North Sound reference"
+          data-note="White water cuts through the rock arch. Watch the pennants stretch out before the spray reaches the bus. Between waves the nearest tail lamps reappear against the black cliff."
+          ><img
+            loading="lazy"
+            src="atmosphere/sound.webp"
+            alt="Coastal squall • North Sound"
+          />North Sound</a
+        >
+        <a
+          href="atmosphere/fen.webp"
+          data-base="wilderness/fen.webp"
+          data-label="Lantern wetlands reference"
+          data-note="The truck crosses above a low band of vapour. Amber seed heads mark the bank. Cool rings spread from small disturbances in the water, leaving the deepest channel dark."
+          ><img
+            loading="lazy"
+            src="atmosphere/fen.webp"
+            alt="Luminous mist • Lantern wetlands"
+          />Lantern wetlands</a
+        >
+        <a
+          href="atmosphere/rim.webp"
+          data-base="wilderness/rim.webp"
+          data-label="Cinder Rim reference"
+          data-note="Dust strips the colour from the distant convoy. The nearest truck still shows a hard yellow edge. Let the rock pillars briefly reappear when lightning breaks behind them."
+          ><img
+            loading="lazy"
+            src="atmosphere/rim.webp"
+            alt="Ash wind • Cinder Rim"
+          />Cinder Rim</a
+        >
+        <a
+          href="atmosphere/mist.webp"
+          data-base="wilderness/mist.webp"
+          data-label="Mistwood reference"
+          data-note="Sun breaks through holes in the upper canopy. The spray stays cool under the falls. Pick out the wet handrail and the next jade arch between the shafts of light."
+          ><img
+            loading="lazy"
+            src="atmosphere/mist.webp"
+            alt="After the cloudburst • Mistwood"
+          />Mistwood</a
+        >
+        <a
+          href="atmosphere/grass.webp"
+          data-base="wilderness/grass.webp"
+          data-label="Southern highlands reference"
+          data-note="A strip of sunlight moves across the herd before the rain arrives. Wind bends the seed heads first, then pulls the camp windsock taut. Leave a gap between the calves and the dark ridge."
+          ><img
+            loading="lazy"
+            src="atmosphere/grass.webp"
+            alt="Passing front • Southern highlands"
+          />Southern highlands</a
+        >
+        <a
+          href="atmosphere/brine.webp"
+          data-base="wilderness/brine.webp"
+          data-label="Brine Sea and salt basin reference"
+          data-note="The white front takes the wind pumps out of view. Hold the dark inner edge of the wreck above the reflected sky. Salt collects on the sheltered side of the ribs after the wind drops."
+          ><img
+            loading="lazy"
+            src="atmosphere/brine.webp"
+            alt="Salt wall • Brine Sea and salt basin"
+          />Brine Sea and salt basin</a
+        >
+        <a
+          href="atmosphere/outer.webp"
+          data-base="wilderness/outer.webp"
+          data-label="Basalt uplands reference"
+          data-note="Cold air settles in the hollows. Steam catches the lights below the ridge while the relay lamp stays above it. The warm sweep of truck beams gives away a turn before the wheels appear."
+          ><img
+            loading="lazy"
+            src="atmosphere/outer.webp"
+            alt="Frost and steam • Basalt uplands"
+          />Basalt uplands</a
+        >
+      </div>
+      <h3 aria-live="polite">Tidal fog</h3>
+      <p class="light-caption"></p>
+      <nav aria-label="Weather files">
+        <a class="light-full" href="atmosphere/basin.webp">Full study ↗</a
+        ><a class="light-source" href="wilderness/basin.webp">Reference ↗</a
+        ><a href="atmosphere/weather-sheet.webp">Colour sheet ↗</a>
+      </nav>
+    </div>
+    <p>
+      <a href="#wilderness"><small>Explore the biome maps ↓</small></a>
+    </p>
+  </section>
+  <section id="sky-orbit">
+    <small>Haven / Night sky and atmosphere</small>
+    <h2>From the coast to orbit</h2>
+    <nav aria-label="Sky references">
+      <a href="atmosphere/sky-sheet.webp">Colour sheet ↗</a
+      ><a href="station/approach.webp">Station in daylight ↗</a
+      ><a href="#atmosphere">Port cycle ↑</a>
+    </nav>
+    <article>
+      <a href="atmosphere/transit.webp"
+        ><img
+          loading="lazy"
+          src="atmosphere/transit.webp"
+          alt="The galactic band • Net End"
+      /></a>
+      <div>
+        <small>Net End</small>
+        <h3>The galactic band</h3>
+        <p>
+          Follow the faint belt of stars from the water into the sky. A climbing
+          shuttle briefly cuts across it. Use the persistent pattern of stars to
+          keep your bearings after the trail fades.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="atmosphere/rings.webp"
+        ><img
+          loading="lazy"
+          src="atmosphere/rings.webp"
+          alt="The ringed world • Haven Port overlook"
+      /></a>
+      <div>
+        <small>Haven Port overlook</small>
+        <h3>The ringed world</h3>
+        <p>
+          The last warm horizon and the lit edge of the rings share a light
+          source. Leave a dark gap between the ridge and the planet so the
+          silhouettes of two travellers read at a glance.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="atmosphere/ascent.webp"
+        ><img
+          loading="lazy"
+          src="atmosphere/ascent.webp"
+          alt="Through the cloud deck • Above the coast"
+      /></a>
+      <div>
+        <small>Above the coast</small>
+        <h3>Through the cloud deck</h3>
+        <p>
+          A break in the clouds reveals the coast you just left. The peaks of
+          the clouds catch light while their bases stay in shadow. As the air
+          thins, a few stars begin to show above the shuttle.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="atmosphere/limb.webp"
+        ><img
+          loading="lazy"
+          src="atmosphere/limb.webp"
+          alt="Across the terminator • Haven Station"
+      /></a>
+      <div>
+        <small>Haven Station</small>
+        <h3>Across the terminator</h3>
+        <p>
+          Follow the colour of the thin rim from apricot to blue. A last glint
+          on the solar wings gives the station its width. The amber hangar
+          remains the landing cue as the coast below slips into night.
+        </p>
+      </div>
+    </article>
+    <p class="status">
+      These paintings propose lighting and weather for Haven. The positions and
+      apparent sizes of celestial bodies are illustrative. The port sequence
+      uses the original daylight view as its high sun reference.
+    </p>
+  </section>
+  <script src="atmosphere/compare.js"></script>
   <section id="warfare">
     <small>Haven / Persistent warfare and logistics</small>
     <h2>Three fronts, two supply lines</h2>
