@@ -1,0 +1,9 @@
+{
+ "id": "struct.common.maptable",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.42, 0.0], "half": [0.9, 0.42, 0.5], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": [
+  {"name": "work.1", "pos": [0.0, 0.0, -0.95], "yaw": 0.0}
+ ]
+}

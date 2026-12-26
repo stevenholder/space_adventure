@@ -1,0 +1,7 @@
+{
+ "id": "struct.common.wire_coil",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.6, 0.0], "half": [2.0, 0.6, 0.55], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}
