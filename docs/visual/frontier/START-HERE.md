@@ -1,6 +1,8 @@
 # Sunward Divide / Contested Frontier
 ## World design • 5 km radius
 
+Start the raw freight loop at the [six gathering camps](camps/README.md). The [offline gallery](camps/index.html) pairs the camps with all twelve town destinations.
+
 At the six frontline outposts, use the [last delivery handoff](outposts/README.md) and [supply preview](outposts/index.html) for receiving, troop issue and vehicle service.
 
 Follow trucks from the capitals through the [six depot operations plans](depots/README.md). The [interactive depot gallery](depots/index.html) pairs each loading yard with its frontline outpost and previews stock thresholds.
