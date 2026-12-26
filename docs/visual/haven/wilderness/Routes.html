@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Haven • Road finder</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #102028;
+      color: #fff1d7;
+      font:
+        17px/1.55 "Segoe UI",
+        sans-serif;
+      margin: 3vw auto;
+      width: min(94vw, 1450px);
+    }
+    h1 {
+      font: normal clamp(40px, 6vw, 76px) Georgia;
+      margin: 0.35em 0;
+    }
+    a,
+    legend,
+    small {
+      color: #ffcc77;
+    }
+    a {
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    small,
+    legend {
+      font: bold 14px monospace;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    button,
+    select {
+      font: inherit;
+      color: inherit;
+      background: #213b43;
+      border: 1px solid #698286;
+      padding: 9px 14px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    select {
+      max-width: 100%;
+    }
+    button:hover,
+    select:hover {
+      border-color: #ffcc77;
+    }
+    fieldset {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      border: 1px solid #48616a;
+      margin: 12px 0;
+      padding: 14px;
+    }
+    input {
+      accent-color: #ffcc77;
+    }
+    header {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 1fr minmax(290px, 340px);
+      gap: 22px;
+    }
+    figure {
+      margin: 0;
+      position: relative;
+    }
+    img,
+    svg {
+      width: 100%;
+      display: block;
+    }
+    svg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    aside {
+      background: #19333d;
+      padding: 20px;
+      border-left: 3px solid #ffcc77;
+    }
+    h2 {
+      font: normal 31px Georgia;
+      margin: 6px 0;
+    }
+    ol {
+      padding-left: 1.5em;
+    }
+    li {
+      margin: 12px 0;
+    }
+    span {
+      display: block;
+      color: #b5d9d8;
+      font-size: 15px;
+    }
+    p {
+      max-width: 80ch;
+      color: #c1d6d4;
+    }
+    section {
+      margin: 1em 0;
+    }
+    @media (max-width: 850px) {
+      main {
+        display: flex;
+        flex-direction: column;
+      }
+      aside {
+        order: -1;
+      }
+      fieldset {
+        gap: 9px;
+      }
+      header label {
+        width: 100%;
+      }
+    }
+  </style>
+  <nav>
+    <a href="../Explore.html#wilderness">← Wilderness atlas</a> &nbsp; / &nbsp;
+    <a href="README.md">Survey notes</a>
+  </nav>
+  <h1>Haven road finder</h1>
+  <p>
+    Choose two sites to trace the shortest mapped route. The pink line follows
+    your journey. Open a chart below to inspect the underlying roads.
+  </p>
+  <header>
+    <label
+      >From
+      <select id="start"></select></label
+    ><button type="button" id="swap" aria-label="Swap endpoints">⇄</button
+    ><label
+      >To
+      <select id="end"></select></label
+    ><label><input type="checkbox" id="truck" /> Roads only</label>
+  </header>
+  <fieldset>
+    <legend>Close a crossing</legend>
+    <label><input type="checkbox" value="16" /> Narrows</label
+    ><label><input type="checkbox" value="17" /> Iron Pass</label
+    ><label><input type="checkbox" value="18" /> Sluice Nine</label
+    ><button id="reset">Reopen all</button>
+  </fieldset>
+  <main>
+    <div id="charts"></div>
+    <aside aria-live="polite" id="result"></aside>
+  </main>
+  <p>
+    Distances sum surface arcs along the survey lines. They exclude elevation,
+    waits and travel inside settlements. The map includes proposed routes
+    through Freehold territory. Closures remove the named deck junction.
+    Separate foot trails can stay open.
+  </p>
+  <script src="roads.js"></script>
+  <script src="path.js"></script>
+  <script>
+    const get = (id) => document.getElementById(id),
+      start = get("start"),
+      end = get("end"),
+      data = roadData;
+    for (let s of [start, end])
+      data.names.forEach((name, i) => s.add(new Option(name, i)));
+    const params = new URLSearchParams(location.search);
+    start.value = data.names[params.get("from")] ? params.get("from") : 0;
+    end.value = data.names[params.get("to")] ? params.get("to") : 23;
+    const m = (n) => Math.round(n).toLocaleString("en-US") + " m";
+    const mode = {
+      road: "Road",
+      aid: "Service road",
+      enemy: "Freehold road",
+      foot: "Walk",
+      boat: "Boat",
+    };
+    function render() {
+      let a = +start.value,
+        b = +end.value,
+        blocked = [...document.querySelectorAll("fieldset input:checked")].map(
+          (i) => +i.value,
+        );
+      let route = findPath(data, a, b, blocked, get("truck").checked);
+      let list = [],
+        sides = [];
+      for (let e of route?.legs || []) {
+        if (!sides.includes(e.side)) sides.push(e.side);
+        if (list.at(-1)?.name === e.name && !data.names[e.a]) {
+          list.at(-1).m += e.m;
+          list.at(-1).b = e.b;
+        } else list.push({ ...e });
+      }
+      get("result").innerHTML =
+        "<small>Survey route</small><h2>" +
+        data.names[a] +
+        " → " +
+        data.names[b] +
+        "</h2>" +
+        (route
+          ? "<strong>" +
+            m(route.m) +
+            "</strong><ol>" +
+            list
+              .map(
+                (l) =>
+                  "<li>" +
+                  l.name +
+                  "<span>" +
+                  mode[l.kind] +
+                  " · " +
+                  m(l.m) +
+                  (data.names[l.b] ? " → " + data.names[l.b] : "") +
+                  "</span></li>",
+              )
+              .join("") +
+            "</ol>"
+          : "<p>No connected route. Reopen a crossing or allow foot and boat travel.</p>");
+      if (!sides.length) sides = [a >= 22 ? 1 : 0];
+      get("charts").innerHTML = sides
+        .map((side) => {
+          let pts = data.panels[side],
+            src = side ? "outer-roads.webp" : "inner-roads.webp";
+          let paths = (route?.legs || []).filter((l) => l.side === side);
+          let d = paths
+            .map((l) => "M" + pts[l.a].join(" ") + " L" + pts[l.b].join(" "))
+            .join(" ");
+          let dots = paths.length ? [paths[0].a, paths.at(-1).b] : [a];
+          let svg =
+            '<path d="' +
+            d +
+            '" stroke="#102028" stroke-width="18"/><path d="' +
+            d +
+            '" stroke="#ff70ac" stroke-width="10"/>' +
+            dots
+              .map(
+                (i) =>
+                  '<circle cx="' +
+                  pts[i][0] +
+                  '" cy="' +
+                  pts[i][1] +
+                  '" r="19" stroke="#fff1d7" stroke-width="5" fill="#f24a91"/>',
+              )
+              .join("");
+          return (
+            '<section><figure><a href="' +
+            src +
+            '"><img alt="' +
+            (side ? "Freehold" : "Basin") +
+            ' roads" src="' +
+            src +
+            '"></a><svg viewBox="0 0 2400 1800" aria-hidden="true">' +
+            svg +
+            "</svg></figure></section>"
+          );
+        })
+        .join("");
+    }
+    document.addEventListener("change", render);
+    get("swap").onclick = () => {
+      [start.value, end.value] = [end.value, start.value];
+      render();
+    };
+    get("reset").onclick = () => {
+      document
+        .querySelectorAll("fieldset input")
+        .forEach((i) => (i.checked = false));
+      render();
+    };
+    render();
+  </script>
+</html>
