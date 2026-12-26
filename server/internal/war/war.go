@@ -62,6 +62,7 @@ type Row struct {
 	Cases  int
 	Target int
 	Rank   int
+	Price  int64 // 0: 1.2 times the item's value
 }
 
 // Rules is server/data/war.json.

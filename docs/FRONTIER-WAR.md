@@ -54,7 +54,9 @@ tracks (not trails or paths) through the faction's own places to its capital.
 
 `cut` beside it: not connected. Nothing comes; what is in store runs down.
 
-What a member takes from it: a respawn 1 supply, a drawn vehicle 10, a repair 1 for each 100 health.
+What a member takes from it: a respawn 1 supply, a drawn vehicle 10. (Repairs wait until vehicles take damage.)
+A drawn vehicle is a loan: one at a time, lockable and with a hold as one's own, gone 10 minutes after it was left
+empty and out of sight, or an hour if something is in its hold; it stays a loan for who steals it.
 **Nobody is ever stronger or healthier because of supply.**
 
 ## Freight
@@ -87,15 +89,16 @@ The cases leave the store when it is made and are in exactly one place all the t
 job, the truck's hold, a wreck, somebody's bag.
 
 - **Nobody near** (700 m): it is a point that moves along its road.
-- **Somebody near**: it is a truck (`vehicle.truck.neutral`) with a driver and three guards, on the right side of
-  the same road, at the same point. It waits for what stands in its way. Shot at, or with an
-  enemy of its faction within 80 m, it stops; the guards get off and fight; 20 s after the
+- **Somebody near**: it is a truck (`vehicle.truck.neutral`) and a rover 22 m ahead of it, two people
+  in each, on the right side of the same road, at the same point. It waits for people who stand on the road,
+  and drives round a vehicle that does; vehicles across both lanes stop it. Shot at, or with an
+  enemy of its faction within 80 m, it stops; everybody gets off and fights; 20 s after the
   last enemy they get on again.
-- **Lost** when its health is gone, or when its crew is dead: then the truck stands there, unlocked,
+- **Lost** when its crew is dead (vehicles take no damage yet): then the truck stands there, unlocked,
   with the cases in its hold, for whoever takes it. After 30 minutes with nobody near it is gone, and
-  the cases with it.
+  the cases with it. The rover can be driven too, until it has stood empty for a minute.
 - Far from everybody, a leg next to an enemy's place or a crossing that is not held is lost with a
-  chance of 1 in 12. A wreck with half its cases stands there for 30 minutes. A
+  chance of 1 in 12. A truck with half its cases stands beside the road for 30 minutes. A
   truck somebody could see is never lost by chance.
 
 ## Taking a place
@@ -105,7 +108,7 @@ job, the truck's hold, a wreck, somebody's bag.
   when nobody is. The garrison counts as people of its owner.
 - A faction can only take a place next to one it holds and that is not `out`, over any way, a path too. **The
   capitals cannot be taken.**
-- When it changes hands: the old garrison is gone, the new one comes over 60 s, half of what is in store
+- When it changes hands: the old garrison is gone, the new one comes over 60 s (nobody of it comes, or comes back, while an enemy is within 60 m), half of what is in store
   stays, trucks on the way there turn round, flags and marks change. Buildings stay as they are.
 - Everybody of the winners within 60 m: +5 standing, 100 CR.
 - **NPCs alone** take only outposts and crossings. Every 30 minutes, on one border after another, the
@@ -130,13 +133,17 @@ making and using is caught up, and trucks go on from where they were.
 
 ```
 {"full":true,
- "places":{"C10":{"owner":"compact","bar":0,"by":"","supply":61,"raw":0,"state":"supplied","cut":false}},
- "trucks":[{"id":7,"from":"C10","to":"X1","way":["C10","X1"],"at":412.5,"good":"supply","cases":20,"entity":0,"state":"driving"}],
+ "rules":{"kinds":{…},"price":{…},"supplied":0.25,"truck":{"speed":10},"capture":{"radius":12,"seconds":60},"draw":["vehicle.rover","vehicle.truck.neutral"]},
+ "places":{"C10":{"owner":"compact","bar":0,"by":"","supply":61,"raw":0,"state":"supplied","cut":false,
+   "marks":{"capture":[x,y,z],"counter":[x,y,z]},"here":{"compact":2,"":1}}},
+ "trucks":[{"id":7,"faction":"compact","from":"C10","to":"X1","way":["C10","X1"],"at":412.5,"good":"supply","cases":20,"entity":0,"state":"driving"}],
  "gone":[6],
  "news":[{"kind":"taken","place":"X1","by":"compact","from":""}]}
 ```
 
-  `at` is metres along the way from its first place. A client is told of the trucks of its own
+  `rules` and `marks` (`capture`, `counter`, `recruit`, `store`; in the world) are only in the full message. `here` is who
+  stands at the capture point, people of each faction, `""` guests; it comes when it changes, `{}` once when they are gone.
+  A `rank` in the store's rows is the standing one needs. `at` is metres along the way from its first place. A client is told of the trucks of its own
   faction, and of any whose entity it sees. `state`: `driving`, `stopped`, `fighting`.
   Guests are told of places, and of trucks they see.
 - `news.kind`: `taken`, `attacked` (a bar moves, once in 60 s for each place), `delivered`, `lost`, `short`, `cut`.

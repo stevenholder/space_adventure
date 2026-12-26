@@ -9,7 +9,6 @@ func EncodeWar(json []byte) []byte {
 
 // The commands of the supply war.
 const (
-	OpPledge       uint16 = 0x0030 // {"npc","join"}
 	OpFreight      uint16 = 0x0031 // {"place","good","qty","vehicle"}
 	OpDraw         uint16 = 0x0032 // {"place","vehicle"}
 	OpRespawnAt    uint16 = 0x0033 // {"place"}

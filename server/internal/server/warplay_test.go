@@ -1,11 +1,15 @@
 package server
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
@@ -18,26 +22,41 @@ import (
 // front is the frontier with one player on it, whose place and side a test sets.
 type front struct {
 	*Server
-	t   *testing.T
-	c   *client
-	at  sim.Vec // where the player is held
-	off float64 // m over the ground
+	t  *testing.T
+	c  *client
+	at sim.Vec // where the player is held
 }
 
-func newFront(t *testing.T) *front {
+func newFront(t *testing.T) *front { return frontOn(t, nil, "") }
+
+// frontOn is newFront with a database, and the player who has that token in it.
+func frontOn(t *testing.T, st *store.Store, token string) *front {
 	s, err := NewPlanet("frontier")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if st != nil {
+		if err := s.SetStore(st); err != nil {
+			t.Fatal(err)
+		}
 	}
 	t.Cleanup(s.CloseAll)
 	s.SetGuests(true)
 	ts := httptest.NewServer(http.HandlerFunc(s.HandleWS))
 	t.Cleanup(ts.Close)
-	ack, err := protocol.DecodeHelloAck(hello(t, "ws"+strings.TrimPrefix(ts.URL, "http")+"?pack=1&war=1", "", "Ana").nextOf(t, protocol.MsgHelloAck))
+	ws := hello(t, "ws"+strings.TrimPrefix(ts.URL, "http")+"?pack=1&war=1", token, "Ana")
+	ack, err := protocol.DecodeHelloAck(ws.nextOf(t, protocol.MsgHelloAck))
 	if err != nil {
 		t.Fatal(err)
 	}
 	f := &front{Server: s, t: t}
+	go func() { // somebody who does not listen is dropped
+		for {
+			if _, _, err := ws.conn.ReadMessage(); err != nil {
+				return
+			}
+		}
+	}()
 	eventually(t, "joined", func() bool {
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -62,16 +81,25 @@ func (f *front) run(n int, look func(i int) (stop bool)) {
 		if f.at != (sim.Vec{}) {
 			f.c.entity.State.Pos, f.c.entity.State.Vel = f.at, sim.Vec{}
 		}
-		f.c.vitals.Health = max(f.c.vitals.Health, 1)
+		f.c.vitals.Health = 100 // it is shot at, and lives
 		f.mu.Unlock()
-		f.tick()
-		f.mu.Lock()
-		stop := look != nil && look(i)
-		f.mu.Unlock()
-		if stop {
+		f.step()
+		if look != nil && func() bool {
+			f.mu.Lock()
+			defer f.mu.Unlock() // look may end the test
+			return look(i)
+		}() {
 			return
 		}
 	}
+}
+
+// step is a tick, once the player has read most of the last ones.
+func (f *front) step() {
+	for l := f.c.link.Load(); l != nil && len(l.out) > outQueue/4; {
+		time.Sleep(100 * time.Microsecond)
+	}
+	f.tick()
 }
 
 // job sends a truck of 20 supply on the way of these places. No others are on the road.
@@ -125,6 +153,9 @@ func TestConvoyDrives(t *testing.T) {
 	ticks, from := 0, 0.0
 	f.run(int(length/10+60)*sim.TickHz, func(i int) bool {
 		if c = f.war.convoys[j.ID]; c == nil {
+			if ticks > 0 {
+				t.Fatalf("tick %d: gone at %.0f of %.0f, leg %d, seen %v, player %.0f m away, %v", i, j.At, length, j.Leg, j.Seen, f.c.entity.State.Pos.Sub(f.war.spot(j, j.At)).Len(), f.war.News)
+			}
 			return false
 		}
 		e := c.cars[0].ent
@@ -135,8 +166,8 @@ func TestConvoyDrives(t *testing.T) {
 		if last != (sim.Vec{}) && at.Sub(last).Len() > .8 {
 			t.Fatalf("tick %d: jumped %.2f m", i, at.Sub(last).Len())
 		}
-		if h := f.deckAt(at); h > 1 {
-			t.Fatalf("tick %d: %.1f m over the ground on a road without a bridge", i, h)
+		if h := at.Len() - f.war.spot(j, j.At).Len(); math.Abs(h) > .6 {
+			t.Fatalf("tick %d: %.1f m over the road", i, h)
 		}
 		if gap := at.Sub(sim.Vec(c.cars[1].ent.Pos)).Len(); gap < 3 {
 			t.Fatalf("tick %d: truck and escort %.1f m apart", i, gap)
@@ -162,9 +193,10 @@ func TestConvoyDrives(t *testing.T) {
 	if c == nil || c.doing != done {
 		t.Fatalf("it did not arrive: %+v", c)
 	}
+	driver := c.crew[0].ent.ID
 	f.at = f.at.Scale(-1) // the other side of the planet
 	f.run(20, nil)
-	if len(f.war.convoys) != 0 || f.world.Ents[c.cars[0].bank().Seats[1]] != nil {
+	if len(f.war.convoys) != 0 || f.world.Ents[driver] != nil {
 		t.Fatal("it is still there")
 	}
 }
@@ -186,7 +218,15 @@ func TestConvoyBlocked(t *testing.T) {
 	f.mu.Unlock()
 	f.at = f.beside(j, 300, 30)
 	left := 0.0
-	f.run(40*sim.TickHz, func(int) bool { left = min(left, c.lane); return j.At > 380 })
+	f.run(40*sim.TickHz, func(i int) bool {
+		left = min(left, c.lane)
+		for _, v := range c.cars {
+			if d := sim.Vec(v.ent.Pos).Sub(pos).Len(); d < 2.4 {
+				t.Fatalf("tick %d: it drives through the rover, %.1f m, lane %.1f", i, d, c.lane)
+			}
+		}
+		return j.At > 380
+	})
 	if j.At <= 380 || left > -1.5 {
 		t.Fatalf("it did not go round the rover: at %.0f, lane %.1f", j.At, left)
 	}
@@ -199,7 +239,7 @@ func TestConvoyRaided(t *testing.T) {
 	j := f.job(false, "C0", f.next("C0"))
 	j.At = 300
 	all := f.war.All()
-	f.at = f.beside(j, 340, 45)
+	f.at = f.beside(j, 340, 25)
 	f.side("league")
 	var c *convoy
 	f.run(15*sim.TickHz, func(int) bool {
@@ -220,6 +260,9 @@ func TestConvoyRaided(t *testing.T) {
 		}
 	}
 	if shoot == 0 {
+		for _, n := range c.crew {
+			t.Logf("%s %.0f m away, up %.1f, sees %v, state %v, foe %v, asleep %v", n.ent.Def, vecDist(n.ent.Pos, f.c.entity.State.Pos), f.deckAt(sim.Vec(n.ent.Pos)), f.losBetween(n.ent.Pos, f.c.entity.State.Pos), n.brain.State, f.foe("compact", f.c, f.safeAt(f.c.entity.State.Pos)), n.ent.Asleep)
+		}
 		t.Fatal("nobody fights")
 	}
 	truck := c.cars[0]
@@ -251,7 +294,7 @@ func TestConvoyGoesOn(t *testing.T) {
 	f := newFront(t)
 	j := f.job(false, "C0", f.next("C0"))
 	j.At = 300
-	f.at = f.beside(j, 340, 45)
+	f.at = f.beside(j, 340, 25)
 	f.side("league")
 	f.run(12*sim.TickHz, nil)
 	at := j.At
@@ -371,7 +414,7 @@ func TestTakeAndUse(t *testing.T) {
 		t.Fatalf("respawn_at: %q", refused)
 	}
 	for i := 0; f.c.vitals.Dead(); i++ {
-		if f.tick(); i > 60*sim.TickHz {
+		if f.step(); i > 60*sim.TickHz {
 			t.Fatal("still dead")
 		}
 	}
@@ -385,3 +428,124 @@ func markAt(id string, pos, fwd sim.Vec) defs.Mark {
 }
 
 func stacksOf(v *vehicle) *store.Player { return &store.Player{Inventory: v.Stacks} }
+
+func setFaction(c *client, name string) { c.allies.Faction = name }
+
+func (f *front) cmd(op uint16, body string) (status uint8, answer map[string]any) {
+	f.t.Helper()
+	res := f.doCmd(f.c, protocol.Cmd{Seq: 1, Opcode: op, Data: []byte(body)})
+	json.Unmarshal(res.Data, &answer)
+	return res.Status, answer
+}
+
+// C302, C306: cases bought, carried off in a truck and sold are in one place all the time,
+// also in the database: a server that starts from it goes on with the same sum.
+func TestFreightAndRestart(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.PutPlayer(context.Background(), &store.Player{Token: "tok-ana", Name: "Ana", Credits: 5000, Planet: "frontier"}); err != nil {
+		t.Fatal(err)
+	}
+	f := frontOn(t, st, "tok-ana")
+	w := f.war
+	f.mu.Lock()
+	w.NextTrucks, w.NextHome, w.NextAttack, w.Jobs = 1e12, 1e12, 1e12, nil
+	f.mu.Unlock()
+	town := w.Find(f.next("C0"))
+	id := w.Places[town].ID
+	// everything there is, in the stores and in what the player has
+	sum := func(s *Server, carried int) float64 { return math.Round(s.war.All() + float64(carried)) }
+	put := func(at sim.Vec) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.at = at
+		f.c.entity.State.Pos = at
+	}
+	c0, _ := w.counter(w.Find("C0"))
+	put(sim.Vec(c0.Pos))
+	made := func() float64 { return w.Sums.Made - w.Sums.Used }
+	start := sum(f.Server, 0) - made()
+	if st, a := f.cmd(protocol.OpFreight, `{"place":"C0","good":"supply","qty":0}`); st != protocol.StatusOK || a["buy"].(float64) <= a["sell"].(float64) {
+		t.Fatalf("asking: %d %v", st, a)
+	}
+	if st, a := f.cmd(protocol.OpFreight, `{"place":"C0","good":"supply","qty":2}`); st != protocol.StatusOK || a["cases"] != 2. {
+		t.Fatalf("buying: %d %v", st, a)
+	}
+	f.mu.Lock()
+	pos := sim.Vec(c0.Pos).Add(sim.Vec{10, 0, 0})
+	truck := f.giveVehicle(f.c, f.reg.Vehicles[truckDef])
+	f.stand(truck, 0, pos, sim.Quat{0, 0, 0, 1})
+	ent := truck.ent.ID
+	f.mu.Unlock()
+	if st, a := f.cmd(protocol.OpFreight, fmt.Sprintf(`{"place":"C0","good":"supply","qty":90,"vehicle":%d}`, ent)); st != protocol.StatusOK || a["cases"] != 90. {
+		t.Fatalf("into the truck: %d %v", st, a)
+	}
+	if now := sum(f.Server, 92) - made(); math.Abs(now-start) > 1 {
+		t.Fatalf("%v cases, had %v", now, start)
+	}
+	there, _ := w.counter(town)
+	put(sim.Vec(there.Pos))
+	if _, a := f.cmd(protocol.OpFreight, `{"place":"C0","good":"supply","qty":-1}`); a["reason"] != "out_of_range" {
+		t.Fatalf("from far away: %v", a)
+	}
+	before := f.c.ident.player.Credits
+	if st, a := f.cmd(protocol.OpFreight, fmt.Sprintf(`{"place":%q,"good":"supply","qty":-2}`, id)); st != protocol.StatusOK || a["cases"] != -2. || f.c.ident.player.Credits <= before {
+		t.Fatalf("selling: %d %v", st, a)
+	}
+	f.mu.Lock()
+	want := sum(f.Server, 90) - made()
+	owner, bar := "league", 63.0 // of X1, to find again
+	x := w.Find("X1")
+	w.Set(x, owner, owner, bar, [2]float64{33, 0}, 5)
+	want += 33
+	f.mu.Unlock()
+	f.persistKeys([]string{f.warKey()})
+
+	g, err := NewPlanet("frontier") // the first was killed: nothing is written any more
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(g.CloseAll)
+	if err := g.SetStore(st); err != nil {
+		t.Fatal(err)
+	}
+	held := 0
+	for _, v := range g.vehicles {
+		held += sim.CountItem(&store.Player{Inventory: v.Stacks}, "freight.supply")
+	}
+	p := g.war.Places[x]
+	if held != 90 || p.Owner != owner || p.Bar < bar || p.Bar > bar+5 {
+		t.Fatalf("%d in the truck, X1 %+v", held, p)
+	}
+	if now := sum(g, held) - (g.war.Sums.Made - g.war.Sums.Used); math.Abs(now-want) > 2 {
+		t.Fatalf("%v cases, had %v", now, want)
+	}
+}
+
+// The faction's store sells what was sent home, to who stands well enough.
+func TestFactionStore(t *testing.T) {
+	f := newFront(t)
+	f.side("compact")
+	f.mu.Lock()
+	n := f.addNPC2("npc.compact.quartermaster", f.c.entity.State.Pos)
+	f.war.Stores["compact"]["ammo.cell"] = 100
+	f.war.Stores["compact"]["weapon.dmr"] = 1
+	f.mu.Unlock()
+	f.c.ident.player.Credits = 100000
+	if _, a := f.cmd(protocol.OpFactionStore, fmt.Sprintf(`{"npc":%d,"item":"weapon.dmr","qty":1}`, n)); a["reason"] != "standing" {
+		t.Fatalf("without rank: %v", a)
+	}
+	st, a := f.cmd(protocol.OpFactionStore, fmt.Sprintf(`{"npc":%d,"item":"ammo.cell","qty":60}`, n))
+	if st != protocol.StatusOK || f.war.Stores["compact"]["ammo.cell"] != 40 || f.c.ident.player.Credits >= 100000 {
+		t.Fatalf("buying: %d %v", st, a)
+	}
+	if _, a := f.cmd(protocol.OpFactionStore, fmt.Sprintf(`{"npc":%d,"item":"ammo.cell","qty":60}`, n)); a["reason"] != "no_stock" {
+		t.Fatalf("more than there is: %v", a)
+	}
+}
+
+// addNPC2 puts somebody there who does not fight. Under mu.
+func (f *front) addNPC2(def string, pos sim.Vec) uint32 {
+	e := &sim.Ent{ID: f.nextWorldID(), Kind: sim.EntityKind(protocol.EntityTypeNPC), Pos: [3]float64(pos), Quat: [4]float64{0, 0, 0, 1}, Def: def}
+	f.world.Add(e)
+	return e.ID
+}

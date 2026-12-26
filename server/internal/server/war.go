@@ -41,6 +41,9 @@ const (
 	warSave      = 5 * time.Second
 	counterReach = 5.0
 	freightItem  = "freight." // + supply or raw
+	storeMarkup  = 1.2
+	kindStore    = "store" // an NPC's kind
+	haulCases    = 10      // sold: a point of standing
 )
 
 // warKey is the row the war is kept in: one of the place's buildings, so that it
@@ -99,8 +102,8 @@ func newWar(reg *defs.Registry, marks map[string][]defs.Mark) (*warState, error)
 		return nil, err
 	}
 	for _, row := range reg.War.Rules.Store {
-		if _, ok := reg.Items[row.Item]; !ok {
-			return nil, errors.New("war: the store sells an unknown " + row.Item)
+		if it, ok := reg.Items[row.Item]; !ok || row.Price == 0 && it.Value == 0 {
+			return nil, errors.New("war: the store sells an unknown item, or one without a price: " + row.Item)
 		}
 	}
 	return &warState{War: w, marks: marks, roads: roads, told: map[string]warPlace{}, saved: time.Now(),
@@ -524,6 +527,11 @@ func (s *Server) freight(c *client, p *store.Player, req freightReq) (*freightAn
 	}
 	if n != 0 {
 		w.Trade(i, good, n, true)
+		if n < 0 {
+			c.hauled -= n
+			s.addStanding(c, w.Places[i].Owner, c.hauled/haulCases, whyHaul)
+			c.hauled %= haulCases
+		}
 		p.Credits -= int64(credits)
 		if v != nil {
 			v.Stacks, v.UsedMs = box.Inventory, nowMs()
@@ -550,12 +558,75 @@ type storeRow struct {
 	Rank  int    `json:"rank"`
 }
 
-// warStore lists what f's store has.
+// warStore lists what f's store has. Under s.mu.
 func (s *Server) warStore(f string) (rows []storeRow) {
 	for _, r := range s.war.Rules.Store {
-		rows = append(rows, storeRow{r.Item, s.war.Stores[f][r.Item], int64(math.Ceil(float64(s.reg.Items[r.Item].Value) * 1.2)), r.Rank})
+		price := r.Price
+		if price == 0 {
+			price = int64(math.Ceil(float64(s.reg.Items[r.Item].Value) * storeMarkup))
+		}
+		rows = append(rows, storeRow{r.Item, s.war.Stores[f][r.Item], price, r.Rank})
 	}
 	return rows
+}
+
+type storeReq struct {
+	NPC  uint32 `json:"npc"`
+	Item string `json:"item"`
+	Qty  int    `json:"qty"`
+}
+
+type storeAnswer struct {
+	Rows      []storeRow   `json:"rows"`
+	Credits   int64        `json:"credits"`
+	Inventory store.Stacks `json:"inventory"`
+}
+
+// factionStore lists what the store of c's faction has, and sells Qty of Item out of it.
+// p is c's own row, held by the command; s.mu is NOT held.
+func (s *Server) factionStore(c *client, p *store.Player, req storeReq) (*storeAnswer, error) {
+	s.structWriteMu.Lock()
+	defer s.structWriteMu.Unlock()
+	out, err := func() (*storeAnswer, error) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.war == nil {
+			return nil, freightErr("no_war")
+		}
+		e := s.world.Ents[req.NPC]
+		if e == nil || s.reg.NPCs[e.Def].Kind != kindStore {
+			return nil, freightErr("wrong_npc")
+		}
+		f := sideOf(e.Def)
+		switch {
+		case c.seat != 0 || vecDist(e.Pos, c.entity.State.Pos) > interactDist:
+			return nil, freightErr("out_of_range")
+		case s.factionOf(c) != f:
+			return nil, freightErr("enemy")
+		}
+		if req.Item != "" {
+			rows := s.warStore(f)
+			i := slices.IndexFunc(rows, func(r storeRow) bool { return r.Item == req.Item })
+			switch {
+			case i < 0 || req.Qty < 1 || rows[i].Qty < req.Qty:
+				return nil, freightErr("no_stock")
+			case c.allies.With[f] < rows[i].Rank:
+				return nil, freightErr("standing")
+			case p.Credits < rows[i].Price*int64(req.Qty):
+				return nil, freightErr("no_money")
+			}
+			if err := sim.AddItem(p, req.Item, req.Qty, s.reg); err != nil {
+				return nil, err
+			}
+			p.Credits -= rows[i].Price * int64(req.Qty)
+			s.war.Stores[f][req.Item] -= req.Qty
+		}
+		return &storeAnswer{s.warStore(f), p.Credits, p.Inventory}, nil
+	}()
+	if err == nil && req.Item != "" {
+		s.writeMoveLocked(c.ident.copyLocked(), s.warKey()) // both sides, or neither
+	}
+	return out, err
 }
 
 // composeMark turns a zone's marks into the world's.

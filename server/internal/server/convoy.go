@@ -28,6 +28,7 @@ type convoy struct {
 	speed float64
 	lane  float64 // m to the right of the road's middle
 	want  float64 // the lane it goes to; NaN: there is no way past
+	slip  float64 // m to the right for each m ahead: how it changes the lane
 	stuck int     // ticks it has waited for something
 }
 
@@ -48,6 +49,8 @@ const (
 	convoyIn    = 650.0 // m to the nearest player: it is there
 	convoyOut   = 760.0 // and gone again
 	convoyLane  = 1.9   // m right of the middle: two trucks pass each other
+	convoySlip  = .4    // m sideways for each m on, at most
+	convoyPast  = 14.0  // m before a vehicle it stops, to have room to go round it
 	convoyLead  = 22.0  // m the escort is ahead
 	convoyGoes  = 2.5   // m/s², faster
 	convoyStops = 6.0   // and slower
@@ -100,10 +103,25 @@ func (w *warState) spot(j *war.Job, m float64) sim.Vec {
 	return w.roads[l].point(m)
 }
 
+// ends are where j's whole way begins and stops, in metres from where its leg begins.
+func (w *warState) ends(j *war.Job) (first, last float64) {
+	for leg := range j.Way[1:] {
+		if l := w.Links[w.RoadOf(j, leg)].Length; leg < j.Leg {
+			first -= l
+		} else {
+			last += l
+		}
+	}
+	return first, last
+}
+
 // pose is where something stands m metres from the leg's beginning, lane metres to the
-// right of the middle, and where it looks. On a bridge it is the road's height.
+// right of the middle, and where it looks. On a bridge it is
+// at the road's height; past an end of the way it is at that end.
 func (s *Server) pose(j *war.Job, m, lane float64) (pos, fwd sim.Vec) {
 	w := s.war
+	first, last := w.ends(j)
+	m = min(max(m, first), last)
 	a, b, c := w.spot(j, m-roadRound), w.spot(j, m), w.spot(j, m+roadRound)
 	mid := a.Add(b.Scale(2)).Add(c).Scale(.25)
 	fwd = terrain.Normalize(c.Sub(a))
@@ -404,9 +422,10 @@ func (s *Server) roll(c *convoy, goal float64) {
 	} else {
 		c.speed = max(goal, c.speed-convoyStops*sim.DT)
 	}
-	if !math.IsNaN(c.want) && c.speed > 0 {
-		step := 1.5 * sim.DT * min(1, c.speed/3)
-		c.lane += min(max(c.want-c.lane, -step), step)
+	if c.slip = 0; !math.IsNaN(c.want) && c.speed > 0 {
+		step := c.speed * sim.DT
+		c.slip = min(max((c.want-c.lane)/step, -convoySlip), convoySlip)
+		c.lane += c.slip * step
 	}
 	if c.speed > 0 && c.doing != done {
 		if w.Move(j, c.speed*sim.DT); !slices.Contains(w.Jobs, j) {
@@ -433,6 +452,7 @@ func (s *Server) carAt(c *convoy, i int) (pos, fwd sim.Vec) {
 func (s *Server) placeCars(c *convoy) {
 	for i, v := range c.cars {
 		pos, fwd := s.carAt(c, i)
+		fwd = terrain.Normalize(fwd.Add(terrain.Cross(terrain.Normalize(pos), fwd).Scale(c.slip))) // the nose to where it goes over
 		v.ent.Pos, v.ent.Quat, v.ent.Vel = [3]float64(pos), [4]float64(poseQuat(pos, fwd)), [3]float64(fwd.Scale(c.speed))
 		v.ent.Flags |= protocol.FlagGrounded
 	}
@@ -449,14 +469,15 @@ func (s *Server) placeCars(c *convoy) {
 	}
 }
 
-// chooseLane keeps to the right, goes round what stands there, and waits (NaN)
-// where both sides are shut: for two vehicles across the road, or for a person.
+// chooseLane keeps to the right, goes round a vehicle that stands there, and waits (NaN)
+// for people, and where both sides are shut: two vehicles across the road stop it.
 func (s *Server) chooseLane(c *convoy) {
+	const over = -convoyLane * 1.2
 	switch {
 	case s.laneFree(c, convoyLane):
 		c.want, c.stuck = convoyLane, 0
-	case c.stuck > 2*sim.TickHz && s.laneFree(c, -convoyLane*1.2):
-		c.want = -convoyLane * 1.2
+	case (c.stuck > 2*sim.TickHz || c.lane < 0) && s.laneFree(c, over) && !s.inLane(c, 0, true) && !s.inLane(c, convoyLane, true):
+		c.want = over
 	default:
 		c.want = math.NaN()
 		c.stuck += 4
@@ -465,35 +486,48 @@ func (s *Server) chooseLane(c *convoy) {
 
 // laneFree is whether nothing stands in the lane before or beside c's cars.
 func (s *Server) laneFree(c *convoy, lane float64) bool {
-	for _, v := range c.cars {
+	return !s.inLane(c, lane, true) && !s.inLane(c, lane, false)
+}
+
+// inLane is whether a person (people), or else a vehicle, is in the lane before or
+// beside c's cars, nearer than they can stop, or go over to the other side.
+func (s *Server) inLane(c *convoy, lane float64, people bool) bool {
+	for i, v := range c.cars {
 		half := v.def(s.reg).Hull.Box.Half
-		pos, fwd := sim.Vec(v.ent.Pos), sim.Rotate(sim.Quat(v.ent.Quat), sim.Vec{0, 0, 1})
-		mid := pos.Add(sim.Rotate(sim.Quat(v.ent.Quat), sim.Vec{1, 0, 0}).Scale(lane - c.lane))
+		pos, fwd := s.carAt(c, i)
 		right := terrain.Cross(terrain.Normalize(pos), fwd)
-		before, beside := half[2]+4+c.speed*c.speed/convoyStops, half[0]+.4
-		hits := func(at [3]float64, r float64) bool {
-			d := sim.Vec(at).Sub(mid)
-			along, side := d.Dot(fwd), d.Dot(right)
-			return along > -half[2]-r && along < before+r && math.Abs(side) < beside+r
+		gap := half[2] + 4 + c.speed*c.speed/convoyStops
+		if !people {
+			gap += convoyPast - 4
 		}
-		for _, p := range s.clients {
-			if p.seat == 0 && p.entity.Health > 0 && hits(p.entity.State.Pos, sim.BodyRadius) {
-				return false
+		hits := func(at [3]float64, long, wide float64) bool {
+			d := sim.Vec(at).Sub(pos)
+			along, side := d.Dot(fwd), d.Dot(right)-(lane-c.lane)
+			return along > -half[2]-long && along < gap+long && math.Abs(side) < half[0]+.4+wide
+		}
+		if people {
+			for _, p := range s.clients {
+				if p.seat == 0 && p.entity.Health > 0 && hits(p.entity.State.Pos, sim.BodyRadius, sim.BodyRadius) {
+					return true
+				}
 			}
+			continue
 		}
 		for _, o := range s.vehicles {
 			if o.ent == nil || o.convoy == c {
 				continue
 			}
-			if o.convoy != nil && (o.convoy.doing == done || sim.Rotate(sim.Quat(o.ent.Quat), sim.Vec{0, 0, 1}).Dot(fwd) < 0) {
+			oq, box := sim.Quat(o.ent.Quat), o.def(s.reg).Hull.Box.Half
+			ox, oz := sim.Rotate(oq, sim.Vec{1, 0, 0}), sim.Rotate(oq, sim.Vec{0, 0, 1})
+			if o.convoy != nil && (o.convoy.doing == done || oz.Dot(fwd) < 0) {
 				continue // one that comes towards us keeps to its own side
 			}
-			if hits(o.ent.Pos, o.def(s.reg).Hull.Box.Half[0]+.3) {
-				return false
+			if hits(o.ent.Pos, math.Abs(ox.Dot(fwd))*box[0]+math.Abs(oz.Dot(fwd))*box[2], math.Abs(ox.Dot(right))*box[0]+math.Abs(oz.Dot(right))*box[2]) {
+				return true
 			}
 		}
 	}
-	return true
+	return false
 }
 
 // door is where the i-th of c's crew stands when it has got off.
