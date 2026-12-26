@@ -112,7 +112,7 @@ turns, and on the crossing nothing drawn is moved.
 The paintings to match are in [Haven's atmosphere](visual/haven/atmosphere/README.md).
 Weather is not part of this.
 
-`-uiHour <0..24>` holds a client's sky at an hour of the port, for pictures and
+`-uiHour <0..24>` holds a client's sky at an hour of the port while it is on Haven, for pictures and
 tests. It changes nothing for anybody else.
 
 ## Lights to carry

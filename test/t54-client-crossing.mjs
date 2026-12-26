@@ -10,7 +10,7 @@
  *   GODOT=<the editor> make harness-mesh ARGS="--gateway t54"
  *   make mesh-up; make mesh-forward &  GODOT=… SA_PORT=18300 node test/t54-client-crossing.mjs
  *
- * SHOTS=<dir>: with a display, and a picture at each stage. The client must be
+ * SHOTS=<dir>: with a display, and a picture at each stage. HOUR=<0..24>: under the sky of that hour. The client must be
  * built (`make godot-build`). PART=a, b or c: only the flight, the
  * sign-in out there, or the station.
  */
@@ -28,7 +28,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
 const play = (token, ...flags) => new Promise((done) => {
   const shots = process.env.SHOTS
   const p = spawn(godot, [...(shots ? ['--resolution', '1280x720'] : ['--headless']), '--path', project, '--', '-serverUrl', url, '-token', token,
-    '-rigName', token, '-quitAfter', '280', ...flags, ...(shots ? ['-rigTravelShots', shots] : [])], { stdio: ['ignore', 'pipe', 'pipe'] })
+    '-rigName', token, '-quitAfter', '280', ...flags, ...(shots ? ['-rigTravelShots', shots] : []), ...(process.env.HOUR ? ['-uiHour', process.env.HOUR] : [])], { stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''
   p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { out += d })
   p.on('exit', (code, signal) => {

@@ -87,7 +87,7 @@ internal static class Daylight
     {
         Vector3 up = from.Normalized(), moon = Moon(sun, pole);
         float along = from.Dot(sun), high = Mathf.Lerp(1, up.Dot(sun), air);
-        Shine now = At(high);
+        Shine now = At(high), under = At(up.Dot(sun)); // under: of the ground below, which is as dark from afar
         float lit = along > 0 ? 1 : Mathf.SmoothStep(radius - 30, radius + 90, (from - sun * along).Length());
         Vector3 way = now.Moonlit ? moon : sun;
         light.LightColor = now.Key;
@@ -95,10 +95,10 @@ internal static class Daylight
         Look.Sun(light);
         light.LookAtFromPosition(Vector3.Zero, -way, Mathf.Abs(way.Y) > .99f ? Vector3.Right : Vector3.Up);
         float gleam = now.Energy / .9f;
-        Globals(way, new Vector3(now.Key.R, now.Key.G, now.Key.B) * Mathf.Sqrt(gleam), now.Sky);
+        Globals(way, new Vector3(now.Key.R, now.Key.G, now.Key.B) * Mathf.Sqrt(gleam), under.Sky);
         if (env == null) return;
-        if (env.AmbientLightColor != now.Ambient) env.AmbientLightColor = now.Ambient;
-        if (env.AmbientLightEnergy != now.AmbientEnergy) env.AmbientLightEnergy = now.AmbientEnergy;
+        if (env.AmbientLightColor != under.Ambient) env.AmbientLightColor = under.Ambient;
+        if (env.AmbientLightEnergy != under.AmbientEnergy) env.AmbientLightEnergy = under.AmbientEnergy;
         if (env.FogLightColor != now.Fog) env.FogLightColor = now.Fog;
         if (env.Sky?.SkyMaterial is not ShaderMaterial sky) return;
         sky.SetShaderParameter("sun_way", sun);
