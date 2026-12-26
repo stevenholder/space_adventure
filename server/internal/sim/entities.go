@@ -38,7 +38,10 @@ type Ent struct {
 	Data   any    // kind-specific state
 
 	Asleep bool // nobody is near enough to see it: it neither thinks nor moves (server, sight.go)
-	Shown  bool // every player is told of it, wherever they are
+	// In and Seat: an NPC that rides, as a seated player does; 0 on foot.
+	In    uint32
+	Seat  uint16
+	Shown bool // every player is told of it, wherever they are
 }
 
 // StepCtx is passed to every per-Kind step function. It is intentionally

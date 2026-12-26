@@ -36,12 +36,15 @@ func GoodOf(name string) (Good, bool) {
 
 // Kind is what a kind of place makes and uses in an hour, and holds.
 type Kind struct {
-	Supply, Raw, Turns, Uses float64
-	HoldsSupply              float64 `json:"holds_supply"`
-	HoldsRaw                 float64 `json:"holds_raw"`
-	Pays                     float64 // times the price of supply: more, further out
-	PaysRaw                  float64 `json:"pays_raw"`
-	Falls                    bool    // NPCs alone can take it
+	Supply      float64 `json:"supply"`
+	Raw         float64 `json:"raw"`
+	Turns       float64 `json:"turns"`
+	Uses        float64 `json:"uses"`
+	HoldsSupply float64 `json:"holds_supply"`
+	HoldsRaw    float64 `json:"holds_raw"`
+	Pays        float64 `json:"pays"` // times the price of supply: more, further out
+	PaysRaw     float64 `json:"pays_raw"`
+	Falls       bool    `json:"falls"` // NPCs alone can take it
 }
 
 func (k Kind) holds(g Good) float64 {
@@ -88,6 +91,7 @@ type Rules struct {
 		Speed        float64
 	}
 	Store []Row
+	Draw  []string // vehicles a place lends
 }
 
 // Check says what is wrong with r.
@@ -181,6 +185,7 @@ type War struct {
 	Now    float64                   // s since it began
 	Sums   Sums
 	News   []News // since the last time somebody took them
+	Wrecks []*Job // lost where nobody saw it; the server takes them too
 
 	NextJob    int64
 	NextTrucks float64

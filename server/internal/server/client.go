@@ -211,6 +211,9 @@ type client struct {
 	damageMult   float64
 	lootExtra    float64
 	lootExtraPOI float64
+	// respawnAt is the place on the frontier it chose to come back at (capture.go).
+	respawnAt   string
+	testFaction string
 	// lootCharm is the worn accessories' loot_extra (refreshGear).
 	lootCharm float64
 	// reconRange is Recon's discovery_range bonus (refreshSkillMults):

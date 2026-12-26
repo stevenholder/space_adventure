@@ -261,6 +261,9 @@ func (s *Server) stepPlayerVitals() {
 			if st := s.spaceport(); st != nil {
 				at = s.onDeck(st, st.Arrive)
 			}
+			if st, ok := s.warRespawn(c); ok {
+				at = st
+			}
 			c.entity.State = s.clearSpawnAt(c.entity.ID, at)
 		}
 		c.entity.Health = c.vitals.Health
@@ -678,7 +681,7 @@ var downedAllowed = map[uint16]bool{
 	protocol.OpInventory: true, protocol.OpSkills: true, protocol.OpChat: true,
 	protocol.OpPartyInvite: true, protocol.OpPartyRespond: true, protocol.OpPartyLeave: true,
 	protocol.OpMissionList: true, protocol.OpMissionAbandon: true,
-	protocol.OpGiveUp: true, protocol.OpGatherCancel: true, protocol.OpWield: true,
+	protocol.OpGiveUp: true, protocol.OpGatherCancel: true, protocol.OpWield: true, protocol.OpRespawnAt: true,
 }
 
 // downedRefusal is the cmd gate: a refusal for a downed or dead player's cmd

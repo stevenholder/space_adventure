@@ -76,6 +76,9 @@ func (s *Server) snapshotRows() []protocol.Entity {
 			Health: healthU16(e.Health),
 			Flags:  e.Flags,
 			PitchQ: e.PitchQ,
+
+			ParentID: e.In,
+			Seat:     e.Seat,
 		})
 	}
 	s.snaps.rows = s.appendGhosts(rows)

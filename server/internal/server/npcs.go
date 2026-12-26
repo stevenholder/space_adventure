@@ -61,6 +61,9 @@ type npcAI struct {
 	downTicks int
 	downBy    *client
 	downSkill string
+	// once: it does not respawn, and is gone when it would (convoy.go). stays: it
+	// stays dead as long as this is set (garrison.go).
+	once, stays bool
 }
 
 // Wander leg parameters (GDD "Wildlife — herds and wandering", binding).
@@ -168,7 +171,7 @@ func (s *Server) stepNPCs(tick uint32) {
 			s.holdHerdRespawn(n) // dead NPCs keep health 0 until the respawn
 			continue
 		}
-		if n.ent.Asleep {
+		if n.ent.Asleep || n.ent.In != 0 {
 			continue
 		}
 		if n.ent.Flags&protocol.FlagDead != 0 {
@@ -416,6 +419,10 @@ func vecDist(a, b [3]float64) float64 {
 // Caller holds s.mu.
 func (s *Server) holdHerdRespawn(n *npcAI) {
 	st, ok := n.ent.Data.(*sim.NPCState)
+	if ok && st != nil && (n.once || n.stays) && n.ent.Flags&protocol.FlagDead != 0 && st.RespawnTicks <= 2 {
+		st.RespawnTicks = 2
+		return
+	}
 	if !n.herd || !ok || st == nil || n.ent.Flags&protocol.FlagDead == 0 || st.RespawnTicks > 2 || n.arch.AggroRadius <= 0 {
 		return
 	}

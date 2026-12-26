@@ -357,6 +357,7 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	var allColliders []protocol.Collider
 	var allProps []protocol.Prop
 	marks := map[string][]defs.Mark{} // of each place with a site
+	placeOf := map[uint32]string{}    // of each NPC of one
 	// World entity ids are drawn from a separate range above where player
 	// ids (Server.nextID, starting at 1) will ever reach in a single run, so
 	// the two id spaces never collide and player ids keep starting at 1
@@ -379,6 +380,7 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 			kind := sim.EntityKind(protocol.EntityTypeTarget)
 			var data any
 			if p.Type == "npc" {
+				placeOf[worldID] = z.Place
 				kind = sim.EntityKind(protocol.EntityTypeNPC)
 				// sim.NPCState carries the post and respawn timer the sim
 				// owns; the AI runner's own state lives separately in
@@ -550,6 +552,9 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 			n.wander = wanderOf[e.ID] // 0 for every zone NPC
 			n.herd = herdOf[e.ID]
 			s.npcAI = append(s.npcAI, n)
+			if s.war != nil {
+				s.war.addPost(placeOf[e.ID], n)
+			}
 		}
 	}
 	// The terrain frame is pre-encoded once, AFTER flattening above: it is
@@ -886,6 +891,7 @@ func (s *Server) tick() {
 	}
 	s.stepDrags(tick)
 	s.stepNPCs(tick)
+	s.stepConvoys(tick)
 	s.stepResidents()
 	s.stepPlayerVitals()
 	revives := s.stepDownChannels()
@@ -1030,6 +1036,11 @@ func (s *Server) tick() {
 	gearDue := s.gearDueLocked(tick)
 	s.sendVehicleNews()
 	saveWar := s.stepWar(tick)
+	var takers []*client
+	if s.war != nil {
+		s.stepCapture(tick)
+		takers, s.war.pay = s.war.pay, nil
+	}
 	vehiclesDue := s.vehiclesDue
 	s.vehiclesDue = nil
 	s.mu.Unlock()
@@ -1046,6 +1057,7 @@ func (s *Server) tick() {
 	if len(machineKeys) > 0 {
 		go s.persistKeys(machineKeys)
 	}
+	s.payCapture(takers)
 	if saveWar {
 		go s.persistKeys([]string{s.warKey()})
 	}
@@ -1800,6 +1812,8 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		return s.skillsCmd(c, req)
 	case protocol.OpWield:
 		return s.wieldCmd(c, req)
+	case protocol.OpDraw, protocol.OpRespawnAt:
+		return s.warPlaceCmd(c, req)
 	case protocol.OpChat:
 		return s.chatCmd(c, req)
 	case protocol.OpRevive, protocol.OpExecute, protocol.OpGiveUp:

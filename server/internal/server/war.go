@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"math"
 	"slices"
 	"time"
@@ -26,6 +27,13 @@ type warState struct {
 	told  map[string]warPlace    // as everybody was last told
 	dirty bool                   // changed since it was saved
 	saved time.Time
+
+	convoys map[int64]*convoy // by job: what somebody is near to (convoy.go)
+	posts   [][]*post         // of each place: its garrison (capture.go)
+	begun   uint32            // the tick the garrisons were last looked at
+	here    map[string]map[string]int
+	hereNew map[string]bool
+	pay     []*client // for a place they took
 }
 
 const (
@@ -95,7 +103,8 @@ func newWar(reg *defs.Registry, marks map[string][]defs.Mark) (*warState, error)
 			return nil, errors.New("war: the store sells an unknown " + row.Item)
 		}
 	}
-	return &warState{War: w, marks: marks, roads: roads, told: map[string]warPlace{}, saved: time.Now()}, nil
+	return &warState{War: w, marks: marks, roads: roads, told: map[string]warPlace{}, saved: time.Now(),
+		convoys: map[int64]*convoy{}, posts: make([][]*post, len(w.Places)), here: map[string]map[string]int{}, hereNew: map[string]bool{}}, nil
 }
 
 // road is a way as it lies, from the first place of its link to the second.
@@ -152,6 +161,15 @@ func (w *warState) mark(p int, id string, or ...string) (defs.Mark, bool) {
 		}
 	}
 	return defs.Mark{}, false
+}
+
+// counter is where p trades. A place without a site does it in its middle.
+func (w *warState) counter(p int) (defs.Mark, bool) {
+	m, ok := w.mark(p, "counter", "capture")
+	if !ok {
+		m.Pos = [3]float64(w.middle(p))
+	}
+	return m, ok
 }
 
 // ---- saving ----------------------------------------------------------------
@@ -229,6 +247,13 @@ type warPlace struct {
 	Cut    bool    `json:"cut"`
 }
 
+// warPlaceSent is a place on the wire.
+type warPlaceSent struct {
+	warPlace
+	Marks map[string][3]float64 `json:"marks,omitempty"` // only when somebody comes
+	Here  *map[string]int       `json:"here,omitempty"`  // who is at the capture point
+}
+
 type warTruck struct {
 	ID     int64    `json:"id"`
 	From   string   `json:"from"`
@@ -240,7 +265,7 @@ type warTruck struct {
 	Entity uint32   `json:"entity"`
 	State  string   `json:"state"`
 
-	faction string
+	Faction string `json:"faction"`
 }
 
 type warNews struct {
@@ -251,11 +276,12 @@ type warNews struct {
 }
 
 type warFrame struct {
-	Full   bool                `json:"full,omitempty"`
-	Places map[string]warPlace `json:"places,omitempty"`
-	Trucks []warTruck          `json:"trucks,omitempty"`
-	Gone   []int64             `json:"gone,omitempty"`
-	News   []warNews           `json:"news,omitempty"`
+	Full   bool                    `json:"full,omitempty"`
+	Rules  map[string]any          `json:"rules,omitempty"` // with Full
+	Places map[string]warPlaceSent `json:"places,omitempty"`
+	Trucks []warTruck              `json:"trucks,omitempty"`
+	Gone   []int64                 `json:"gone,omitempty"`
+	News   []warNews               `json:"news,omitempty"`
 }
 
 func (w *warState) placeNow(i int) warPlace {
@@ -264,7 +290,7 @@ func (w *warState) placeNow(i int) warPlace {
 }
 
 func (w *warState) truckNow(j *war.Job) warTruck {
-	t := warTruck{ID: j.ID, From: w.Places[j.Way[0]].ID, To: w.Places[j.To()].ID, At: math.Round(j.At*10) / 10, Good: j.Good.String(), Cases: j.Cases, State: "driving", faction: j.Faction}
+	t := warTruck{ID: j.ID, From: w.Places[j.Way[0]].ID, To: w.Places[j.To()].ID, At: math.Round(j.At*10) / 10, Good: j.Good.String(), Cases: j.Cases, State: "driving", Faction: j.Faction}
 	for i, p := range j.Way {
 		t.Way = append(t.Way, w.Places[p].ID)
 		if i < j.Leg {
@@ -273,6 +299,15 @@ func (w *warState) truckNow(j *war.Job) warTruck {
 	}
 	if j.Wait > 0 {
 		t.State = "stopped"
+	}
+	if c := w.convoys[j.ID]; c != nil && len(c.cars) > 0 {
+		t.Entity = c.cars[0].ent.ID
+		switch {
+		case c.doing == fights || c.doing == boards:
+			t.State = "fighting"
+		case c.speed == 0:
+			t.State = "stopped"
+		}
 	}
 	return t
 }
@@ -285,12 +320,19 @@ func (s *Server) stepWar(tick uint32) (save bool) {
 	}
 	w.Step(warEvery * sim.DT)
 	w.dirty = true
+	s.stepGarrisons(tick)
 
-	changed := warFrame{Places: map[string]warPlace{}}
+	changed := warFrame{Places: map[string]warPlaceSent{}}
 	for i := range w.Places {
-		if now := w.placeNow(i); now != w.told[w.Places[i].ID] {
-			w.told[w.Places[i].ID] = now
-			changed.Places[w.Places[i].ID] = now
+		id := w.Places[i].ID
+		if now := w.placeNow(i); now != w.told[id] || w.hereNew[id] {
+			w.told[id] = now
+			sent := warPlaceSent{warPlace: now}
+			if w.hereNew[id] {
+				sent.Here = w.hereNow(id)
+				delete(w.hereNew, id)
+			}
+			changed.Places[id] = sent
 		}
 	}
 	for _, n := range w.News {
@@ -316,6 +358,16 @@ func (s *Server) stepWar(tick uint32) (save bool) {
 	return time.Since(w.saved) >= warSave
 }
 
+// hereNow is who stands at a place's capture point, by faction; "" are guests.
+func (w *warState) hereNow(id string) *map[string]int {
+	m := maps.Clone(w.here[id])
+	if m == nil {
+		m = map[string]int{}
+	}
+	delete(m, raiders)
+	return &m
+}
+
 // warFor is fr with what only faction f is told: its trucks, and what
 // happened to what is its own.
 func (s *Server) warFor(f string, fr warFrame) warFrame {
@@ -329,7 +381,7 @@ func (s *Server) warFor(f string, fr warFrame) warFrame {
 	}
 	fr.Trucks = nil
 	for _, j := range w.Jobs {
-		if !j.Squad && f != "" && j.Faction == f {
+		if c := w.convoys[j.ID]; !j.Squad && (f != "" && j.Faction == f || c != nil) {
 			fr.Trucks = append(fr.Trucks, w.truckNow(j))
 		}
 	}
@@ -341,15 +393,32 @@ func (s *Server) warFrames(c *client, l *link) [][]byte {
 	if s.war == nil || l == nil || !l.war {
 		return nil
 	}
-	all := warFrame{Full: true, Places: map[string]warPlace{}}
+	all := warFrame{Full: true, Places: map[string]warPlaceSent{}}
 	for i := range s.war.Places {
-		all.Places[s.war.Places[i].ID] = s.war.placeNow(i)
+		id := s.war.Places[i].ID
+		p := warPlaceSent{warPlace: s.war.placeNow(i)}
+		p.Marks = map[string][3]float64{}
+		for _, m := range []string{"counter", "recruit", "store"} {
+			if at, ok := s.war.mark(i, m); ok {
+				p.Marks[m] = at.Pos
+			}
+		}
+		at, _ := s.war.capturePoint(i)
+		p.Marks["capture"] = [3]float64(at)
+		if at, ok := s.war.counter(i); !ok {
+			p.Marks["counter"] = at.Pos
+		}
+		if s.war.here[id] != nil {
+			p.Here = s.war.hereNow(id)
+		}
+		all.Places[id] = p
 	}
+	r := s.war.Rules
+	all.Rules = map[string]any{"kinds": r.Kinds, "price": map[string]float64{"supply": r.Price.Supply, "raw": r.Price.Raw, "fee": r.Price.Fee},
+		"supplied": r.Supplied, "truck": map[string]float64{"speed": r.Truck.Speed},
+		"capture": map[string]float64{"radius": r.Capture.Radius, "seconds": r.Capture.Seconds}, "draw": r.Draw}
 	return [][]byte{protocol.EncodeWar(encodeJSON(s.warFor(s.factionOf(c), all)))}
 }
-
-// factionOf is c's faction, "" for a guest. Under s.mu.
-func (s *Server) factionOf(c *client) string { return "" }
 
 // ---- freight ---------------------------------------------------------------
 
@@ -396,8 +465,8 @@ func (s *Server) freight(c *client, p *store.Player, req freightReq) (*freightAn
 	if i < 0 || !ok || w.Holds(i, good) == 0 {
 		return nil, freightErr("not_here")
 	}
-	at, ok := w.mark(i, "counter", "capture", "stock.1", "bay")
-	if !ok || c.seat != 0 || sim.Vec(at.Pos).Sub(c.entity.State.Pos).Len() > counterReach {
+	at, _ := w.counter(i)
+	if c.seat != 0 || sim.Vec(at.Pos).Sub(c.entity.State.Pos).Len() > counterReach {
 		return nil, freightErr("out_of_range")
 	}
 	switch owner := w.Places[i].Owner; {
