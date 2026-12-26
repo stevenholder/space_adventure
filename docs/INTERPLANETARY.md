@@ -186,6 +186,12 @@ maps of the home worlds.
 
 - **Only cells on Cinderbank can be made from what one home has.** Everything else the store sells needs something from
   another world, on each of the three, and no home sells materials: the shop that does is on Haven.
+- **Every source is reached on foot, and one gets back** (`TestHomeNodesWalked`, `server/internal/server/homewalk_test.go`): the 16 nodes of
+  each capital, 218 m from its square, are a way of 222 to 310 m, 30 to 41 s at a sprint; both herds 273 to 296 m. (Searched
+  once on a grid of 1 m. The test looks faster and coarser, and logs ways up to 60 m longer.) An animal of the homes always
+  drops 2 scrap, so 60 cells take three of a herd of five.
+- **No home has a weapon for who comes with none** (`TestHomeWeapons`): nobody sells one, and each that can be made lacks something
+  there. The pistol and the 24 cells everybody gets on the station over Haven are enough; without them the scrap is out of reach.
 - Raw value of one piece, beside what the faction's store takes for it:
 
 | | Cell | Medkit | Grenade | Pulse Rifle | SMG | DMR | Bulwark suit |
