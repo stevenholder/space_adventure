@@ -71,6 +71,7 @@ type gen struct {
 	localH    map[string]float64
 
 	towns   []town
+	frosts  []town
 	Bridges []Bridge
 }
 
@@ -551,6 +552,9 @@ func (g *gen) makeCuts() {
 	for _, n := range g.Nodes {
 		f, l := g.frame(n.ID), g.Layouts[n.ID]
 		if s := g.Sites[n.ID]; s != nil {
+			if s.Frost > 0 {
+				g.frosts = append(g.frosts, town{metres(f.Up), s.Frost})
+			}
 			for _, c := range s.Cut {
 				g.cut(f, c, n.Height, cmp.Or(c.Wall, 2.5))
 			}
