@@ -18,6 +18,8 @@ Explore [ancient alien civilizations](Ancient-Civilizations-v1/README.md) for re
 
 Visit [three ancient worlds](Ancient-Worlds-v1/README.md) for reconstructions of the Nacre Courts, Cinder Archive and Choir of Glass, including their inhabitants, cities, wildlife, technology and guardians.
 
+Explore the [wildlife atlas](World-Wildlife-v1/README.md) for twenty illustrated species across the five existing worlds, field signs, resource ideas and verified herd drops.
+
 Explore the [Scientists](Scientists-v1/README.md) for field instruments, expedition armor, weapons, ships, vehicles, observatories and a mystery in the convoy logs.
 
 Explore the [Salvagers](Salvagers-v1/README.md) for recovery tools, wreck suits, weapons, ships, vehicles, reclaimed buildings and a liner that became a neighborhood.
