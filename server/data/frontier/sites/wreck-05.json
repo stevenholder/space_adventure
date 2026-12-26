@@ -1,0 +1,54 @@
+{
+"id": "wreck-05",
+"made_by": "art/tools/sites/places.mjs (convoy, raiders)",
+"level": [
+ {"east":4.95,"north":-13.09,"width":45,"depth":39,"height":0,"yaw":159.27},
+ {"east":4.95,"north":-13.09,"width":37.8,"depth":49.8,"height":0,"yaw":159.27},
+ {"east":4.95,"north":-13.09,"width":27,"depth":57,"height":0,"yaw":159.27}
+],
+"cut": [],
+"roads": [],
+"trod": [
+ {"width":7,"points":[[0.71,-1.87],[3.19,-8.42]]},
+ {"width":2.2,"points":[[-0.8,-7.79],[-0.8,-7.79]]},
+ {"width":2.2,"points":[[12.31,-7.1],[12.31,-7.1]]},
+ {"width":2.2,"points":[[-4.04,-17.57],[-4.04,-17.57]]}
+],
+"put": [
+ {"id":"struct.wild.crawler","east":4.6,"north":-12.16,"yaw":169.27},
+ {"id":"struct.compact.truck","east":2.65,"north":-26.79,"yaw":194.27},
+ {"id":"struct.wild.rover","east":8.9,"north":-0.91,"yaw":359.27},
+ {"id":"struct.wild.rover_red","east":19.03,"north":-24.87,"yaw":129.27},
+ {"id":"struct.compact.container","east":10.95,"north":-20.45,"yaw":229.27},
+ {"id":"struct.wild.scatter","east":-2.53,"north":-15.93,"yaw":159.27},
+ {"id":"struct.wild.scatter","east":16.66,"north":-12.94,"yaw":219.27},
+ {"id":"struct.wild.gabion","east":-7.94,"north":-7.28,"yaw":219.27},
+ {"id":"struct.wild.gabion","east":16.99,"north":-5.33,"yaw":259.27},
+ {"id":"struct.wild.tripod","east":-1.42,"north":-35.82,"yaw":159.27},
+ {"id":"struct.wild.graves","east":-6.95,"north":-24.01,"yaw":69.27},
+ {"id":"struct.wild.flags","east":-16.31,"north":-9.35,"yaw":342.63},
+ {"id":"struct.wild.stones_moss","east":-4.36,"north":-27.14,"yaw":290.19},
+ {"id":"struct.wild.stones_moss","east":5.66,"north":14.7,"yaw":76.53},
+ {"id":"struct.wild.stones_moss","east":-12.71,"north":-28.42,"yaw":101.32},
+ {"id":"struct.wild.stones_moss","east":-10.18,"north":10.16,"yaw":102.19},
+ {"id":"struct.assembly.fir_b","east":15.03,"north":20.35,"yaw":297.41},
+ {"id":"struct.assembly.maple","east":23.68,"north":7.61,"yaw":182.5},
+ {"id":"struct.assembly.fir_c","east":9.93,"north":-31.17,"yaw":94.24},
+ {"id":"struct.assembly.maple","east":10.26,"north":-36.93,"yaw":325.19},
+ {"id":"struct.assembly.shrub","east":-20.32,"north":-21.81,"yaw":145.22},
+ {"id":"struct.assembly.lupin","east":-7.21,"north":-13.85,"yaw":133.33},
+ {"id":"struct.assembly.lupin","east":6.55,"north":-26.62,"yaw":69.94},
+ {"id":"struct.assembly.shrub","east":24.14,"north":13.71,"yaw":155.63},
+ {"id":"struct.assembly.shrub","east":-13.25,"north":-6.14,"yaw":352.64},
+ {"id":"struct.assembly.shrub","east":7.14,"north":3.11,"yaw":218.51}
+],
+"people": [
+ {"def":"npc.raider.guard","east":-0.8,"north":-7.79,"yaw":339},
+ {"def":"npc.raider.gunner","east":12.31,"north":-7.1,"yaw":309},
+ {"def":"npc.raider.guard","east":-4.04,"north":-17.57,"yaw":359}
+],
+"nodes": [
+ {"def":"node.wreck","east":-10.68,"north":-2.37,"grade":3},
+ {"def":"node.wreck","east":15.58,"north":-20.2,"grade":3}
+]
+}

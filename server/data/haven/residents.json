@@ -118,6 +118,12 @@
         "hands": "armor.gloves.bulwark",
         "legs": "armor.legs.bulwark"
       }
-    }
+    },
+    { "id": "npc.herd.alpaking", "name": "Alpaking", "asset": "mob.flying.alpaking", "kind": "resident" },
+    { "id": "npc.herd.bunny", "name": "Meadow hopper", "asset": "mob.big.bunny", "kind": "resident" },
+    { "id": "npc.herd.dino", "name": "Ridgeback", "asset": "mob.big.dino", "kind": "resident" },
+    { "id": "npc.herd.frog", "name": "Marsh croaker", "asset": "mob.big.frog", "kind": "resident" },
+    { "id": "npc.herd.pigeon", "name": "Cliff flier", "asset": "mob.flying.pigeon", "kind": "resident" },
+    { "id": "npc.herd.armabee", "name": "Armabee", "asset": "mob.flying.armabee", "kind": "resident" }
   ]
 }

@@ -74,6 +74,14 @@ type Site struct {
 		East, North float64
 	} `json:"put"`
 	Frost float64 `json:"frost"` // metres round the node where the ground is snow all year
+	Trod  []Trod  `json:"trod"`
+}
+
+// Trod is where feet and wheels keep the ground bare, for the eye only: a strip along points,
+// round at its ends.
+type Trod struct {
+	Width  float64      `json:"width"`
+	Points [][2]float64 `json:"points"`
 }
 
 // Level is a flat pad: height is metres over the node, yaw turns north to east.

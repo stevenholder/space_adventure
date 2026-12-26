@@ -1,0 +1,46 @@
+{
+"id": "checkpoint-10",
+"made_by": "art/tools/sites/places.mjs (by hand)",
+"level": [
+ {"east":3.76,"north":-8.65,"width":32.5,"depth":15.9,"height":0,"yaw":188.55},
+ {"east":3.76,"north":-8.65,"width":28.26,"depth":22.26,"height":0,"yaw":188.55},
+ {"east":3.76,"north":-8.65,"width":21.9,"depth":26.5,"height":0,"yaw":188.55}
+],
+"cut": [],
+"roads": [],
+"trod": [
+ {"width":9.15,"points":[[7.52,-12.73],[10.83,-13.23]]},
+ {"width":10.52,"points":[[-7.11,-14.65],[-6.86,-12.98]]},
+ {"width":8.9,"points":[[14.03,-7.57],[14.15,-6.78]]},
+ {"width":15,"points":[[-0.3,-1.98],[-1.34,-8.9]]},
+ {"width":1.5,"points":[[9.49,-14.93],[6.75,-13.25],[6.25,-11.25],[3.75,-8.75],[0.25,-12.25],[1.72,-12.09],[-0.75,-12.25],[-0.25,-9.75],[3.75,-8.75],[6.75,-11.75],[6.75,-13.25],[9.49,-14.93],[9.49,-14.93]]},
+ {"width":2.2,"points":[[-3.26,-1.53],[-3.26,-1.53]]}
+],
+"put": [
+ {"id":"struct.wild.boom","east":-0.82,"north":-5.44,"yaw":188.55},
+ {"id":"struct.wild.cabin_a","east":8.95,"north":-14.49,"yaw":8.55},
+ {"id":"struct.wild.watchtower","east":-6.04,"north":-13.25,"yaw":8.55},
+ {"id":"struct.wild.battery","east":15.08,"north":-7.32,"yaw":278.55},
+ {"id":"struct.wild.gabion","east":7.47,"north":-4.16,"yaw":188.55},
+ {"id":"struct.wild.campfire","east":2.52,"north":-11.5,"yaw":188.55},
+ {"id":"struct.common.crates","east":4.54,"north":-16.86,"yaw":188.55},
+ {"id":"struct.wild.hide","east":-2.76,"north":-18.39,"yaw":188.55},
+ {"id":"struct.compact.lamp","east":2.22,"north":-5.39,"yaw":188.55},
+ {"id":"struct.compact.shrubs","east":-10.04,"north":-34.41,"yaw":220.12},
+ {"id":"struct.compact.shrubs","east":24.25,"north":-7.39,"yaw":215.74},
+ {"id":"struct.compact.heath","east":-6.56,"north":9.61,"yaw":241.94},
+ {"id":"struct.compact.heath","east":8.71,"north":9.67,"yaw":215.13},
+ {"id":"struct.compact.heath","east":-1,"north":-32.84,"yaw":66.78},
+ {"id":"struct.compact.heath","east":11.99,"north":6.32,"yaw":231.41},
+ {"id":"struct.wild.stones","east":19.42,"north":-13.67,"yaw":281.89},
+ {"id":"struct.wild.stones","east":19.23,"north":2.62,"yaw":146.71}
+],
+"people": [
+ {"def":"npc.assembly.gunner","east":-5.86,"north":-12.06,"height":4.1,"yaw":9},
+ {"def":"npc.assembly.guard","east":-3.26,"north":-1.53,"yaw":9},
+ {"def":"npc.haven.marshal","east":9.49,"north":-14.93,"yaw":189,"route":[[6.75,-13.25],[6.25,-11.25],[3.75,-8.75],[0.25,-12.25],[1.72,-12.09],[-0.75,-12.25],[-0.25,-9.75],[3.75,-8.75],[6.75,-11.75],[6.75,-13.25],[9.49,-14.93]],"jobs":[{"stop":4,"action":"watch","face":[2.52,-11.5]},{"stop":10,"action":"signal","face":[9.31,-16.11]}]}
+],
+"nodes": [
+ {"def":"node.silica","east":-9.25,"north":-7.71,"grade":4}
+]
+}

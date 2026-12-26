@@ -133,7 +133,7 @@ func loadSites(world fs.FS, reg *Registry) error {
 			return fmt.Errorf("defs: %s: no such place in world.json", name)
 		}
 		up := frontier.Dir(n.Lon, n.Lat)
-		z := Zone{ID: strings.ToLower(id), OriginDir: up, Planet: reg.Planet.ID}
+		z := Zone{ID: strings.ToLower(id), OriginDir: up, Planet: reg.Planet.ID, Small: n.ID == ""}
 		for _, have := range reg.Zones {
 			if o := terrain.Normalize(terrain.Vec(have.OriginDir)); o.Dot(up) > math.Cos(60/reg.Planet.Radius) {
 				z = have

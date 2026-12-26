@@ -1,0 +1,53 @@
+{
+"id": "cave-03",
+"made_by": "art/tools/sites/places.mjs (spring)",
+"level": [
+ {"east":-1.06,"north":15.96,"width":47,"depth":24.6,"height":0,"yaw":356.2},
+ {"east":-1.06,"north":15.96,"width":40.44,"depth":34.44,"height":0,"yaw":356.2},
+ {"east":-1.06,"north":15.96,"width":30.6,"depth":41,"height":0,"yaw":356.2},
+ {"east":-2.85,"north":42.91,"width":24,"depth":9,"height":5,"yaw":356.2}
+],
+"cut": [
+ {"polygon":[[10.95,16.2],[8.26,14.59],[5.33,13.38],[2.51,10.93],[4.29,7.88],[6.47,5.88],[8.6,3.88],[11.81,3.23],[15.54,3.34],[17.57,6.08],[17.3,9.01],[18.69,11.74],[17.63,14.74],[14.31,16]],"depth":-2.2,"water":-0.7}
+],
+"roads": [],
+"trod": [
+ {"width":7,"points":[[-0.13,2],[-0.6,8.98]]},
+ {"width":2.2,"points":[[-4.33,25.97],[-4.33,25.97]]},
+ {"width":2.2,"points":[[-6.65,2.07],[-6.65,2.07]]}
+],
+"put": [
+ {"id":"struct.wild.outcrop_moss","east":12.78,"north":33.92,"yaw":0.78},
+ {"id":"struct.wild.outcrop_moss","east":-17.09,"north":30.93,"yaw":330.13},
+ {"id":"struct.wild.cave_moss","east":-3.65,"north":24.81,"yaw":176.2},
+ {"id":"struct.wild.reeds","east":5.06,"north":14.37,"yaw":316.2},
+ {"id":"struct.wild.reeds","east":17.03,"north":15.16,"yaw":36.2},
+ {"id":"struct.wild.stones_moss","east":8.89,"north":-0.04,"yaw":356.2},
+ {"id":"struct.assembly.fir_b","east":-12.64,"north":9.18,"yaw":179.3},
+ {"id":"struct.assembly.maple","east":-15.96,"north":13.97,"yaw":309.38},
+ {"id":"struct.wild.cairn","east":-6.12,"north":1.6,"yaw":356.2},
+ {"id":"struct.wild.flags","east":-15.36,"north":21.4,"yaw":314.8},
+ {"id":"struct.wild.stones_moss","east":-25.25,"north":14.8,"yaw":190.51},
+ {"id":"struct.wild.stones_moss","east":-17.27,"north":23.71,"yaw":277.39},
+ {"id":"struct.wild.stones_moss","east":-4.41,"north":-16.86,"yaw":229.43},
+ {"id":"struct.wild.stones_moss","east":15.01,"north":-3.04,"yaw":68.14},
+ {"id":"struct.assembly.maple","east":-26.88,"north":2.86,"yaw":247.57},
+ {"id":"struct.assembly.fir_c","east":27.49,"north":5.14,"yaw":343.72},
+ {"id":"struct.assembly.fir_b","east":19.25,"north":-5.08,"yaw":34.72},
+ {"id":"struct.assembly.fir_b","east":-22.09,"north":23.47,"yaw":282.67},
+ {"id":"struct.assembly.fern","east":-2.8,"north":-5.08,"yaw":88.66},
+ {"id":"struct.assembly.shrub","east":-11.59,"north":1.47,"yaw":122.12},
+ {"id":"struct.assembly.fern","east":-22.95,"north":20.23,"yaw":209.67},
+ {"id":"struct.assembly.lupin","east":-8.26,"north":-20.48,"yaw":23.93},
+ {"id":"struct.assembly.lupin","east":-6.41,"north":-6.45,"yaw":182.09},
+ {"id":"struct.assembly.lupin","east":8.91,"north":29.27,"yaw":172.32}
+],
+"people": [
+ {"def":"npc.haven.sampler","east":-4.33,"north":25.97,"yaw":86},
+ {"def":"npc.haven.ranger","east":-6.65,"north":2.07,"yaw":131}
+],
+"nodes": [
+ {"def":"node.crystal","east":-20.47,"north":14.83,"grade":3},
+ {"def":"node.carbon","east":11.31,"north":-2.04,"grade":3}
+]
+}
