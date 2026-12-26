@@ -193,7 +193,7 @@ func (s *Server) pledgeCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	s.saveStanding(c, false)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, f := range s.warFrames(c, c.link.Load()) { // what one is told of depends on whose one is
+	for _, f := range append(s.warFrames(c, c.link.Load()), s.freightFrames(c, c.link.Load())...) { // what one is told of depends on whose one is
 		c.send(msg{data: f})
 	}
 	res.Status = protocol.StatusOK

@@ -115,10 +115,12 @@ job, the truck's hold, a wreck, somebody's bag.
 - When it changes hands: the old garrison is gone, the new one comes over 60 s (nobody of it comes, or comes back, while an enemy is within 60 m), half of what is in store
   stays, trucks on the way there turn round, flags and marks change. Buildings stay as they are.
 - Everybody of the winners within 60 m: +5 standing, 100 CR.
-- **NPCs alone** take only outposts and crossings. Every 30 minutes, on one border after another, the
-  faction with more supply next to it sends six people along the road to a crossing nobody holds, or
-  to one of the other's outposts or crossings. Far from everybody they win if the garrison
-  is under half and lose otherwise; if somebody is near they fight it out.
+- **NPCs alone** take only outposts and crossings. Every 30 minutes, on one border after another, one
+  of its two factions sends six people along the road to a crossing nobody holds, or to one of the
+  other's outposts or crossings, from the place with the most supply next to it. The two have the first choice
+  by turns, one round of the three borders each; the other goes if the first has nothing it can take.
+  Far from everybody they win if the garrison is under half and lose otherwise; if somebody is near they
+  fight it out.
   A place taken in the last hour is left alone.
 - An empty server changes no towns, depots or camps, and never the last way into a capital.
 

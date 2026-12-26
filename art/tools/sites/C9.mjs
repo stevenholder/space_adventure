@@ -5,6 +5,7 @@
  * node art/tools/sites/C9.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
 const t = new Town("C9", "compact", { r: 150, floor: ["yard", "paving", "paving_small"], seed: 91 });
@@ -95,4 +96,5 @@ t.mark("capture", t.the("relay", "capture"));
 t.mark("counter", t.the("bunker", "work.1"));
 t.nodes.push({ def: "node.crystal", east: 92, north: 44, grade: 3 });
 
+edges(t, { most: 300, rounded: true });
 process.exit(t.finish("art/tools/sites/C9.mjs", [-20, 0], arg("force")));

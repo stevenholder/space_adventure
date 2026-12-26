@@ -22,6 +22,8 @@ import (
 	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/terrain"
 	"space-adventure/server/internal/war"
+
+	"github.com/gorilla/websocket"
 )
 
 // front is the frontier with one player on it, whose place and side a test sets.
@@ -59,7 +61,8 @@ func frontOn(t *testing.T, st *store.Store, token string) *front {
 	}
 	f := &front{Server: s, t: t, loads: map[uint32]load{}}
 	ws.conn.SetReadDeadline(time.Time{}) // the join's own; the test may take longer
-	go func() {                          // somebody who does not listen is dropped
+	ws.conn.SetWriteDeadline(time.Time{})
+	go func() { // somebody who does not listen is dropped
 		for {
 			_, data, err := ws.conn.ReadMessage()
 			if err != nil {
@@ -71,6 +74,17 @@ func frontOn(t *testing.T, st *store.Store, token string) *front {
 					f.loads[ev.EntityID] = load{binary.LittleEndian.Uint16(ev.Data), binary.LittleEndian.Uint16(ev.Data[2:])}
 					f.heard.Unlock()
 				}
+			}
+		}
+	}()
+	stop := make(chan struct{})
+	t.Cleanup(func() { close(stop) })
+	go func() { // and so is who says nothing (silentTimeout), however slow the machine is
+		for ws.conn.WriteMessage(websocket.BinaryMessage, protocol.EncodePing(protocol.Ping{})) == nil {
+			select {
+			case <-stop:
+				return
+			case <-time.After(silentTimeout / 5):
 			}
 		}
 	}()

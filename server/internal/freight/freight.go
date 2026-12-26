@@ -10,6 +10,7 @@
 package freight
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 
@@ -44,11 +45,11 @@ const (
 
 // Mover is what carries lots from one stop to the next.
 type Mover struct {
-	ID    string `json:"id"`
-	Holds int    `json:"holds"`
-	Wait  int64  `json:"wait_s"` // it leaves when full, or when the first has waited so long
-	Trip  int64  `json:"trip_s"`
-	Back  int64  `json:"back_s"`
+	ID    string  `json:"id"`
+	Holds int     `json:"holds"`
+	Wait  float64 `json:"wait_s"` // it leaves when full, or when the first has waited so long
+	Trip  float64 `json:"trip_s"`
+	Back  float64 `json:"back_s"`
 }
 
 // Way is one faction's.
@@ -73,6 +74,15 @@ type Rules struct {
 	Holds    map[string]int `json:"holds"`
 	Movers   []Mover        `json:"movers"`
 	Ways     []Way          `json:"routes"`
+	Scale    float64        `json:"-"` // of every time in it; 0 is 1
+}
+
+// Ms is how long so many seconds take here.
+func (r *Rules) Ms(seconds float64) int64 {
+	if r.Scale > 0 {
+		seconds *= r.Scale
+	}
+	return int64(seconds * 1000)
 }
 
 // Check says what is wrong with the file.
@@ -152,6 +162,54 @@ func (r *Rules) Step(w *Way, place string, lots []store.FreightLot, left map[str
 	return slices.DeleteFunc(out, func(b []store.FreightRow) bool { return len(b) == 0 })
 }
 
+// Run is where a mover is while it is not waiting at the stop before it: on its
+// way out until due, or on its way back.
+type Run struct {
+	ID    string `json:"id"`
+	State string `json:"state"` // out or back
+	Since int64  `json:"since"`
+	Due   int64  `json:"due"`
+}
+
+// Runs says it of each mover; lots and left are as in Step.
+func (r *Rules) Runs(lots []store.FreightLot, left map[string]int64, now int64) []Run {
+	out := []Run{}
+	for i := range r.Movers {
+		m := &r.Movers[i]
+		run := Run{ID: m.ID}
+		for _, l := range lots {
+			if l.State == m.ID {
+				run.State, run.Since, run.Due = "out", l.SinceMs, l.DueMs
+			}
+		}
+		if t := left[m.ID]; run.State == "" && t > 0 && now < t+r.Ms(m.Back) {
+			run.State, run.Since, run.Due = "back", t, t+r.Ms(m.Back)
+		}
+		if run.State != "" {
+			out = append(out, run)
+		}
+	}
+	return out
+}
+
+// Demonstration is what the first runs carry: for each depot a full pallet of
+// each class, and for the capital one of each heavy piece.
+func (r *Rules) Demonstration(w *Way, now int64) (out []store.FreightLot, err error) {
+	add := func(class string, crates int64, serial, depot string) {
+		l, bad := r.NewLot(w, "demo-"+depot+"-"+class, class, crates, serial, depot, now)
+		out, err = append(out, l), errors.Join(err, bad)
+	}
+	for _, d := range w.Depots {
+		for _, c := range r.Classes {
+			add(c, r.Crates, "", d)
+		}
+	}
+	for _, c := range r.Heavies {
+		add(c, 1, "demo-"+w.Faction+"-"+c, w.Capital)
+	}
+	return out, err
+}
+
 func move(l *store.FreightLot, to store.FreightSpot, now int64) store.FreightRow {
 	return store.FreightRow{Move: &store.FreightMove{ID: fmt.Sprintf("%s@%d", l.ID, l.Rev), Lot: l.ID, Rev: l.Rev, To: to, AtMs: now}}
 }
@@ -193,7 +251,7 @@ func (r *Rules) leave(m *Mover, from, to string, at map[string][]*store.FreightL
 	}
 	var load []*store.FreightLot
 	var held []store.FreightRow
-	depot, trip, free, space := "", m.Trip*1000, m.Holds, 0
+	depot, trip, free, space := "", r.Ms(m.Trip), m.Holds, 0
 	for _, l := range at[from] {
 		if m.ID == Truck && l.Serial != "" {
 			continue // stays at the capital
@@ -224,7 +282,7 @@ func (r *Rules) leave(m *Mover, from, to string, at map[string][]*store.FreightL
 			held = append(held, move(l, spot, now))
 		}
 	}
-	if len(load) == 0 || now < left+m.Back*1000 && left > 0 || free > 0 && now < load[0].SinceMs+m.Wait*1000 {
+	if len(load) == 0 || now < left+r.Ms(m.Back) && left > 0 || free > 0 && now < load[0].SinceMs+r.Ms(m.Wait) {
 		for _, l := range load {
 			if l.Held != "" { // nothing is in its way any more
 				spot := l.FreightSpot

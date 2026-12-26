@@ -212,7 +212,7 @@ const PLACES = {
     t.garrison([["guard", -104, -30, 215], ["guard", -121, 48, 300], ["guard", 104, -36, 130], ["guard", 95, 24, 60], ["gunner", back[0].east, back[0].north, 180, back[0].height], ["guard", -20, 18.6, 0, 0.08], ["gunner", 60, 105, 180, 4.05], ["gunner", ...post(t, "shop", "post.1", 0, 180)], ["guard", -86, 6, 270], ["guard", 20, 60 - 3, 180]]);
     t.staff({ sawshed: ["sawyer", "breaker", "fitter"].map((w) => (w === "sawyer" ? "quarryman" : w)), aframe: ["rigger", "controller"], coolant: ["tech"], shop: ["millwright"], quarryhome: ["custodian"], quarryhome2: ["medic"], mess: ["steward"], store: ["steward"] }, H, 16);
     t.walks([["quarryman", [[24, 105], [40, 105], [66, 106]]], ["quarryman", [[70, 121], [40, 122], [20, 120]]], ["breaker", [[118, 82], [118, 66]]], ["surveyor", [[20, 138], [54, 138], [80, 138]]], ["loader", [[35, 41], [51, 41], [51, 29]]], ["stevedore", [[19, 41], [20, 28], [35, 27]]], ["porter", [[-60, -40], [-20, -40], [30, -40]]], ["trader", [[60, -40], [14, -40], [4, -38]]],
-      ["courier", [[-70, -57.6], [-60, -57], [-38, -57]]], ["runner", [[-40, -72.4], [10, -72.4], [60, -72.4]]], ["botanist", [[-44, -72], [-24, -72]]], ["orehand", [[-52, 78], [-30, 77], [-16, 82]]], ["handler", [[108, -6], [109, -13], [109, -22]]], ["fitter", [[-94, 45], [-88, 54], [-84, 58]]]], H);
+      ["courier", [[-70, -57.6], [-60, -57], [-38, -57]]], ["runner", [[-40, -72.4], [10, -72.4], [60, -72.4]]], ["botanist", [[-44, -72], [-24, -72]]], ["orehand", [[-52, 78], [-30, 77], [-16, 82]]], ["handler", [[108, -6], [109, -13], [109, -22]]], ["fitter", [[-94, 45], [-88, 54], [-84, 56]]]], H);
     for (const [d, e, n, g] of [["node.silica", 82, 107, 2], ["node.silica", 30, 145, 2], ["node.ore.iron", -56, 95, 2], ["node.crystal", 134, 108, 2], ["node.ore.copper", 118, -92, 1], ["node.sulfur", -126, -82, 1]]) t.nodes.push({ def: d, east: e, north: n, grade: g });
     t.from = [20, -30];
     return t;
@@ -431,7 +431,7 @@ const PLACES = {
     t.map(t.ground);
     t.marks.push({ id: "capture", ...spot(t.the("pumphall", "capture")) });
     t.mark("counter", t.the("store", "stock.0"));
-    t.garrison([["guard", -72, 74, 330], ["guard", 64, 80, 20], ["guard", -112, 8, 270], ["guard", 112, 8, 100], ["gunner", ...post(t, "pumphall", "post.0", 0, 180)], ["gunner", ...post(t, "pumphall", "post.1", 0, 180)], ["guard", 14, 27, 90, 0.08], ["guard", -16, 24, 270, 0.08], ["guard", 6, 13, 180, 0.08], ["gunner", ...post(t, "store", "post.1", 0, 0)]]);
+    t.garrison([["guard", -72, 74, 330], ["guard", 64, 80, 20], ["guard", -112, 8, 270], ["guard", 112, 8, 100], ["gunner", ...post(t, "pumphall", "post.0", 0, 180)], ["gunner", ...post(t, "pumphall", "post.1", 0, 180)], ["guard", 14, 27, 90, 0.08], ["guard", -14.4, 24, 270, 0.08], ["guard", 6, 13, 180, 0.08], ["gunner", ...post(t, "store", "post.1", 0, 0)]]);
     t.staff({ pumphall: ["millwright", "analyst", "fitter"], saltshed: ["loader"], headertank: ["tech"], store: ["porter", "sorter"], scalehouse: ["planner"], mess: ["steward", "medic"], rowhouse: ["steward", "trader", "botanist"], glasshouse: ["botanist"], arcade: ["trader"], fuelstand: ["fitter"] }, H, 15);
     t.walks([["sampler", [[-24, -40], [-24, -58], [-24, -78]]], ["botanist", [[-104, -36], [-84, -36], [-60, -36]]], ["millwright", [[8, -42], [8, -58], [8, -76]]], ["tech", [[24, -36], [52, -36], [84, -36]]], ["courier", [[-30, 81.5], [-10, 81.5], [20, 81.5]]], ["loader", [[-62, 20], [-64, 32], [-62, 46]]], ["stevedore", [[57, -22], [58, -31], [66, -32]]],
       ["fitter", [[-24, 52.5], [-10, 50], [10, 50]]], ["trader", [[-44, -8], [-30, -8], [-6, -8]]], ["medic", [[24, -23.4], [35, -23.6], [43, -24]]], ["rigger", [[74, 22], [86, 20], [97, 20]]], ["runner", [[-34, 59.8], [-20, 60], [-6, 59.8]]], ["handler", [[110, 30], [110, 40], [110, 48]]], ["custodian", [[106, -30], [106, -20], [106, -10]]], ["steward", [[-72, -26], [-64, -26], [-56, -27]]]], H);
@@ -491,6 +491,7 @@ const PLACES = {
     t.mark("counter", t.the("truckstand", "stock.0"));
     t.garrison([["guard", -38, -8, 235], ["guard", 42, 3, 90], ["guard", -7, -26, 190], ["guard", 1, -10, 270], ["gunner", ...post(t, "lookout", "post.0", 0, 90)], ["gunner", 34, -18, 150]]);
     t.staff({ stonesaw: ["quarryman", "breaker"], repairtent: ["fitter"], lookout: ["surveyor"], workcanopy: ["tech"], campfire: ["medic"] }, H, 6);
+    t.people.find((p) => p.def === H + "tech").east -= 0.6;                                  // off the canopy's leg
     t.walks([["quarryman", [[-10, -6], [-4.8, -8], [-4.8, -18]]], ["handler", [[32, 5], [30.4, 13], [30.4, 21]]], ["breaker", [[-10, 26], [6, 26], [20, 26]]], ["steward", [[-31, -8], [-31, -16], [-26, -22]]]], H);
     t.nodes.push({ def: "node.silica", east: -50, north: 34, grade: 3 }, { def: "node.silica", east: 56, north: 34, grade: 2 }, { def: "node.crystal", east: 30, north: -46, grade: 3 }, { def: "node.ore.copper", east: -44, north: -42, grade: 2 });
     return t;
