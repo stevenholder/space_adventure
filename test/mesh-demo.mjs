@@ -12,7 +12,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { readFileSync } from 'node:fs'
 import { OP, len3 } from './lib/wire.mjs'
-import { play, until, sleep, sub, add, flyAlong, shipsOf, boardShip, land, stepOut, still } from './lib/pilot.mjs'
+import { play, until, sleep, sub, add, flyAlong, shipsOf, boardShip, land, stepOut, still, skyward } from './lib/pilot.mjs'
 
 const station = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places.find((p) => p.id === 'haven').stations[0]
 // Never the synchronous kind: the players go on sending meanwhile, or the
@@ -37,7 +37,7 @@ const run = Date.now()
 const join = async (name) => { const c = play(name, `demo-${name}-${run}`); c.accepts = true; await until(() => c.me(), 30000); return c }
 const inv = async (c) => JSON.stringify((await c.cmd(OP.INVENTORY))?.body?.inventory)
 const idOf = (c, name) => [...c.spawns.values()].find((s) => s.entityType === 1 && s.data.split('\0')[0] === name)?.entityId
-const out = (c) => { c.steer = flyAlong(c, () => c.ship().pos) }
+const out = (c) => { c.steer = skyward(c) }
 const home = (c) => { c.steer = flyAlong(c, () => c.ship().pos.map((x) => -x)) }
 const arrived = (c, place, from = 0) => until(() => c.phases.slice(from).some((p) => p.phase === 'arrive' && p.place === place), 90000)
 const leaveDeck = async (c) => {

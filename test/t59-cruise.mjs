@@ -18,7 +18,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { FLAG, len3 } from './lib/wire.mjs'
-import { play, until, sleep, sub, flyAlong, cruiseAlong, shipsOf, boardShip, still } from './lib/pilot.mjs'
+import { play, until, sleep, sub, cruiseAlong, climb, skyward, shipsOf, boardShip, still } from './lib/pilot.mjs'
 
 const places = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places
 const space = places.find((p) => p.id === 'space')
@@ -88,7 +88,7 @@ async function pilot (name) {
   return c
 }
 async function leave (c, n = 1) {
-  c.steer = flyAlong(c, c.pos)
+  c.steer = skyward(c)
   return arrived(c, n)
 }
 
@@ -117,7 +117,7 @@ const flights = {
     let bits = 0
     const seen = setInterval(() => { bits |= (dot.ship()?.flags ?? 0) & (FLAG.CRUISING | FLAG.CHARGING) }, 20)
     const out = () => dot.pos()
-    dot.steer = cruiseAlong(dot, out)
+    dot.steer = cruiseAlong(dot, () => climb(out()))
     await arrived(dot)
     await until(() => len3(out()) > zone('haven').r - 100, 40000)
     clearInterval(seen)

@@ -103,6 +103,10 @@ export const flyAlong = (c, dir, boost = true) => () => {
   return [[d[2] > 0.95 ? 1 : 0, 0, turn(Math.atan2(d[0], d[2])), turn(-Math.atan2(d[1], d[2]))], boost ? ACTION.BOOST : 0]
 }
 
+/** Up from the port and out, round Haven Station, which hangs over it. */
+export const climb = (p) => len3(p) < 2650 ? add(norm3(p), [0.4, 0, 0.45]) : p
+export const skyward = (c) => flyAlong(c, () => climb(c.ship().pos))
+
 /** The same with the cruise drive's key on. */
 export const cruiseAlong = (c, dir) => () => { const [v, mask] = flyAlong(c, dir)(); return [v, mask | ACTION.CRUISE] }
 

@@ -9,7 +9,7 @@
  */
 import { writeFileSync } from 'node:fs'
 import { OP, len3 } from './lib/wire.mjs'
-import { play, until, flyAlong, flyAt, boardShip, shipsOf, sleep, sub } from './lib/pilot.mjs'
+import { play, until, flyAlong, flyAt, boardShip, shipsOf, sleep, sub, skyward } from './lib/pilot.mjs'
 
 const checks = []
 const check = (name, ok, detail = '') => {
@@ -46,14 +46,14 @@ const both = (f) => Object.entries(pilots).every(([name, c]) => f(c, name))
 const aboard = (c, name) => c.ents.get(idOf(c, name))?.parentId === shipsOf(c, name)[0] && c.ents.get(idOf(c, name))?.seat === 1
 const over = (n, ms) => until(() => both((c) => c.phases.filter((p) => p.phase === 'arrive').length >= n), ms)
 const pad = ada.ship().pos
-ada.steer = flyAlong(ada, () => ada.ship().pos)
+ada.steer = skyward(ada)
 await until(() => len3(sub(ada.ship().pos, pad)) > 100, 30000) // hers stands in the way to his
 ada.steer = flyAt(ada, () => [0, 0, 0], pad) // and waits up there: far behind her he would cross when cy sees her no more
 await sits(bo, 'bo')
 if (checks.some((c) => !c.ok)) { console.log('\nOVERALL: FAIL'); process.exit(1) }
-bo.steer = flyAlong(bo, () => bo.ship().pos)
+bo.steer = skyward(bo)
 await until(() => len3(sub(bo.ship().pos, pad)) > 40, 30000)
-ada.steer = flyAlong(ada, () => ada.ship().pos)
+ada.steer = skyward(ada)
 await over(1, 90000)
 await sleep(700)
 check('both ships cross', both((c) => phases(c) === 'approach,hold,arrive' && c.ship()), `${phases(ada)} / ${phases(bo)}`)

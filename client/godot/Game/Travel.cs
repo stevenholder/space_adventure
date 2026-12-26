@@ -617,8 +617,9 @@ public partial class Boot
         shot("4-mouth");
         if (!await To(deck.At(pad[0], 5, 34), 3, 7, 40)) return false;
         shot("5-entering");
-        _rigCourse = Way(0, 0, -1); // through the field, engine off: it sets down by itself
+        _rigCourse = Way(0, 0, -1); // through the field, engines off: it sets down by itself
         _rigSpeed = null;
+        _enginesOff = true;
         if (!await until(() => { _rigSpeed = _ship.State.Vel; return _ship.State.Grounded && _ship.State.Vel.Length < .05; }, 15)) return false;
         shot("6-landed");
         GD.Print($"travel: landed at {_ship.State.Pos.X:F1} {Vec3.Dot(_ship.State.Pos - deck.Pos, deck.Up):F2} {_ship.State.Pos.Z:F1}");

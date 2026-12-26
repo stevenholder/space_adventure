@@ -11,7 +11,7 @@
  */
 import { writeFileSync } from 'node:fs'
 import { MSG, SEAT, OP, ACTION, TYPE_SHIP, encodeBoard, frame, norm3, len3, dot3 } from './lib/wire.mjs'
-import { play, until, flyAlong, sleep, sub } from './lib/pilot.mjs'
+import { play, until, flyAlong, sleep, sub, skyward } from './lib/pilot.mjs'
 
 const evidence = { checks: [], crossings: [] }
 let fails = 0
@@ -58,7 +58,7 @@ const crossed = (n) => {
 
 // ---- out -----------------------------------------------------------------
 a.mode = 1
-a.steer = flyAlong(a, () => a.ship().pos)
+a.steer = skyward(a)
 await until(() => phase('arrive', 0), 60000)
 await sleep(600)
 check('approach, hold, arrive', a.phases.map((p) => p.phase).join() === 'approach,hold,arrive', a.phases.map((p) => p.phase + (p.reason ? ':' + p.reason : '')).join())

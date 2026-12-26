@@ -15,7 +15,7 @@
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { MSG, ACTION, TYPE_SHIP, encodeBoard, frame, norm3, len3, dot3 } from './lib/wire.mjs'
-import { play, until, flyAlong, flyAt, sleep, sub } from './lib/pilot.mjs'
+import { play, until, flyAlong, flyAt, sleep, sub, skyward } from './lib/pilot.mjs'
 
 let fails = 0
 const check = (name, ok, detail = '') => {
@@ -38,7 +38,7 @@ async function takeOff (name) {
   c.ws.send(frame(MSG.BOARD, encodeBoard(ship, 1)))
   await until(() => c.seats.length)
   c.mode = 1
-  c.steer = flyAlong(c, () => c.ship().pos)
+  c.steer = skyward(c)
   return c
 }
 const hover = async (c) => { const at = (await until(() => c.ship())).pos; c.steer = flyAt(c, () => [0, 0, 0], at) }
@@ -74,7 +74,7 @@ else {
   check('its turn comes, with a minute to go', await until(() => line(bo).position === 0, 30000) && line(bo).seconds === 60, JSON.stringify(line(bo)))
   await sleep(6000)
   check('the room is kept while it hovers', bo.phases.at(-1).phase === 'approach', bo.phases.map((p) => p.phase).join())
-  bo.steer = flyAlong(bo, () => bo.ship().pos)
+  bo.steer = skyward(bo)
 }
 check('it crosses on the connection it has', client ? await until(() => /travel: arrive space/.test(said), 60000) : await until(() => arrived(bo), 60000) && bo.hellos === 1 && bo.closed === null)
 check('the third moves up, and is not let in', await until(() => line(cy).position === 1, 20000) && !arrived(cy), JSON.stringify(line(cy)))
