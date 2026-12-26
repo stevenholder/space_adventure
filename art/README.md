@@ -627,6 +627,14 @@ eye is 40 cm away.
 - To judge by eye: `$BLENDER -b --python tools/bpy/frontier_look.py -- out.jpg [--cut 5] [--solids]
   [--eye x,y,z --at x,y,z --ev 3] struct.common.shed`. `--ground=Z` lowers the ground; under -3 it is water.
 
+**What moves by itself in a frontier town** (`client/godot/Game/KitMoves.cs`): the town's own shader does it, so it costs
+no draw. Water goes by the name of its paint: `White water` falls, or churns where it lies flat; `Running water` runs
+along the piece's front; `Channel water` is still, and falls where it is steep; `Lake water` is painted as the planet's
+own water and has to lie at the height of the lake beside it. Another kit's water joins by a line in the table `Waters`.
+Parts that turn are drawn inside `with fk.moving('turn', 'z', x, y, z, 40):` (degrees a second; also `swing`, to and fro,
+and `step`, a row of things on a belt). They must have no solid, because the server's solids stand still: the kit tool
+stops if one has.
+
 - `tools/sites/A0.py` writes the Assembly's capital (`server/data/frontier/sites/A0.json`) and
   `python3 tools/sites/layout.py A0` checks a layout: nothing overlaps, no door, bay, road or route is
   shut off, and a truck (8 x 2.8 m, turning in 10 m) gets from every bay to a gate.
@@ -964,12 +972,3 @@ them alone. Each is made on a circle at one speed; the client pitches it
 
 To hear a run without speakers, `-recordAudio <file.wav>` after `--` saves
 what the mixer put out, headless included.
-
-
-**What moves by itself in a frontier town** (`client/godot/Game/KitMoves.cs`): the town's own shader does it, so it costs
-no draw. Water goes by the name of its paint: `White water` falls, or churns where it lies flat; `Running water` runs
-along the piece's front; `Channel water` is still, and falls where it is steep; `Lake water` is painted as the planet's
-own water and has to lie at the height of the lake beside it. Another kit's water joins by a line in the table `Waters`.
-Parts that turn are drawn inside `with fk.moving('turn', 'z', x, y, z, 40):` (degrees a second; also `swing`, to and fro,
-and `step`, a row of things on a belt). They must have no solid, because the server's solids stand still: the kit tool
-stops if one has.
