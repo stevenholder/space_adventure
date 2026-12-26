@@ -746,6 +746,11 @@ and a hundredth of a degree of their direction. Hits are decided on the server's
 
 ### Identity token (Phase 2)
 
+**An account character's token comes from `GET /api/characters`, and changes
+with the account's password** (GDD "The door"): the old one is closed `1008`,
+as one that never existed. What follows is about guests, on a development
+server.
+
 `hello` carries a `token` alongside the display name: an opaque client-generated
 string (≤ 64 bytes, printable ASCII) that the client stores locally and reuses
 on every connect. The server looks up the `player` row for that token, creating

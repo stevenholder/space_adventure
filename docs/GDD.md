@@ -1882,14 +1882,18 @@ CREATE ACCOUNT calls it, then `game-login` with the same fields. `POST
 stored on disk — it is fetched per PLAY from the character list. A
 password change on the site kills the session as it kills every other
 (C57): the next PLAY on a remembered launcher is a 401, which is
-`SIGNED OUT · sign in again`. `X-Requested-With` required on every
-mutating route, as before.
+`SIGNED OUT · sign in again`. It also gives every character of the account
+a new token for its credential, in the character list from then on, and ends
+the session of whoever plays one, after a save: a token copied before opens
+nothing. `X-Requested-With` required on every mutating route, as before.
 
 #### Characters
 
 A character is a `player` row owned by an account (`account_id` set),
 with a **body** beside the name. Up to five per account. The row's token
-is the character's credential on the wire — `hello` carries it unchanged
+is the character's credential on the wire until the account's password is
+changed, and `login_key` is from then on; the row keeps its token, which
+structures and trainings name their owner by — `hello` carries it unchanged
 — and the server seats a token only when it owns such a row; any other
 hello is closed `1008` (policy violation) before a spawn. A character
 is in the world at most once: a hello for a character that is already

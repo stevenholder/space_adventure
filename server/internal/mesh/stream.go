@@ -180,10 +180,11 @@ type Route struct {
 // recently is how long somebody who left goes before others.
 const recently = 5 * time.Minute
 
-// Locate finds the host for the character of token: its owner if that lives,
-// else whoever holds its place. ErrNoCharacter: no such token. Only a gateway
+// Locate finds the host for the character that key opens (store.TokenOf): its
+// owner if that lives, else whoever holds its place. ErrNoCharacter: it opens
+// none. Only a gateway
 // asks; the answer may be old when it is used, and the host decides.
-func (d *DB) Locate(ctx context.Context, token string) (r Route, err error) {
+func (d *DB) Locate(ctx context.Context, key string) (r Route, err error) {
 	err = d.sql.QueryRowContext(ctx, `SELECT c.character_id, COALESCE(c.account_id, ''), c.owner_epoch,
 			COALESCE(o.host_uid, h.host_uid, ''), COALESCE(o.addr, h.addr, ''),
 			c.planet, o.host_uid IS NOT NULL, c.played_ms > `+dbNow+` - $2,
@@ -192,7 +193,7 @@ func (d *DB) Locate(ctx context.Context, token string) (r Route, err error) {
 		LEFT JOIN mesh_host o ON o.host_uid = c.owner_host AND o.lease_until_ms > `+dbNow+`
 		LEFT JOIN mesh_place p ON p.place = c.planet AND p.instance = c.instance
 		LEFT JOIN mesh_host h ON h.host_uid = p.host_uid AND h.lease_until_ms > `+dbNow+`
-		WHERE c.token = $1`, token, recently.Milliseconds()).
+		WHERE c.login_key = $1 OR c.token = $1 AND c.login_key IS NULL`, key, recently.Milliseconds()).
 		Scan(&r.CharacterID, &r.AccountID, &r.Epoch, &r.HostUID, &r.Addr, &r.Place, &r.Playing, &r.Recent, &r.Training)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNoCharacter

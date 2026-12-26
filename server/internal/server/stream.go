@@ -80,6 +80,10 @@ func (s *Server) StreamHandler(secret []byte) http.Handler {
 			http.Error(w, "no guests", http.StatusForbidden)
 			return
 		}
+		if token, err := s.store.TokenOf(r.Context(), g.Token); err == nil && token == "" {
+			http.Error(w, "an old key", http.StatusForbidden)
+			return
+		}
 		if err := s.createGuest(r.Context(), g.Token, g.Name); err != nil {
 			log.Printf("mesh: a guest's row: %v", err)
 			http.Error(w, "try again", http.StatusServiceUnavailable)
