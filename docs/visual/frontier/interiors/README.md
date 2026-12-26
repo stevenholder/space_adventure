@@ -27,6 +27,8 @@ Give each resident a stable ID, berth and job. Advance assignments offscreen. On
 
 ## Home-world freight to the surface
 
+At touchdown follow the [capital freight yard handoff](../aprons/README.md) for the lifting platform, controlled storage and outbound truck gates.
+
 Use the [six ship plans](../fleet/README.md) and [transfer gallery](../fleet/index.html) for broadside loading and stern delivery. Recess the last 6 m of the pier around the ferry stern. Leave the transfer path straight for full-length cradles.
 
 Use the freight plan alongside the public plan. Both share local axes. The freight sheet isolates the side extension. All sizes below are proposed blockout allowances, subject to measured ship bounds and mass ratings.
