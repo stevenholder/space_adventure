@@ -193,6 +193,9 @@ func (s *Server) pledgeCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	s.saveStanding(c, false)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	for _, f := range s.warFrames(c, c.link.Load()) { // what one is told of depends on whose one is
+		c.send(msg{data: f})
+	}
 	res.Status = protocol.StatusOK
 	res.Data = encodeJSON(map[string]any{"faction": c.allies.Faction, "standing": standingWith(c.allies)})
 	return res

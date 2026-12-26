@@ -259,6 +259,9 @@ func clampU16(v int) uint16 {
 // respawn: at the safe zone nearest where the body lies. Caller holds s.mu.
 func (s *Server) stepPlayerVitals() {
 	for _, c := range s.clients {
+		if s.chooses(c) {
+			continue
+		}
 		respawned, bledOut := sim.StepVitals(&c.vitals, sim.DT)
 		if bledOut {
 			s.onPlayerDeath(c, 0)

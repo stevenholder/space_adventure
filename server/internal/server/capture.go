@@ -16,7 +16,8 @@ import (
 // Taking a place, and who guards it (docs/FRONTIER-WAR.md "Taking a place").
 
 const (
-	captureEvery = 10  // ticks
+	captureEvery = 10 // ticks
+	chooseSecs   = 10
 	captureHigh  = 8.0 // m over or under the point: another floor
 	garrisonNew  = 60  // s in which a new garrison comes
 )
@@ -220,8 +221,11 @@ func (s *Server) respawnAt(c *client, place string) (refused string) {
 	if !c.vitals.Dead() {
 		return "not_dead"
 	}
-	if refused = s.mayRespawn(c, place); refused == "" {
-		c.respawnAt = place
+	if place != "" { // "": as without a war, at the nearest safe place
+		refused = s.mayRespawn(c, place)
+	}
+	if refused == "" {
+		c.respawnAt, c.chose = place, true
 	}
 	return refused
 }
@@ -239,10 +243,21 @@ func (s *Server) mayRespawn(c *client, place string) string {
 	return ""
 }
 
+// chooses is whether c, whose time to come back this tick would be, still looks at the map:
+// a member of a faction gets chooseSecs more, unless it has said where to. Under s.mu.
+func (s *Server) chooses(c *client) bool {
+	l := c.link.Load()
+	if s.war == nil || s.factionOf(c) == "" || l == nil || !l.war || c.chose || c.vitals.DeadTicks != 1 || c.waited >= chooseSecs*sim.TickHz {
+		return false
+	}
+	c.waited++
+	return true
+}
+
 // warRespawn is where c comes back, if it chose a place and that still can. Under s.mu.
 func (s *Server) warRespawn(c *client) (sim.State, bool) {
 	place := c.respawnAt
-	c.respawnAt = ""
+	c.respawnAt, c.chose, c.waited = "", false, 0
 	if place == "" || s.mayRespawn(c, place) != "" {
 		return sim.State{}, false
 	}

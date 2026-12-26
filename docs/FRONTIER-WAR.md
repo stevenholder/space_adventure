@@ -156,7 +156,7 @@ making and using is caught up, and trucks go on from where they were.
 | `0x0030` `pledge` | `{"npc","join":true}` or `{"npc","join":false}` | `{"faction","standing"}`. `out_of_range`, `wrong_npc`, `standing`, `too_soon`, `already` |
 | `0x0031` `freight` | `{"place","good","qty"}`: above 0 buys, below 0 sells, 0 asks. `"vehicle"` in place of the bag: its hold | `{"stock","holds","buy","sell","inventory","credits"}`, the prices of the next case. `out_of_range`, `not_yours`, `enemy`, `no_stock`, `no_room`, `no_money`, `not_owned` |
 | `0x0032` `draw` | `{"place","vehicle":<def>}` | `{"entity"}`: a loaner on a free `bay`. `out_of_range`, `enemy`, `short`, `no_bay`, `one_only` |
-| `0x0033` `respawn_at` | `{"place"}`, while dead | `{}`. `enemy`, `out`, `cut`, `not_dead` |
+| `0x0033` `respawn_at` | `{"place"}`, while dead; `""` for the nearest safe place. A member who has said nothing after the usual 5 s gets 10 s more | `{}`. `enemy`, `out`, `cut`, `not_dead` |
 | `0x0034` `faction_store` | `{"npc"}` or `{"npc","item","qty"}` | `{"rows":[{"item","qty","price","rank"}],"inventory","credits"}` |
 
 ## In a site's file
