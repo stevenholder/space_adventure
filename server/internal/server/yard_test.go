@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"space-adventure/server/internal/defs"
+	"space-adventure/server/internal/freight"
 	"space-adventure/server/internal/frontier"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
@@ -29,10 +30,17 @@ func newYardTour(t *testing.T, planet, yard string) *yardTour {
 	}
 	t.Cleanup(s.CloseAll)
 	y := &yardTour{planetTour: &planetTour{Server: s, solids: sim.NewSolids(s.solid)}}
-	zone := s.reg.Zones["capital"]
+	y.frame(t, yard)
+	return y
+}
+
+// frame takes the yard's own.
+func (y *yardTour) frame(t testing.TB, yard string) {
+	t.Helper()
+	zone := y.reg.Zones["capital"]
 	i := slices.IndexFunc(zone.Yards, func(d defs.Yard) bool { return d.ID == yard })
 	if i < 0 {
-		t.Fatalf("%s has no yard %s", planet, yard)
+		t.Fatalf("no yard %s", yard)
 	}
 	d := zone.Yards[i]
 	y.origin = y.ground(d.Pos[0], d.Pos[2])
@@ -41,7 +49,6 @@ func newYardTour(t *testing.T, planet, yard string) *yardTour {
 	sn, cs := math.Sincos(d.Yaw * math.Pi / 180)
 	y.z = east.Scale(sn).Add(north.Scale(cs))
 	y.x = terrain.Cross(y.up, y.z)
-	return y
 }
 
 // ground is the ground at metres east and north of the zone's middle, the north pole.
@@ -385,8 +392,109 @@ func TestOuterQuayFree(t *testing.T) {
 		t.Errorf("the ground comes up to %.1f m under a deck at %.1f", top, quayDeck)
 	}
 	for _, e := range y.worldEnts {
+		if slices.ContainsFunc(y.residents, func(r resident) bool { return r.ent == e && r.floor != sim.Vec{} }) {
+			continue // its own people: TestOuterQuayPeople
+		}
 		if u, h, v := y.local(sim.Vec(e.Pos)); math.Abs(u) < 38 && v > -26 && v < 102 && math.Abs(h) < 20 {
 			t.Errorf("%s stands in the yard, at U %.1f V %.1f", e.Def, u, v)
+		}
+	}
+}
+
+// The people of the yard go their rounds on its floors, all the way and past nothing solid; those whose work is the lift's
+// wait at their posts while it is away.
+func TestOuterQuayPeople(t *testing.T) {
+	s := cargoHost(t, "tidemark")
+	y := &yardTour{planetTour: &planetTour{Server: s, solids: sim.NewSolids(s.solid)}}
+	y.frame(t, "outer_quay")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.list = []*client{{entity: &entity{State: sim.State{Pos: y.at(0, .1, -20)}}}}
+	c := s.lots.ships[0]
+	away := freight.Run{ID: c.mover.ID, State: "out", Since: 1e12, Due: 1e12 + 60_000}
+	type round struct {
+		*resident
+		h            float64
+		at           map[int]bool
+		did, blocked int
+	}
+	var all []*round
+	for i := range s.residents {
+		if r := &s.residents[i]; r.floor != (sim.Vec{}) {
+			_, h, _ := y.local(r.ent.Pos)
+			all = append(all, &round{resident: r, h: h, at: map[int]bool{}})
+		}
+	}
+	if len(all) != 10 {
+		t.Fatalf("%d people", len(all))
+	}
+	run := func(sec float64) {
+		for range ticksOf(sec) {
+			s.tickNo++
+			s.stepResidents()
+			for _, r := range all {
+				u, h, v := y.local(r.ent.Pos)
+				if math.Abs(h-r.h) > .06 {
+					t.Fatalf("%s is %.2f m off the floor at U %.1f V %.1f", r.ent.Def, h-r.h, u, v)
+				}
+				if r.direction < 0 {
+					t.Fatalf("%s gets no further at U %.1f V %.1f, on the way to stop %d", r.ent.Def, u, v, r.next)
+				}
+				if h < 5 && v > 42 && math.Abs(u) < 18 {
+					t.Fatalf("%s is under the lift", r.ent.Def)
+				}
+				r.at[r.next] = true
+				if r.ent.Flags&protocol.ResidentActive != 0 {
+					r.did++
+				}
+				if r.waits {
+					r.blocked++
+				}
+			}
+		}
+	}
+	s.cargoStep(c.way.Faction, away, 30)
+	if s.liftStands() {
+		t.Fatal("the lift flies and stands")
+	}
+	run(120)
+	waits := 0
+	for _, r := range all {
+		if r.waits {
+			waits++
+		}
+		r.at, r.blocked = map[int]bool{}, 0
+	}
+	if waits != 3 {
+		t.Errorf("%d wait for the lift, not 3", waits)
+	}
+	s.lots.told[c.way.Faction].runs = nil
+	s.stepCargo()
+	if !s.liftStands() {
+		t.Fatal("no lift at the yard")
+	}
+	run(300)
+	for _, r := range all {
+		if len(r.at) != len(r.stops) || r.blocked > ticksOf(3) {
+			t.Errorf("%s was at %d of %d stops, waited %d ticks", r.ent.Def, len(r.at), len(r.stops), r.blocked)
+		}
+	}
+	cost := func(who string) {
+		s.tickNo = 0 // they wake or fall asleep in the next
+		b := testing.Benchmark(func(b *testing.B) {
+			for range b.N {
+				s.tickNo++
+				s.stepResidents()
+			}
+		})
+		t.Logf("residents with %s: %d us a tick", who, b.NsPerOp()/1000)
+	}
+	cost("somebody in the yard")
+	s.list[0].entity.State.Pos = y.ground(0, 0)
+	cost("nobody there")
+	for _, r := range all {
+		if !r.ent.Asleep {
+			t.Errorf("%s goes about for nobody", r.ent.Def)
 		}
 	}
 }

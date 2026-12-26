@@ -110,10 +110,12 @@ class Site:
             e['grade'] = grade
         self.entities.append(e)
 
-    def yard(self, id, x, z, yaw, put):
+    def yard(self, id, x, z, yaw, put, people=()):
         """Kit pieces on one plane, level at (x, z): what is solid of them comes from the kit."""
         self.yards.append(dict(id=id, pos=[r(x), 0, r(z)], yaw=r(yaw % 360),
                                put=[dict(asset='struct.'+a, at=[r(v) for v in at], **(dict(yaw=yaw) if yaw else {})) for a, at, yaw in put]))
+        if people:
+            self.yards[-1]['people'] = people
 
     def field(self, port):
         """The landing field: ships are parked at x 0, z 25 to 95, the shuttle at the port."""
@@ -238,6 +240,41 @@ def ring(a, r=242):
     return r*math.cos(math.radians(a)), r*math.sin(math.radians(a))
 
 
+def worker(name, h, *stops, start=None):
+    """One of a yard's people, on the floor at height h, going round its stops for ever: (U, V), or
+    (U, V, what is done there, U and V of what they look at, what it takes)."""
+    first = start or stops[0]
+    stops = [*stops[1:], stops[0]]
+    e = {'type': 'npc', 'def': 'npc.haven.'+name, 'pos': [first[0], h, first[1]], 'yaw': 0, 'route': [[s[0], h, s[1]] for s in stops]}
+    jobs = [dict(stop=i, action=s[2], face=[s[3], h, s[4]], **(dict(when=s[5]) if len(s) > 5 else {})) for i, s in enumerate(stops) if len(s) > 2]
+    return e | (dict(jobs=jobs) if jobs else {})
+
+
+def quay_people():
+    """Who works at Outer Quay. What needs the lift ("lift") waits for it at its post."""
+    f, t, p = .08, 6, 4   # hall, galleries, landing deck
+    return [
+        # Dry Seal's clerk: the desk, the lockers, the table with the papers
+        worker('planner', f, (-24.6, 3.4, 'service', -24.6, 2), (-29.2, 9.6, 'watch', -29.2, 11), (-27.8, 7.4, 'service', -27.8, 6)),
+        # the cart's driver: the charger, the desk at the end of the way in, the roller bed of the inspection
+        worker('runner', f, (-21.7, -14.6, 'service', -23.4, -14.6), (-27.4, -11, 'watch', -28, -19), (-27.2, -2.2, 'signal', -26, -.6), (-19, -2.2),
+               (-18.7, 1.2, 'service', -16.5, 1.2, 'lift'), (-16.6, -3.5), (-16.6, -13.2)),
+        # the workshop: a bench on each side, what is banded goes from the racks to the inspection desk
+        worker('fitter', f, (-21.5, -10.8, 'service', -21.5, -9.6), (-26.4, -10.8), (-26.4, -7.4), (-21.5, -7.4, 'service', -21.5, -8.7), (-26.4, -7.4), (-26.4, -10.8)),
+        worker('porter', f, (-32.6, -8.8, 'load', -34.6, -8.8), (-29.4, -3.4), (-26.6, -2, 'deliver', -26, -.6), (-29.4, -3.4), (-32.4, -5.6, 'watch', -34.6, -5.6)),
+        # the hoist's power and the bench for its rollers
+        worker('rigger', f, (15.4, -9.6, 'service', 15.4, -11.4), (17.2, -6.4), (19.2, -2), (19.2, 14.2), (15, 15.4, 'service', 15, 16.9), (19.2, 14.2), (19.2, -2), (17.2, -6.4)),
+        # Control: one at the hoist's desk, one goes to and fro
+        worker('controller', t, (15.9, 4.4, 'service', 14.8, 4.4, 'lift'), (16.6, 6.4), (15.9, 8.4, 'watch', 0, 4)),
+        worker('yardmaster', t, (20.4, 9.6, 'watch', 0, 6), (25.6, 9.6, 'service', 25.6, 11), (25.6, 3, 'watch', 26, -20)),
+        # who looks on, over the way in
+        worker('courier', t, (-12.3, 7.2, 'meet', 0, 6), (-12.8, 9.4), (-12.3, 13.6, 'watch', 0, 10), (-12.8, 9.4)),
+        worker('custodian', t, (-12.3, 8.7, 'meet', 0, 6), (-12.8, 9.9), (-17, 9.9), (-17, 14, 'watch', -10, 14), (-17, 9.9), (-12.8, 9.9)),
+        # the deck: beside the curtain, never under the ship
+        worker('marshal', p, (23.6, 40, 'signal', 0, 50, 'lift'), (23.6, 58, 'watch', 0, 64), (31, 58, 'watch', 60, 60), (31, 40)),
+    ]
+
+
 def outer_quay(s):
     """The launch yard of Lantern Reach (docs/visual/homes/launch), site 4 of the atlas, and the haul road to it.
 
@@ -253,7 +290,7 @@ def outer_quay(s):
         # what waits outside: containers along the fence, a truck in its bay, a cart at the charger
         ('compact.container', (-47.6, -.76, 4.5), 90), ('compact.container_pale', (-47.6, -.77, 11), 90),
         ('compact.container_pale', (47.6, -.76, 5), 90), ('compact.container', (47.5, 1.9, 5.3), 86), ('compact.container', (44.2, -.7, 9.5), 12),
-        ('compact.truck', (45.4, -.7, -9.4), 0), ('compact.cart', (-23.6, .08, -14.9), 0), ('compact.cart', (-31.3, .08, 6.6), 90)])
+        ('compact.truck', (45.4, -.7, -9.4), 0), ('compact.cart', (-23.6, .08, -14.9), 0), ('compact.cart', (-31.3, .08, 6.6), 90)], quay_people())
     # The haul road from Coil House, site 3, to the yard and on to where the street at z -30 comes out of the city.
     for i in range(18):
         b = 285+4*i
