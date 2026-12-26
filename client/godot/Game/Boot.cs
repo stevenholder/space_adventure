@@ -272,7 +272,7 @@ namespace SpaceAdventure.Game
             (_journalView?.Open ?? false) || (_partyView?.Open ?? false) ||
             (_skillsView?.Open ?? false) || (_gameMenu?.Open ?? false) ||
             (_benchView?.Open ?? false) || (_settingsView?.Open ?? false) ||
-            (_chestView?.Open ?? false) || (_deliverView?.Open ?? false) || (_controlsView?.Open ?? false) || (_emoteView?.Open ?? false) || Phase33Open || Phase32Open;
+            (_chestView?.Open ?? false) || (_deliverView?.Open ?? false) || (_controlsView?.Open ?? false) || (_emoteView?.Open ?? false) || (_leaveView?.Open ?? false) || Phase33Open || Phase32Open;
 
         private TerrainField _terrain;
         private Sim.Collider[] _colliders = Array.Empty<Sim.Collider>();
@@ -1088,7 +1088,9 @@ namespace SpaceAdventure.Game
             Binds.Load();
             _controlsView = new ControlsView(menus);
             _settingsView.Back = _controlsView.Back = ToggleGameMenu;
-            _gameMenu = new GameMenuView(menus, () => GetTree().Quit(0), () => _settingsView.Show(true), LeaveToSelect, CanLeaveToSelect, () => _controlsView.Show(true));
+            _gameMenu = new GameMenuView(menus, () => Leave(() => GetTree().Quit(0)), () => _settingsView.Show(true), () => Leave(LeaveToSelect), CanLeaveToSelect, () => _controlsView.Show(true));
+            _leaveView = new LeaveView(menus);
+            GetTree().AutoAcceptQuit = false; // Boot.Leaving.cs
             // The rig fixes its own window (--resolution, headless shots), so
             // the saved display mode is for a player's session only.
             if (!Rigged) ApplySettings();
@@ -1295,7 +1297,8 @@ namespace SpaceAdventure.Game
                 if (_locker?.Inspecting == true || _locker?.InSection == true) _locker.Show(false);
                 else ToggleGameMenu();
             }
-            _input.Muted |= _gameMenu.Open || _settingsView.Open || _controlsView.Open;
+            LeavingFrame(); // Boot.Leaving.cs
+            _input.Muted |= _gameMenu.Open || _settingsView.Open || _controlsView.Open || _leaveView.Open;
             if (_input.Pressed(Key.F3)) _hud.DebugOpen = !_hud.DebugOpen;
             if (_input.Pressed(Binds.Of("map"))) _map.Toggle();
             // R reloads when a gun is worn; the server would refuse otherwise,
@@ -2744,6 +2747,7 @@ namespace SpaceAdventure.Game
         private void OnHitFeedback(EventMsg ev)
         {
             if (!HitEvent.TryParse(ev, out HitEvent hit)) return;
+            FightHit(hit);
             uint shooter = hit.Shooter;
             int healthAfter = hit.HealthAfter;
 
@@ -3408,7 +3412,7 @@ namespace SpaceAdventure.Game
         private void CloseAllPanels()
         {
             CloseLocker();
-            foreach (ModalView m in new ModalView[] { _lootView, _sheetView, _bagsView, _shopView, _journalView, _partyView, _skillsView, _gameMenu, _benchView, _settingsView, _chestView, _deliverView, _controlsView, _emoteView })
+            foreach (ModalView m in new ModalView[] { _lootView, _sheetView, _bagsView, _shopView, _journalView, _partyView, _skillsView, _gameMenu, _benchView, _settingsView, _chestView, _deliverView, _controlsView, _emoteView, _leaveView })
                 if (m != null && m.Open) m.Show(false);
             Phase33Close();
             Phase32Close();
@@ -3460,6 +3464,7 @@ namespace SpaceAdventure.Game
             _timeline.Clear();
             _seat = 0;
             _takenLines.Clear();
+            _fightUntil = 0;
             ForgetLocks();
             _takenSince = -1;
             _seatVehicle = 0;
@@ -4326,6 +4331,7 @@ namespace SpaceAdventure.Game
                 DeathRule.Text(false, new[] { "Pocket Pulser", "Scout Suit" }, 12, 18.04)
                     == "GIVE UP: you keep what you wear (Pocket Pulser, Scout Suit) · your bag drops here (12 items, 18 kg) — anyone can loot it");
             Check("death rule: a safe zone drops nothing", DeathRule.Text(true, new[] { "Pocket Pulser" }, 12, 18).Contains("safe zone — nothing drops"));
+            LeaveChecks(Check); // Boot.Leaving.cs
             Check("death rule: an empty bag in contested space drops nothing", DeathRule.Text(false, new string[0], 0, 0).Contains("bag is empty, nothing drops"));
             Check("bag marker: the surface distance in metres",
                 BagMarker(new Vector3(0, 150, 0), new Vector3(150 * Mathf.Sin(0.56f), 150 * Mathf.Cos(0.56f), 0)) == "YOUR BAG 84 m");
