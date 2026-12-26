@@ -368,7 +368,7 @@ def vent(x, y, z, turn=0., w=1.8, d=1.4, h=1.):
     s.solid(0, 0, 0, h, w, d)
 
 
-for part in ('works', 'town', 'small', 'site', 'field'):
+for part in ('works', 'town', 'small', 'site', 'field', 'places'):
     path = Path(__file__).parent/f'assembly_{part}.py'
     if path.exists():
         exec(compile(path.read_text(encoding='utf8'), str(path), 'exec'))
