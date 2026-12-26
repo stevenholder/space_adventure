@@ -819,6 +819,12 @@
  ["terracecut","terracesteps"],
  ["terracenose","terracesteps"]
 ],
+"gates": [
+ [-155.2,86.33,-60.92],
+ [-99.91,-108.64,-137.4],
+ [129.01,-108.64,130.1],
+ [155.2,41.71,74.96]
+],
 "marks": [
  {"id":"capture","east":-24.6,"north":14.4,"height":0},
  {"id":"counter","east":28.8,"north":-4,"height":0}

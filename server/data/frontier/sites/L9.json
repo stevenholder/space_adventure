@@ -267,6 +267,12 @@
  {"id":"struct.league.brush","east":81.77,"north":82.28,"yaw":128},
  {"id":"struct.league.brush","east":17.52,"north":-89.51,"yaw":350}
 ],
+"gates": [
+ [-97,15.52,-80.91],
+ [97,13.58,82.03],
+ [57.23,67.9,40.13],
+ [51.41,-67.9,142.87]
+],
 "marks": [
  {"id":"capture","east":23.8,"north":25.4,"height":0},
  {"id":"counter","east":-34.2,"north":24,"height":0}
