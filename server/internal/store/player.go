@@ -251,6 +251,9 @@ type Player struct {
 	// Skills is Phase 11's sheet: XP per skill id, and the POIs this
 	// player has permanently discovered (Recon pays each exactly once).
 	Skills SkillsState
+	// Allegiance is whom the character fights for (docs/GDD.md "Factions and
+	// standing").
+	Allegiance Allegiance
 	// AccountID owns the row, "" for a guest (NULL). Read-only to
 	// PutPlayer on an existing row: SetPlayerAccount owns it.
 	AccountID string
@@ -302,7 +305,31 @@ func (p Player) Clone() Player {
 	}
 	p.Skills.XP = maps.Clone(p.Skills.XP)
 	p.Skills.Discovered = slices.Clone(p.Skills.Discovered)
+	p.Allegiance = p.Allegiance.Clone()
 	return p
+}
+
+// Allegiance is a character's faction, columns faction and faction_left, and its
+// standing with all of them, column standing.
+type Allegiance struct {
+	Faction string `json:"faction,omitempty"` // "" for none
+	Left    int64  `json:"left,omitempty"`    // when it left the last one, unix seconds
+	Standing
+}
+
+// Standing is the standing column.
+type Standing struct {
+	With map[string]int `json:"with,omitempty"` // by faction, -100 to 100, 0 left out
+	// Today is what Day (days since 1970, UTC) has given already, by reason and
+	// faction: some of it is capped.
+	Day   int64          `json:"day,omitempty"`
+	Today map[string]int `json:"today,omitempty"`
+}
+
+// Clone is a with its maps copied.
+func (a Allegiance) Clone() Allegiance {
+	a.With, a.Today = maps.Clone(a.With), maps.Clone(a.Today)
+	return a
 }
 
 // SkillsState is the whole skill sheet.
@@ -349,7 +376,7 @@ func NewCharacterID() string {
 // another account-owned row already has (case-insensitive).
 var ErrNameTaken = errors.New("store: character name taken")
 
-const playerColumns = `token, name, credits, inventory, equipped, missions, skills, pos_x, pos_y, pos_z, created_ms, updated_ms, body, hair, skin, suit, planet, character_id, bench_order`
+const playerColumns = `token, name, credits, inventory, equipped, missions, skills, pos_x, pos_y, pos_z, created_ms, updated_ms, body, hair, skin, suit, planet, character_id, bench_order, faction, faction_left, standing`
 
 // playerSelect reads account_id last; NULL (a guest) scans as "".
 const playerSelect = `SELECT ` + playerColumns + `, COALESCE(account_id, ''), safe_place FROM player`
@@ -384,10 +411,11 @@ type scanner interface{ Scan(dest ...any) error }
 // so GetPlayer can tell absence from failure.
 func scanPlayer(row scanner) (*Player, error) {
 	var p Player
-	var inventory, equipped, missions, skillsCol, order string
+	var inventory, equipped, missions, skillsCol, order, standing string
 	var safe sql.NullString
 	err := row.Scan(&p.Token, &p.Name, &p.Credits, &inventory, &equipped, &missions, &skillsCol,
-		&p.Pos[0], &p.Pos[1], &p.Pos[2], &p.CreatedMs, &p.UpdatedMs, &p.Body, &p.Hair, &p.Skin, &p.Suit, &p.Planet, &p.CharacterID, &order, &p.AccountID, &safe)
+		&p.Pos[0], &p.Pos[1], &p.Pos[2], &p.CreatedMs, &p.UpdatedMs, &p.Body, &p.Hair, &p.Skin, &p.Suit, &p.Planet, &p.CharacterID, &order,
+		&p.Allegiance.Faction, &p.Allegiance.Left, &standing, &p.AccountID, &safe)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
@@ -420,6 +448,9 @@ func scanPlayer(row scanner) (*Player, error) {
 	if err := json.Unmarshal([]byte(skillsCol), &p.Skills); err != nil {
 		return nil, fmt.Errorf("store: player %s has unreadable skills: %w", LogID(p.Token), err)
 	}
+	if err := json.Unmarshal([]byte(standing), &p.Allegiance.Standing); err != nil {
+		return nil, fmt.Errorf("store: player %s has an unreadable standing: %w", LogID(p.Token), err)
+	}
 	if p.Inventory == nil {
 		p.Inventory = []Stack{}
 	}
@@ -436,7 +467,7 @@ func scanPlayer(row scanner) (*Player, error) {
 }
 
 // PlayerJSON is a player row's JSON columns.
-type PlayerJSON struct{ Inventory, Equipped, Missions, Skills, BenchOrder string }
+type PlayerJSON struct{ Inventory, Equipped, Missions, Skills, BenchOrder, Standing string }
 
 // EncodePlayer renders p's JSON columns.
 func EncodePlayer(p *Player) (out PlayerJSON, err error) {
@@ -466,7 +497,11 @@ func EncodePlayer(p *Player) (out PlayerJSON, err error) {
 	if err != nil {
 		return out, err
 	}
-	return PlayerJSON{string(inventory), string(equipped), string(missions), string(skills), string(order)}, nil
+	standing, err := json.Marshal(p.Allegiance.Standing)
+	if err != nil {
+		return out, fmt.Errorf("store: encoding standing: %w", err)
+	}
+	return PlayerJSON{string(inventory), string(equipped), string(missions), string(skills), string(order), string(standing)}, nil
 }
 
 // CreatePlayer inserts p's row; one that already exists is an error and stays
@@ -526,16 +561,18 @@ func putPlayer(ctx context.Context, db execer, p *Player, createOnly bool) error
 		safe = string(b)
 	}
 	query := `INSERT INTO player (` + playerColumns + `, account_id, safe_place)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NULLIF($20, ''), $21)`
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, NULLIF($23, ''), $24)`
 	if !createOnly {
 		query += ` ON CONFLICT (token) DO UPDATE SET
 		   name = $2, credits = $3, inventory = $4, equipped = $5,
 		   missions = $6, skills = $7, pos_x = $8, pos_y = $9, pos_z = $10, updated_ms = $12,
-		   body = $13, hair = $14, skin = $15, suit = $16, planet = $17, bench_order = $19, safe_place = $21`
+		   body = $13, hair = $14, skin = $15, suit = $16, planet = $17, bench_order = $19,
+		   faction = $20, faction_left = $21, standing = $22, safe_place = $24`
 	}
 	_, err = db.ExecContext(ctx, query,
 		p.Token, p.Name, p.Credits, doc.Inventory, doc.Equipped, doc.Missions, doc.Skills,
-		p.Pos[0], p.Pos[1], p.Pos[2], p.CreatedMs, p.UpdatedMs, p.Body, p.Hair, p.Skin, p.Suit, p.Planet, p.CharacterID, doc.BenchOrder, p.AccountID, safe)
+		p.Pos[0], p.Pos[1], p.Pos[2], p.CreatedMs, p.UpdatedMs, p.Body, p.Hair, p.Skin, p.Suit, p.Planet, p.CharacterID, doc.BenchOrder,
+		p.Allegiance.Faction, p.Allegiance.Left, doc.Standing, p.AccountID, safe)
 	if err != nil {
 		if isUnique(err) {
 			return ErrNameTaken

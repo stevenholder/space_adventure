@@ -173,7 +173,7 @@ func (s *Server) hurtPlayer(victimID uint32, st sim.Strike, zone sim.Zone, attac
 	}
 	// Phase 30: the cached protection (gear.go), never an identity read
 	// under s.mu. A hit the vitals refuse (invulnerable, dead) costs no wear.
-	struck := sim.Resolve(st, zone, &c.gear)
+	struck, lay := sim.Resolve(st, zone, &c.gear), c.vitals.Downed()
 	applied, out := sim.Hurt(&c.vitals, struck.Damage, head, blast)
 	if out == sim.OutNone {
 		return
@@ -185,6 +185,13 @@ func (s *Server) hurtPlayer(victimID uint32, st sim.Strike, zone sim.Zone, attac
 	if a := s.clients[attacker]; a != nil && a != c {
 		s.markAggressor(a) // a player hurt a player (Phase 31 guards)
 		a.fightUntil = s.tickNo + uint32(fightSecs*sim.TickHz)
+		s.hurtMember(a, c)
+		switch side := s.factionOf(c); {
+		case out == sim.OutDied && lay:
+			s.felledOwn(a, side, -10, whyExecute)
+		case out == sim.OutDied || out == sim.OutDowned:
+			s.felledOwn(a, side, -5, whyDown)
+		}
 	}
 	if attacker != 0 && attacker != victimID { // not a fall
 		c.fightUntil = s.tickNo + uint32(fightSecs*sim.TickHz)
@@ -357,6 +364,7 @@ func (s *Server) npcFell(c *client, skill string, id uint32, head, blast bool, o
 		s.endChannelsOn(id, "gone")
 		return s.killLocked(c, skill, id)
 	}
+	s.felledOwn(c, sideOf(n.ent.Def), -5, whyDown)
 	if n.arch.Headshots && !sim.InstantKill(head, blast, overkill, n.arch.MaxHealth) {
 		e.Flags |= protocol.FlagDowned
 		e.Vel = [3]float64{}
@@ -409,6 +417,9 @@ func (s *Server) killLocked(c *client, skill string, id uint32) *kill {
 		kxp = s.reg.Awards.KillXPWarlord
 	}
 	c.awardLocked(skill, kxp)
+	if e := s.world.Ents[id]; e != nil {
+		s.slain(c, e)
+	}
 	return &kill{killer: c, members: append([]*client{}, s.partyMembers(c)...), arch: arch, victim: id}
 }
 
@@ -633,6 +644,8 @@ func (s *Server) stepDownChannels() []revived {
 		if pc != nil {
 			if sim.Kill(&pc.vitals) {
 				s.markAggressor(c)
+				s.hurtMember(c, pc)
+				s.felledOwn(c, s.factionOf(pc), -10, whyExecute)
 				s.endChannelsOn(target, "gone")
 				s.onPlayerDeath(pc, c.entity.ID)
 			}

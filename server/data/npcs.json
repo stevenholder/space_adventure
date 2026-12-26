@@ -290,6 +290,100 @@
    }
   },
   {
+   "$comment": "Who takes and lets go a faction's members (docs/FRONTIER-WAR.md, cmd pledge): no health and no move_speed, so nobody hurts or moves them.",
+   "id": "npc.compact.recruiter",
+   "name": "Recruiter Hale",
+   "asset": "char.player.f",
+   "kind": "recruiter",
+   "headshots": true,
+   "verb": "Enlist",
+   "worn": {
+    "under": "undersuit.camo.compact",
+    "chest": "armor.suit.scout",
+    "legs": "armor.legs.scout",
+    "hands": "armor.gloves.scout",
+    "feet": "armor.boots.scout"
+   }
+  },
+  {
+   "$comment": "The faction's store (docs/FRONTIER-WAR.md, cmd war_store), beside the recruiter. No stock here: the store is the war's.",
+   "id": "npc.compact.quartermaster",
+   "name": "Quartermaster Orr",
+   "asset": "char.player",
+   "kind": "store",
+   "headshots": true,
+   "verb": "Trade",
+   "worn": {
+    "under": "undersuit.camo.compact",
+    "chest": "armor.suit.scout",
+    "legs": "armor.legs.scout",
+    "hands": "armor.gloves.scout",
+    "feet": "armor.boots.scout"
+   }
+  },
+  {
+   "id": "npc.league.recruiter",
+   "name": "Recruiter Sova",
+   "asset": "char.player",
+   "kind": "recruiter",
+   "headshots": true,
+   "verb": "Enlist",
+   "worn": {
+    "under": "undersuit.camo.league",
+    "chest": "armor.suit.bulwark",
+    "legs": "armor.legs.bulwark",
+    "hands": "armor.gloves.bulwark",
+    "feet": "armor.boots.bulwark"
+   }
+  },
+  {
+   "id": "npc.league.quartermaster",
+   "name": "Quartermaster Dunn",
+   "asset": "char.player.f",
+   "kind": "store",
+   "headshots": true,
+   "verb": "Trade",
+   "worn": {
+    "under": "undersuit.camo.league",
+    "chest": "armor.suit.bulwark",
+    "legs": "armor.legs.bulwark",
+    "hands": "armor.gloves.bulwark",
+    "feet": "armor.boots.bulwark"
+   }
+  },
+  {
+   "id": "npc.assembly.recruiter",
+   "name": "Recruiter Imre",
+   "asset": "char.player.f",
+   "kind": "recruiter",
+   "headshots": true,
+   "verb": "Enlist",
+   "worn": {
+    "under": "undersuit.camo.assembly",
+    "chest": "armor.suit.scout",
+    "legs": "armor.legs.scout",
+    "hands": "armor.gloves.scout",
+    "feet": "armor.boots.scout",
+    "back": "pack.scout"
+   }
+  },
+  {
+   "id": "npc.assembly.quartermaster",
+   "name": "Quartermaster Ysolde",
+   "asset": "char.player",
+   "kind": "store",
+   "headshots": true,
+   "verb": "Trade",
+   "worn": {
+    "under": "undersuit.camo.assembly",
+    "chest": "armor.suit.scout",
+    "legs": "armor.legs.scout",
+    "hands": "armor.gloves.scout",
+    "feet": "armor.boots.scout",
+    "back": "pack.scout"
+   }
+  },
+  {
    "$comment": "The garrisons of the Contested Frontier (docs/FRONTIER-WAR.md): npc.<faction>.guard and .gunner, and raiders who hold a crossing for nobody.",
    "id": "npc.compact.guard",
    "name": "Compact Guard",
