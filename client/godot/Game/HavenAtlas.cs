@@ -33,9 +33,9 @@ internal partial class HavenAtlas : Control
     private static readonly Color Ink = new("08151f"), Paper = new("f8f4e7"), Dust = new("b0c7cd"),
         Gold = new("ffc16b"), Cyan = new("60e7ee"), Rule = new("294351");
     private static readonly Rect2 Chart = new(38,113,864,624);
-    private float Metres => region ? 4.25f : home ? .24f : .56f;
+    private float Metres => region ? (home?5.65f:4.25f) : home ? .24f : .56f;
     // The port sheet reaches from South Common to the end of the landing field (z 72).
-    private Vector2 Center => region ? new(0,95) : new(0,home?14:-18);
+    private Vector2 Center => region ? new(0,home?-150:95) : new(0,home?14:-18);
 
     internal void Reset()
     {
@@ -60,7 +60,7 @@ internal partial class HavenAtlas : Control
         }
         if (stops.Count != 0) return;
         stops.AddRange(items);
-        string[] order = ["Haven Port","Old scrapyard","Abandoned camp","Breakwater Compact","Canopy Assembly","Kiln League"];
+        string[] order = ["Haven Port","Old scrapyard","Abandoned camp","Breakwater Compact","Canopy Assembly","Kiln League","Survey dispatch","Reedmarket","High Leaf","Spore","Sluice Nine"];
         stops.Sort((a,b) => Array.IndexOf(order,a.Name).CompareTo(Array.IndexOf(order,b.Name)));
     }
 
@@ -208,11 +208,14 @@ internal partial class HavenAtlas : Control
         {
             foreach(var s in stops)
             {
-                if(!home || !s.Regional || s.Name=="Haven Port") continue;
+                if(!home || !s.Regional || s.Name is not ("Old scrapyard" or "Abandoned camp" or "Kiln League" or "Breakwater Compact")) continue;
                 Route(Accent(s.Name),Vector2.Zero,Arc(s.Pos));
             }
             if (home)
             {
+                if(stops.Exists(s=>s.Name=="Sluice Nine"))
+                foreach(var way in HavenRegion.Roads)
+                    Route(way.Width<4?Paper:Gold,Array.ConvertAll(way.Path,p=>Arc(HavenRegion.V(p)*1500)));
                 Type(700,233,"R I V E R    V A L L E Y",13,Dust);
                 Type(330,699,"B A S A L T    R I D G E",13,Dust);
                 Type(565,200,"I N L E T",14,new Color("a4d9eb"));
