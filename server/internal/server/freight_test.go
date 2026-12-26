@@ -16,7 +16,7 @@ import (
 func TestFreightOnAServer(t *testing.T) {
 	st, ctx := openTestStore(t), context.Background()
 	start := func() *Server {
-		s, err := NewPlanet("frontier")
+		s, err := NewPlanet("conflict")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -102,7 +102,7 @@ func TestFreightOnAServer(t *testing.T) {
 }
 
 func TestSetFreight(t *testing.T) {
-	s, err := NewPlanet("frontier")
+	s, err := NewPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,6 +115,12 @@ func TestSetFreight(t *testing.T) {
 	}
 	if s.SetFreight("yes") == nil {
 		t.Error("a word it does not know")
+	}
+	rules := *s.reg.Freight
+	rules.Frontier = "frontier" // what the Contested Frontier was called before it moved
+	s.reg.Freight = &rules
+	if err := s.SetFreight("1"); err == nil || !strings.Contains(err.Error(), "no place") {
+		t.Errorf("on for a place that is not there: %v", err)
 	}
 	if s.lots != nil {
 		t.Error("on though it was refused")
@@ -172,7 +178,7 @@ func TestFreightBetweenHosts(t *testing.T) {
 	until("the first are at the station", func() bool { return count(`state = 'origin'`) > 0 }, home)
 	crash(home)
 	home = host("tidemark")
-	until("the freighter has left with all it takes", func() bool { return count(`state = 'carrier' AND place = 'frontier'`) > 0 }, home)
+	until("the freighter has left with all it takes", func() bool { return count(`state = 'carrier' AND place = 'conflict'`) > 0 }, home)
 	for range 50 { // nobody is there to let it in
 		if err := home.stepFreight(ctx); err != nil {
 			t.Fatal(err)
@@ -183,22 +189,22 @@ func TestFreightBetweenHosts(t *testing.T) {
 		t.Fatalf("%d lots went on without the Frontier", n)
 	}
 
-	there := host("frontier")
+	there := host("conflict")
 	until("some are at the capital", func() bool { return count(`state = 'capital'`) > 0 }, home, there)
 	crash(there)
-	next := host("frontier")
+	next := host("conflict")
 	before := count(`true`)
 	lots, _, err := there.readFreight(ctx, "compact")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, l := range lots {
-		if l.Place != "frontier" {
+		if l.Place != "conflict" {
 			continue
 		}
 		to := l.FreightSpot
 		to.State = "depot"
-		if err := there.putFreight(ctx, "frontier", []store.FreightRow{{Move: &store.FreightMove{ID: "late", Lot: l.ID, Rev: l.Rev, To: to}}}); err == nil {
+		if err := there.putFreight(ctx, "conflict", []store.FreightRow{{Move: &store.FreightMove{ID: "late", Lot: l.ID, Rev: l.Rev, To: to}}}); err == nil {
 			t.Fatal("a host that lost the Frontier moved a lot")
 		}
 		break

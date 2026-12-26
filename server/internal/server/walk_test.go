@@ -291,7 +291,7 @@ func TestSmallPlacesAreWalked(t *testing.T) {
 	if _, err := os.Stat("../../../art/structs"); err != nil {
 		t.Skip("no art here")
 	}
-	s, err := NewPlanet("frontier")
+	s, err := NewPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}

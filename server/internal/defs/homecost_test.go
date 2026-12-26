@@ -219,7 +219,7 @@ func TestHomeSources(t *testing.T) {
 // What the faction's store takes for a thing beside what its raw is worth. Not a
 // failure: a table to decide from.
 func TestHomeStorePrices(t *testing.T) {
-	reg, err := LoadPlanet("frontier")
+	reg, err := LoadPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}
