@@ -1493,6 +1493,10 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	}
 	s.meshAttach(c, c.ident)
 	c.loadAllegiance()
+	if c.landing == nil && s.war != nil && s.factionOf(c) != "" { // not in the enemy's capital
+		c.entity.State = s.clearSpawnAt(id, sim.SpawnStateAt(s.terrain, s.homeOrigin(c)))
+		c.entity.PrevLook = c.entity.State.Facing
+	}
 	if s.seated == nil {
 		s.seated = map[*client]struct{}{}
 	}
