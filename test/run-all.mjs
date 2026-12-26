@@ -109,6 +109,7 @@ const TESTS = [
   { name: 't62', file: 't62-lines.mjs', mode: 'bare', start: STD, min: 11 },
   { name: 't64', file: 't64-snapshot-delta.mjs', mode: 'bare', start: STD, min: 3 },
   { name: 't65', file: 't65-shown-actions.mjs', mode: 'bare', start: STD + ',mat.scrap=30', min: 4 },
+  { name: 't70', file: 't70-factions.mjs', mode: 'self', min: 6 },
   { name: 't68', file: 't68-moves.mjs', mode: 'bare', start: 'ammo.cell=120,weapon.pulse=1', min: 15, world: TEST },
   { name: 't70', file: 't70-hangar.mjs', mode: 'bare', start: STD + ',vehicle.rover=1', min: 5 },
   // The other planets, each alone (docs/WORLDS.md).

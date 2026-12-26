@@ -1,0 +1,7 @@
+{
+ "id": "struct.league.banner_long",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.0, 0.15], "half": [1.8, 0.06, 0.15], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

@@ -219,6 +219,23 @@ func TestAccountFlow(t *testing.T) {
 		t.Fatalf("other session after pw change = %d", r.StatusCode)
 	}
 
+	// It also gives the character a new key, which every route takes instead of
+	// the old one.
+	sid = gameLogin(t, &site{t: t, ts: ts, c: &http.Client{}, ip: "10.0.0.9"}, "a@x.com", "evenlonger1") // c has used up its tries
+	rows = listChars(t, c, sid)
+	if len(rows) != 1 || rows[0].Name != "Ayla" || rows[0].Token == token {
+		t.Fatalf("after the pw change: %+v, the old key was %q", rows, token)
+	}
+	edit := map[string]string{"name": "Ayla B"}
+	if r := c.bearerReq("PATCH", "/api/characters/"+token, sid, edit); r.StatusCode != http.StatusNotFound {
+		t.Fatalf("edit by the old key = %d", r.StatusCode)
+	}
+	var edited charRow
+	r = c.bearerReq("PATCH", "/api/characters/"+rows[0].Token, sid, edit)
+	if decode(t, r, &edited); edited.Name != "Ayla B" || edited.Token != rows[0].Token {
+		t.Fatalf("edit by the new key = %d %+v", r.StatusCode, edited)
+	}
+
 	// Delete cascades: player gone.
 	if r := c.post("/api/delete", map[string]string{"password": "evenlonger1"}, true); r.StatusCode != 200 {
 		t.Fatalf("delete = %d", r.StatusCode)

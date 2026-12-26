@@ -2,6 +2,8 @@
  * The true ground of a place, as the server's generator makes it from the site files there are now:
  * <out>.h land and <out>.w water, metres over the node, 401 x 401 float32, every 2 m from 400 m west
  * and south of it. For town.mjs (--ground=<out>.h) and tools/bpy/frontier_site.py.
+ * Also <out>.far (land and water every 4 m to 1200 m) and <out>.json (ways, bridges and plants round it),
+ * for the pictures of tools/bpy/frontier_view.py.
  *
  * node art/tools/sites/heights.mjs C0 <out>
  */

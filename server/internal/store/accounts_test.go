@@ -76,6 +76,56 @@ func TestPasswordChangeDropsOtherSessions(t *testing.T) {
 	}
 }
 
+// A new password gives every character of the account a new key; the token, which
+// other rows name the owner by, stays. Nobody else's key changes.
+func TestPasswordChangeEndsLoginKeys(t *testing.T) {
+	s := openMigrated(t)
+	ctx := context.Background()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	opens := func(key, want string) {
+		t.Helper()
+		if token, err := s.TokenOf(ctx, key); err != nil || token != want {
+			t.Fatalf("%s opens %q (%v), want %q", key, token, err, want)
+		}
+	}
+	for _, id := range []string{"a", "b"} {
+		must(s.CreateAccount(ctx, &Account{ID: id, Email: id + "@x", PwHash: "old", CreatedMs: 1}))
+	}
+	for token, owner := range map[string]string{"t1": "a", "t2": "a", "t3": "b", "guest": ""} {
+		must(s.PutPlayer(ctx, &Player{Token: token, Name: token, AccountID: owner}))
+		opens(token, token)
+	}
+	opens("made-up", "made-up")
+	last := map[string]string{}
+	for range 2 {
+		must(s.SetPassword(ctx, "a", "new", ""))
+		keys, err := s.LoginKeys(ctx, "a")
+		must(err)
+		if len(keys) != 2 || keys["t1"] == keys["t2"] {
+			t.Fatalf("keys %v", keys)
+		}
+		for token, key := range keys {
+			opens(key, token)
+			opens(token, "")
+			if old := last[token]; old != "" {
+				opens(old, old) // replaced, so it names no character, like a made-up one
+			}
+		}
+		last = keys
+		opens("t3", "t3")
+		opens("guest", "guest")
+	}
+	p, err := s.GetPlayer(ctx, "t1") // and a save leaves the key alone
+	must(err)
+	must(s.PutPlayer(ctx, p))
+	opens(last["t1"], "t1")
+}
+
 func TestOwnAndDeleteCascade(t *testing.T) {
 	s := openMigrated(t)
 	ctx := context.Background()

@@ -161,6 +161,7 @@ const (
 	OpEmote         uint16 = 0x0029 // {"id"}: a gesture everybody sees (docs/MOVES.md)
 	OpVehicleFetch  uint16 = 0x002A // {"vehicle":<its id, a string>}: bring it up by a lift; "" leaves the line (docs/HANGARS.md)
 	OpVehicleStore  uint16 = 0x002B // {"vehicle":<its id>}: put it away at the port it stands at
+	OpPledge        uint16 = 0x0030 // {"npc","join"}: join or leave a faction at its recruiter (docs/FRONTIER-WAR.md)
 	OpAmmo          uint16 = 0x0023 // Phase 32 {weapon,type}: the ammo type a weapon loads
 )
 
@@ -206,6 +207,7 @@ const (
 	EventDrag            uint16 = 0x001D // u32 target (0: let go), broadcast and to who joins: entity_id drags it (docs/MOVES.md)
 	EventLift            uint16 = 0x001E // JSON {port,pad,dir,tick}, broadcast and to who joins: a port's lift moves entity_id (docs/HANGARS.md)
 	EventPort            uint16 = 0x001F // JSON {port,line,position,vehicle,reason}: the line of a port's lifts (docs/HANGARS.md)
+	EventStanding        uint16 = 0x0020 // unicast on join and on every change: JSON {faction,rank,standing,left} (docs/FRONTIER-WAR.md)
 	EventDeployed        uint16 = 0x0017 // unicast at public spawn for a deployed colonist, no payload
 	EventChannelEnd      uint16 = 0x0016 // Phase 31: {target,kind,reason}, unicast to the channelling player
 )

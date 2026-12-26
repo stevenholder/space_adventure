@@ -148,7 +148,7 @@ field inside it is full; H6 says whether the line is a trouble in play.
 
 ## The record
 
-Migration 017: `ALTER TABLE vehicle ADD COLUMN port TEXT`.
+Migration 019: `ALTER TABLE vehicle ADD COLUMN port TEXT`.
 
 - The state stays `towed` and the position stays NULL. `port` says where; NULL is the main
   port of the place. **So a build from before it still reads the row**, and a release can

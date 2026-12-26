@@ -3241,6 +3241,122 @@ def yardhalf():
     solid(0, 0, -.11, 6, 6, .3)
 
 
+@piece('Working yard, twenty-four by twenty-four metres')
+def yardbig():
+    for x in (-6, 6):
+        for y in (-6, 6):
+            face([(x-6, y-6, .04), (x+6, y-6, .04), (x+6, y+6, .04), (x-6, y+6, .04)], tar, (0, 0, 1))
+            for i in (-2, 2):
+                face([(x-6, y+i-.05, .046), (x+6, y+i-.05, .046), (x+6, y+i+.05, .046), (x-6, y+i+.05, .046)], dark, (0, 0, 1))
+        face([(x-5.9, -.2, .046), (x+5.9, -.2, .046), (x+5.9, .2, .046), (x-5.9, .2, .046)], conc, (0, 0, 1))
+    with fine():
+        for k in range(24):
+            box(-11.5+k, 0, .045, .7, .22, .02, dark)
+    solid(0, 0, -.11, 24, 24, .3)
+
+
+def litter(x0, x1, y0, y1, z, seed, n=26, c=(earth, ore, cliff), size=(.1, .45)):
+    """Stones that lie about."""
+    rng = random.Random(seed)
+    for i in range(n):
+        a = rng.uniform(*size)
+        with (fine() if a < .3 else contextlib.nullcontext()):
+            box(rng.uniform(x0, x1), rng.uniform(y0, y1), z+a*.2, a*rng.uniform(.8, 1.6), a, a*.7, rng.choice(c), rng.uniform(0, 180), rng.uniform(-14, 14), rng.uniform(-14, 14), bevel=.03)
+
+
+def scree(w, d, seed, c=earth, n=22, top=.05):
+    """A patch of loose ground with a ragged edge, thinner towards it."""
+    rng = random.Random(seed)
+    a = [math.tau*i/n for i in range(n)]
+    k = [rng.uniform(.8, 1.) for _ in a]
+    sq = lambda t: 1/max(abs(math.cos(t)), abs(math.sin(t)))**.62
+    ring = lambda f, z: [(w/2*math.cos(t)*q*f*sq(t)*.84, d/2*math.sin(t)*q*f*sq(t)*.84, z) for t, q in zip(a, k)]
+    pts = ring(1, -.06)+ring(.86, top)+[(0, 0, top+.03)]
+    shape(pts, [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)]+[(n+i, n+(i+1) % n, 2*n) for i in range(n)], c)
+
+
+def drystone(x0, x1, y, h, seed, t=.55):
+    """A wall of picked stone, courses broken, a gap fallen out of it."""
+    rng = random.Random(seed)
+    z = 0
+    while z < h-.1:
+        k = rng.uniform(.24, .34)
+        x = x0+rng.uniform(0, .3)
+        while x < x1-.2:
+            w = rng.uniform(.45, .95)
+            if z < h-.4 or rng.random() > .3:
+                box(x+w/2, y+rng.uniform(-.04, .04), z+k/2, w-.03, t*rng.uniform(.88, 1.06), k-.02, rng.choice((cliff, cliff, earth, soot)), rng.uniform(-4, 4), bevel=.03)
+            x += w
+        z += k
+    solid((x0+x1)/2, y, h/2-.05, x1-x0, t, h-.1)
+
+
+@piece('Verge: loose ground with a dry-stone wall, boulders and brush; low cover along a street')
+def verge():
+    scree(13, 7.6, 2)
+    drystone(-5.4, -.4, .3, 1.05, 4)
+    drystone(1.6, 5., -.5, .9, 9)
+    for x, y, l, d, h, k in ((.6, -1.4, 1.7, 1.3, 1., 61), (-4, -2, 1.2, 1., .7, 62), (4.4, 1.7, 1.5, 1.2, .9, 63)):
+        mass(x, y, -.4, l, d, h+.4, k, 9, .4)
+    litter(-5.6, 5.6, -3, 3, .04, 11, 34)
+    rng = random.Random(21)
+    for i in range(15):
+        tuft(rng.uniform(-5.4, 5.4), rng.choice((-1, 1))*rng.uniform(.9, 2.9), -.05, rng.uniform(.5, 1.2), *((sage, 'bough'), (straw, 'reed'), (straw, 'reed'), (flame, 'lupin'))[i % 4], 3, i)
+
+
+@piece('Verge with stock: pipe lengths on bearers, stone cages, drums and spares left beside a street')
+def vergestock():
+    scree(13, 7.6, 5, ore)
+    for x in (-4.9, -3.3):                                       # cages of stone, one on another
+        block(x, 1.5, 0, 1.0, 1.55, 1., soot)
+    block(-4.2, 1.5, 1.0, 1.95, 1.55, .95, soot)
+    for x, z in ((-4.9, 0), (-3.3, 0), (-4.2, 1.)):
+        with fine():
+            for i in range(5):
+                for s in sides:
+                    box(x-.68+i*.34, 1.5+s*.5, z+.5, .03, .02, .98, dark)
+            for k in (.02, .34, .66, .98):
+                for s in sides:
+                    box(x, 1.5+s*.51, z+k, 1.56, .02, .03, dark)
+    for s in (-1.2, 2.6):
+        box(s+.4, -1.3, .1, .22, 2.6, .2, wood)
+    for j in range(3):
+        for i in range(4-j):
+            y = -2.2+.29*j+i*.6
+            fk.sk.tube([(-2.2, y, .48+j*.51), (4.4, y, .48+j*.51)], .28, (rust, dark, iron, rust)[(i+j) % 4], 9, smooth=True)
+            with fine():
+                for x in (-2.21, 4.41):
+                    fk.sk.tube([(x-.01, y, .48+j*.51), (x+.01, y, .48+j*.51)], .22, ink, 9)
+    solid(1.1, -1.3, .75, 6.6, 2.3, 1.5)
+    for x, y, c in ((-.9, 1.6, rust), (-.2, 1.9, red), (-.4, 1.2, dark), (5, 1.6, ochre)):
+        lathe(x, y, [(.3, 0), (.32, .45), (.3, .9)], c, 10, False)
+    solid(-.5, 1.6, .45, 1.2, 1., .9)
+    for x, y, z, t in ((2.6, 1.9, .16, 0), (2.7, 1.8, .46, 0), (3.6, 2.2, .16, 0)):     # worn tyres
+        fk.sk.tube([(x, y, z-.14), (x, y, z+.14)], .55, ink, 14)
+        with fine():
+            fk.sk.tube([(x, y, z+.14), (x, y, z+.15)], .3, dark, 12)
+    solid(2.9, 1.9, .3, 1.6, 1.1, .6)
+    litter(-5.6, 5.6, -3, 3, .04, 12, 24, (ore, earth, rust))
+    for i, (x, y) in enumerate(((-5.3, -1), (-3.4, -2.3), (5.2, -.6), (.8, 2.7), (-1.8, 2.8))):
+        tuft(x, y, -.05, .8+.1*i, *((straw, 'reed'), (sage, 'bough'))[i % 2], 3, i)
+
+
+@piece('Track, twelve metres: two ruts, a gravel crown, stones thrown to its sides')
+def ruts():
+    scree(16, 8.4, 7, earth, 26, .03)
+    rng = random.Random(3)
+    for k in sides:
+        q = [(-6.6+i*1.1, k*1.05+rng.uniform(-.07, .07), rng.uniform(.2, .3)*(.3 if i in (0, 12) else 1)) for i in range(13)]
+        for (x, y, w), (x1, y1, w1) in zip(q, q[1:]):
+            face([(x, y-w, .075), (x1, y1-w1, .075), (x1, y1+w1, .075), (x, y+w, .075)], ore, (0, 0, 1))
+    solid(0, 0, -.12, 12, 4, .3)
+    litter(-6, 6, -.4, .4, .06, 5, 16, (ore, earth))
+    litter(-6, 6, 1.9, 2.9, .03, 6, 14)
+    litter(-6, 6, -2.9, -1.9, .03, 8, 14)
+    for i in range(6):
+        tuft(rng.uniform(-5.6, 5.6), rng.choice((-1, 1))*rng.uniform(2.1, 2.8), -.05, rng.uniform(.4, .8), straw, 'reed', 2, i)
+
+
 @piece('Kerb, eight metres')
 def kerb():
     box(0, 0, -.05, 8.02, .34, .3, pale)
@@ -3326,6 +3442,47 @@ def main():
         build()
         fk.export(name, text)
     fk.done()
+
+
+# ---- colours: what changes with the owner (docs/FRONTIER-WAR.md) ------------------------------------
+
+flag = P('Banner red', 'b8321c', .92)
+bone2 = P('Banner white', 'efe6d2', .92)
+
+
+def longcloth(o, w, h, n=Vector((0, 1, 0))):
+    """A long red cloth with the slashes on both of its sides, hanging from the middle of its top."""
+    u = Vector((n.y, -n.x, 0))
+    q = [o-u*w/2, o+u*w/2, o+n*.12+u*w/2-Vector((0, 0, h)), o+n*.12-Vector((0, 0, h-w*.4)), o+n*.12-u*w/2-Vector((0, 0, h))]
+    m = [o+n*.22-u*w/2-Vector((0, 0, h*.5)), o+n*.22+u*w/2-Vector((0, 0, h*.5))]        # it bellies out a little
+    for f in ((q[0], q[1], m[1], m[0]), (m[0], m[1], q[2], q[3]), (m[0], q[3], q[4])):
+        cloth(f, flag, n)
+    for side in sides:
+        for i in sides:
+            k, s = i*.22*w, w*.36
+            p = [(k-.6*s, -.9*s), (k-.15*s, -.9*s), (k+.6*s, .9*s), (k+.15*s, .9*s)]
+            face([o+n*(.13+side*.13)-u*side*a+Vector((0, 0, b-h*.42)) for a, b in p], bone2, n*side)
+
+
+@piece('Banner: a tall pole with a long red cloth from its arm; whose place this is')
+def banner():
+    block(0, 0, -.6, .5, 1., 1., conc)
+    beam((0, 0, .4), (0, 0, 8.4), .16, .16, dark)
+    solid(0, 0, 4, .2, .2, 8)
+    box(0, 0, 8.45, .26, .26, .26, ochre)
+    beam((-.1, 0, 7.9), (2.1, 0, 7.9), .1, .1, dark)
+    with fine():
+        beam((0, 0, 7.1), (1., 0, 7.9), .06, .06, dark)
+    longcloth(Vector((1.15, 0, 7.84)), 1.6, 5.2)
+
+
+@piece('Banner to hang on a wall, eight metres long; whose place this is')
+def banner_long():
+    beam((-1.8, .3, 0), (1.8, .3, 0), .12, .12, dark)
+    for s in sides:
+        beam((s*1.6, 0, 0), (s*1.6, .3, 0), .1, .1, dark)
+    longcloth(Vector((0, .3, 0)), 3.1, 8.)
+    solid(0, .15, 0, 3.6, .3, .12)
 
 
 if __name__ == '__main__':

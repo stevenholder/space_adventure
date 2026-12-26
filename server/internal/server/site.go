@@ -54,16 +54,21 @@ func (s *Site) EditCharacter(ctx context.Context, token, name, hair, skin, suit,
 	}, token, name, hair, skin, suit, bodyID)
 }
 
-// EndSessions sends away who plays the characters of tokens, before they are
-// deleted. A host that does not answer sees within 5 s that they are gone.
+// EndSessions sends away who plays the characters of tokens, after a full save:
+// they are about to be deleted, or their password was changed. A host that does
+// not answer sees a deletion by itself, within 5 s.
 func (s *Site) EndSessions(ctx context.Context, tokens []string) {
+	endAll(ctx, s.db, func(ctx context.Context, at mesh.Route) error { return endSession(ctx, s.secret, at) }, tokens)
+}
+
+func endAll(ctx context.Context, db *mesh.DB, end func(context.Context, mesh.Route) error, tokens []string) {
 	for _, token := range tokens {
-		at, err := s.db.Owner(ctx, token)
+		at, err := db.Owner(ctx, token)
 		if err == nil && at.HostUID != "" {
-			err = endSession(ctx, s.secret, at)
+			err = end(ctx, at)
 		}
 		if err != nil {
-			log.Printf("account site: ending a session before a deletion: %v", err)
+			log.Printf("account site: ending a session: %v", err)
 		}
 	}
 }

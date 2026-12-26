@@ -186,6 +186,8 @@ namespace SpaceAdventure.Game.UI
             else if (type is "kill" or "scout") Paragraph("Payment is automatic when you finish the objective.",Styles.Dust);
             else if (type == "fetch") Paragraph("Bring the materials to Vex or Oru to collect your reward.",Styles.Dust);
             if (state != null && state.done > 0) Paragraph($"Completed and paid ×{state.done}",Styles.Good);
+            int wait = current || state == null ? 0 : state.WaitMinutes(offer,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (wait > 0) Paragraph($"You can take this again in {wait} min.",Styles.Dust);
             if (current && offer != null && offer.count > 0)
             {
                 int have = Progress(offer,state.count,Carried);
