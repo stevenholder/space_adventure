@@ -49,14 +49,19 @@ No rule below asks what kind of vehicle it is. What differs is a row in
 | `cargo` | kg the hold takes, 0 for none | 400 | 400 |
 | `lock` | seconds it takes to break into, 0 for no lock | 45 | 90 |
 | `clear` | free metres around it where it is put down | 8 | 10 |
+| `drive` | how a ground vehicle drives where it is not as the rover does: `vmax`, `accel`, `brake`, `steer` (GDD "Ground drive model") | none | none |
+
+The freight truck, `vehicle.truck.neutral` (#542): two seats, 2,500 kg, health 500, lock 60, clear 12,
+8.0 x 2.8 x 3.2 m, and a `drive` of its own.
 
 - A new vehicle that moves like an existing one is **a row and a model**. A new
   way of moving is a step in both simulations with a conformance test, as the
   rover's and the ship's have. The rest of this document applies to it unchanged.
 - A ground vehicle's model may have wheels that turn: mesh nodes `wheel.fl`,
-  `wheel.fr`, `wheel.rl`, `wheel.rr` (front and rear, left and right as the
+  `wheel.fr`, `wheel.rl`, `wheel.rr`, and `wheel.ml`, `wheel.mr` between them on
+  one with six (front, middle and rear, left and right as the
   driver sees it), each with its origin at the hub and its axle along X. The
-  client rolls all four and steers the front pair from how the vehicle moved
+  client rolls them all and steers the front pair from how the vehicle moved
   (`WheelMotion.cs`). It is drawing only: nothing is sent, and a model without
   the nodes is drawn as it is.
 - A ground vehicle's model may have a driver's cockpit: an empty node `cockpit`

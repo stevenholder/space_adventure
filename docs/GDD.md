@@ -1147,7 +1147,7 @@ every rule is a formula or a named reference to one.
 
 | name | value | unit | justification |
 |------|-------|------|---------------|
-| `space_height` | 110 | m | the regime boundary, measured from the DATUM and not from the ground below, so it never flickers over a mountain. Haven's highest ground (up to 210 m) reaches above it: a ship over a peak is in the space regime, and it still collides with the ground |
+| `space_height` | 110 | m | the regime boundary, measured from the DATUM and not from the ground below, so it never flickers over a mountain. Haven's highest ground (up to 210 m) reaches above it: a ship over a peak is in the space regime, and it still collides with the ground. Where the ground is a world file (docs/FRONTIER.md) it is 40 m over the file's highest possible ground instead: 800 m on the Contested Frontier |
 | `space_hyst` | 10 | m | hysteresis band: ENTER space at `space_height + space_hyst/2` over the datum (1,615 m from the centre), LEAVE at `space_height − space_hyst/2` (1,605 m). A hover exactly at the threshold changes regime at most once (C35) |
 | `land_speed_max` | 8 | m/s | max inward radial speed at contact that settles; ~vmax/5 — a deliberate flare, not a formality |
 | `bounce_k` | 0.3 | — | a hard landing reflects the radial velocity at this restitution instead of settling: the penalty is the bounce, tunnelling stays impossible either way (the origin-point clamp runs regardless) |
@@ -1353,7 +1353,9 @@ in its "Rules". It holds for every row of
   gets out; holding changes to the controls if they are free and may be had, else
   to the next free seat. Your vehicles are on the compass, the nearest of each kind,
   with the distance, seen or not. The map shows all of them, and lists where the
-  others are: towed, left in open space, or at another place. When one is taken,
+  others are: towed, left in open space, or at another place. The backpack's button
+  **Vehicles** opens the same list beside the bag, with each one's picture, description,
+  place, lock, hold and seats, and a button that pins it on the map. When one is taken,
   a line under the compass says which and by whom, at once or at the next sign-in.
   A stranger's vehicle does not show that it is locked: the first press finds it out, and
   then the prompt says "LOCKED" and, with a kit in the bag, "hold to BREAK IN". The key
@@ -1401,6 +1403,13 @@ Reused M1/M2 rows, by reference: `tick_hz`/`dt`, `gravity` (9.8, along local
 −up, always), `ground_snap` (0.15 m), `eps_degen`, `board_dist` (8 m), and
 the reverse rule from the flight model: negative throttle accelerates at
 `accel_drive · 0.5` under the same clamp.
+
+A row of `vehicles.json` may have its own numbers in `drive` (#542): `vmax`, `accel` and
+`steer` stand for `vmax_drive`, `accel_drive` and `steer_rate` everywhere below. `brake`
+is the `a` of step 4 while the throttle is against the way it goes
+(`throttle · dot(vel, h) < 0`); without it that is as below. Only the freight truck has a
+`drive`: 18 m/s, 3.5 m/s², 0.7 rad/s, brake 6 m/s². So it takes 5 s to its top speed,
+turns in 26 m there, and stops in 22 m when the throttle is let go or in 27 m on the brake.
 
 ### `stepRover` (both sims, bit-for-bit intent — C30 diffs at ≤ 1e-6)
 
@@ -1619,7 +1628,7 @@ the plain one clean, the Rivet's low and geared, the Lumen's high and smooth,
 the Switchback's two motors beating against each other. The two-seaters are
 mild, not muscle (owner, 2026-12-24): a V4 in the first rover, a V6 in the
 utility, a slow V8 in the Rivet, a flat four in the Switchback, and a heavy
-electric drive in the Lumen. An engine idles, pulls and changes gear; an
+electric drive in the Lumen. The freight truck has the V8 turned lower, with six gears. An engine idles, pulls and changes gear; an
 electric drive that stands is silent. All of it follows how the vehicle is
 drawn moving (`MotorRules.cs`), with the tyres on dirt under it.
 
@@ -1861,8 +1870,9 @@ page and the game's F1 link panel are removed — one identity, one door.
 #### The door
 
 `POST /api/game-login` `{email, password}` → `{session, name}`: verify
-the password (the site login's argon2id path and dummy-hash timing, the
-same per-IP bucket), then mint a session in `web_session` — the site's
+the password (the site login's argon2id path and dummy-hash timing, and the
+same bucket per address: five tries, then one per 5 s; an IPv6 address
+counts as its /64), then mint a session in `web_session` — the site's
 30-day session, returned in the body instead of a cookie. Every account
 route (`withAccount`) accepts it as `Authorization: Bearer <session>`
 beside the cookie. `POST /api/register` is unchanged; the launcher's
@@ -2512,7 +2522,9 @@ Vehicles are then **crafted at the dock** and leave the shop.
   Rivet, Lumen, Switchback): `vehicle.buggy.*`, one seat and a 150 kg hold
   (Construction 3), and `vehicle.utility.*`, two seats and a 400 kg hold
   (Construction 5). The makes differ in looks and size only, and all drive as
-  the rover does. Costs: `docs/RECIPE-TREE.md`.
+  the rover does. Costs: `docs/RECIPE-TREE.md`. The freight truck
+  (`vehicle.truck.neutral`, #542: six wheels, two seats, a 2,500 kg hold) has no
+  recipe yet.
 - **Demolish.** Owner only, hold F 3 s — the `pick_up` channel on a
   `demolish: true` item, nothing returned; materials are lost; the
   slot frees. The world's one Phase 4 rover stays, unowned.
@@ -2990,8 +3002,8 @@ Phase 22's refinery (Construction greyed until Phase 23).
 | **Athletics** | metres sprinted (1 XP/10 m), jumps landed (1 XP) | +0.15% sprint speed | — |
 | **Driving** | metres driven as the driver (1 XP/10 m) | +0.3% rover accel | future vehicle tiers |
 | **Piloting** | metres flown as pilot (1 XP/10 m), clean landings (+50) | +0.3% ship handling | future ship tiers |
-| **Scavenging** | loot pickups (10 XP × qty) | +0.3% extra-roll chance on loot tables | rare-drop table at 30 |
-| **Commerce** | credits moved at shops (1 XP / 5 cr, buy or sell) | −0.2% buy prices (cap −19.6%) | future vendor stock tiers |
+| **Scavenging** | loot pickups (10 XP × qty; not what a player dropped) | +0.3% extra-roll chance on loot tables | rare-drop table at 30 |
+| **Commerce** | credits moved at shops (1 XP / 5 cr, buy or sell; not a buyback) | −0.2% buy prices (cap −19.6%) | future vendor stock tiers |
 | **Recon** | first discovery of each POI (+250, permanent per player), scout missions (+100) | +0.5% discovery range (84 m × (1 + bonus): first-visit XP and scout missions; "inside a discovered POI" stays 84 m) | — |
 | **Mining** | Phase 12: node yields (node `xp`) | −0.5% channel time | nodes by `level` |
 | **Salvaging** | Phase 12: wreck yields (node `xp`) | −0.5% channel time | nodes by `level` |
@@ -3451,6 +3463,10 @@ shooting a target range (`docs/ROADMAP.md`).
 
 Phase 2 ships one weapon. It is **hitscan** — no projectile, no travel time, no
 drop. NPC projectiles arrive in Phase 3 and are a separate entity type.
+A shot ends at the first static collider in its way, as an NPC's sight and
+projectiles do, and on a planet with a world file at a hill: nobody is hit
+through a wall. Vehicles, bodies and what players build do not stop it
+(defaults chosen, open to review).
 
 | Param | `weapon.pulse` | Unit | Note |
 |---|---|---|---|
@@ -4316,7 +4332,7 @@ to pick it up.
 | `channel_keep` | 2.5 | m — the pair may drift this far |
 | `channel_still` | 0.5 | m — the channeller may shift this far (unless the item says `moving`) |
 | revive, bare hands | 4 s → 25 % | — anyone can revive |
-| revive, medkit | 2 s → 60 % | — consumed on success |
+| revive, medkit | 2 s → 60 % | — consumed on success; no longer in the bag at the end, no revive |
 | revive, stim (`consumable.stim`) | 1 s → 40 %, on the move | — chemistry 5, 2 leather + 2 parts → 2 |
 | `execute` | 2.0 | s — PvP rules apply |
 | NPC bleed | 8 | s — humanoid NPCs only; any hit finishes |

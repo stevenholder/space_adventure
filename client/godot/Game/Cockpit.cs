@@ -87,8 +87,8 @@ namespace SpaceAdventure.Game
             if (driver != null) (_hands ??= new WheelHands(driver, _steer)).Keep();
         }
 
-        /// <summary>The display, for the vehicle we sit in; any other's is dark glass.</summary>
-        public void Show(EntityView vehicle, WheelMotion motion, DashFeed feed, bool ours)
+        /// <summary>The display, for the vehicle we sit in; any other's is dark glass. `top` is as fast as it goes, m/s.</summary>
+        public void Show(EntityView vehicle, WheelMotion motion, DashFeed feed, bool ours, double top)
         {
             if (!Ready || _screen == null) return;
             if (!ours)
@@ -125,7 +125,7 @@ namespace SpaceAdventure.Game
             var (n, e, s, w) = Bearing.Cardinals(at, nose);
             var (name, metres) = DashRules.Split(feed.Marker);
             _face.Kmh = (int)Math.Round(_speed * 3.6);
-            _face.Fraction = (float)Math.Clamp(_speed / Sim.DriveRules.VmaxDrive, 0, 1);
+            _face.Fraction = (float)Math.Clamp(_speed / top, 0, 1);
             _face.Gear = DashRules.Gear(motion.Speed);
             _face.North = n; _face.East = e; _face.South = s; _face.West = w;
             _face.Target = name; _face.Metres = metres;

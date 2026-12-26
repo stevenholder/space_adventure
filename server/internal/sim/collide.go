@@ -264,6 +264,42 @@ func clampf(x, lo, hi float64) float64 {
 	return x
 }
 
+// RayStop is how far a ray from `from` along the unit vector dir gets before one
+// of cs stops it, at most length. Exact, so a thin wall stops it too. What the
+// ray starts inside of does not: an eye against a wall is not blind.
+func RayStop(from, dir Vec, length float64, cs []protocol.Collider) float64 {
+	for i := range cs {
+		c := &cs[i]
+		o := from.Sub(Vec{float64(c.Center[0]), float64(c.Center[1]), float64(c.Center[2])})
+		if c.Kind == protocol.ColliderSphere {
+			r := float64(c.Half[0])
+			b, d := o.Dot(dir), o.Dot(o)-r*r
+			if disc := b*b - d; d > 0 && b < 0 && disc >= 0 {
+				length = min(length, -b-math.Sqrt(disc))
+			}
+			continue
+		}
+		q := Quat{-float64(c.Quat[0]), -float64(c.Quat[1]), -float64(c.Quat[2]), float64(c.Quat[3])}
+		o, d := Rotate(q, o), Rotate(q, dir)
+		in, out := math.Inf(-1), math.Inf(1)
+		for k := range 3 {
+			half := float64(c.Half[k])
+			if math.Abs(d[k]) < 1e-12 {
+				if math.Abs(o[k]) > half {
+					out = math.Inf(-1) // beside it all the way
+				}
+				continue
+			}
+			a, b := (-half-o[k])/d[k], (half-o[k])/d[k]
+			in, out = max(in, min(a, b)), min(out, max(a, b))
+		}
+		if in > 0 && in <= out {
+			length = min(length, in)
+		}
+	}
+	return length
+}
+
 // SegmentHitsColliders reports whether the segment from `from` along `dir` for
 // `length` metres is blocked by any static collider.
 //

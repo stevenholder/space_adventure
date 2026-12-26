@@ -37,6 +37,8 @@ type LootState struct {
 	Skin      string
 	Inst      store.Stack
 	HoldTicks int
+	// Dropped is a player's own drop: picking it up is no scavenging.
+	Dropped bool
 	// Grade (Phase 33) is a graded drop's grade (0 = 1).
 	Grade int
 }

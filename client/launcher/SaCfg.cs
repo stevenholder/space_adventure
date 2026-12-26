@@ -100,7 +100,20 @@ namespace SpaceAdventure.Launch
                 foreach (var (k, v) in todo) lines.Insert(at++, $"{k}={Quote(v)}\n");
             }
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+            if (!OperatingSystem.IsWindows() && !File.Exists(path)) File.Create(path).Dispose();
+            OursAlone(path); // before the session is in it
             File.WriteAllBytes(path, new UTF8Encoding(false).GetBytes(string.Concat(lines)));
+        }
+
+        /// <summary>
+        /// Nobody else on this computer may read the session. Windows keeps
+        /// %APPDATA% to its user already.
+        /// </summary>
+        private static void OursAlone(string path)
+        {
+            if (OperatingSystem.IsWindows() || !File.Exists(path)) return;
+            try { File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // a disk without modes
         }
 
         /// <summary>A Godot string literal: quoted, `\` and `"` escaped, line breaks as escapes.</summary>

@@ -22,7 +22,7 @@ namespace SpaceAdventure.Game
 {
     public sealed partial class Sfx
     {
-        private const int Rate = 22050;
+        internal const int Rate = 22050;
         private readonly Node _root;
         private readonly Dictionary<string, AudioStreamWav> _shot = new Dictionary<string, AudioStreamWav>();
         private readonly AudioStreamWav[] _steps = new AudioStreamWav[4];
@@ -98,7 +98,12 @@ namespace SpaceAdventure.Game
         // Steps are background: -18/-10 dB was the loudest thing in the
         // 2026-10-01 playtest, -30/-24 still "a little loud" on 10-02. Others' carry 12 m, not 18, so a camp of
         // patrolling NPCs is not a drum line.
-        public void StepAt(Vector3 at, int n) => PlayAt(at, _steps[n & 3], -27f, 12f);
+        public void StepAt(Vector3 at, int n)
+        {
+            const float range = 12; // m; a city's other steps are not even begun
+            if (Ear != null && Ear().DistanceTo(at) > range) return;
+            PlayAt(at, _steps[n & 3], -27f, range);
+        }
         public void OwnStep(int n) => Play2D(_steps[n & 3], -33f);
         public void DryFire() => Own("gun.dry", _dry, -8f);
         /// <summary>Phase 28: your shot was a headshot. Bright and short, never confused with the impact's smack.</summary>
@@ -148,7 +153,7 @@ namespace SpaceAdventure.Game
         /// <summary>Metres at which a placed sound is as loud as its level says.</summary>
         private const float Unit = 4f;
 
-        private AudioStreamPlayer3D PlayAt(Vector3 at, AudioStreamWav s, float db, float range, float pitch = 1f, string bus = Effects, Node3D parent = null)
+        internal AudioStreamPlayer3D PlayAt(Vector3 at, AudioStreamWav s, float db, float range, float pitch = 1f, string bus = Effects, Node3D parent = null)
         {
             var p = new AudioStreamPlayer3D { Stream = s, VolumeDb = db, MaxDistance = range, UnitSize = Unit, PitchScale = pitch, Bus = BusOf(bus) };
             if (parent == null && Ear != null && Occluded(Ear(), at, Colliders, Terrain))

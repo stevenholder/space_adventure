@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -260,6 +261,38 @@ func TestDownedReviveAndBleed(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	if v := vitalsOf(s, cb); !v.Dead() || v.Downed() {
 		t.Fatalf("bled out: dead %v downed %v", v.Dead(), v.Downed())
+	}
+}
+
+// The medkit put down during the channel: nobody stands up.
+func TestReviveNeedsItsItem(t *testing.T) {
+	st := openTestStore(t)
+	kade, ana, _ := structureRows(t, st)
+	s, url := newStrictWorld(t, st, false)
+	a, ca := joinToken(t, s, url, kade)
+	_, cb := joinToken(t, s, url, ana)
+	pos, f := contestedSpot(t, s)
+	standAt(s, ca, pos, f, sim.Vec{})
+	standAt(s, cb, beside(s, pos, f, 1.2), f, sim.Vec{})
+	s.mu.Lock()
+	s.hurtPlayer(cb.entity.ID, sim.Strike{Damage: 120, Type: "kinetic", Pen: 1}, sim.ZoneTorso, ca.entity.ID, false, false)
+	s.mu.Unlock()
+	give(ca, store.Stack{Item: "consumable.medkit", Qty: 1})
+	a.cmdOK(t, 1, protocol.OpRevive, fmt.Sprintf(`{"target":%d}`, cb.entity.ID))
+	a.cmdOK(t, 2, protocol.OpDrop, `{"item":"consumable.medkit","qty":1}`)
+	if why := channelEnd(t, a); why != "no_item" {
+		t.Fatalf("revive without its medkit ended %q", why)
+	}
+	if v := vitalsOf(s, cb); !v.Downed() {
+		t.Fatal("a medkit that was put down revived")
+	}
+	give(ca, store.Stack{Item: "consumable.medkit", Qty: 1})
+	a.cmdOK(t, 3, protocol.OpRevive, fmt.Sprintf(`{"target":%d}`, cb.entity.ID))
+	if why := channelEnd(t, a); why != "done" {
+		t.Fatalf("revive ended %q", why)
+	}
+	if v := vitalsOf(s, cb); v.Downed() {
+		t.Fatal("the medkit did not revive")
 	}
 }
 
@@ -699,5 +732,51 @@ func TestDeadTouchesNothing(t *testing.T) {
 		if downedAllowed[op] {
 			t.Errorf("op %#x is allowed", op)
 		}
+	}
+}
+
+// A shot at a player behind a wall ends in the wall; with the wall gone the
+// same shot lands.
+func TestShotStopsAtAWall(t *testing.T) {
+	st := openTestStore(t)
+	kade, ana, _ := structureRows(t, st)
+	s, url := newStrictWorld(t, st, false)
+	_, ca := joinToken(t, s, url, kade)
+	_, cb := joinToken(t, s, url, ana)
+	pos, f := contestedSpot(t, s)
+	to := beside(s, pos, f, 8)
+	standAt(s, ca, pos, f, sim.Vec{})
+	standAt(s, cb, to, f, sim.Vec{})
+	give(ca, store.Stack{Item: "weapon.pulse", Qty: 1})
+	ca.ident.Mutate(func(p *store.Player) { p.Equipped[slotPrimary] = store.Stack{Item: "weapon.pulse", Qty: 1} })
+	time.Sleep(time.Second) // the history a shot goes back into
+
+	s.mu.Lock()
+	eye := ca.entity.State.Pos.Add(terrain.Normalize(ca.entity.State.Pos).Scale(eyeHeightMeters))
+	chest := cb.entity.State.Pos.Add(terrain.Normalize(cb.entity.State.Pos).Scale(1.1))
+	aim := terrain.Normalize(chest.Sub(eye))
+	mid := eye.Add(aim.Scale(4))
+	open := s.colliders
+	s.colliders = append(slices.Clone(open), protocol.Collider{Kind: protocol.ColliderSphere,
+		Center: [3]float32{float32(mid[0]), float32(mid[1]), float32(mid[2])}, Half: [3]float32{1}})
+	s.mu.Unlock()
+	shoot := func(seq uint16) int {
+		s.fireLocked(ca, protocol.Fire{Seq: seq, Dir: [3]float32{float32(aim[0]), float32(aim[1]), float32(aim[2])}})
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if ca.entity.FiringTick == 0 {
+			t.Fatal("no shot was fired")
+		}
+		return cb.vitals.Health
+	}
+	if got := shoot(1); got != 100 {
+		t.Fatalf("shot through the wall: health %d", got)
+	}
+	s.mu.Lock()
+	s.colliders = open
+	s.mu.Unlock()
+	time.Sleep(300 * time.Millisecond)
+	if got := shoot(2); got == 100 {
+		t.Fatal("no hit without the wall")
 	}
 }

@@ -10,12 +10,15 @@ on:
     branches: [main]
     paths: ['.devcontainer/**', 'server/go.mod', 'client/.godot-version', '.github/workflows/devcontainer.yml']
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: devcontainers/ci@v0.3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
         with:
           push: never
           runCmd: make godot-gate godot-test

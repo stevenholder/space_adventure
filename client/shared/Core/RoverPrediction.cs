@@ -50,11 +50,14 @@ namespace SpaceAdventure.Game
         /// <summary>The vehicle's hull spheres (VehicleDef.Spheres), set with Colliders.</summary>
         public Collide.HullSphere[] Hull;
 
+        /// <summary>How the vehicle drives (VehicleDef.Drive), set with Colliders; null for as the rover.</summary>
+        public DriveNumbers Numbers;
+
         /// <summary>One driven tick, with the seq that goes on the wire.</summary>
         public void Apply(ushort seq, double throttle, double steer)
         {
             if (!Ready) return;
-            Drive.Apply(ref _state, throttle, steer, _terrain, Rules.DT, 0, Colliders, Hull);
+            Drive.Apply(ref _state, throttle, steer, _terrain, Rules.DT, 0, Colliders, Hull, Numbers);
             _pending.Add(new Pending(seq, throttle, steer));
             if (_pending.Count > MaxPending) _pending.RemoveAt(0);
             Smooth.Stepped(_state.Pos, _state.Quat);
@@ -78,7 +81,7 @@ namespace SpaceAdventure.Game
 
             var s = _state;
             foreach (var p in _pending)
-                Drive.Apply(ref s, p.Throttle, p.Steer, _terrain, Rules.DT, 0, Colliders, Hull);
+                Drive.Apply(ref s, p.Throttle, p.Steer, _terrain, Rules.DT, 0, Colliders, Hull, Numbers);
             _state = s;
             Smooth.Corrected(_state.Pos, _state.Quat);
             return true;

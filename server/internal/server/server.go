@@ -2008,10 +2008,10 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		wornAfter = wornOf(p.Equipped)
 		creditsAfter = p.Credits
 	})
-	// Commerce trains on credits MOVED at a shop (Phase 11) — buys today,
-	// sells when selling exists.
+	// Commerce trains on credits MOVED at a shop (Phase 11). A buyback only
+	// undoes a sale.
 	if result.Status == protocol.StatusOK && creditsBefore != creditsAfter &&
-		(req.Opcode == protocol.OpShopBuy || req.Opcode == protocol.OpShopSell || req.Opcode == protocol.OpShopBuyback) {
+		(req.Opcode == protocol.OpShopBuy || req.Opcode == protocol.OpShopSell) {
 		if per := s.reg.Awards.CommerceXPPer5cr; per > 0 {
 			moved := creditsAfter - creditsBefore
 			if moved < 0 {
@@ -2317,6 +2317,7 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 		Headshots:     true,
 		Protect:       s.protectEnt,
 		Bodies:        s.pvpBodies(c), // Phase 31: players, where PvP is on
+		Wall:          s.wallAhead,
 	}
 	// Phase 30: a gun loses 1 durability per ShotsPerWear shots fired,
 	// counted on the instance (loop defaults: it survives a reconnect).
@@ -2328,7 +2329,7 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 	// the client's direction is not where the shot went; drawing it would put
 	// every player's tracer along a line that disagrees with the hit markers.
 	rayOrigin := sim.Vec(ray.Origin)
-	dist := wp.MaxRange
+	dist := ray.Reach
 	if found {
 		dist = rayOrigin.Sub(hit.Point).Len()
 	}

@@ -2932,6 +2932,15 @@ Rules, record, wire, slices H0 to H6 and criteria C282 to C291 are in `docs/HANG
   way (`.v2`): about 36k triangles each, lamps that glow, no glass. Seats and
   collision shapes follow each model; price, hold, health and driving stay.
 
+## The freight truck (defaults chosen 2026-12-25, open to review)
+
+- Two seats, 2,500 kg, health 500, lock 60 s, 18 m/s (the owner's numbers). *Defaults:* 3.5 m/s²
+  away, 6 m/s² on the brake, 0.7 rad/s in a turn, clear 12 m.
+- A vehicle's driving numbers are its row's (`drive`); every other vehicle keeps the rover's.
+- The model is built in Blender (`art/tools/bpy/truck.py`), 19,000 triangles, with a cab one sits in
+  and two cases of freight on its bed that are always there, whatever is in the hold.
+- No recipe and no price: nobody can make one until the economy says what it costs.
+
 ## The neutral item set (decided 2026-12-24; defaults open to review)
 
 - Every item gets a neutral model and icon first; makers' versions are extras

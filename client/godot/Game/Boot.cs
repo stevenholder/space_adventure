@@ -133,6 +133,10 @@ namespace SpaceAdventure.Game
             cf.Load(ConfigPath);
             cf.SetValue("identity", key, value);
             cf.Save(ConfigPath);
+            // Nobody else on this computer may read it. Windows keeps the folder to its user already.
+            if (!OperatingSystem.IsWindows())
+                try { System.IO.File.SetUnixFileMode(ProjectSettings.GlobalizePath(ConfigPath), System.IO.UnixFileMode.UserRead | System.IO.UnixFileMode.UserWrite); }
+                catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { }
         }
 
         /// <summary>Signed out (session, email and token) or the session died (session and token).</summary>
@@ -930,6 +934,13 @@ namespace SpaceAdventure.Game
                 return;
             }
 
+            if (Arg("-landReview") != null)
+            {
+                AddChild(new LandReview());
+                SetProcess(false);
+                return;
+            }
+
             if (Flag("-selftest"))
             {
                 GetTree().Quit(SelfTest());
@@ -1030,6 +1041,7 @@ namespace SpaceAdventure.Game
             _combatFeed = new CombatFeed(_ui.Root);
             _map = new MapView(_ui.Root);
             _icons = new Icons(_assets.Root);
+            GarageReady(); // Boot.Vehicles.cs
             _shopView = new ShopView(_ui.Root, _character, _interact, _icons, NextCmdSeq, b => _net.Send(b));
             _benchView = new BenchView(_ui.Root, _character, _skills, _icons, NextCmdSeq, b => _net.Send(b)) { Table = s => _views.OrderAt(s) };
             _emoteView = new EmoteView(_ui.Root, SendEmote);
@@ -1118,6 +1130,7 @@ namespace SpaceAdventure.Game
             // review artifact for C60 (test/out/ui/) and the only eyes a
             // headless agent has.
             if (Arg("-rigFerry") is string ferryShots) _ = RigFerry(ferryShots).ContinueWith(t => GD.PrintErr($"ferry: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Shuttle.cs
+            if (Arg("-rigLift") is string liftShots) _ = RigLift(liftShots).ContinueWith(t => GD.PrintErr($"lift: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted);
             if (Arg("-rigScout") is string scoutShots) _ = RigScout(scoutShots).ContinueWith(t => GD.PrintErr($"scout: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Scout.cs
             if (Arg("-rigTravel") is string outside) _ = RigTravel(double.Parse(outside, CultureInfo.InvariantCulture)); // Travel.cs
             string shot = Arg("-uiShot");
@@ -1131,8 +1144,10 @@ namespace SpaceAdventure.Game
             _record?.GetRecording()?.SaveToWav(Arg("-recordAudio"));
             Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Visible;
             if (!AssetRegistry.FinishReading(5000)) GD.Print("quit: still reading a model");
+            if (!WorldFiles.Finish(5000) || !Land.Finish(5000)) GD.Print("quit: still at work on the land");
             // The self-test leaves at the worst moment: much garbage just found, none of it cleaned up.
             if (Flag("-selftest")) GC.Collect(2, GCCollectionMode.Forced, true);
+            AssetRegistry.FreeFirsts();
             StopCollecting();
         }
 
@@ -1207,6 +1222,17 @@ namespace SpaceAdventure.Game
 
         // ---- the frame ------------------------------------------------------
 
+        // Where the code's time goes, longest first, for framestats.
+        private readonly Dictionary<string, double> _lap = new();
+        private ulong _lapAt;
+        private void Lap(string what)
+        {
+            ulong now = Time.GetTicksUsec();
+            if (what != null) _lap[what] = _lap.GetValueOrDefault(what) * .95 + (now - _lapAt) * .05 / 1000;
+            _lapAt = now;
+        }
+        private string _laps => string.Join(", ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Take(System.Linq.Enumerable.OrderByDescending(_lap, l => l.Value), 6), l => $"{l.Key} {l.Value:F1}"));
+
         private void RunFrame(double delta)
         {
             _elapsed += delta;
@@ -1217,8 +1243,12 @@ namespace SpaceAdventure.Game
                 return;
             }
 
+            Lap(null);
             DrainNetwork();
+            Lap("network");
             TravelFrame();
+            LandFrame();
+            Lap("land");
             if (CharacterRefused()) { CloseStation(); return; }
             if (SentAway() || WaitingInLine(delta)) return;
             if (WaitingForWorld()) return;
@@ -1363,6 +1393,7 @@ namespace SpaceAdventure.Game
             }
             // Draw poses between the last two predicted ticks (Smoothing.cs).
             double alpha = _tickAccumulator / Rules.DT;
+            Lap("own steps");
             _predictor.Smooth.Advance(alpha, delta);
             _rover.Smooth.Advance(alpha, delta);
             _ship.Smooth.Advance(alpha, delta);
@@ -1407,7 +1438,9 @@ namespace SpaceAdventure.Game
             Phase32Frame(); // fitted attachments, the optic's sight line and zoom, the laser dot
             ArmsFrame(); // Boot.Arms: downed bodies' clips; the rig's third-person stand-in (-uiThird)
             _timeline.OneWaySeconds = _net.RttMs > 0 ? _net.RttMs / 2000.0 : 0.0;
-            _views.Render(_timeline, _net.EntityId);
+            Lap("moves");
+            _views.Render(_timeline, _net.EntityId, _camera);
+            Lap("bodies");
             _structures.Hoist?.Pose(_timeline.RenderSeconds);
             _structures.Conveyor?.Pose(_timeline.RenderSeconds);
             _structures.Crane?.Pose(_timeline.RenderSeconds);
@@ -1421,6 +1454,7 @@ namespace SpaceAdventure.Game
             _views.TurnWheels();
             ScoutFrame((float)delta); // Scout.cs
             _views.HideNearCamera(_camera.GlobalPosition, _net.EntityId); // no camera inside another body
+            Lap("camera");
             if (_thirdView?.Model != null) _thirdView.Model.Visible = true;   // the rig's stand-in stands where our eye is
             _rigLight.GlobalPosition = _camera.GlobalTransform * new Vector3(-0.10f, 0.30f, 0.05f); // above and a little left of the eye: lights the top and the left flank the hip pose turns to the eye (framing pass)
 
@@ -1488,11 +1522,13 @@ namespace SpaceAdventure.Game
             }
             _fx.Tick();
 
+            Lap("held");
             UpdateHudView();
             Phase31Hud();
             ChatFrame();
             _combatFeed.Tick(_camera);
             _skillsFeed.Tick(_skills, _character.Defs, (float)Clock.Now);
+            Lap("hud");
 
             _statFrames++;
             if (delta > _statWorstDt) _statWorstDt = delta;
@@ -1502,7 +1538,8 @@ namespace SpaceAdventure.Game
                 // The first window is skipped: it contains scene build and
                 // model loads, which are startup cost, not frame budget.
                 if (_statWindowStart > 0)
-                    GD.Print($"framestats: {_statFrames / (now - _statWindowStart):F1} fps avg, worst frame {_statWorstDt * 1000:F1} ms, {_views.Count} entities");
+                    GD.Print($"framestats: {_statFrames / (now - _statWindowStart):F1} fps avg, worst frame {_statWorstDt * 1000:F1} ms, {_views.Count} entities, " +
+                        $"{Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:F1} ms of code, {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):F0} draws, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:F2} M triangles, {_laps}");
                 _statWindowStart = now;
                 _statFrames = 0;
                 _statWorstDt = 0;
@@ -1687,6 +1724,7 @@ namespace SpaceAdventure.Game
                 double throttle = li.MoveY, steer = li.MoveX;
                 _rover.Colliders = WithMovingBodies(_seatVehicle);
                 _rover.Hull = VehicleOf(_seatVehicle)?.Spheres;
+                _rover.Numbers = VehicleOf(_seatVehicle)?.Drive;
                 _rover.Apply(_seq, throttle, steer);
                 _net.Send(Encode.Input((float)throttle, (float)steer, 0, 0, 0, 0, _seq, 2));
                 return;
@@ -1809,7 +1847,7 @@ namespace SpaceAdventure.Game
                     _orbitalDeployed = false;
                     _serverNotice = null; // a new world: that restart is over
                     TerrainMsg t = Decode.Terrain(frame.Reader);
-                    _drawnField = TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax);
+                    _drawnField = Ground(t);
                     _groundCame = true;
                     UseGround();
                     LoadStage(BuildWorld());
@@ -2249,17 +2287,20 @@ namespace SpaceAdventure.Game
             }
             yield return 20;
             var surface = new ArrayMesh();
-            foreach (int stage in TerrainMesh.Build(surface, _drawnField, _material))
-                yield return stage;
+            if (_drawnField.Fine == null)
+                foreach (int stage in TerrainMesh.Build(surface, _drawnField, _material))
+                    yield return stage;
             _planet?.QueueFree();
             _planet = new MeshInstance3D { Name = "Planet", Mesh = surface };
             _scenery.AddChild(_planet);
+            StandLand();
             yield return 35;
             UseGround();
             // Scatter is pure in (terrain, world_seed), so it can only run
             // once the terrain has landed -- which is here, and not earlier.
-            _rocks.Build(_drawnField, _net.WorldSeed);
+            if (_drawnField.Fine == null) _rocks.Build(_drawnField, _net.WorldSeed);
             yield return 42;
+            if (_drawnField.Fine != null) foreach (int stage in Fill()) yield return stage;
             _worldBuilt = true;
             _rigArmed = Flag("-rigArmed");
             _rigHold = Arg("-rigHold");
@@ -2334,6 +2375,7 @@ namespace SpaceAdventure.Game
 
                 case "craft": if (_locker==null) ToggleLocker(false); _locker.Craft?.Invoke(); break;
                 case "stats": if (_locker==null) ToggleLocker(false); _locker.Stats?.Invoke(); break;
+                case "vehicles": if (_locker==null) ToggleLocker(false); _locker.Vehicles(); break;
                 case "settings": _settingsView.Show(true); break;
                 case "controls": _controlsView.Show(true); break;
                 case "emotes": _emoteView.Show(true); break;
@@ -2639,7 +2681,7 @@ namespace SpaceAdventure.Game
             {
                 p = Frame.Where(vv.Root.GlobalPosition);
                 v = Vec3.Zero;
-                space = p.Length >= _terrain.Datum + FlightRules.SpaceHeight;
+                space = p.Length >= FlightRules.SpaceLine(_terrain);
             }
             else { _hudView.SetFlight(null); return; }
 
@@ -3328,7 +3370,8 @@ namespace SpaceAdventure.Game
                         _bagsView.Craft.Fill(body,"hand",0,()=>_locker?.Refresh());
                     });
                     _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
-                }
+                },
+                Vehicles = () => _locker.ShowSection("Your vehicles", _garage.Fill)
             };
             _locker.Show(inspect);
             _net.Send(Character.RefreshCmd(NextCmdSeq()));
@@ -3455,6 +3498,10 @@ namespace SpaceAdventure.Game
         private static void PaletteChecks(Action<string, bool> Check)
         {
             var reg = new AssetRegistry(new StandardMaterial3D { VertexColorUseAsAlbedo = true });
+            var icons = new Icons("art");
+            Check("icons: an item's file is in the folder, and an id that leads out of it has none",
+                icons.FileOf("att.mag_ext-2.x") == System.IO.Path.Combine("art", "icons", "att.mag_ext-2.x.png")
+                && Array.TrueForAll(new[] { null, "", "../x", "a/b", "\\\\host\\share\\x", "C:\\x", "x:y" }, id => icons.FileOf(id) == null));
             Check("palette: 8 skin tones and 8 suit colours parse", Palette.Skin.Count == 8 && Palette.Suit.Count == 8);
             Check("palette: skin.01 is first, factor white (the bake)", Palette.Skin.Count > 0 && Palette.Skin[0].Id == "skin.01" && Palette.Skin[0].Albedo == Colors.White);
             Check("palette: suit.slate is first, #333B45", Palette.Suit.Count > 0 && Palette.Suit[0].Id == "suit.slate" && Palette.Suit[0].Albedo == Color.FromHtml("#333B45"));
@@ -4077,6 +4124,7 @@ namespace SpaceAdventure.Game
             ArmsChecks(Check); // arms pass 4, Boot.Arms.cs
             Phase32Checks(Check); // Phase 32, Boot.Phase32.cs
             HavenGrove.SelfCheck(Check);
+            HangarLift.SelfCheck(Check);
             PlaytestChecks(Check); // the 2026-12-20 playtest fixes, Boot.Playtest.cs
             StructureChecks(Check);
             SiteChecks(Check);

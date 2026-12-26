@@ -307,6 +307,36 @@ func TestLoginRateLimit(t *testing.T) {
 	}
 }
 
+// A session does not get to guess the password either, and what it uses up is
+// not the address's.
+func TestPasswordTries(t *testing.T) {
+	ts, _ := newTestSite(t)
+	jar, _ := newJar()
+	c := &site{t: t, ts: ts, c: &http.Client{Jar: jar}}
+	creds := credsReq{"tries@example.com", "orbital-insertion"}
+	if r := c.post("/api/register", creds, true); r.StatusCode != 200 {
+		t.Fatalf("register = %d", r.StatusCode)
+	}
+	if r := c.post("/api/login", creds, true); r.StatusCode != 200 {
+		t.Fatalf("login = %d", r.StatusCode)
+	}
+	for i := range 6 {
+		path, want := "/api/password", http.StatusUnauthorized
+		if i%2 == 1 {
+			path = "/api/delete"
+		}
+		if i == 5 {
+			want = http.StatusTooManyRequests
+		}
+		if r := c.post(path, map[string]string{"old": "wrong", "password": "wrong", "new": "whatever-pw"}, true); r.StatusCode != want {
+			t.Fatalf("try %d = %d, want %d", i+1, r.StatusCode, want)
+		}
+	}
+	if r := c.post("/api/login", creds, true); r.StatusCode != 200 {
+		t.Fatalf("login after the tries = %d", r.StatusCode)
+	}
+}
+
 type charRow struct {
 	Token    string `json:"token"`
 	Name     string `json:"name"`

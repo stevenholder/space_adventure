@@ -260,7 +260,8 @@ Constants:
   what is now held; a change is broadcast as `equipped`.
   Phase 20 (GDD "Chat (Phase 20)"): `0x0016` `chat` `{"text": "<utf-8>"}`
   — one line to the world channel. The server strips control characters
-  (the name rule's filter: invalid UTF-8, ASCII and C1 controls), trims,
+  (the name rule's filter: invalid UTF-8, ASCII and C1 controls, line
+  separators, zero-width and other invisible characters), trims,
   and refuses empty (status 3 `{"reason":"empty"}`) and over 200 bytes
   after the strip (status 2). Its own bucket per connection, burst 3,
   refill 1 per second, apart from the cmd bucket below: excess is status
@@ -451,7 +452,8 @@ dies, or an execute's PvP condition stops holding.
 - `0x0016` `channel_end`, UNICAST to the channeller, `entity_id` the
   channeller, UTF-8 JSON `{"target","kind","reason"}` — `kind` `revive` /
   `execute` / `breach` ("Vehicles"), `reason` `done` / `moved` / `range` / `hit` /
-  `downed` / `died` / `gone` / `safe_zone` / `cancel` / `unlocked`.
+  `downed` / `died` / `gone` / `safe_zone` / `cancel` / `unlocked` / `no_item`
+  (what the revive uses up is no longer in the bag).
 
 **The bag.** A player who dies in contested space drops everything it
 CARRIES — every inventory stack not referenced by `equipped` (a worn
@@ -1043,7 +1045,7 @@ arrives. Not command state, not idempotent, not replayed.
 
 | event | `entity_id` | `data` |
 |---|---|---|
-| shot fired `0x0002` | shooter | `f32 origin[3]` \| `f32 dir[3]` \| `f32 dist` |
+| shot fired `0x0002` | shooter | `f32 origin[3]` \| `f32 dir[3]` \| `f32 dist` (to what it hit: a target, a wall, else the weapon's range) |
 | hit `0x0003` | victim | `u32 shooter` \| `f32 point[3]` \| `u16 damage` \| `u16 health_after` \| `u8 flags` (Phase 28, optional) |
 | death `0x0004` | victim | `u32 killer` (0 = none) |
 | equipped `0x0006` | the player | item id, UTF-8 (empty = nothing equipped); Phase 29: `item` \| `u8 0x00` \| `skin` when skinned; Phase 32: then `u8 0x01` \| the fitted attachment ids, comma-joined in slot order (optic, muzzle, underbarrel, magazine) when any are fitted — a change of fitted parts on the held gun is a new `equipped` |

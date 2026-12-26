@@ -23,6 +23,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import sharp from "sharp";
 import { Box3, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { Texture } from "three";
@@ -68,6 +69,7 @@ const BUDGETS = [
   [/^prop\.component\./, 5000],
   [/^struct\.(tidemark|cinderbank|ilex)\.station$/, 13000],
   [/^struct\.ilex\.(capitol|tower)$/, 3500], // one capitol, and a skyline of round decks
+  [/^struct\.lift\./, 13000], // a shaft one looks into, its hatch and its platform (docs/HANGARS.md)
   [/^struct\.orbital\./, 13000], // largest module is the 12,160-triangle hull skin
   // The frontier's kits (docs/FRONTIER.md "The building kit"); tools/solids.mjs holds small props to
   // 3,000 and a lod1 to a quarter. Landmarks are named, one line for each faction.
@@ -237,6 +239,7 @@ const NODE_CONTRACTS = {
   "ship.scout.rivet": SCOUT,
   "ship.scout.lumen": SCOUT,
   "vehicle.rover.v2": { nodes: ["cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.rl", "wheel.rr"] },
+  "vehicle.truck.neutral.v1": { nodes: ["cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.ml", "wheel.mr", "wheel.rl", "wheel.rr"] },
   // Phase 32: every gun carries its attachment sockets (long guns an under
   // rail too); the client parents att.* on them by name.
   "weapon.pulse": { nodes: ["grip", "muzzle", "fore", "sight", "front", "irons", "magazine", ...LONG_SOCKETS] },
@@ -575,6 +578,13 @@ if (!onlyId) {
 }
 const rows = [];
 
+// A tiling sheet of the ground (tools/ground_tex.mjs) is a picture, not a model.
+async function sheetProblems(asset) {
+  if (asset.tris !== 0) return ["a picture has tris 0"];
+  const m = await sharp(path.join(artDir, asset.file)).metadata();
+  return m.format === "webp" && m.width === 1024 && m.height === 1024 ? [] : [`${m.format} ${m.width}x${m.height}, not webp 1024x1024`];
+}
+
 const selected = onlyId
   ? manifest.assets.filter((a) => a.id === onlyId)
   : manifest.assets;
@@ -587,6 +597,12 @@ for (const a of manifest.assets)
   if (/^(char|npc)\./.test(a.id) && a.file && NODE_CONTRACTS[a.id])
     bodyJoints[a.id] = jointNames((await loadGlb(a.file)).parser.json);
 for (const asset of selected) {
+  if (asset.id.startsWith("tex.")) {
+    const found = await sheetProblems(asset).catch((e) => [`cannot read ${asset.file}: ${e.message ?? e}`]);
+    failures.push(...found.map((p) => `${asset.id}: ${p}`));
+    rows.push({ id: asset.id, file: asset.file, tris: 0, budget: 0, ok: !found.length });
+    continue;
+  }
   const budget = budgetFor(asset.id);
   if (budget === null) {
     failures.push(`${asset.id}: no budget rule for id class`);

@@ -1,5 +1,5 @@
 // The wheels of one drawn vehicle: the model's `wheel.fl`, `wheel.fr`,
-// `wheel.rl`, `wheel.rr` nodes, each with its origin at the hub and its axle
+// `wheel.rl`, `wheel.rr` nodes, and `wheel.ml`, `wheel.mr` between them on one with six, each with its origin at the hub and its axle
 // along X (docs/VEHICLES.md). A model without them is drawn as it is.
 
 using System.Collections.Generic;
@@ -31,14 +31,16 @@ namespace SpaceAdventure.Game
         {
             Model = model;
             float front = 0, rear = 0;
-            foreach (string at in new[] { "fl", "fr", "rl", "rr" })
+            int behind = 0;
+            foreach (string at in new[] { "fl", "fr", "ml", "mr", "rl", "rr" })
             {
                 if (AssetRegistry.FindNode(model, "wheel." + at) is not MeshInstance3D { Mesh: not null } wheel) continue;
                 float radius = wheel.Mesh.GetAabb().Size.Y / 2;
                 if (radius < 0.01f) continue;
                 _wheels.Add((wheel, radius, at[0] == 'f'));
-                if (at[0] == 'f') front = wheel.Position.Z; else rear = wheel.Position.Z;
+                if (at[0] == 'f') front = wheel.Position.Z; else { rear += wheel.Position.Z; behind++; }
             }
+            if (behind > 0) rear /= behind;   // two axles behind turn and stand as one between them
             _wheelbase = Mathf.Abs(rear - front);
             (Front, Rear) = (-front, -rear);   // the model's nose is -Z
         }

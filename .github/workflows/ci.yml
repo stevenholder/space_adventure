@@ -29,6 +29,9 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   changes:
     if: github.event_name == 'pull_request'
@@ -38,7 +41,7 @@ jobs:
     outputs:
       docs_only: ${{ steps.paths.outputs.docs_only }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 2
           sparse-checkout: .github/workflows
@@ -64,7 +67,7 @@ jobs:
     if: &full-ci ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'true') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: python3 -c 'import yaml' 2>/dev/null || pip install pyyaml
       - run: python3 tools/release/check-triggers.py
       - run: python3 tools/release/test_check_triggers.py
@@ -85,8 +88,8 @@ jobs:
       run:
         working-directory: server
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
@@ -120,8 +123,8 @@ jobs:
       run:
         working-directory: server
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
@@ -141,15 +144,15 @@ jobs:
     if: *full-ci
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
       - run: make godot-gate
@@ -166,18 +169,18 @@ jobs:
     if: *full-ci
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: '10.0.x'
       - id: godot
         run: echo "version=$(tr -d '[:space:]' < client/.godot-version)" >> "$GITHUB_OUTPUT"
-      - uses: chickensoft-games/setup-godot@v2
+      - uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2.5.0
         with:
           version: ${{ steps.godot.outputs.version }}
           use-dotnet: true
           include-templates: true
-      - uses: actions/setup-go@v5  # go-winres stamps VERSIONINFO onto the Windows exe (godot-cli build)
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0; go-winres stamps VERSIONINFO onto the Windows exe (godot-cli build)
         with:
           go-version-file: server/go.mod
       # Only deploy.yml reads these. A main push run is a release candidate;
@@ -197,13 +200,13 @@ jobs:
       - run: ./client/godot-cli build Windows
         env:
           GODOT: ${{ env.GODOT4 }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         with:
           name: client-linux
           path: client/build/linux
           retention-days: ${{ github.event_name == 'push' && 14 || 3 }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         with:
           name: client-windows

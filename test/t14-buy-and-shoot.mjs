@@ -21,6 +21,7 @@
  * Run: node test/t14-buy-and-shoot.mjs   (needs `make up`)
  */
 import { readFileSync } from 'node:fs'
+import { rangeRoute } from './lib/world.mjs'
 const enc = new TextEncoder(), dec = new TextDecoder()
 const u8 = (n) => new Uint8Array(n)
 function frame(type, body) { const o = u8(2 + body.length); new DataView(o.buffer).setUint16(0, type, true); o.set(body, 2); return o }
@@ -135,12 +136,15 @@ const tPos = ents.get(tid).pos
 console.log(`
 target ${tid} is ${Math.hypot(...sub(tPos, me())).toFixed(1)} m away, health ${ents.get(tid).health}`)
 
-// Walk into range of the range zone, then aim at the target's centre.
-for (let i = 0; i < 400; i++) {
-  const d = sub(tPos, me()); const dist = Math.hypot(...d)
-  if (dist <= 25) break
-  const u = norm(me()); const lk = norm(sub(d, u.map(x => x * (d[0]*u[0]+d[1]*u[1]+d[2]*u[2]))))
-  ws.send(input(0, 1, lk, 0x0001, seq++)); await sleep(50)
+// Walk round to the open end of the lane and in to 25 m, then aim at the
+// target's centre.
+for (const [to, near] of [...rangeRoute.map((p) => [p, 2]), [tPos, 25]]) {
+  for (let i = 0; i < 700; i++) {
+    const d = sub(to, me()); const dist = Math.hypot(...d)
+    if (dist <= near) break
+    const u = norm(me()); const lk = norm(sub(d, u.map(x => x * (d[0]*u[0]+d[1]*u[1]+d[2]*u[2]))))
+    ws.send(input(0, 1, lk, 0x0001, seq++)); await sleep(50)
+  }
 }
 const dist = Math.hypot(...sub(tPos, me()))
 console.log(`walked to ${dist.toFixed(1)} m from the target`)

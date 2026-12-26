@@ -602,7 +602,10 @@ eye is 40 cm away.
 - A tread is at most 3.8 m long: the server looks for treads 3 m around a body. `stairs()` cuts them.
 - `node tools/solids.mjs [id ...]` (part of `npm test`) walks every model on a 25 cm grid.
   `--floor=H` draws what it saw at that height. `pit(x0, y0, x1, y1)` says where a piece has no ground
-  under it (a dock, a pier over water), so nobody is taken to walk there.
+  under it (a dock, a pier over water), so nobody is taken to walk there. **After any change to a kit run
+  it with `--write`:** the server reads `server/data/frontier/solids/<kit>.json`, not `art/`.
+- The client draws a kit in one shader (`client/godot/Game/KitTown.cs`): of a material it knows the sheet,
+  colour, metal, roughness, glow and MASK or BLEND, nothing else, and no turned or scaled nodes.
 - To judge by eye: `$BLENDER -b --python tools/bpy/frontier_look.py -- out.jpg [--cut 5] [--solids]
   [--eye x,y,z --at x,y,z --ev 3] struct.common.shed`. `--ground=Z` lowers the ground; under -3 it is water.
 
@@ -624,6 +627,13 @@ eye is 40 cm away.
   edited by hand) and checks it, `python3 tools/sites/layout.py L0` checks it once more. The streets, the
   landing and the works are placed by hand; `plots`, `cliffs`, `yards`, `verges`, `kerbs` and `green` then fill what is
   left over, always the same way. A piece without a height stands on the ground as it is there.
+
+### The frontier's ground (from 2026-12-25)
+
+`tex.ground.<name>` and `tex.ground.<name>.d` are pictures with a manifest row, so that the client finds
+them: `tex/ground_<name>.webp` is the colour, `_d` has the normal's x and y in red and green and the
+height in blue. 1024 x 1024, tiling, from CC0 photo textures: `node tools/ground_tex.mjs [name ...]`.
+The client tints them by place (`client/godot/Game/LandPaint.cs`).
 
 ### The frontier's nature (from 2026-12-25)
 
@@ -871,7 +881,14 @@ shaft stands where a nacelle turns.
 the same way: `--maker default|switchback|rivet|lumen`, `--draft`, `--fast`. It writes `ships/scout.glb` or
 `ships/scout_<maker>.glb` and the manifest row. It stops if anything leaves the box of the contract.
 
-What both craft are made of is in `tools/bpy/craft.py`: paints by role, lamps, the drawing tools, emblems,
+## The freight truck
+
+`tools/bpy/truck.py` (`--draft`, `--fast`) builds `vehicle.truck.neutral.v1`: six wheels, a cab modelled inside and
+out, two cases of freight. It writes `vehicles/truck.neutral.v1.glb` and the manifest row. The seats, the eye and
+the measures are the same numbers as in the truck's row of `server/data/vehicles.json`. The driver's wheel
+and display are `vehicle.cockpit.v1`, hung on its `cockpit` node as in the other ground vehicles.
+
+What these craft are made of is in `tools/bpy/craft.py`: paints by role, lamps, the drawing tools, emblems,
 the bake and the export. A bake is drawn at twice the size of the atlas and halved, so slanted edges come
 out smooth.
 

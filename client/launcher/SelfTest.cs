@@ -326,6 +326,12 @@ namespace SpaceAdventure.Launch
                 Check("sa.cfg: a missing file (and directory) is created in Godot's layout",
                     File.ReadAllText(missing) == "[identity]\n\nsession=\"s-3\"\nemail=\"e@x\"\n");
 
+                if (!OperatingSystem.IsWindows())
+                {
+                    Check("sa.cfg: nobody else can read it", File.GetUnixFileMode(missing) == (UnixFileMode.UserRead | UnixFileMode.UserWrite)
+                        && File.GetUnixFileMode(cfg) == (UnixFileMode.UserRead | UnixFileMode.UserWrite));
+                }
+
                 string bare = Path.Combine(dir, "bare.cfg");
                 File.WriteAllText(bare, "[settings]\n\nvsync=false"); // no newline at the end
                 SaCfg.Write(bare, new Dictionary<string, string> { ["session"] = "s-4" });

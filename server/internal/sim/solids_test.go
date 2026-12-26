@@ -37,8 +37,37 @@ func TestSolids(t *testing.T) {
 		d = d.Scale(1 / l)
 		a, hitA := SegmentColliderHit([3]float64(p), [3]float64(d), l, list)
 		b, hitB := SegmentColliderHit([3]float64(p), [3]float64(d), l, s.Along(nil, p, q))
+		if stop := RayStop(p, d, l, list); hitA && a > 0 && stop > a+1e-6 {
+			t.Fatalf("a ray gets %v far, past the wall found at %v", stop, a)
+		} else if other := RayStop(p, d, l, s.Along(nil, p, q)); other != stop {
+			t.Fatalf("a ray gets %v far, in the whole list %v", other, stop)
+		}
 		if hitA != hitB || hitA && math.Abs(a-b) > 1e-9 {
 			t.Fatalf("a shot hits %v %v, in the whole list %v %v", b, hitB, a, hitA)
+		}
+	}
+}
+
+func TestRayStop(t *testing.T) {
+	half := float32(math.Sqrt2 / 2)
+	upright := [4]float32{0, 0, 0, 1}
+	for _, c := range []struct {
+		name string
+		col  protocol.Collider
+		want float64
+	}{
+		{"nothing", protocol.Collider{Center: [3]float32{5, 0, 10}, Half: [3]float32{1, 1, 1}, Quat: upright}, 50},
+		{"a sheet", protocol.Collider{Center: [3]float32{0, 0, 10}, Half: [3]float32{3, 3, .001}, Quat: upright}, 9.999},
+		{"a turned wall", protocol.Collider{Center: [3]float32{0, 0, 10}, Half: [3]float32{.5, 3, 3}, Quat: [4]float32{0, half, 0, half}}, 9.5},
+		{"behind", protocol.Collider{Center: [3]float32{0, 0, -10}, Half: [3]float32{1, 1, 1}, Quat: upright}, 50},
+		{"around the eye", protocol.Collider{Half: [3]float32{1, 1, 1}, Quat: upright}, 50},
+		{"too far", protocol.Collider{Center: [3]float32{0, 0, 60}, Half: [3]float32{1, 1, 1}, Quat: upright}, 50},
+		{"a rock", protocol.Collider{Kind: protocol.ColliderSphere, Center: [3]float32{0, 0, 10}, Half: [3]float32{2}}, 8},
+		{"beside a rock", protocol.Collider{Kind: protocol.ColliderSphere, Center: [3]float32{3, 0, 10}, Half: [3]float32{2}}, 50},
+		{"behind a rock", protocol.Collider{Kind: protocol.ColliderSphere, Center: [3]float32{0, 0, -10}, Half: [3]float32{2}}, 50},
+	} {
+		if got := RayStop(Vec{}, Vec{0, 0, 1}, 50, []protocol.Collider{c.col}); math.Abs(got-c.want) > 1e-3 {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 }

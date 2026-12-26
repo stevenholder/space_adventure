@@ -235,9 +235,10 @@ if (site) {
     box(kind, 25, ground(25, 20) + 0.3, 20, 10, 2, 10), // a kerb
     box(kind, 45, ground(45, 20) + 3, 20, 10, 0.4, 14) // an edge to go over
   ]
-  const run = [
-    ['bridge', start(0, 0), drive(260, 1)],
-    ['bridge at a crawl, stopping on the ramp and going on', start(0, 5), [...drive(50, 0.5), ...drive(140, 0), ...drive(70, 0.4)]],
+  // One that gathers way slowly gets a longer run-up, and more throttle at a crawl.
+  const scripts = ({ drive: { accel = 8 } = {} }) => [
+    ['bridge', start(0, accel < 8 ? -60 : 0), drive(accel < 8 ? 360 : 260, 1)],
+    ['bridge at a crawl, stopping on the ramp and going on', start(0, 5), [...drive(50, Math.min(1, 4 / accel)), ...drive(140, 0), ...drive(70, Math.min(1, 3.2 / accel))]],
     ['back down the ramp', start(0, FROM + 5, 0, null), [...drive(20, 0), ...drive(160, -1)]],
     ['against the railings', start(0, FROM + 5, 0, null), drive(160, 0.7, (i) => Math.sin(i / 9))],
     ['under the deck', start(-30, FROM + 30, 90), drive(120, 1)],
@@ -259,7 +260,7 @@ if (site) {
   }
   for (const id of kinds) {
     const cs = course(kinds.indexOf(id) % 2 ? 2 : 0)
-    for (const [name, first, inputs] of run) {
+    for (const [name, first, inputs] of scripts(rows.find((v) => v.id === id))) {
       const st = structuredClone(first)
       if (st.start.height === null) { // onto the deck, or the slab
         const [x, z] = [local(st.start.dir)[0], local(st.start.dir)[2]]

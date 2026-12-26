@@ -87,7 +87,10 @@ func eachKind(t *testing.T, f func(r *ride)) {
 // put stands the vehicle at pos, at rest, with both of them beside it.
 func (r *ride) put(pos sim.Vec) {
 	up := terrain.Normalize(pos)
-	ahead, _ := yawBasis(up)
+	ahead, side := yawBasis(up)
+	if r.v.ent.Def != sim.ShipID {
+		ahead = side // its side to them: the truck is longer than they are away
+	}
 	r.s.mu.Lock()
 	e := r.v.ent
 	e.Pos, e.Vel, e.Quat = [3]float64(pos), [3]float64{}, [4]float64(sim.QuatFromBasis(terrain.Cross(up, ahead), up, ahead))

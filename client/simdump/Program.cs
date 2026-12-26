@@ -2001,6 +2001,10 @@ internal static partial class Program
         ushort inner = Decode.PlaceData(rp, out var ri);
         Console.WriteLine($"place_data type={inner} asset={Decode.Props(ri)[0].Asset}");
 
+        Expect("pack", Msg.Pack, out var rn);
+        PackName pack = PackName.Read(rn);
+        Console.WriteLine($"pack place={pack?.Place} sha={pack?.Sha[..6]} bytes={pack?.Bytes}");
+
         var table = new SnapshotTable();
         foreach (string name in new[] { "snapshot_full", "snapshot_delta", "snapshot_gap" })
         {
@@ -2047,6 +2051,7 @@ internal static partial class Program
 
         SpaceAdventure.Sim.Collider[] solid = null;
         SpaceAdventure.Sim.Collide.HullSphere[] hull = null;
+        DriveNumbers numbers = null;
         int tick = 0;
         var outBuf = new StringBuilder();
         foreach (string line in File.ReadLines(scriptPath))
@@ -2059,7 +2064,7 @@ internal static partial class Program
             if (doc.RootElement.TryGetProperty("course", out var ce))
             {
                 var def = VehicleRow(ce.GetProperty("vehicle").GetString());
-                hull = def.Spheres;
+                (hull, numbers) = (def.Spheres, def.Drive);
                 solid = ColliderRows(Newtonsoft.Json.JsonConvert.DeserializeObject<CollideJson[]>(ce.GetProperty("colliders").GetRawText()));
             }
             if (doc.RootElement.TryGetProperty("start", out var se))
@@ -2078,7 +2083,7 @@ internal static partial class Program
                 ie.GetProperty("throttle").GetDouble(),
                 ie.GetProperty("steer").GetDouble(),
                 field, Rules.DT,
-                ie.TryGetProperty("eff_mult", out var dem) ? dem.GetDouble() : 0, solid, hull);
+                ie.TryGetProperty("eff_mult", out var dem) ? dem.GetDouble() : 0, solid, hull, numbers);
 
             outBuf.Append("{\"tick\":").Append(tick)
                   .Append(",\"pos\":[").Append(F(s.Pos.X)).Append(',').Append(F(s.Pos.Y)).Append(',').Append(F(s.Pos.Z))
