@@ -16,7 +16,9 @@ import heapq
 import json
 import math
 import random
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -186,7 +188,9 @@ def streets():
     road(7, (-92.6, 92.6), (-101, 120), (-101, 144), (-101, 167, 4), (-101, 190, 8), (-101, 200, 8))   # up the terraces
 
 
-FLAT = ('paving', 'path', 'pad', 'rails', 'yard', 'yardbig', 'yardhalf', 'kerb', 'ruts')
+FLAT = ('paving', 'path', 'pad', 'rails', 'yard', 'yardbig', 'yardhalf', 'kerb', 'ruts',
+        'yardlong', 'yardstrip', 'yardwide', 'shoulderlong', 'shoulder', 'shoulderhalf', 'shoulderslim', 'lanelong', 'lane', 'lanehalf',
+        'rimlong', 'rim', 'rimhalf', 'patch', 'patchsmall')
 ROCK = ('crag', 'cragtall', 'boulders', 'bluff')
 DROP = {('store', -195, -233)}                                # what the checks threw out of plots()
 
@@ -802,8 +806,9 @@ def garrison():
         people.append({'def': 'npc.league.'+kind, 'east': e, 'north': n, 'yaw': yaw, 'height': h})
 
 
-# Where the hall's capture point and desks are, and the store by it.
-MARKS = [dict(id='capture', east=-252, north=80, height=4), dict(id='recruit', east=-258.2, north=83, height=4, yaw=90), dict(id='store', east=-251.8, north=85.4, height=4, yaw=90),
+# Where the hall's capture point is, and the store by it. Who joins or buys does it at the two counters of the terminal, in the
+# safe zone (110 m round the landing), as in the other capitals: the hall is fought over.
+MARKS = [dict(id='capture', east=-252, north=80, height=4), dict(id='recruit', east=-51.4, north=-29.4, height=.08, yaw=90), dict(id='store', east=-51.4, north=-38.6, height=.08, yaw=90),
          dict(id='counter', east=-173, north=73.2, height=0)]
 
 
@@ -1357,6 +1362,14 @@ def write():
     lines += [f'  {json.dumps(k)}: [\n    '+',\n    '.join(json.dumps(tidy(r), separators=(',', ':')) for r in v)+'\n  ]' for k, v in doc.items()]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text('{\n'+',\n'.join(lines)+'\n}\n')
+    edges()
+
+
+def edges():
+    """Where the slabs end: gravel, kerbs and rims, by the rule all of the League's places have (league.mjs), on the ground as it is."""
+    with tempfile.TemporaryDirectory(dir=ROOT) as d:
+        for args in (('heights.mjs', 'L0', f'{d}/g'), ('league.mjs', 'L0', f'--ground={d}/g.h')):
+            subprocess.run(['node', ROOT/'art/tools/sites'/args[0], *args[1:]], check=True, cwd=ROOT)
 
 
 if __name__ == '__main__':

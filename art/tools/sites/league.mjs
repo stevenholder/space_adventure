@@ -5,7 +5,9 @@
  *
  * node art/tools/sites/league.mjs L9 [--ground=<out of heights.mjs>.h] [--force]
  */
-import { Town, along, turn } from "./town.mjs";
+import fs from "node:fs";
+import path from "node:path";
+import { Town, along, out, turn } from "./town.mjs";
 
 const FLOOR = { yardbig: 12, yard: 6, yardhalf: 3, yardlong: 6, yardstrip: 12, yardwide: 12, shoulderlong: 12, shoulder: 6, shoulderhalf: 3, shoulderslim: 3, lanelong: 12, lane: 6, lanehalf: 3, rimlong: 12, rim: 6, rimhalf: 3, patch: 2, patchsmall: 1, paving: 6, path: 2, pad: 13, ruts: 6, flintfloor: 6, terracecut: 6, terracenose: 6, terracesteps: 3 };
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
@@ -75,13 +77,14 @@ class Place extends Town {
    */
   edges(most, { rims = true, deep = 9 } = {}) {
     this.pairs();
-    const S = 0.5, R = 190, N = 2 * R / S, OPEN = 0, SLAB = 1, ROAD = 2, DONE = 3, g = new Uint8Array(N * N), lift = new Float32Array(N * N);
+    const S = 0.5, R = this.r - 10, N = 2 * R / S, OPEN = 0, SLAB = 1, ROAD = 2, DONE = 3, g = new Uint8Array(N * N), lift = new Float32Array(N * N);
     const at = (e, n) => { const i = Math.floor((e + R) / S), j = Math.floor((n + R) / S); return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i; };
     const box = (e, n, yaw, x0, x1, z0, z1, f) => { for (let x = x0 + S / 4; x < x1; x += S / 2) for (let z = z0 + S / 4; z < z1; z += S / 2) { const [a, b] = turn(yaw, x, z), c = at(e + a, n + b); if (c >= 0) f(c); } };
     const HALF = { yardbig: [12, 12], yard: [6, 6], yardhalf: [3, 3], yardlong: [6, 3], yardstrip: [12, 3], yardwide: [12, 6], paving: [6, 6], flintfloor: [6, 6], path: [2, 2] };
     for (const l of this.lines) if (l.width > 5) for (let c = 0, j = 0; j < N; j++) for (let i = 0; i < N; i++, c++) if (!g[c] && l.points.slice(1).some((b, k) => seg(-R + (i + 0.5) * S, -R + (j + 0.5) * S, l.points[k], b) < l.width / 2)) g[c] = ROAD;
     const floors = [];
     for (const p of this.put) { const id = p.id.split(".").at(-1), h = HALF[id]; if (h) { floors.push([p, h]); box(p.east, p.north, p.yaw, -h[0], h[0], -h[1], h[1], (c) => { g[c] = SLAB; lift[c] = p.height; }); } else if (id === "pad") for (let a = -13; a < 13; a += S) for (let b = -13; b < 13; b += S) if (Math.hypot(a, b) < 12.6) { const c = at(p.east + a, p.north + b); if (c >= 0) g[c] = SLAB; } }
+    for (const q of this.hold ?? []) box(q.east, q.north, 0, -3, 3, -3, 3, (c) => { if (g[c] === OPEN) g[c] = DONE; });
     const level = (e, n, yaw, x0, x1, z0, z1, h) => [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [(x0 + x1) / 2, (z0 + z1) / 2]].every(([x, z]) => { const [a, b] = turn(yaw, x, z); return Math.abs(this.ground(e + a, n + b) - h) < 0.12; });
     let k = 0;
     const put = (id, e, n, yaw, h) => this.add(id, e, n, yaw, h + 0.004 * (k++ % 3));       // where two lie over each other they do not fight
@@ -163,6 +166,30 @@ class Place extends Town {
   wild(rows, how) { const since = this.put.length; this.green(rows, how); for (const p of this.put.slice(since)) p.loose = true; }
   save(notes) { for (const p of this.put) if (p.loose) { delete p.loose; delete p.height; } return super.save(notes); }
 }
+/** Red Trestle, as L0.py laid it out: here it gets its edges, and nothing else of it moves. */
+class Capital extends Town {
+  constructor() {
+    super("L0", "league", { r: 400, floor: Object.keys(FLOOR), seed: 40 });
+    this.file = path.join(out, "L0.json");
+    this.text = fs.readFileSync(this.file, "utf8");
+    const doc = JSON.parse(this.text), flat = (h) => ({ yaw: 0, ...h });
+    this.read(arg("ground"));
+    this.level = doc.level.map(flat);
+    this.put = doc.put.map(flat);
+    this.hold = doc.nodes;
+    this.lines = doc.roads.map((l) => ({ width: l.width, points: l.points }));
+  }
+  /** The kerb stones of L0.py go where a shoulder brings its own. */
+  kerbs() {
+    const w = { shoulderlong: 12, shoulder: 6, shoulderhalf: 3, shoulderslim: 3 }, by = this.put.map((p) => [p, w[p.id.split(".").at(-1)]]).filter((q) => q[1]);
+    this.put = this.put.filter((p) => p.id !== this.full("kerb") || !by.some(([q, half]) => { const [x, z] = turn(-q.yaw, p.east - q.east, p.north - q.north); return Math.abs(x) < half && Math.abs(z) < 0.9 && Math.abs(p.height - q.height) < 0.1; }));
+  }
+  save() {
+    const row = ({ yaw, ...p }) => "    " + JSON.stringify(yaw ? { ...p, yaw } : p);
+    fs.writeFileSync(this.file, this.text.replace(/"put": \[\n[^]*?\n  \]/, () => `"put": [\n${this.put.map(row).join(",\n")}\n  ]`));
+  }
+}
+for (const k of ["pairs", "edges"]) Capital.prototype[k] = Place.prototype[k];
 function seg(e, n, a, b) { const x = b[0] - a[0], z = b[1] - a[1], t = Math.max(0, Math.min(1, ((e - a[0]) * x + (n - a[1]) * z) / (x * x + z * z || 1))); return Math.hypot(e - a[0] - x * t, n - a[1] - z * t); }
 
 const PLACES = {
@@ -605,7 +632,16 @@ const spot = (q) => ({ east: r2(q.east), north: r2(q.north), height: r2(q.height
 /** Where a piece has a post: the i-th of its kind. */
 function post(t, id, name, i, yaw) { const q = t.the(id, name, i); return [q.east, q.north, yaw ?? (((q.yaw % 360) + 360) % 360), q.height]; }
 
-const id = process.argv[2];
+const id = process.argv[2], CAPITAL = 3400;
+if (id === "L0") {                                      // L0.py calls this last of all
+  const town = new Capital();
+  if (town.put.some((p) => /[.](shoulder|rim)/.test(p.id))) { console.error("L0 has its edges: run L0.py, which lays it out afresh"); process.exit(1); }
+  town.edges(CAPITAL + 300);                              // the kerbs it replaces go after it
+  town.kerbs();
+  console.log(`L0: ${town.put.length} pieces`);
+  town.save();
+  process.exit(town.put.length > CAPITAL ? 1 : 0);
+}
 if (!PLACES[id]) { console.error(`usage: league.mjs ${Object.keys(PLACES).join("|")}`); process.exit(1); }
 const place = PLACES[id](), MOST = { L1: 900, L2: 900, L3: 900, L4: 900, L5: 350, L6: 350, L7: 220, L8: 220, L9: 300, L10: 300 };
 place.edges(MOST[id]);

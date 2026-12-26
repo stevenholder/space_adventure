@@ -2110,8 +2110,8 @@
 ],
 "marks": [
  {"id":"capture","east":146,"north":219.4,"height":8.08},
- {"id":"recruit","east":142,"north":230,"height":8.08},
- {"id":"store","east":150,"north":230,"height":8.08},
+ {"id":"recruit","east":-26,"north":-10,"height":0},
+ {"id":"store","east":23.5,"north":-10,"height":0},
  {"id":"counter","east":187.8,"north":94.8,"height":4.08}
 ],
 "people": [
@@ -2120,8 +2120,6 @@
  {"def":"npc.workbench","east":0,"north":-12.5,"height":0,"yaw":0},
  {"def":"npc.forge","east":6.5,"north":-12.5,"height":0,"yaw":0},
  {"def":"npc.dispatcher","east":13,"north":-12.5,"height":0,"yaw":0},
- {"def":"npc.compact.recruiter","east":-26,"north":-10,"height":0,"yaw":0},
- {"def":"npc.compact.quartermaster","east":23.5,"north":-10,"height":0,"yaw":0},
  {"def":"npc.haven.courier","east":-20,"north":6,"height":0,"yaw":0,"route":[[-20,-20,0],[20,-20,0],[20,6,0]],"jobs":[{"stop":0,"action":"deliver","face":[-20,-21.5,0]},{"stop":2,"action":"load","face":[20,8,0]}]},
  {"def":"npc.haven.breaker","east":29.4,"north":-20,"height":0,"yaw":0,"route":[[29.4,-56,0],[18,-58,0]],"jobs":[{"stop":1,"action":"service","face":[18,-60,0]}]},
  {"def":"npc.haven.steward","east":-65.4,"north":19,"height":0.08,"yaw":90},
