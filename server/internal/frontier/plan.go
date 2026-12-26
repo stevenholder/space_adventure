@@ -87,6 +87,7 @@ type Cut struct {
 	Width   float64      `json:"width"`
 	Depth   float64      `json:"depth"`
 	Water   *float64     `json:"water"`
+	Wall    float64      `json:"wall"` // metres its sides rise for each metre away from it; 2.5 if left out
 }
 
 type Plan struct {
