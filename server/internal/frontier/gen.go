@@ -539,15 +539,16 @@ func (g *gen) build(w *Way) {
 				water = math.Max(water, over[k])
 			}
 		}
-		if !g.laidOut(w.Points[(a+b)/2].Dir) {
-			g.Bridges = append(g.Bridges, Bridge{w.ID, w.Points[a], w.Points[b], w.Width, water})
+		i = b
+		if g.laidOut(w.Points[(a+b)/2].Dir) { // it has its decks where its plan draws the way
+			continue
 		}
+		g.Bridges = append(g.Bridges, Bridge{w.ID, w.Points[a], w.Points[b], w.Width, water})
 		// A deck is straight: so is the way on it.
 		for k := a + 1; k < b; k++ {
 			t := float64(k-a) / float64(b-a)
 			w.Points[k] = Point{unit(w.Points[a].Dir.Scale(1 - t).Add(w.Points[b].Dir.Scale(t))), lerp(w.Points[a].H, w.Points[b].H, t)}
 		}
-		i = b
 	}
 	for i := 0; i+1 < n; i++ {
 		a, b := w.Points[i], w.Points[i+1]

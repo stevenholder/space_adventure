@@ -64,7 +64,7 @@ func TestRoadsCanBeDriven(t *testing.T) {
 			}
 			f := g.frame(site)
 			for _, p := range s.Put {
-				if (strings.Contains(p.ID, "bridge") || strings.Contains(p.ID, "viaduct")) && arc(d, f.At(p.East, p.North)) < 66 {
+				if (strings.Contains(p.ID, "bridge") || strings.Contains(p.ID, "viaduct") || strings.Contains(p.ID, "boardwalk_long")) && arc(d, f.At(p.East, p.North)) < 66 {
 					return true
 				}
 			}
