@@ -339,7 +339,7 @@ func (f *ferry) frame() []byte {
 func (s *Server) standFerry(f *ferry, at float64) *vehicle {
 	def := s.reg.Vehicles[f.Vehicle]
 	pos, _, q := s.ferryAt(f, at)
-	v := s.addVehicle(&vehicle{Vehicle: store.Vehicle{ID: f.id, Def: def.ID, Health: def.Health, Stacks: store.Stacks{}}, public: true, temp: true, rail: sim.PublicFerry})
+	v := s.addVehicle(&vehicle{Vehicle: store.Vehicle{ID: f.id, Def: def.ID, Health: def.Health, Stacks: store.Stacks{}}, public: true, temp: true})
 	s.stand(v, 0, pos, q)
 	return v
 }

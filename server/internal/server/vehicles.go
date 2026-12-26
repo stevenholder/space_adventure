@@ -135,6 +135,9 @@ func (s *Server) addVehicle(v *vehicle) *vehicle {
 		s.vehicles = map[string]*vehicle{}
 	}
 	s.vehicles[v.ID] = v
+	if s.ferryOf(v) != nil { // stood here, or come over the border with its riders
+		v.rail = sim.PublicFerry
+	}
 	return v
 }
 

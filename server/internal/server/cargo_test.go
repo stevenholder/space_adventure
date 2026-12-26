@@ -213,7 +213,7 @@ func TestCargoFreighter(t *testing.T) {
 // when it leaves stays behind.
 func TestCargoMovesNobody(t *testing.T) {
 	s := cargoHost(t, "tidemark")
-	who := ferryRider(s, sim.Vec{})
+	who := ferryRider(s, 1, sim.Vec{})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	defer delete(s.clients, who.id) // nobody is at the other end of them
