@@ -1,0 +1,200 @@
+[
+  {
+    "faction": "compact",
+    "study": "civil",
+    "mode": "references",
+    "items": [
+      "undersuit.standard"
+    ]
+  },
+  {
+    "faction": "compact",
+    "study": "uniform",
+    "mode": "references",
+    "items": [
+      "undersuit.camo.compact"
+    ]
+  },
+  {
+    "faction": "compact",
+    "study": "scout",
+    "mode": "references",
+    "items": [
+      "undersuit.camo.compact",
+      "armor.helmet.scout",
+      "armor.suit.scout",
+      "armor.legs.scout",
+      "armor.gloves.scout",
+      "armor.boots.scout",
+      "pack.scout"
+    ]
+  },
+  {
+    "faction": "compact",
+    "study": "heavy",
+    "mode": "references",
+    "items": [
+      "undersuit.camo.compact",
+      "armor.helmet.bulwark",
+      "armor.suit.bulwark",
+      "armor.legs.bulwark",
+      "armor.gloves.bulwark",
+      "armor.boots.bulwark",
+      "pack.scout"
+    ]
+  },
+  {
+    "faction": "compact",
+    "study": "arms",
+    "mode": "alternatives",
+    "items": [
+      "weapon.pulse",
+      "weapon.dmr",
+      "weapon.smg",
+      "weapon.sidearm"
+    ]
+  },
+  {
+    "faction": "compact",
+    "study": "gear",
+    "mode": "references",
+    "items": [
+      "pack.scout",
+      "gadget.scanner",
+      "tool.drill",
+      "consumable.medkit"
+    ]
+  },
+  {
+    "faction": "league",
+    "study": "civil",
+    "mode": "references",
+    "items": [
+      "undersuit.standard"
+    ]
+  },
+  {
+    "faction": "league",
+    "study": "uniform",
+    "mode": "references",
+    "items": [
+      "undersuit.camo.league"
+    ]
+  },
+  {
+    "faction": "league",
+    "study": "scout",
+    "mode": "references",
+    "items": [
+      "undersuit.camo.league",
+      "armor.helmet.scout",
+      "armor.suit.scout",
+      "armor.legs.scout",
+      "armor.gloves.scout",
+      "armor.boots.scout",
+      "pack.scout"
+    ]
+  },
+  {
+    "faction": "league",
+    "study": "heavy",
+    "mode": "references",
+    "items": [
+      "undersuit.camo.league",
+      "armor.helmet.bulwark",
+      "armor.suit.bulwark",
+      "armor.legs.bulwark",
+      "armor.gloves.bulwark",
+      "armor.boots.bulwark",
+      "pack.scout"
+    ]
+  },
+  {
+    "faction": "league",
+    "study": "arms",
+    "mode": "alternatives",
+    "items": [
+      "weapon.pulse",
+      "weapon.dmr",
+      "weapon.smg",
+      "weapon.sidearm"
+    ]
+  },
+  {
+    "faction": "league",
+    "study": "gear",
+    "mode": "references",
+    "items": [
+      "pack.scout",
+      "gadget.scanner",
+      "tool.drill",
+      "consumable.medkit"
+    ]
+  },
+  {
+    "faction": "assembly",
+    "study": "civil",
+    "mode": "references",
+    "items": [
+      "undersuit.standard"
+    ]
+  },
+  {
+    "faction": "assembly",
+    "study": "uniform",
+    "mode": "references",
+    "items": [
+      "undersuit.camo.assembly"
+    ]
+  },
+  {
+    "faction": "assembly",
+    "study": "scout",
+    "mode": "references",
+    "items": [
+      "undersuit.camo.assembly",
+      "armor.helmet.scout",
+      "armor.suit.scout",
+      "armor.legs.scout",
+      "armor.gloves.scout",
+      "armor.boots.scout",
+      "pack.scout"
+    ]
+  },
+  {
+    "faction": "assembly",
+    "study": "heavy",
+    "mode": "references",
+    "items": [
+      "undersuit.camo.assembly",
+      "armor.helmet.bulwark",
+      "armor.suit.bulwark",
+      "armor.legs.bulwark",
+      "armor.gloves.bulwark",
+      "armor.boots.bulwark",
+      "pack.scout"
+    ]
+  },
+  {
+    "faction": "assembly",
+    "study": "arms",
+    "mode": "alternatives",
+    "items": [
+      "weapon.pulse",
+      "weapon.dmr",
+      "weapon.smg",
+      "weapon.sidearm"
+    ]
+  },
+  {
+    "faction": "assembly",
+    "study": "gear",
+    "mode": "references",
+    "items": [
+      "pack.scout",
+      "gadget.scanner",
+      "tool.drill",
+      "consumable.medkit"
+    ]
+  }
+]
