@@ -1492,6 +1492,7 @@ namespace SpaceAdventure.Game
             EmoteFrame();
             FerryFrame((float)delta);
             CargoFrame((float)delta);
+            CargoStopsFrame((float)delta); // CargoStops.cs
             _views.PlaceSeated();   // after the vehicle you drive has moved
             _views.TurnWheels();
             ScoutFrame((float)delta); // Scout.cs

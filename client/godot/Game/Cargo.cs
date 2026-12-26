@@ -53,6 +53,7 @@ internal sealed partial class CargoBody : Node3D
     private List<Part> _doors, _left, _right, _gear;
     private AssetRegistry _assets;
     private string _mover = "";
+    private char _side;
     private Sfx _sfx;
     private Node _hum;
     private float _open = -1, _down = -1, _power;
@@ -62,12 +63,14 @@ internal sealed partial class CargoBody : Node3D
     internal static CargoBody Of(EntityView v, AssetRegistry assets, Sfx sfx)
     {
         if (v.Root.GetNodeOrNull<CargoBody>(Id) is CargoBody old) return old;
-        var body = new CargoBody { Name = Id, _assets = assets, _sfx = sfx, _mover = CargoHold.Mover(v.Label) };
+        var body = new CargoBody { Name = Id, _assets = assets, _sfx = sfx, _mover = CargoHold.Mover(v.Label), _side = CargoHold.SideOf(v.Label) };
         v.Root.AddChild(body);
         List<Part> all = Parts(v.Model);
         List<Part> Named(string name) => all.Where(p => p.Name.StartsWith(name)).ToList();
         (body._doors, body._left, body._right, body._gear) = (Named("part.door"), Named("part.hatch.l"), Named("part.hatch.r"), Named("part.gear"));
         for (int i = 0; AssetRegistry.FindNode(v.Model, $"engine.{i}") is Node3D at; i++) body.Engine(at);
+        for (int i = 1; AssetRegistry.FindNode(v.Model, $"lamp.hold.{i}") is Node3D at; i++)
+            at.AddChild(new OmniLight3D { LightColor = new Color("fff1dc"), OmniRange = 15, LightEnergy = 1.1f, ShadowEnabled = false, DistanceFadeEnabled = true, DistanceFadeBegin = 60, DistanceFadeLength = 20 });
         return body;
     }
 
@@ -133,7 +136,7 @@ internal sealed partial class CargoBody : Node3D
     private void Load(LotBook lots)
     {
         _turn = lots.Turn;
-        var aboard = lots.At(_mover).ToDictionary(l => l.Id);
+        var aboard = lots.At(_mover).Where(l => CargoHold.IsOf(l, _side)).ToDictionary(l => l.Id);
         foreach (string id in _drawn.Keys.Where(id => !aboard.ContainsKey(id)).ToArray())
         {
             _drawn[id].QueueFree();
@@ -172,20 +175,23 @@ internal static class LotPallet
 {
     private static readonly Dictionary<string, Color> Seals = new() { ["ammo"] = new("d9a441"), ["armor"] = new("5b8fd6"), ["weapon"] = new("c4574a") };
 
-    internal static void Build(Node3D at, LotRow lot, AssetRegistry assets)
+    /// <summary>`flat`: six crates side by side, as on a floor with room; else two high and as deep as a rack.</summary>
+    internal static void Build(Node3D at, LotRow lot, AssetRegistry assets, bool flat = true)
     {
         if (lot.Serial != "")
         {
-            // ponytail: a covered block on a cradle until there are folded ships and tanks to load.
-            Box(at, new Vector3(4.6f, .5f, 11), new Vector3(0, .25f, 0), new Color("c9a23a"));
-            Box(at, new Vector3(4, 2.6f, 9), new Vector3(0, 1.8f, 0), new Color("4a5258"));
+            // ponytail: a covered block on the cradle until there are folded ships and tanks to load.
+            const string cradle = "struct.home.cradle";
+            if (assets.Has(cradle)) assets.Attach(cradle, at, _ => { });
+            else Box(at, new Vector3(4.6f, .5f, 11), new Vector3(0, .5f, 0), new Color("c9a23a"));
+            Box(at, new Vector3(4.4f, 2.8f, 12), new Vector3(0, .75f + 1.4f, 0), new Color("4a5258"));
             return;
         }
-        Box(at, new Vector3(2.4f, .16f, 1.8f), new Vector3(0, .08f, 0), new Color("6d5a3c"));
+        Box(at, new Vector3(2.4f, .16f, flat ? 1.8f : 1.1f), new Vector3(0, .08f, 0), new Color("6d5a3c"));
         Color seal = Seals.GetValueOrDefault(lot.Class, Colors.White);
         for (int i = 0; i < lot.Qty && i < 6; i++)
         {
-            var place = new Vector3((i % 3 - 1) * .78f, .16f + .32f, (i / 3 - .5f) * .84f);
+            var place = new Vector3((i % 3 - 1) * .78f, .16f + .32f + (flat ? 0 : i / 3 * .66f), flat ? (i / 3 - .5f) * .84f : 0);
             Box(at, new Vector3(.72f, .64f, .76f), place, new Color("5f6a70"));
             Box(at, new Vector3(.74f, .1f, .78f), place + Vector3.Up * .14f, seal);
         }

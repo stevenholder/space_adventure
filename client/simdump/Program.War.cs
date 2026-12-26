@@ -244,6 +244,23 @@ internal static partial class Program
         Check("cargo: what changed changes, what is gone is gone", string.Join(",", book.At("lift").Select(l => l.Id)) == "b" && book.At("origin").Count() == 1 && book.Count == 2 && book.Turn == 2);
         book.Apply(new LotsMsg { Full = true });
         Check("cargo: a full message starts anew", book.Count == 0);
+
+        var shelf = new LotShelf(3);
+        shelf.Keep(new[] { "a", "b", "c", "d" });
+        IReadOnlyDictionary<string, int> kept = shelf.Keep(new[] { "b", "c", "d" });
+        Check("cargo: a lot keeps its place while others go, and a new one takes the free one", kept.Count == 3 && kept["b"] == 1 && kept["c"] == 2 && kept["d"] == 0, string.Join(" ", kept));
+        Check("cargo: a lot is shown in its own faction's yard, pier and ships only", CargoHold.IsOf(new LotRow { Depot = "C5" }, CargoHold.SideOf("ship.lift.rivet")) &&
+            CargoHold.IsOf(new LotRow { Depot = "L0" }, CargoHold.SideOf("cinderbank")) && !CargoHold.IsOf(new LotRow { Depot = "C5" }, CargoHold.SideOf("ilex")) &&
+            !CargoHold.IsOf(new LotRow { Depot = "" }, CargoHold.SideOf("haven")) && !CargoHold.IsOf(new LotRow { Depot = "C5" }, CargoHold.SideOf(null)));
+        var yard = Enumerable.Range(0, CargoStop.Yard).Select(CargoStop.InYard).ToList();
+        Check("cargo: the places of a yard lie in the hall, a pallet apart", yard.All(y => Math.Abs(y.X) < 35.4 && y.Z > -16.6 && y.Z < 12) &&
+            yard.All(a => yard.All(c => a == c || a.X != c.X || Math.Abs(a.Z - c.Z) > 2.4 || Math.Abs(a.Y - c.Y) > 1.6)));
+        foreach (double axis in new[] { 124.0, -140 })
+        {
+            var pier = CargoStop.Banks.SelectMany(k => Enumerable.Range(0, CargoStop.Bank).Select(n => CargoStop.OnPier(axis, k, n))).ToList();
+            Check("cargo: the places of the pier at " + axis + " are apart, out of the lane, away from the station", pier.Distinct().Count() == 24 && pier.All(q => Math.Abs(q.X) >= Math.Abs(axis) + 14 && q.Z < -46 && q.Z > -128)
+                && Math.Abs(CargoStop.Heavy(axis).X) == Math.Abs(axis) - 20);
+        }
     }
 
     private static void PackChecks()
