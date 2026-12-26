@@ -1,5 +1,7 @@
 # Claude Opus — Build and playtest the Stillwater supply corridor
 
+Start with the [master implementation and faction balance plan](SUPPLY-WAR-MASTER-OPUS.md) for shared tests, simultaneous play on all three fronts and world-wide comparisons.
+
 **Moraine C8 → Sailbank C2 → Beacon C6 → Buoy C10 → Stillwater X1**
 
 Start implementing from this file. Work from current main and take the first unfinished slice below. The goal is a playable supply run on the shipped 5 km Frontier. A player should be able to see why a truck leaves, follow it through a handoff, change the outcome and recognize the consequences at the bridge. Prove that loop before extending it to other regions.
