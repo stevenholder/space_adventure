@@ -1,12 +1,10 @@
 # Roadmap
 
 **#128 • Contested Frontier expansion.** Steven selected a 5,000 m radius
-for the next layout of `conflict`. The current implementation still uses
-2,500 m. Keep Haven, faction homes and system distances unchanged.
+for `conflict`, and it is built: [FRONTIER](FRONTIER.md), [the war](FRONTIER-WAR.md). Keep Haven, faction homes and system distances unchanged.
 See the [atlas, scale migration and first playable route](visual/frontier/START-HERE.md).
 Defaults chosen, open to review include the three district names, twelve towns,
-local site placements, convoy estimates and regional simulation. This is a
-planning handoff, with no change to live rules or data.
+local site placements, convoy estimates and regional simulation.
 
 **#357 One starter world: done.** Haven is the only starter world, in production
 since 2026-12-24. The old 150 m planet (`home`) is deleted: its data, generator,
@@ -3040,8 +3038,8 @@ everything but the capitals can be lost). Rules in `docs/GDD.md` "The supply war
 ## The Contested Frontier, 5 km (#128, decided 2026-12-25; defaults open to review)
 
 The owner approved building the planet of `docs/visual/frontier`, and the decisions, the order of work and
-the shared contract are in [FRONTIER](FRONTIER.md). It is built as place `frontier` beside the live
-`conflict` and replaces it only with the owner's approval.
+the shared contract are in [FRONTIER](FRONTIER.md). It is the place `conflict` since the owner's
+approval of the switch; what stood on the small planet is not lost (FRONTIER, "In place of the small planet").
 
 ## Moves, shown actions and dragging (#496, decided 2026-12-25; defaults open to review)
 

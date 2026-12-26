@@ -126,7 +126,8 @@ const TESTS = [
   { name: 't67', file: 't67-arrival-line.mjs', mode: 'bare', start: STD, space: true, limits: { places: { space: { cap: 1, reserve: 0 } } }, min: 9 },
   { name: 't61', file: 't61-body-build.mjs', mode: 'self', min: 3 },
   // The same with the real client; needs the editor.
-  ...(process.env.GODOT ? [{ name: 't54', file: 't54-client-crossing.mjs', mode: 'bare', start: STD, min: 10, space: true }] : []),
+  ...(process.env.GODOT ? [{ name: 't54', file: 't54-client-crossing.mjs', mode: 'bare', start: STD, min: 10, space: true },
+    { name: 't54-conflict', file: 't54-client-crossing.mjs', mode: 'bare', start: STD, min: 10, space: true, world: 'conflict', env: { PART: 'ab' } }] : []),
 ]
 
 // ---- arguments ---------------------------------------------------------
@@ -265,7 +266,7 @@ async function runOne (t, lane) {
       // Behind a gateway the server itself is P+3 and its private side P+2.
       const own = gateway ? P + 3 : P
       if (gateway) Object.assign(senv, { SA_MESH_ADDR: `127.0.0.1:${P + 2}`, SA_MESH_LISTEN: `127.0.0.1:${P + 2}`, SA_MESH_SECRET: 'only-for-the-harness' })
-      if (t.space) senv.SA_MESH_PLACE = 'haven'
+      if (t.space) senv.SA_MESH_PLACE = path.isAbsolute(worldOf(t)) ? 'haven' : worldOf(t)
       server = track(spawn(bin, ['-listen', `127.0.0.1:${own}`, '-metrics', ''], { cwd: path.join(root, 'server'), env: senv, stdio: ['ignore', 'pipe', 'pipe'] }))
       const slog = createWriteStream(path.join(tmp, `${t.name}.server.log`))
       server.stdout.pipe(slog, { end: false }); server.stderr.pipe(slog, { end: false })

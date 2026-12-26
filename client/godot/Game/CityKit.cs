@@ -17,9 +17,9 @@ internal static class PlaceNames
         ("tidemark", _) => ("Lantern Reach", "Capital of the Breakwater Compact"),
         ("cinderbank", _) => ("Hearthfall", "Capital of the Kiln League"),
         ("ilex", _) => ("Ringwood", "Capital of the Canopy Assembly"),
-        (_, "watch") => ("Breakwater Landing", "Compact outpost under Breakwater Watch"),
-        (_, "crossing") => ("Kiln Landing", "League outpost under Kiln Crossing"),
-        (_, "vigil") => ("Canopy Landing", "Assembly outpost under Canopy Vigil"),
+        (_, "watch") => ("Breakwater Landing", "The Compact's landing in Haven Lock, under Breakwater Watch"),
+        (_, "crossing") => ("Kiln Landing", "The League's landing in Red Trestle, under Kiln Crossing"),
+        (_, "vigil") => ("Canopy Landing", "The Assembly's landing in Rainwell, under Canopy Vigil"),
         _ => (zone, ""),
     };
 
