@@ -539,13 +539,19 @@ func TestTakeAndUse(t *testing.T) {
 	}
 	id := w.Places[x].ID
 	pos, fwd := f.pose(&war.Job{Way: []int{w.Find("C0"), w.Find(f.next("C0"))}}, 50, 0)
-	w.marks[id] = append(w.marks[id], markAt("bay", pos, fwd))
 	counter, _ := w.counter(x)
+	w.marks[id] = append([]defs.Mark{markAt("bay", pos, fwd)}, w.marks[id]...) // the first of them, and far away
+	if !slices.ContainsFunc(w.marks[id][1:], func(m defs.Mark) bool { return m.ID == "bay" }) {
+		w.marks[id] = append(w.marks[id], markAt("bay", sim.Vec(counter.Pos).Add(fwd.Scale(15)), fwd))
+	}
 	f.at = sim.Vec(counter.Pos)
 	f.run(2, nil)
 	ent, refused := f.draw(f.c, id, truckDef)
 	if refused != "" || !f.vehicleOf(f.world.Ents[ent]).Loan || w.Places[x].Stock[war.Supply] > 50 {
 		t.Fatalf("draw: %q", refused)
+	}
+	if d := vecDist(f.world.Ents[ent].Pos, counter.Pos); d > 30 {
+		t.Fatalf("it stands %.0f m from the counter, where nobody can load it", d)
 	}
 	if _, refused = f.draw(f.c, id, truckDef); refused != "one_only" {
 		t.Fatalf("a second: %q", refused)

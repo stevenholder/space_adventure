@@ -168,7 +168,7 @@ making and using is caught up, and trucks go on from where they were.
 |---|---|---|
 | `0x0030` `pledge` | `{"npc","join":true}` or `{"npc","join":false}` | `{"faction","standing"}`. `out_of_range`, `wrong_npc`, `standing`, `too_soon`, `already` |
 | `0x0031` `freight` | `{"place","good","qty"}`: above 0 buys, below 0 sells, 0 asks. `"vehicle"` in place of the bag: its hold | `{"stock","holds","buy","sell","cases","inventory","credits"}`, the prices of the next case, how many it was, and `hold` of the vehicle if one was named. `out_of_range`, `not_yours`, `enemy`, `no_stock`, `no_room`, `no_money`, `not_owned` |
-| `0x0032` `draw` | `{"place","vehicle":<def>}` | `{"entity"}`: a loaner on a free `bay`. `out_of_range`, `enemy`, `short`, `no_bay`, `one_only` |
+| `0x0032` `draw` | `{"place","vehicle":<def>}` | `{"entity"}`: a loaner on the free `bay` nearest to the counter. `out_of_range`, `enemy`, `short`, `no_bay`, `one_only` |
 | `0x0033` `respawn_at` | `{"place"}`, while dead; `""` for the capital of one's faction, for a guest the nearest safe place. A member who has said nothing after the usual 5 s gets 10 s more | `{}`. `enemy`, `out`, `cut`, `not_dead` |
 | `0x0034` `faction_store` | `{"npc"}` or `{"npc","item","qty"}` | `{"rows":[{"item","qty","price","rank"}],"inventory","credits"}`, `rank` the standing it takes |
 
@@ -214,6 +214,12 @@ capital, and what a player's truck takes to the counter and to the capture point
 over a tenth behind. A crossing without a site is measured by the war's truck only.
 
 What the factions make of it, measured: [FRONTIER-BALANCE.md](FRONTIER-BALANCE.md).
+
+A truck has to get away again from every point of a way out of a bay, also after it stopped there. The trails
+Y1–Y2 and Z1–Z0 have stairs and boards in them and are for feet only: `TestTourTrails` walks them.
+
+`test/t73-first-evening.mjs` is a new player's whole evening over the wire, 20 minutes: joining, a truck, 20
+cases, 5 km to Marrow Bridge, taking it, selling, a death, and the drive home.
 
 ## Criteria
 
