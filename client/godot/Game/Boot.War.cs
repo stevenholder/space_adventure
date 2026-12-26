@@ -256,7 +256,7 @@ public partial class Boot
     // ---- each frame ------------------------------------------------------------
 
     /// <summary>Where we are, from the planet's middle.</summary>
-    private Vec3 WarSpot() => Viewer.Pos - MiddleOf(_drawn);
+    private Vec3 WarSpot() => Frame.Native(Viewer.Pos);
 
     private void PinPlace(WarPlace p) => _map.TogglePin(new HavenStop(p.Name, WarPlace.KindName(p.Kind), Frame.ToGodot(p.Dir * _war.Datum), true));
 

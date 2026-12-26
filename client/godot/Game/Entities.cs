@@ -1126,7 +1126,7 @@ namespace SpaceAdventure.Game
                 // server says. Stood upright, a ship with its nose straight up
                 // has no heading, and spins round its passengers (#352).
                 if (view.Type is EntityType.Ship or EntityType.Vehicle)
-                    view.Root.GlobalTransform = new Transform3D(Frame.BasisOf(kv.Value.Rot), Frame.Draw(kv.Value.Pos));
+                    view.Root.GlobalTransform = new Transform3D(Frame.Lies(kv.Value.Rot), Frame.Draw(kv.Value.Pos));
                 else Place(view.Root, kv.Value.Pos, DragFacing(id, kv.Value, timeline));
                 if (eye == null) { view.Read?.Invoke(); view.Read = null; }
                 else if (!InRange(view, from, ahead, zoom, dt)) continue;
@@ -1554,8 +1554,7 @@ namespace SpaceAdventure.Game
             foreach (EntityView view in _views.Values)
                 if (view.Type == EntityType.Vehicle && view.Id != driven && view.Root is { Visible: true } root && root.GlobalPosition.DistanceSquaredTo(eye) < StanceDist * StanceDist)
                 {
-                    Quaternion q = root.GlobalBasis.GetRotationQuaternion();
-                    root.GlobalTransform = Stood(view, Frame.Where(root.GlobalPosition), new Quat(q.X, q.Y, q.Z, q.W), ground, solid);
+                    root.GlobalTransform = Stood(view, Frame.Where(root.GlobalPosition), Frame.Attitude(root.GlobalBasis), ground, solid);
                 }
         }
 
@@ -1564,7 +1563,7 @@ namespace SpaceAdventure.Game
         {
             if (view.Type == EntityType.Vehicle && view.Wheels is VehicleWheels w && w.Model == view.Model && ground != null)
                 (pos, q) = w.Stance.Stand(pos, q, w.Front, w.Rear, ground, solid, Clock.Dt);
-            return new Transform3D(Frame.BasisOf(q), Frame.Draw(pos));
+            return new Transform3D(Frame.Lies(q), Frame.Draw(pos));
         }
 
         /// <summary>What the dashboard of the vehicle we sit in shows beyond the vehicle itself; Boot fills it.</summary>
@@ -1641,7 +1640,7 @@ namespace SpaceAdventure.Game
             Vec3 up = pos.Normalized();
             Vec3 fwd = facing.RejectFrom(up);
             if (fwd.Length > 1e-8 && up.Length > 1e-8)
-                root.GlobalTransform = new Transform3D(Frame.OrientationBasis(pos, fwd.Normalized()), Frame.Draw(pos));
+                root.GlobalTransform = new Transform3D(Frame.OrientationBasis(Quat.Rotate(Frame.Turn, up), Quat.Rotate(Frame.Turn, fwd.Normalized())), Frame.Draw(pos));
             else
                 root.GlobalPosition = Frame.Draw(pos);
         }

@@ -18,6 +18,7 @@ const (
 	ferryID    = "ferry." // and the line: the id of its vehicle's record
 	ferryShut  = 4.0      // seconds before it leaves that the ramp closes
 	ferryClear = 8.0      // seconds before it lands that its pad is cleared
+	clockEvery = 60       // seconds between two tellings of the time
 	ferryCases = 6        // freight cases its rack holds
 )
 
@@ -256,6 +257,23 @@ func (s *Server) stepFerries(tick uint32) {
 	for _, f := range w.lines {
 		s.stepFerry(f, tick)
 	}
+	if tick%(clockEvery*sim.TickHz) == 0 {
+		s.broadcast(s.clockFrame())
+	}
+}
+
+// unix is the time that everything goes by that others can see too: the
+// shuttles and how the planets turn (docs/SOLAR-SYSTEM.md "The clock"). Under s.mu.
+func (s *Server) unix() float64 {
+	if s.ferries.at == 0 { // before the first tick
+		return float64(time.Now().UnixMicro()) / 1e6
+	}
+	return s.ferries.at
+}
+
+// clockFrame tells the time. Under s.mu.
+func (s *Server) clockFrame() []byte {
+	return protocol.EncodeEvent(protocol.Event{EventID: protocol.EventClock, Data: encodeJSON(map[string]float64{"at": s.unix()})})
 }
 
 func (s *Server) stepFerry(f *ferry, tick uint32) {

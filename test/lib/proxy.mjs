@@ -48,6 +48,7 @@ const server = net.createServer((cli) => {
     let mode = 'handshake'
     let acc = Buffer.alloc(0)
     let due = 0 // of the last frame
+    const waiting = [] // two timers due in the same millisecond may ring the wrong way round
     src.on('data', (chunk) => {
       if (tornDown) return
       if (mode === 'handshake') {
@@ -78,8 +79,10 @@ const server = net.createServer((cli) => {
         stats[dir].frames++
         stats[dir].bytes += r.frame.length
         due = Math.max(due, Date.now() + DELAY_MS + Math.random() * JITTER_MS)
+        waiting.push(r.frame)
         const timer = setTimeout(() => {
-          if (!tornDown) dst.write(r.frame)
+          const next = waiting.shift()
+          if (!tornDown) dst.write(next)
         }, JITTER_MS ? due - Date.now() : DELAY_MS)
         pending.push({ timer, dir })
       }

@@ -187,6 +187,13 @@ namespace SpaceAdventure.Net
         [JsonProperty("seed")] public long Seed { get; set; }
     }
 
+    /// <summary>A planet's day (docs/SOLAR-SYSTEM.md): a turn in Length seconds about Pole, by the right hand.</summary>
+    public sealed class DayDef
+    {
+        [JsonProperty("length")] public double Length { get; set; }
+        [JsonProperty("pole")] public double[] Pole { get; set; } = new double[3];
+    }
+
     /// <summary>A place of the server mesh (docs/SERVER-MESH.md "Places"): a planet, or open space, which has no radius.</summary>
     public sealed class PlaceDef
     {
@@ -201,6 +208,23 @@ namespace SpaceAdventure.Net
         [JsonProperty("closed")] public string Closed { get; set; }
         public const string Yet = "closed", Hot = "hot";
         public bool Space => Radius == 0;
+        /// <summary>How it turns; null: it stands still, as open space always does.</summary>
+        [JsonProperty("day")] public DayDef Day { get; set; }
+
+        /// <summary>The rotation from its axes to the system's, at t in the servers' Unix seconds (server defs/day.go).</summary>
+        public Sim.Quat Turn(double t)
+        {
+            if (Day == null) return Sim.Quat.Identity;
+            double n = t / Day.Length, half = Math.PI * (n - Math.Floor(n)), sin = Math.Sin(half);
+            return new Sim.Quat(Day.Pole[0] * sin, Day.Pole[1] * sin, Day.Pole[2] * sin, Math.Cos(half));
+        }
+
+        /// <summary>Where its middle is in the system.</summary>
+        [JsonIgnore] public Sim.Vec3 Middle => new Sim.Vec3(Origin[0], Origin[1], Origin[2]);
+
+        /// <summary>Where a point of it is in the system at t.</summary>
+        public Sim.Vec3 InSystem(Sim.Vec3 at, double t) => Middle + Sim.Quat.Rotate(Turn(t), at);
+
         [JsonProperty("stations")] public StationDef[] Stations { get; set; } = Array.Empty<StationDef>();
 
         /// <summary>Where no ship cruises, as here sees it; null outside open space (server sim/cruise.go).</summary>

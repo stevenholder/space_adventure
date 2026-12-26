@@ -60,7 +60,7 @@ internal partial class HavenAtlas
             rows.Add((p.Id, p.Name, look.Owner, p.Closed switch { null => "OPEN", PlaceDef.Hot => "NO LANDING", _ => "NOT OPEN YET" },
                 look.Ink, Frame.ToGodot(SolarSystem.At(p.Origin)), p.Radius));
             if (p == home && dock != null)
-                rows.Add((dock.Id, dock.Name, "In orbit over Haven Port", "OPEN", new Color("fff0cf"), Frame.ToGodot(SolarSystem.At(dock.Pos)), 0));
+                rows.Add((dock.Id, dock.Name, "In orbit over Haven Port", "OPEN", new Color("fff0cf"), Frame.ToGodot(home.InSystem(SolarSystem.At(dock.Pos), Frame.Time)), 0));
         }
 
         for (int i = 0; i < rows.Count; i++)

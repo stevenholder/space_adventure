@@ -109,7 +109,8 @@ func (s *Server) border(pos, vel sim.Vec) (to *defs.Place, gap, speed float64, a
 	return to, gap, vel.Dot(ahead), ahead
 }
 
-// shift is what turns a position local to from into one local to to.
+// shift is from the middle of to to that of from. A planet turns about its own
+// (sim.Crossing): this is where it is, seen from open space.
 func shift(from, to *defs.Place) sim.Vec { return sim.Vec(from.Origin).Sub(sim.Vec(to.Origin)) }
 
 // stepTravel looks at every ship after the world stepped. Under s.mu.
@@ -428,6 +429,8 @@ type shipSnapshot struct {
 	Omega  sim.Vec    `json:"omega"`
 	Health int        `json:"health"`
 	Offset sim.Vec    `json:"offset"`
+	Turn   *sim.Quat  `json:"turn,omitempty"` // with Spin: protocol.Transfer
+	Spin   *sim.Vec   `json:"spin,omitempty"`
 	// Vehicle is the ship's record with its hold, Rev the number its row gets.
 	Vehicle store.Vehicle `json:"vehicle"`
 	Loaner  bool          `json:"loaner,omitempty"` // nobody's, and without a row
@@ -472,14 +475,18 @@ func ticksLeft(until, now uint32) uint32 {
 // crew's. Under s.mu.
 func (s *Server) snapshotLocked(t *trip, e *sim.Ent, rows []store.Player) *shipSnapshot {
 	v := e.Data.(*sim.ShipState)
-	off := shift(s.mesh.here, t.to)
-	out := &shipSnapshot{OldID: e.ID, Pos: sim.Vec(e.Pos).Add(off), Vel: sim.Vec(e.Vel), Quat: e.Quat, Omega: v.Omega,
-		Health: e.Health, Offset: off,
+	by := sim.NewCrossing(s.mesh.here, t.to, s.unix())
+	pos := by.Pos(sim.Vec(e.Pos))
+	out := &shipSnapshot{OldID: e.ID, Pos: pos, Vel: by.Vel(sim.Vec(e.Vel), pos), Quat: by.Quat(e.Quat), Omega: v.Omega,
+		Health: e.Health, Offset: by.Offset,
 		Host: s.mesh.host.UID, Names: s.ghostNames(t.tr.ToHost, false)}
+	if by.Spin != (sim.Vec{}) {
+		out.Turn, out.Spin = &by.Turn, &by.Spin
+	}
 	ship := s.vehicleOf(e)
 	ship.Rev++
 	out.Vehicle, out.Loaner = ship.Vehicle, ship.temp
-	out.Vehicle.Pos, out.Vehicle.Quat, out.Vehicle.Stacks = [3]float64(out.Pos), e.Quat, slices.Clone(ship.Stacks)
+	out.Vehicle.Pos, out.Vehicle.Quat, out.Vehicle.Stacks = [3]float64(out.Pos), out.Quat, slices.Clone(ship.Stacks)
 	for i, c := range t.crew {
 		out.Crew = append(out.Crew, s.travellerLocked(c, rows[i], out.Pos))
 	}

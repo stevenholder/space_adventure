@@ -42,7 +42,40 @@ public partial class Boot
 
     /// <summary>Where a place's middle is, as the place we are in counts.</summary>
     private Vec3 MiddleOf(PlaceDef place) =>
-        place == null || _here == null ? Vec3.Zero : SolarSystem.At(place.Origin) - SolarSystem.At(_here.Origin);
+        place == null || _here == null || place == _here ? Vec3.Zero : Quat.Rotate(_here.Turn(Frame.Time).Back, place.Middle - _here.Middle);
+
+    private readonly SkyClock _sky = new();
+
+    private void OnClock(string json) => _sky.Tell(Newtonsoft.Json.Linq.JObject.Parse(json).Value<double>("at"), Clock.Now);
+
+    /// <summary>
+    /// The picture along the axes of the planet that is drawn (Frame.Turn): per
+    /// frame, and at once when another planet is drawn or we are elsewhere. In
+    /// open space that planet turns, so the ships move past it, not it past them.
+    /// </summary>
+    private void TurnFrame()
+    {
+        Frame.Time = _sky.At(Clock.Now);
+        Quat to = _here == null || _drawn == null || _drawn == _here ? Quat.Identity : _drawn.Turn(Frame.Time).Back * _here.Turn(Frame.Time);
+        Quat by = to * Frame.Turn.Back; // in the picture
+        Frame.Turn = to;
+        Frame.Home = MiddleOf(_drawn);
+        // A frame's own turn is made by whatever is placed in it. Another planet's
+        // axes are a leap: all that is drawn makes it, so nobody sees one.
+        if (Math.Abs(by.W) < .99999)
+        {
+            var round = new Transform3D(Frame.BasisOf(by), Vector3.Zero);
+            foreach (Node3D node in Loose()) node.Transform = round * node.Transform;
+        }
+        if (_drawn != _here) PlaceScenery(false);
+    }
+
+    /// <summary>What is drawn and is no part of the scenery.</summary>
+    private IEnumerable<Node3D> Loose()
+    {
+        foreach (Node child in GetChildren())
+            if (child is Node3D node && node != _scenery && node is not DirectionalLight3D && !_stations.Exists(s => s.Node == node)) yield return node;
+    }
 
     private static TerrainField Ball(double radius) =>
         new(Enumerable.Repeat(radius, Face.Count * TerrainField.FaceGrid * TerrainField.FaceGrid).ToArray(), radius);
@@ -89,10 +122,14 @@ public partial class Boot
     }
 
     /// <summary>Puts the drawn planet and the stations where they are seen from the place we are in.</summary>
-    private void PlaceScenery()
+    private void PlaceScenery(bool exactly = true)
     {
-        _scenery.Position = Frame.ToGodot(MiddleOf(_drawn) - Frame.Origin);
-        foreach (var (place, _, node) in _stations) node.Position = Frame.ToGodot(MiddleOf(place) - Frame.Origin);
+        // From far off it swings about us as it turns. It has thousands of
+        // parts to tell, so there it waits until a pixel could show it.
+        Vector3 at = Frame.Draw(MiddleOf(_drawn));
+        if (exactly || at.DistanceTo(_scenery.Position) > at.Length() * .0005f) _scenery.Position = at;
+        foreach (var (place, _, node) in _stations)
+            if (Frame.Draw(MiddleOf(place)) is var spot && spot != node.Position) node.Position = spot;
     }
 
     /// <summary>The stations worth drawing: those over the planet we see.</summary>
@@ -240,6 +277,7 @@ public partial class Boot
     private void SetPlace(PlaceDef place)
     {
         _here = place;
+        TurnFrame();
         Frame.Middles = place?.Space != true ? new[] { Vec3.Zero }
             : _character.Defs.Places.Where(p => !p.Space).Select(MiddleOf).ToArray();
         _ship.Walls = WallsOf(place, _character.Defs.Places);
@@ -311,11 +349,12 @@ public partial class Boot
         _partyState.Arrive(t.Ids);
         CloseAllPanels();
         // The other place counts from elsewhere. Nothing that is drawn moves.
-        Vec3 by = SolarSystem.At(t.Offset);
-        Frame.Origin += by;
-        _ship.Shift(by);
-        _rodeAt += by;
-        _rigShifted += by;
+        PlaceDef globe = to?.Space == true ? _here : to; // one of the two is always open space
+        var by = new Crossing(t.Turn == null ? Quat.Identity : new Quat(t.Turn[0], t.Turn[1], t.Turn[2], t.Turn[3]), SolarSystem.At(t.Offset),
+            t.Spin == null ? Vec3.Zero : SolarSystem.At(t.Spin), to?.Space == true && globe != null ? globe.Middle - to.Middle : Vec3.Zero);
+        Frame.Origin = by.Pos(Frame.Origin);
+        _ship.Cross(by);
+        _rodeAt = by.Pos(_rodeAt);
         _groundCame = to?.Space == false;
         SetPlace(to);
         UseGround();
@@ -393,6 +432,7 @@ public partial class Boot
         _drawnField = Ground(t);
         _drawn = _ahead ?? _drawn;
         _standIn = false;
+        TurnFrame();
         DrawStations();
         foreach (int step in BuildWorld()) yield return step;
         _fogDensity = -1;
@@ -423,7 +463,6 @@ public partial class Boot
     // With -rigCruise <planet>: to that planet, over its border and to its station.
     // -rigTravelShots <dir>: a picture on the way at each stage.
 
-    private Vec3 _rigShifted; // how far the middle we count from has moved since the start
     private Vec3? _rigCourse; // where the nose goes; null = the player flies
 
     private bool _rigHovers;  // with thrust and lift, the nose along the course all the time
@@ -474,13 +513,13 @@ public partial class Boot
                 before = clock;
                 if (_rigCourse == null || !_ship.Ready) { seen = false; continue; }
                 // What the pilot sees: how far the drawn ship is from where its speed takes it.
-                Vec3 at = _ship.Smooth.Pos - _rigShifted; // one count all the way
+                Vec3 at = _here.InSystem(_ship.Smooth.Pos, Frame.Time); // one count all the way
                 double off = (at - last).Length - FlightRules.VmaxBoost * took;
                 if (_ship.State.Vel.Length > CruiseRules.Fast) off = 0; // RigCruise measures that
                 if (seen && off > jump && _ship.State.Pos.Length > _terrain.Datum + 50) // sitting down is one, on the pad
                 {
                     jump = off;
-                    if (off > 1) GD.Print($"travel: jump {off:F1} m, {last.Length:F0} to {at.Length:F0} m from the centre, frame {took * 1000:F0} ms, {_ship.PendingCount} inputs waiting, held {_net.Held}");
+                    if (off > 1) GD.Print($"travel: jump {off:F1} m, at {_ship.State.Pos.Length:F0} m from the centre, frame {took * 1000:F0} ms, {_ship.PendingCount} inputs waiting, held {_net.Held}");
                 }
                 if (seen) worst = Math.Max(worst, took);
                 last = at;
@@ -811,7 +850,8 @@ public partial class Boot
     {
         var floats = new Node3D { Position = _camera.GlobalPosition };
         AddChild(floats);
-        Vec3 left = Frame.Where(floats.GlobalPosition), origin = Frame.Origin;
+        Vector3 left = floats.Position;
+        Vec3 origin = Frame.Origin;
         int moves = 0;
         double slip = 0;
         foreach (bool moving in new[] { false, true })
@@ -828,8 +868,8 @@ public partial class Boot
                 Vector3 seen = _camera.GlobalTransform.AffineInverse() * _views.All.First(v => v.Id == _seatVehicle).Root.GlobalPosition;
                 low = low.Min(seen);
                 high = high.Max(seen);
-                if ((Frame.Origin - origin).Length > 0) { moves++; origin = Frame.Origin; }
-                slip = Math.Max(slip, Math.Max((Frame.Where(floats.GlobalPosition) - left).Length, Frame.Where(_scenery.GlobalPosition).Length));
+                if ((Frame.Origin - origin).Length > 0) { moves++; left += Frame.Way(origin - Frame.Origin); origin = Frame.Origin; }
+                slip = Math.Max(slip, floats.Position.DistanceTo(left));
                 frames++;
                 return false;
             }, 5);
@@ -875,6 +915,53 @@ public partial class Boot
         Frame.Middles = middles;
     }
 
+    /// <summary>A planet that turns, and what crosses its border (docs/SOLAR-SYSTEM.md).</summary>
+    private static void TurnChecks(Action<string, bool> Check)
+    {
+        var clock = new SkyClock();
+        clock.Tell(1000, 5);
+        Check("clock: it runs on from what the servers said", Math.Abs(clock.At(8) - 1003) < 1e-9);
+        clock.At(68); // as every frame asks
+        clock.Tell(1063.3, 68);
+        Check("clock: a small difference goes away and is no leap", Math.Abs(clock.At(68.01) - 1063.01) < .01 && Math.Abs(clock.At(98) - 1093.3) < .01);
+        clock.Tell(5000, 100);
+        Check("clock: a large one is another time", clock.At(100) == 5000);
+
+        var globe = new PlaceDef { Id = "haven", Radius = 1500, Origin = new double[] { 300, -200, 90000 }, Day = new DayDef { Length = 5400, Pole = new[] { 0, .6, -.8 } } };
+        double t = 1766700000 + 1234.5, w = 2 * Math.PI / 5400;
+        Check("day: back where it was after one, and across from it after half", (globe.InSystem(new Vec3(0, 1500, 0), t) - globe.InSystem(new Vec3(0, 1500, 0), t + 5400)).Length < 1e-3
+            && Math.Abs((globe.InSystem(new Vec3(1500, 0, 0), t) - globe.InSystem(new Vec3(1500, 0, 0), t + 2700)).Length - 3000) < 1e-3);
+        var there = new Vec3(0, 2000, 1500);
+        Vec3 pole = SolarSystem.At(globe.Day.Pole), moved = (globe.InSystem(there, t + .5) - globe.InSystem(there, t - .5)), rides = Vec3.Cross(pole * w, Quat.Rotate(globe.Turn(t), there));
+        Check("day: by the right hand about the pole", (moved - rides).Length < 1e-4 && rides.Length > 1);
+
+        // Out over the border as the server says it, and in the picture nothing has moved.
+        var (origin, turn, home) = (Frame.Origin, Frame.Turn, Frame.Home);
+        (Frame.Origin, Frame.Turn, Frame.Home) = (Vec3.Zero, Quat.Identity, Vec3.Zero);
+        var tilt = new Quat(.5, -.5, .5, .5);
+        var ship = new ShipPredictor();
+        ship.Seed(Ball(1500));
+        ship.Smooth.Stepped(there, tilt);
+        var rest = new Vec3(3, 40, -7);
+        Vector3 seen = Frame.Draw(there);
+        Basis lay = Frame.Lies(ship.Smooth.Rot);
+        var outward = new Crossing(globe.Turn(t), globe.Middle, pole * w, globe.Middle);
+        ship.Smooth.Cross(outward);
+        Vec3 at = outward.Pos(there), vel = outward.Vel(rest, at);
+        (Frame.Origin, Frame.Turn, Frame.Home) = (outward.Pos(Frame.Origin), globe.Turn(t).Back, globe.Middle);
+        Check("border: the ship is drawn where it was, as it lay", Frame.Draw(ship.Smooth.Pos).DistanceTo(seen) < 1e-3 && Frame.Lies(ship.Smooth.Rot).IsEqualApprox(lay));
+        Check("border: and stands where the system has it", (at - globe.InSystem(there, t)).Length < 1e-6 && (Frame.Native(at) - there).Length < 1e-6);
+        Vec3 later = globe.InSystem(there + rest * .001, t + .001);
+        Check("border: with the speed it has out there, the ground's under it", ((later - at) * 1000 - vel).Length < .01);
+        Check("turned: a point, a way and an attitude come back from the picture as they were",
+            (Frame.Where(Frame.Draw(at + rest)) - at - rest).Length < 1e-3 && (Frame.Sense(Frame.Way(rest)) - rest).Length < 1e-4
+            && Quat.Rotate(Frame.Attitude(Frame.Lies(tilt)), rest) is var held && (held - Quat.Rotate(tilt, rest)).Length < 1e-3);
+        var inward = new Crossing(globe.Turn(t).Back, Quat.Rotate(globe.Turn(t).Back, globe.Middle * -1), pole * -w, Vec3.Zero);
+        Vec3 again = inward.Pos(at);
+        Check("border: back in, it is as if nobody had gone", (again - there).Length < 1e-6 && (inward.Vel(vel, again) - rest).Length < 1e-6);
+        (Frame.Origin, Frame.Turn, Frame.Home) = (origin, turn, home);
+    }
+
     private static void TravelChecks(Action<string, bool> Check)
     {
         var haven = new PlaceDef { Id = "haven", Radius = 1500, Leave = 2850, Enter = 2750 };
@@ -899,6 +986,7 @@ public partial class Boot
         Check("sky: what is farther is drawn farther, and inside the camera's reach",
             Enumerable.Range(1, 600).All(i => SolarSystem.Drawn(i * 500) > SolarSystem.Drawn(i * 500 - 500)) && SolarSystem.Drawn(1e9f) <= 9500);
         OriginChecks(Check);
+        TurnChecks(Check);
         CruiseChecks(Check);
         Check("travel: the air ends below the border", AirAt(0) == 1 && AirAt(1250) == 0);
     }

@@ -1153,7 +1153,7 @@ namespace SpaceAdventure.Game
             // headless agent has.
             if (Arg("-rigFerry") is string ferryShots) _ = RigFerry(ferryShots).ContinueWith(t => GD.PrintErr($"ferry: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Shuttle.cs
             if (Arg("-rigScout") is string scoutShots) _ = RigScout(scoutShots).ContinueWith(t => GD.PrintErr($"scout: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Scout.cs
-            if (Arg("-rigTravel") is string outside) _ = RigTravel(double.Parse(outside, CultureInfo.InvariantCulture)); // Travel.cs
+            if (Arg("-rigTravel") is string outside) _ = RigTravel(double.Parse(outside, CultureInfo.InvariantCulture)).ContinueWith(t => GD.PrintErr($"travel: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Travel.cs
             string shot = Arg("-uiShot");
             if (shot != null && fakeChars != null) _ = SaveSelectShot(shot);
             else if (shot != null) _ = SaveUiShot(shot);
@@ -1384,6 +1384,7 @@ namespace SpaceAdventure.Game
             // The pilot's mouse steers the ship, never the view (GDD:
             // hull-fixed camera). Accumulate the raw delta for SendTick.
             bool captured = Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Captured;
+            TurnFrame();
             MoveOrigin(Frame.OriginFor(Frame.Where(_camera.GlobalPosition)));
             bool piloting = Piloting;
             _fps.MouseLookEnabled = captured && !piloting;
@@ -1400,13 +1401,13 @@ namespace SpaceAdventure.Game
             }
             // A passenger of a ship looks about in its cabin. At a border the
             // ship is unknown for a moment: the cabin stays as it was.
-            if (_seat <= 1 || SeatKind == EntityType.Vehicle) _fps.Ride(null, Frame.ToGodot(upPos.Normalized()));
+            if (_seat <= 1 || SeatKind == EntityType.Vehicle) _fps.Ride(null, Frame.Way(upPos.Normalized()));
             else if (SeatKind == EntityType.Ship && _views.TryGet(_seatVehicle, out EntityView cabin) && cabin.Root != null)
-                _fps.Ride(cabin.Root.GlobalBasis, Frame.ToGodot(upPos.Normalized()));
+                _fps.Ride(cabin.Root.GlobalBasis, Frame.Way(upPos.Normalized()));
             _fps.RecoilEnabled = _seat == 0;
             // On a station's deck the view is level with its floor and walls: at the far end
             // of a pier (docs/WORLDS.md "Stations") the planet's own up leans 4 degrees from theirs.
-            _fps.Level = _seat == 0 && _terrain.At(upPos).Deck is { } under ? Frame.ToGodot(under.Up) : null;
+            _fps.Level = _seat == 0 && _terrain.At(upPos).Deck is { } under ? Frame.Way(under.Up) : null;
             LocalInput li = _fps.Sample(upPos.Normalized(), state.Facing);
             RigInput(ref li);
             MovesInput(ref li);
@@ -1439,7 +1440,7 @@ namespace SpaceAdventure.Game
                 float eyeHeight = (float)Sim.Move.Eye(state);   // the server measures from there
                 eye += Frame.Up(eye) * eyeHeight;
                 _interact._selfId = _net.EntityId;
-                _interact.Update(eye, Frame.ToGodot(li.Look), eyeHeight);
+                _interact.Update(eye, Frame.Way(li.Look), eyeHeight);
             }
             // An NPC's panel closes when you walk away from the NPC (GDD
             // `ui_close_dist`): the shop and the bench are somebody's counter.
@@ -1548,7 +1549,7 @@ namespace SpaceAdventure.Game
             float clear = _rigLowered ? 0f
                 : _seat == 0 ? ViewModel.Blocked(_camera.GlobalPosition, -_camera.GlobalBasis.Z, ViewModel.Reach, _colliders, _terrain)
                 : float.PositiveInfinity;
-            _viewModel.Tick(_fps.LookDelta, (float)body.Vel.Length, (float)delta, aiming, clear, Frame.ToGodot(body.Vel),
+            _viewModel.Tick(_fps.LookDelta, (float)body.Vel.Length, (float)delta, aiming, clear, Frame.Way(body.Vel),
                 _seat == 0 && !body.Grounded && !body.Swims ? (float)Vec3.Dot(body.Vel, body.Pos.Normalized()) : null);
             // Footsteps: one per stride while on foot and on the ground.
             if (_seat == 0 && body.Grounded && !body.Swims && body.Vel.Length > 0.5 && !Sim.Move.Dashing(body.Move))
@@ -1676,7 +1677,7 @@ namespace SpaceAdventure.Game
                 RenderSmoother sm = ship ? _ship.Smooth : _rover.Smooth;
                 Vec3 p = sm.Pos;
                 Quat q = sm.Rot;
-                hull = haveView && !InSpace ? EntityViews.Stood(vv, p, q, _terrain, _floors) : new Transform3D(Frame.BasisOf(q), Frame.Draw(p));
+                hull = haveView && !InSpace ? EntityViews.Stood(vv, p, q, _terrain, _floors) : new Transform3D(Frame.Lies(q), Frame.Draw(p));
                 if (haveView) vv.Root.GlobalTransform = hull;
             }
             else if (haveView)
@@ -2199,6 +2200,9 @@ namespace SpaceAdventure.Game
                         case EventId.Standing:
                             OnStanding(ev.Data);
                             break;
+                        case EventId.Clock:
+                            OnClock(WireReader.Utf8.GetString(ev.Data));
+                            break;
                         case EventId.Ferry:
                             OnFerry(WireReader.Utf8.GetString(ev.Data));
                             break;
@@ -2558,13 +2562,13 @@ namespace SpaceAdventure.Game
             if (_logHavenWalk) LogHavenWalk();
             List<(string, double)> bearings = markers.ConvertAll(m => (m.Name, Bearing.To(me.Pos, me.Facing, m.At)));
             _markAt = markers.Count > 0 ? markers[0].At : null;
-            _hudView.SetMarkers(bearings, Bearing.Cardinals(me.Pos, me.Facing));
+            _hudView.SetMarkers(bearings, Bearing.Cardinals(Frame.Native(me.Pos), Frame.ToSim(Frame.Way(me.Facing))));
             // The dashboard of the vehicle we sit in points at the same one target.
             _views.Dash = new DashFeed
             {
                 Speed = SeatKind == EntityType.Vehicle && _seat == 1 && _rover.Ready ? _rover.State.Vel.Length : double.NaN,
                 Marker = markers.Count > 0 ? markers[0].Name : "", Bearing = markers.Count > 0 ? bearings[0].Item2 : 0,
-                Facing = Frame.ToGodot(me.Facing),
+                Facing = Frame.Way(me.Facing),
             };
 
             // The shop view mirrors Interaction's state: stock arriving opens
@@ -2658,11 +2662,11 @@ namespace SpaceAdventure.Game
 
             if (_map.Open && _character.Defs?.Planet != null)
             {
-                _map.Guide(HavenStops(), Frame.ToGodot(Viewer.Pos - MiddleOf(_drawn)), (float)(_drawn?.Radius ?? _character.Defs.Planet.Radius), _character.Defs.Places,
-                    Frame.ToGodot(Viewer.Pos + (_here == null ? Vec3.Zero : SolarSystem.At(_here.Origin))), _drawn, _structures);
+                _map.Guide(HavenStops(), Frame.ToGodot(Frame.Native(Viewer.Pos)), (float)(_drawn?.Radius ?? _character.Defs.Planet.Radius), _character.Defs.Places,
+                    Frame.ToGodot(_here?.InSystem(Viewer.Pos, Frame.Time) ?? Viewer.Pos), _drawn, _structures);
                 _map.Garage(OwnRows(myPos));
             }
-            _map.Draw(_drawnField ?? _terrain, Frame.ToGodot(me.Facing), MapMarkers(), WarSpot());
+            _map.Draw(_drawnField ?? _terrain, Frame.Way(me.Facing), MapMarkers(), WarSpot());
         }
 
         /// <summary>What stands still in the place: terrain, buildings, rocks, the station. Inside it, the place's own coordinates.</summary>
@@ -2675,10 +2679,9 @@ namespace SpaceAdventure.Game
         private void MoveOrigin(Vec3 to)
         {
             if ((to - Frame.Origin).Length == 0) return;
-            Vector3 by = Frame.ToGodot(Frame.Origin - to);
+            Vector3 by = Frame.Way(Frame.Origin - to);
             Frame.Origin = to;
-            foreach (Node child in GetChildren())
-                if (child is Node3D node && node != _scenery && node is not DirectionalLight3D && !_stations.Exists(s => s.Node == node)) node.Position += by;
+            foreach (Node3D node in Loose()) node.Position += by;
             PlaceScenery();
             _views?.Moved(by);
         }
@@ -2727,8 +2730,7 @@ namespace SpaceAdventure.Game
 
         private void AddHull(List<Sim.Collider> to, EntityView v)
         {
-            Quaternion q = v.Root.GlobalBasis.GetRotationQuaternion();
-            _views.Defs.Vehicle(v.Label)?.AddColliders(to, Frame.Where(v.Root.GlobalPosition), new Quat(q.X, q.Y, q.Z, q.W));
+            _views.Defs.Vehicle(v.Label)?.AddColliders(to, Frame.Where(v.Root.GlobalPosition), Frame.Attitude(v.Root.GlobalBasis));
         }
 
         /// <summary>
@@ -2738,7 +2740,7 @@ namespace SpaceAdventure.Game
         /// with it (playtest 2026-10-02).
         /// </summary>
         private (Vec3 Pos, Vec3 Facing) Viewer =>
-            (Frame.Where(_camera.GlobalPosition), Frame.ToSim(-_camera.GlobalBasis.Z));
+            (Frame.Where(_camera.GlobalPosition), Frame.Sense(-_camera.GlobalBasis.Z));
 
         /// <summary>The seat readout: rover speed and role, or the ship's speed, altitude, regime, role.</summary>
         private void UpdateFlightReadout()

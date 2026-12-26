@@ -1627,6 +1627,7 @@ func (s *Server) joinFrames(c *client) [][]byte {
 // worldFrames is everyone and everything in the world that c is told of, c last. Under s.mu.
 func (s *Server) worldFrames(c *client) (frames [][]byte) {
 	c.sees, c.lookedFrom = nil, c.entity.State.Pos
+	frames = append(frames, s.clockFrame())
 	for _, e := range s.worldEnts {
 		if s.inSight(c, e) {
 			frames = s.entFrames(frames, e)

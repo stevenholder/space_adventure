@@ -56,7 +56,7 @@ namespace SpaceAdventure.Game
                 _emoteShown = _views.Emotes(_net.EntityId);
                 if (!_emoteShown) return;   // the body is still loading
             }
-            Vector3 about = Frame.Draw(_predictor.Smooth.Pos) + Frame.ToGodot(_predictor.Smooth.Pos.Normalized()) * EmoteUp, back = _camera.GlobalBasis.Z.Normalized();
+            Vector3 about = Frame.Draw(_predictor.Smooth.Pos) + Frame.Way(_predictor.Smooth.Pos.Normalized()) * EmoteUp, back = _camera.GlobalBasis.Z.Normalized();
             float clear = ViewModel.Blocked(about, back, EmoteBack + 0.3f, _colliders, _terrain);
             _camera.GlobalPosition = about + back * Mathf.Clamp(clear - 0.3f, 0.6f, EmoteBack);
         }

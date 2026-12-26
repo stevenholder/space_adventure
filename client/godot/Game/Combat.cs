@@ -96,7 +96,7 @@ namespace SpaceAdventure.Game
             if (ev.Data.Length < 28) return;
             var r = new WireReader(ev.Data);
             Vector3 origin = Frame.Draw(new Vec3(r.ReadF32(), r.ReadF32(), r.ReadF32()));
-            Vector3 dir = Frame.ToGodot(new Vec3(r.ReadF32(), r.ReadF32(), r.ReadF32()));
+            Vector3 dir = Frame.Way(new Vec3(r.ReadF32(), r.ReadF32(), r.ReadF32()));
             float dist = r.ReadF32();
             if (dir.LengthSquared() < 1e-8f) return;
 

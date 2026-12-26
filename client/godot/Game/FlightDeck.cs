@@ -131,7 +131,7 @@ namespace SpaceAdventure.Game
         public void Step(in FlightFeed feed)
         {
             Transform3D lies = _hull.GlobalTransform;
-            Vec3 pos = Frame.Where(lies.Origin), nose = Frame.ToSim(lies.Basis.Z.Normalized()), top = Frame.ToSim(lies.Basis.Y.Normalized());
+            Vec3 pos = Frame.Where(lies.Origin), nose = Frame.Sense(lies.Basis.Z.Normalized()), top = Frame.Sense(lies.Basis.Y.Normalized());
             Follow(pos, nose);
 
             (double turn, double pull) = FlightDeckRules.Yoke(_turn, Vec3.Dot(_vel, pos.Normalized()));

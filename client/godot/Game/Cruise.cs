@@ -96,7 +96,7 @@ public partial class Boot
         if (aboard)
         {
             at = Frame.Where(ours.Root.GlobalPosition);
-            nose = Frame.ToSim(ours.Root.GlobalBasis.Z.Normalized());
+            nose = Frame.Sense(ours.Root.GlobalBasis.Z.Normalized());
             if (Piloting && _ship.Ready)
             {
                 cruising = _ship.State.Cruising;
@@ -136,7 +136,7 @@ public partial class Boot
             GetViewport().GetCamera3D(), target is { } g ? g.At : null);
 
         // ---- the light: past the canopy, and at the engines of every ship that charges or cruises
-        _streaks.Fly(_camera.GlobalPosition, Frame.ToGodot(nose), aboard ? (float)speed : 0, dt);
+        _streaks.Fly(_camera.GlobalPosition, Frame.Way(nose), aboard ? (float)speed : 0, dt);
         foreach (EntityView v in _views.All)
             if (v.Type == EntityType.Ship && v.Root != null) EngineGlow.Tend(v, dt, v == ours && Piloting ? cruising : v.Cruising, v == ours && Piloting ? charge > 0 : v.Charging, _sfx, v == ours);
 
@@ -175,7 +175,7 @@ internal partial class CruiseView : Control
         if (now.Hidden || eye == null) return;
         if (at is Vec3 where)
         {
-            Vector3 way = Frame.ToGodot((where - Frame.Where(eye.GlobalPosition)).Normalized()) * 100;
+            Vector3 way = Frame.Way((where - Frame.Where(eye.GlobalPosition)).Normalized()) * 100;
             (_inView, _mark) = Place(eye.GlobalTransform.AffineInverse().Basis * way, eye.UnprojectPosition(eye.GlobalPosition + way), Size);
             _size = (float)(now.Radius / Math.Max(1, now.Distance)) * Size.Y / (2 * Mathf.Tan(Mathf.DegToRad(eye.Fov) / 2));
         }

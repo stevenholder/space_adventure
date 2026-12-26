@@ -121,7 +121,7 @@ namespace SpaceAdventure.Game
             _next = Clock.Now + Refresh;
 
             Transform3D hull = vehicle.Root.GlobalTransform;
-            Sim.Vec3 at = Frame.Where(hull.Origin), nose = Frame.ToSim(hull.Basis.Z.Normalized());
+            Sim.Vec3 at = Frame.Native(Frame.Where(hull.Origin)), nose = Frame.ToSim(hull.Basis.Z.Normalized());
             var (n, e, s, w) = Bearing.Cardinals(at, nose);
             var (name, metres) = DashRules.Split(feed.Marker);
             _face.Kmh = (int)Math.Round(_speed * 3.6);
