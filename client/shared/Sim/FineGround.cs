@@ -123,14 +123,6 @@ namespace SpaceAdventure.Sim
         /// <summary>The ground of a place with a world file; Radii is only its outline then.</summary>
         public FineGround Fine { get; private set; }
 
-        public TerrainField(TerrainField outline, FineGround fine) : this(outline.Radii, fine.Datum) { Fine = fine; }
-
-        /// <summary>How deep the water is at d, 0 on dry land and over a deck.</summary>
-        public double WaterDepth(Vec3 d)
-        {
-            if (Deck != null || Fine == null) return 0;
-            double w = Fine.WaterAt(d);
-            return w == 0 ? 0 : Math.Max(0, w - Fine.Sample(d));
-        }
+        public TerrainField(TerrainField outline, FineGround fine) : this(outline.Radii, fine.Datum) { Fine = fine; Fill(); }
     }
 }

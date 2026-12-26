@@ -83,7 +83,7 @@ namespace SpaceAdventure.Sim
             Vec3 pos = s.Pos, vel = s.Vel;
             Quat q = s.Quat;
             Vec3 up = pos.Normalized();
-            t = t.At(pos); // a deck's floor, or the planet
+            t = t.At(pos).ForWheels(); // a deck's floor, or the planet with the water that carries it
 
             // 1. Rotation — first-order toward the target, ship frame.
             var wt = new Vec3(pitchRate, yawRate, roll * FlightRules.AngvelMaxRoll);
@@ -187,7 +187,7 @@ namespace SpaceAdventure.Sim
                     if (-vr <= FlightRules.LandSpeedMax)
                     {
                         vel -= dir * vr;
-                        s.Grounded = true;
+                        s.Grounded = r == floor || t.WaterDepth(dir) <= Water.WheelDraught; // on deeper water it floats and has not landed; a pad over it is a floor
                     }
                     else
                     {

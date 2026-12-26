@@ -253,7 +253,7 @@ func (s *Server) boardKind(c *client, npcID uint32) (starterOnly bool, ok bool) 
 	if !found {
 		return false, false
 	}
-	me, look, eye := s.poseOf(c)
+	me, look, eye, _ := s.poseOf(c)
 	w := cmdWorld{Pos: me, Up: terrain.Normalize(me), Look: look, Eye: eye}
 	if !inRange(w, npc, pos) {
 		return false, false

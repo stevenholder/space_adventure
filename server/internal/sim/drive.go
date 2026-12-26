@@ -45,6 +45,7 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 	}
 
 	pos, vel := Vec(e.Pos), Vec(e.Vel)
+	ground := ctx.Terrain.ForWheels() // with the water that carries it
 	// sanitiseAxis clamps to [−1, 1] and zeroes non-finite, same as mode 0.
 	throttle, steer := sanitiseAxis(v.Throttle), sanitiseAxis(v.Steer)
 
@@ -57,7 +58,9 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 	}
 	h = terrain.Normalize(h)
 	d := v.numbers()
-	w := wheelsOf(pos, up, Quat(e.Quat), v.Grounded, ctx.Terrain)
+	w := wheelsOf(pos, up, Quat(e.Quat), v.Grounded, ground)
+	wet := ground.Under(pos) > 0
+	floats := wet && afloat(ground, pos)
 
 	// 3: steer, grounded only. Positive steer turns toward local +X
 	// (right), which is a negative rotation about up by the right-hand
@@ -72,7 +75,12 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 	// to rest on a scarp can always drive off it ("a rover never wedges").
 	// Reverse at half accel, same rule as the flight model's backward thrust.
 	// A vehicle with a brake of its own uses that against the way it goes.
-	if v.Grounded && throttle != 0 && w.driveAllowed(ctx.Terrain, up, h, throttle) {
+	// In water no slope refuses, or a steep bank would hold what came down it; and
+	// what floats goes only to the nearer shore (water.go).
+	if floats && throttle != 0 && !waterAllows(ground, pos, h, throttle) {
+		throttle = 0
+	}
+	if v.Grounded && throttle != 0 && (wet || w.driveAllowed(ground, up, h, throttle)) {
 		a := d.Accel * effMult(v.EffMult)
 		if throttle < 0 {
 			a = d.Accel * 0.5 * effMult(v.EffMult)
@@ -108,8 +116,12 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 	// 7: clamp tangential speed.
 	vr := vel.Dot(up)
 	vt := vel.Sub(up.Scale(vr))
-	if l := vt.Len(); l > d.Vmax {
-		vel = vt.Scale(d.Vmax / l).Add(up.Scale(vr))
+	most := d.Vmax
+	if floats {
+		most = math.Min(most, AfloatVmax)
+	}
+	if l := vt.Len(); l > most {
+		vel = vt.Scale(most / l).Add(up.Scale(vr))
 	}
 
 	// 8: integrate.
@@ -125,18 +137,18 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 	}
 	lain := false
 	if len(cs) > 0 {
-		pos, vel, lain = w.resolveHull(pos, vel, Quat(e.Quat), v.hull(), cs, ctx.Terrain)
+		pos, vel, lain = w.resolveHull(pos, vel, Quat(e.Quat), v.hull(), cs, ground)
 	}
 
 	// 9: terrain following — the origin point, like a body's foot — or the
 	// floor under it that is higher.
 	u := terrain.Normalize(pos)
-	r := ctx.Terrain.SampleRadius(u)
+	r := ground.SampleRadius(u)
 	n := u
 	v.Grounded = pos.Len() <= r+GroundSnap
 	on, floor, onBox := pos, u, false
 	if len(cs) > 0 {
-		v.Grounded = v.Grounded || w.reachesGround(pos, u, r, ctx.Terrain)
+		v.Grounded = v.Grounded || w.reachesGround(pos, u, r, ground)
 		on, floor, onBox = w.floorUnder(pos, u, r, cs)
 	}
 	switch {
@@ -144,7 +156,21 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 		pos, n, v.Grounded = on, floor, true
 		h = h.Sub(u.Scale(h.Dot(n) / n.Dot(u))) // straight up onto it: turned onto it, the nose would leave the ramp's line a little more each tick
 	case v.Grounded || onBox:
-		pos, n, v.Grounded = u.Scale(r), ctx.Terrain.SurfaceNormal(u), true
+		pos, n, v.Grounded = u.Scale(r), ground.SurfaceNormal(u), true
+		if wet { // as on a box, or a steep bank would hold its nose along the shore
+			h = h.Sub(u.Scale(h.Dot(n) / n.Dot(u)))
+		}
+	}
+	// 9a: water too deep for its wheels stops it at its edge. What comes over that
+	// in the air, or falls off a bridge, floats.
+	if !floats && !onBox && entersDeep(ground, w.from, pos, wet && w.onBox) {
+		pos, vel, v.Grounded = w.from, Vec{}, w.grounded
+		if u = terrain.Normalize(pos); v.Grounded {
+			n = w.n
+			h = h.Sub(u.Scale(h.Dot(n) / n.Dot(u)))
+		} else {
+			n = u
+		}
 	}
 	if rad := vel.Dot(u); v.Grounded && rad < 0 {
 		vel = vel.Sub(u.Scale(rad))

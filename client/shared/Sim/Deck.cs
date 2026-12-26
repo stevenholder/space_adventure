@@ -71,6 +71,7 @@ namespace SpaceAdventure.Sim
         public TerrainField WithDecks(IEnumerable<Deck> decks)
         {
             var field = new TerrainField(Radii, Datum) { Fine = Fine };
+            if (Fine != null) field.Fill();
             foreach (Deck d in decks) field._decks.Add(new TerrainField(Radii, Datum) { Deck = d });
             return field;
         }

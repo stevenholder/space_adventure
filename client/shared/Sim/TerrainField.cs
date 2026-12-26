@@ -125,7 +125,11 @@ namespace SpaceAdventure.Sim
         public double SampleRadius(Vec3 d)
         {
             if (Deck != null) return Deck.R / Vec3.Dot(d, Deck.Up);
-            if (Fine != null) return Fine.Sample(d);
+            if (Fine != null)
+            {
+                double r = Fine.Sample(d), w = _draught > 0 ? Fine.WaterAt(d) : 0;
+                return w > 0 ? Math.Max(r, w - _draught) : r;
+            }
             FaceOf(d, out int face, out double u, out double v);
             // Map [-1, 1] to [0, grid-1] so face edges sit exactly on grid
             // lines; generation fills the same way.
