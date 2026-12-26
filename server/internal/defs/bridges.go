@@ -58,13 +58,13 @@ func ComposeBridges(reg *Registry, field *terrain.Field) (colliders []protocol.C
 		return nil, nil, err
 	}
 	for _, b := range w.Bridges {
-		c, p := reg.kit.bridge(b, field)
+		c, p := reg.kit.bridge(b, w.Ways(), field)
 		colliders, props = append(colliders, c...), append(props, p...)
 	}
 	return colliders, props, nil
 }
 
-func (k Kit) bridge(b frontier.Bridge, field *terrain.Field) (cs []protocol.Collider, ps []protocol.Prop) {
+func (k Kit) bridge(b frontier.Bridge, ways []*frontier.Way, field *terrain.Field) (cs []protocol.Collider, ps []protocol.Prop) {
 	datum := field.Datum()
 	// at is a point of the deck's line, s metres from A.
 	ab := math.Acos(max(-1, min(1, b.A.Dir.Dot(b.B.Dir))))
@@ -95,8 +95,18 @@ func (k Kit) bridge(b frontier.Bridge, field *terrain.Field) (cs []protocol.Coll
 		return s
 	}
 	first, last := bank(-8, 1), bank(long+8, -1)
-	n := max(1, int(math.Ceil((last-first)/kind.long))) // what is too much lies on both banks
+	n := max(1, int(math.Ceil((last-first)/kind.long))) // what is too much lies on both banks,
 	from := (first + last - float64(n)*kind.long) / 2
+	aside := func(from float64) float64 { // how far the ends are from the way, which may bend there
+		p, _ := at(from)
+		q, _ := at(from + float64(n)*kind.long)
+		return max(wayOff(b.Way, ways, p), wayOff(b.Way, ways, q)) * datum
+	}
+	for _, f := range []float64{last - float64(n)*kind.long, first} { // or on the one where it goes straight on
+		if aside(f) < aside(from)-.1 {
+			from = f
+		}
+	}
 	put := func(piece string, pos, y, z terrain.Vec) {
 		c, p := k.stand("struct.common."+piece, pos, y, z)
 		cs, ps = append(cs, c...), append(ps, p)
@@ -115,8 +125,11 @@ func (k Kit) bridge(b frontier.Bridge, field *terrain.Field) (cs []protocol.Coll
 		p, q := point(e.s), point(e.s+e.way*4)
 		z := q.Sub(p)
 		// The approach lies as the road before it does.
-		back, _ := at(e.s - e.way*5.5)
-		if rise := (p.Len() - field.SampleRadius(back)) / 5.5; math.Abs(rise) < .4 {
+		back, _ := at(e.s - e.way*approach)
+		if on, ok := wayFrom(b.Way, ways, terrain.Normalize(p), terrain.Normalize(back), approach/datum); ok {
+			back = terrain.Normalize(back.Scale(.3).Add(on.Scale(.7))) // it may bend there: the parapet would stand in a lane, and all of the bend would leave an edge
+		}
+		if rise := (p.Len() - field.SampleRadius(back)) / approach; math.Abs(rise) < .4 {
 			z = p.Sub(back.Scale(field.SampleRadius(back)))
 		}
 		along(kind.end, p, z)
@@ -148,6 +161,42 @@ func (k Kit) bridge(b frontier.Bridge, field *terrain.Field) (cs []protocol.Coll
 		}
 	}
 	return cs, ps
+}
+
+const approach = 5.5 // m of the end of a bridge that lie on the bank
+
+// wayFrom is the point of the way id that is far (radians) from from, on the side of to.
+func wayFrom(id string, ways []*frontier.Way, from, to terrain.Vec, far float64) (best terrain.Vec, ok bool) {
+	most := math.Cos(far) // it bends less than that
+	for _, w := range ways {
+		if w.ID != id {
+			continue
+		}
+		for i := 1; i < len(w.Points); i++ {
+			a, b := w.Points[i-1].Dir, w.Points[i].Dir
+			for k := range 16 {
+				p := terrain.Normalize(a.Scale(1 - float64(k)/16).Add(b.Scale(float64(k) / 16)))
+				if near := p.Dot(to); near > most && math.Abs(p.Sub(from).Len()-far) < far/10 {
+					best, most, ok = p, near, true
+				}
+			}
+		}
+	}
+	return best, ok
+}
+
+// wayOff is how far (radians) dir is from the way id.
+func wayOff(id string, ways []*frontier.Way, dir terrain.Vec) float64 {
+	best := math.Inf(1)
+	for _, w := range ways {
+		for i := 1; w.ID == id && i < len(w.Points); i++ {
+			a, b := w.Points[i-1].Dir, w.Points[i].Dir
+			ab := b.Sub(a)
+			t := max(0, min(1, dir.Sub(a).Dot(ab)/max(ab.Dot(ab), 1e-18)))
+			best = min(best, dir.Sub(a.Add(ab.Scale(t))).Len())
+		}
+	}
+	return best
 }
 
 // stand puts a piece at pos, its Y along y and its Z as near to z as that allows.
