@@ -20,14 +20,14 @@ func (s *Server) onDeck(st *defs.Station, at [2]float64) sim.State {
 }
 
 // canStepOut is whether a seated body has something to stand on where it gets
-// out: always on a planet, never in space. From a ship over a deck it is the
-// deck, not the ground far below its edge. Under s.mu.
+// out: always on a planet, never in space. From a ship over a deck, or resting
+// half over its edge, it is the deck, not the ground far below. Under s.mu.
 func (s *Server) canStepOut(c *client) bool {
 	ship, _ := s.vehicleByID(c.seatVehicle)
 	if f := s.ferryOf(s.vehicleOf(ship)); f != nil {
 		return f.open
 	}
-	if s.inSpace() || ship == nil || s.terrain.At(ship.Pos).Deck == nil {
+	if s.inSpace() || ship == nil || !s.terrain.NearDeck(ship.Pos, padClear) {
 		return !s.inSpace()
 	}
 	st := sim.DisembarkState(sim.VehicleDef(ship), s.terrain, sim.Vec(ship.Pos), sim.Quat(ship.Quat), s.collidersNear(ship.ID, sim.Vec(ship.Pos)))
