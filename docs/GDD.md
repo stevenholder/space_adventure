@@ -2911,7 +2911,11 @@ progress and rewards; it asserts none of them.
 Templates live in `server/data/haven/missions.json` (id, type, params, credit
 reward) — data, like items and npcs. Personal missions are repeatable
 after completion (the board re-offers them); a cooldown is a template
-field, default none.
+field (`cooldown_minutes`), default none. It runs per player from the
+completion: until it is over the player can neither accept the mission nor
+be handed it by a party member. `mission.scout.camp` has 10 minutes (default
+chosen, open to review): its board and its place can be worked by two
+players at once.
 
 **Sharing**: a member may push any held, active, non-bounty mission to
 party members who lack it — from anywhere, no board needed; being in

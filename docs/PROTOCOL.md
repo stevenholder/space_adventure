@@ -211,14 +211,16 @@ Constants:
   `0x000A` `mission_accept` `{"id": "<mission id>"}` (for a bounty this is
   the CLAIM — first party wins, everyone else gets status 3 with reason
   `"claimed"`; a priority offer is accepted from anywhere, board missions
-  within interact range of the board);
+  within interact range of the board; completed less than its
+  `cooldown_minutes` ago: status 3 `{"reason":"cooldown","ready_in": s}`, and
+  the state row's `ready_ms` is the unix time from which it can be taken);
   `0x000B` `mission_abandon` `{"id": "<mission id>"}`;
   `0x000C` `mission_turnin` `{"npc": <entity_id>, "id": "<mission id>"}`
   (fetch only — consumes the collected items at the board; kill/scout/bounty
   complete on the spot);
   `0x000D` `mission_share` `{"id": "<mission id>"}` — pushes a held, active,
-  non-bounty mission to every party member who lacks it (works anywhere; the
-  party IS the authorisation). Result carries `{"shared": <n>}`.
+  non-bounty mission to every party member who lacks it and is not on its
+  cooldown (works anywhere; the party IS the authorisation). Result carries `{"shared": <n>}`.
   Phase 11: `0x000E` `skills` `{}` — the whole sheet:
   `{"xp":{"<skill>":<n>...},"levels":{"<skill>":<L>...},"discovered":["<zone>"...]}`.
   Levels derive from XP through the curve both ends compute (GDD "Skills").
