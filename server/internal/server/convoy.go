@@ -685,7 +685,7 @@ func (s *Server) stepSquad(c *convoy, tick uint32) {
 			n.ent.Pos = n.brain.Post // it was held up somewhere
 		case far > .7:
 			n.steer.Speed, n.steer.DeckOffset = w.Speed(j)*1.15, s.deckAt(slot)
-			n.stepSteer([3]float64(slot), s.terrain, s.collidersNear(n.ent.ID, sim.Vec(n.ent.Pos)))
+			n.stepSteer(s, [3]float64(slot))
 		default:
 			n.ent.Vel = [3]float64{}
 		}
