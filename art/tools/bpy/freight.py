@@ -4,6 +4,7 @@ truck bed, mixed too: the feet of one stand in the corner cups of the one below.
 colour: supply is shut, white with an orange lid; raw is an open crate of brown timber, heaped with rock.
 
 art/tools/items.sh freight items freight.supply freight.raw
+NOICON=1 art/tools/items.sh freight items freight.supply.load freight.raw.load      the same on a truck's bed, up to 96 at once
 
 Metres, +Y up, the broad side to -X, where the icon's camera stands. Base at the origin.
 """
@@ -94,7 +95,45 @@ def raw():
     return t
 
 
-ITEMS = {"freight.supply": ready(supply), "freight.raw": ready(raw)}
+def posts(mat):
+    return [box(mat, (0.052, STEP + 0.004, 0.052), (sx * (W / 2 - 0.026), (STEP + 0.004) / 2, sz * (L / 2 - 0.026)), 0) for sx in (-1, 1) for sz in (-1, 1)]
+
+
+def supply_load():
+    """The supply case as it is drawn on a truck's bed, many at once: few triangles, the same measures."""
+    t = posts("graphite")
+    t += [box("enamel", (W - 0.026, 0.226, L - 0.026), (0, 0.133, 0), 0), box("rubber", (W - 0.036, 0.016, L - 0.036), (0, 0.254, 0), 0),
+          loft("orange", [(0.260, W - 0.020, L - 0.020, 0.026), (0.300, W - 0.020, L - 0.020, 0.026), (0.340, W - 0.066, L - 0.066, 0.030)], 1)]
+    for s in (-1, 1):
+        x, z = s * (W / 2 - 0.011), s * (L / 2 - 0.012)
+        t += [box("steel", (0.020, 0.080, 0.050), (x, 0.254, k), 0) for k in (-0.120, 0.120)]
+        t += [box("graphite", (0.008, 0.116, 0.176), (x, 0.126, 0), 0), box("enamel", (0.004, 0.100, 0.160), (x + s * 0.004, 0.126, 0), 0)]
+        t += [box("graphite", (0.002, 0.016, w), (x + s * 0.0064, 0.154 - 0.028 * i, 0 if i < 2 else s * 0.027), 0) for i, w in enumerate((0.124, 0.124, 0.070))]
+        t += [box("dark", (0.170, 0.062, 0.004), (0, 0.180, z), 0), box("graphite", (0.176, 0.018, 0.018), (0, 0.184, z + s * 0.014), 0)]
+    return t
+
+
+def raw_load():
+    """The crate of raw freight as it is drawn on a truck's bed, many at once: few triangles, the same measures."""
+    r = random.Random(4)
+    t = posts("cast") + [box("dark", (W - 0.050, 0.170, L - 0.050), (0, 0.105, 0), 0)]
+    for s in (-1, 1):
+        x, z = s * (W / 2 - 0.018), s * (L / 2 - 0.018)
+        for y, h in ((0.036, 0.034), (0.252, 0.026)):
+            t += [box("cast", (0.022, h, L - 0.070), (x, y, 0), 0), box("cast", (W - 0.070, h, 0.022), (0, y, z), 0)]
+        for i in range(3):
+            y = 0.085 + 0.062 * i
+            t += [box("timber", (0.014, 0.046, L - 0.080), (x - s * 0.002, y, 0), 0), box("timber", (W - 0.080, 0.046, 0.014), (0, y, z - s * 0.002), 0)]
+        t += [box("cast", (0.008, 0.214, 0.030), (x + s * 0.010, 0.144, k), 0) for k in (-0.095, 0.095)]
+    t.append(box("enamel", (0.008, 0.070, 0.090), (-W / 2 - 0.002, 0.196, 0.190), 0))
+    for i in range(3):
+        for j in range(2):
+            t.append(chunk("verdigris" if (i, j) == (0, 1) else "rust", (0.170, 0.140 + 0.030 * r.random(), 0.180), (-0.080 + 0.160 * j, 0.165, -0.175 + 0.175 * i), 60 + i * 2 + j, 9, 0.03, 0.05, (0, r.uniform(0, 180), 0), 44, 60, 0.05))
+    t += put([box("timber", (0.052, 0.052, 0.430), (0, 0, 0), 0)], (0.050, 0.296, 0.030), (3, 24, 14))
+    return t
+
+
+ITEMS = {"freight.supply": ready(supply), "freight.raw": ready(raw), "freight.supply.load": ready(supply_load), "freight.raw.load": ready(raw_load)}
 
 if __name__ == "__main__":
-    build(ITEMS, __file__, 1024, views=dict.fromkeys(ITEMS, "38 28"))
+    build(ITEMS, __file__, {i: 512 if i.endswith(".load") else 1024 for i in ITEMS}, views=dict.fromkeys(ITEMS, "38 28"))

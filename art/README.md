@@ -928,7 +928,9 @@ the same way: `--maker default|switchback|rivet|lumen`, `--draft`, `--fast`. It 
 ## The freight truck
 
 `tools/bpy/truck.py` (`--draft`, `--fast`) builds `vehicle.truck.neutral.v1`: six wheels, a cab modelled inside and
-out, two cases of freight. It writes `vehicles/truck.neutral.v1.glb` and the manifest row. The seats, the eye and
+out, a container and an open bed. Its node `load` is where the client puts the cases of the hold:
+`freight.supply.load` and `freight.raw.load`, the two cases of `tools/bpy/freight.py` with few triangles
+(`NOICON=1 tools/items.sh`). It writes `vehicles/truck.neutral.v1.glb` and the manifest row. The seats, the eye and
 the measures are the same numbers as in the truck's row of `server/data/vehicles.json`. The driver's wheel
 and display are `vehicle.cockpit.v1`, hung on its `cockpit` node as in the other ground vehicles.
 

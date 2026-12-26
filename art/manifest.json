@@ -23224,10 +23224,10 @@
     {
       "id": "vehicle.truck.neutral.v1",
       "file": "vehicles/truck.neutral.v1.glb",
-      "tris": 19042,
+      "tris": 18074,
       "license": "CC0",
       "source": "tools/bpy/truck.py",
-      "description": "Freight Truck, 2 seats, six wheels, two cases of freight, unbranded. -Z forward, origin at ground, 8.0 m long, 3.2 m tall. Modelled inside and out; paint and wear are baked. Mounts: cockpit, seat.driver, seat.passenger.0. Wheels: wheel.fl, wheel.fr, wheel.ml, wheel.mr, wheel.rl, wheel.rr.",
+      "description": "Freight Truck, 2 seats, six wheels, a container and an open bed for the cases of its hold, unbranded. -Z forward, origin at ground, 8.0 m long, 3.2 m tall. Modelled inside and out; paint and wear are baked. Mounts: cockpit, seat.driver, seat.passenger.0, load (the open bed's front edge). Wheels: wheel.fl, wheel.fr, wheel.ml, wheel.mr, wheel.rl, wheel.rr.",
       "source_url": "tools/bpy/truck.py",
       "author": "Space Adventure",
       "pbr": true
@@ -42239,6 +42239,28 @@
       "tris": 8550,
       "source": "tools/bpy/freight.py",
       "description": "Raw freight: an open bin of dark steel, slatted with rough timber between its corner posts, heaped with rust-red and green ore, a sawn beam and a bent pipe; a white tag on the frame. Stacks on its corners. Base at the origin, up +Y, 0.60 m long, 0.40 m wide and 0.37 m tall.",
+      "license": "CC0",
+      "source_url": "tools/bpy/freight.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "freight.supply.load",
+      "file": "items/freight_supply_load.glb",
+      "tris": 332,
+      "source": "tools/bpy/freight.py",
+      "description": "The supply case as it is drawn on a truck's bed, many at once: few triangles, the same measures.",
+      "license": "CC0",
+      "source_url": "tools/bpy/freight.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "freight.raw.load",
+      "file": "items/freight_raw_load.glb",
+      "tris": 636,
+      "source": "tools/bpy/freight.py",
+      "description": "The crate of raw freight as it is drawn on a truck's bed, many at once: few triangles, the same measures.",
       "license": "CC0",
       "source_url": "tools/bpy/freight.py",
       "author": "Space Adventure",
