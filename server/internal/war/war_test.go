@@ -6,10 +6,30 @@ import (
 	"math"
 	"os"
 	"slices"
+	"sync"
 	"testing"
 
 	"space-adventure/server/internal/frontier"
 )
+
+// chart is the shipped planet, read once.
+var chart = sync.OnceValues(func() (sites []Site, links []Link) {
+	plan, err := frontier.Load(os.DirFS("../../data/frontier"))
+	if err != nil {
+		panic(err)
+	}
+	at := map[string]int{}
+	for i, n := range plan.Nodes {
+		at[n.ID] = i
+		sites = append(sites, Site{n.ID, n.Type, n.Owner})
+	}
+	for _, e := range plan.Edges {
+		a, b := plan.Nodes[at[e.A]], plan.Nodes[at[e.B]]
+		d := frontier.Dir(a.Lon, a.Lat).Dot(frontier.Dir(b.Lon, b.Lat))
+		links = append(links, Link{at[e.A], at[e.B], e.Type, 1.1 * 5000 * math.Acos(d)})
+	}
+	return sites, links
+})
 
 // planet is the war on the real frontier.
 func planet(t testing.TB, seed int64) *War {
@@ -21,27 +41,50 @@ func planet(t testing.TB, seed int64) *War {
 	if err := json.Unmarshal(raw, r); err != nil {
 		t.Fatal(err)
 	}
-	plan, err := frontier.Load(os.DirFS("../../data/frontier"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var sites []Site
-	at := map[string]int{}
-	for i, n := range plan.Nodes {
-		at[n.ID] = i
-		sites = append(sites, Site{n.ID, n.Type, n.Owner})
-	}
-	var links []Link
-	for _, e := range plan.Edges {
-		a, b := plan.Nodes[at[e.A]], plan.Nodes[at[e.B]]
-		d := frontier.Dir(a.Lon, a.Lat).Dot(frontier.Dir(b.Lon, b.Lat))
-		links = append(links, Link{at[e.A], at[e.B], e.Type, 1.1 * 5000 * math.Acos(d)})
-	}
+	sites, links := chart()
+	links = slices.Clone(links)
+	turns := surveyed(t, links)
 	w, err := New(r, sites, links, seed)
 	if err != nil {
 		t.Fatal(err)
 	}
+	w.Turn = turns
 	return w
+}
+
+// surveyed gives the links the lengths they have on the planet, and the ways through its places, from
+// the roads.json of the server's TestWarRoads that SA_BALANCE_ROADS names. Without it a way is 1.1 times the
+// great circle, and all of them meet in the middle of a place.
+func surveyed(t testing.TB, links []Link) func(place, from, to int) (cut, through, joins float64) {
+	file := os.Getenv("SA_BALANCE_ROADS")
+	if file == "" {
+		return nil
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var roads struct {
+		Links []float64
+		Turns []struct {
+			Place, From, To     int
+			Cut, Through, Joins float64
+		}
+	}
+	if err := json.Unmarshal(raw, &roads); err != nil || len(roads.Links) != len(links) {
+		t.Fatalf("%s: %v, %d ways", file, err, len(roads.Links))
+	}
+	for i := range links {
+		links[i].Length = roads.Links[i]
+	}
+	turns := map[[3]int][3]float64{}
+	for _, u := range roads.Turns {
+		turns[[3]int{u.Place, u.From, u.To}] = [3]float64{u.Cut, u.Through, u.Joins}
+	}
+	return func(place, from, to int) (cut, through, joins float64) {
+		u := turns[[3]int{place, from, to}]
+		return u[0], u[1], u[2]
+	}
 }
 
 // whole checks that no case came from nowhere or went nowhere.

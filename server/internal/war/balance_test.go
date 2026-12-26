@@ -41,6 +41,10 @@ type score struct {
 	cells  map[cell]*share
 	sent   map[string]float64 // when each faction last sent a truck
 	digest string
+	time   [2]map[string]*tally // by window and faction: seconds, into cells at the end
+	waits  map[wait]string      // why a place waits, as last written
+	dry    []spell              // how long outposts and crossings were short at a stretch
+	flow   []float64            // cases that trucks took from and brought to each place
 }
 
 func (s *score) add(faction, measure string, site int, value, of float64) {
@@ -63,24 +67,39 @@ func b2f(b bool) float64 {
 	return 0
 }
 
+// tally is what is counted at every step, for each place.
+type tally struct {
+	held, unready, out, cut, lost []float64
+	trucks                        float64
+}
+
 // pass counts dt seconds of how it is now.
 func (s *score) pass(dt float64) {
-	w := s.r.w
+	w, win := s.r.w, window(s.r.w.Now)
+	if s.time[win] == nil {
+		s.time[win] = map[string]*tally{}
+		for _, f := range append([]string{""}, w.Rules.Factions...) {
+			n := len(w.Places)
+			s.time[win][f] = &tally{make([]float64, n), make([]float64, n), make([]float64, n), make([]float64, n), make([]float64, n), 0}
+		}
+	}
 	for i := range w.Places {
 		p := &w.Places[i]
 		if !p.kind.Falls {
 			continue
 		}
-		for _, f := range append([]string{""}, w.Rules.Factions...) {
-			s.add(f, "held", i, dt*b2f(p.Owner == f), dt)
-		}
+		s.dry[i].pass(p.Owner != "" && w.State(i) != "supplied", dt)
+		v := s.time[win][p.Owner]
+		v.held[i] += dt
 		if p.Owner != "" {
-			s.add(p.Owner, "not ready", i, dt*b2f(w.State(i) != "supplied"), dt)
-			s.add(p.Owner, "out", i, dt*b2f(w.State(i) == "out"), dt)
-			s.add(p.Owner, "cut", i, dt*b2f(p.cut), dt)
+			if state := w.State(i); state != "supplied" {
+				v.unready[i] += dt
+				v.out[i] += dt * b2f(state == "out")
+			}
+			v.cut[i] += dt * b2f(p.cut)
 		}
-		if s.home[i] != "" {
-			s.add(s.home[i], "lost ground", i, dt*b2f(p.Owner != s.home[i]), dt)
+		if s.home[i] != "" && s.home[i] != p.Owner {
+			s.time[win][s.home[i]].lost[i] += dt
 		}
 	}
 	for _, f := range w.Rules.Factions {
@@ -93,7 +112,38 @@ func (s *score) pass(dt float64) {
 		if n > w.Rules.Truck.Most {
 			s.r.wrong("%s has %d trucks on the road", f, n)
 		}
-		s.add(f, "trucks", -1, dt*float64(n), dt*float64(w.Rules.Truck.Most))
+		s.time[win][f].trucks += dt * float64(n)
+	}
+}
+
+// settle puts the seconds of a window, which was so long, into the cells.
+func (s *score) settle(win int, long float64) {
+	w := s.r.w
+	put := func(f, measure string, site int, value, of float64) {
+		c := cell{win, f, measure, ""}
+		if site >= 0 {
+			c.site = w.Places[site].ID
+		}
+		s.cells[c] = &share{value, of}
+	}
+	for f, v := range s.time[win] {
+		for i := range w.Places {
+			if !w.Places[i].kind.Falls {
+				continue
+			}
+			put(f, "held", i, v.held[i], long)
+			if f != "" {
+				put(f, "not ready", i, v.unready[i], v.held[i])
+				put(f, "out", i, v.out[i], v.held[i])
+				put(f, "cut", i, v.cut[i], v.held[i])
+			}
+			if f != "" && s.home[i] == f {
+				put(f, "lost ground", i, v.lost[i], long)
+			}
+		}
+		if f != "" {
+			put(f, "trucks", -1, v.trucks, long*float64(w.Rules.Truck.Most))
+		}
 	}
 }
 
@@ -110,8 +160,10 @@ func (s *score) event(e event) {
 				s.r.wrong("job %d has no way", e.job.ID)
 			}
 		}
+		s.flow[e.site] += e.moved
 		s.add(e.faction, "sent "+e.job.Good.String(), e.job.To(), e.moved, 1)
 	case "delivered":
+		s.flow[e.site] += e.moved
 		s.add(e.faction, "accepted", e.site, e.moved, float64(e.job.Cases))
 	case "lost":
 		if e.why == "overflow" {
@@ -136,25 +188,39 @@ func (s *score) event(e event) {
 // day is a world without players for hours, from its first second.
 func day(t *testing.T, run string, seed int64, hours float64, prepare func(*War)) *score {
 	t.Helper()
+	return play(t, run, seed, hours, prepare, nil)
+}
+
+// play is day with somebody who does something: then is called after every step.
+func play(t *testing.T, run string, seed int64, hours float64, prepare func(*War), then func(*score)) *score {
+	t.Helper()
 	w := planet(t, seed)
 	if prepare != nil {
 		prepare(w)
+		w.connect()
 	}
 	r := newTrace(t, w, run, seed)
-	s := &score{r: r, cells: map[cell]*share{}, sent: map[string]float64{}}
+	s := &score{r: r, cells: map[cell]*share{}, sent: map[string]float64{}, waits: map[wait]string{},
+		dry: make([]spell, len(w.Places)), flow: make([]float64, len(w.Places))}
 	for _, p := range w.Places {
 		s.home = append(s.home, p.Owner)
 	}
-	r.closed = s.event
+	r.closed, r.choose = s.event, s.chose
 	r.snapshot()
 	const dt = 5.0
-	for i := range int(hours * 3600 / dt) {
+	steps := int(hours * 3600 / dt)
+	for i := range steps {
 		r.step(dt)
+		if then != nil {
+			then(s)
+		}
 		s.pass(dt)
 		if (i+1)%int(60/dt) == 0 {
 			r.snapshot()
 		}
-		if i+1 == int(windows[0].to/dt) || i+1 == int(hours*3600/dt) {
+		if i+1 == int(windows[0].to/dt) || i+1 == steps {
+			win := window(w.Now)
+			s.settle(win, w.Now-float64(win)*windows[0].to)
 			for _, j := range w.Jobs {
 				if !j.Squad {
 					s.add(j.Faction, "on the road at the end", -1, float64(j.Cases), 1)
@@ -166,7 +232,7 @@ func day(t *testing.T, run string, seed int64, hours float64, prepare func(*War)
 		}
 	}
 	for i, p := range w.Places {
-		if !p.kind.Falls && p.Owner != s.home[i] {
+		if then == nil && !p.kind.Falls && p.Owner != s.home[i] {
 			t.Errorf("seed %d: %s went to %q without a player", seed, p.ID, p.Owner)
 		}
 	}
@@ -309,17 +375,29 @@ func save(t *testing.T, name string, runs []*score) {
 // fails when cases appear or go without a reason, when a truck breaks the rules, or when the
 // same seed gives another day. It does not judge the balance: docs/FRONTIER-BALANCE.md does.
 func TestFrontierBalance(t *testing.T) {
+	hours := 24.0
+	if v := os.Getenv("SA_BALANCE_HOURS"); v != "" {
+		var err error
+		if hours, err = strconv.ParseFloat(v, 64); err != nil || hours <= 1 {
+			t.Fatalf("SA_BALANCE_HOURS=%s", v)
+		}
+		was := windows[1]
+		windows[1].name, windows[1].to = "hours 2-"+v, hours*3600
+		defer func() { windows[1] = was }()
+	}
 	var runs []*score
 	for _, seed := range seeds(t) {
-		s := day(t, "empty", seed, 24, nil)
+		s := day(t, "empty", seed, hours, nil)
 		runs = append(runs, s)
 		t.Logf("seed %d: trace %s, %d rows, ends %s", seed, s.digest, s.r.seq, fronts(s.r.w))
 	}
-	if again := day(t, "empty", runs[0].r.seed, 24, nil); again.digest != runs[0].digest {
+	if again := day(t, "empty", runs[0].r.seed, hours, nil); again.digest != runs[0].digest {
 		t.Errorf("seed %d is %s the first time and %s the second", again.r.seed, runs[0].digest, again.digest)
 	}
 	save(t, "empty", runs)
 	t.Log(report(runs))
+	t.Log(card(runs))
+	t.Log(queues(runs))
 }
 
 // fronts is who holds the outposts and crossings.

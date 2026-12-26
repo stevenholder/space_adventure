@@ -32,6 +32,11 @@ type trace struct {
 	sum    hash.Hash
 	last   string // the last row that was right
 	closed func(e event)
+	// choose is called with the war as it was when the factions chose what to send, for each of
+	// them with the truck it sent, or nil.
+	choose func(was *War, faction string, sent *Job)
+	stock  [][2]float64 // room for do
+	places [2][]Place
 }
 
 // event is a row of the trace.
@@ -82,7 +87,8 @@ func (r *trace) digest() string {
 
 // keep remembers how it is now.
 func (r *trace) keep() {
-	r.was, r.sums = slices.Clone(r.w.Places), r.w.Sums
+	r.places[0] = append(r.places[0][:0], r.w.Places...)
+	r.was, r.sums = r.places[0], r.w.Sums
 	clear(r.jobs)
 	for _, j := range r.w.Jobs {
 		r.jobs[j.ID] = *j
@@ -143,11 +149,12 @@ func (r *trace) do(work func(*War), f func()) {
 	r.t.Helper()
 	w := r.w
 	r.keep()
-	c := &War{Rules: w.Rules, Places: slices.Clone(w.Places), Links: w.Links, Sums: w.Sums}
+	r.places[1] = append(r.places[1][:0], w.Places...)
+	c := &War{Rules: w.Rules, Places: r.places[1], Links: w.Links, Sums: w.Sums}
 	if work != nil {
 		work(c)
 	}
-	wrecks := len(w.Wrecks)
+	wrecks, turn := len(w.Wrecks), w.NextTrucks
 	f()
 	news := w.News
 	w.News = nil
@@ -237,6 +244,9 @@ func (r *trace) do(work func(*War), f func()) {
 			r.row(event{"void", "nothing to take", j.Faction, j.To(), &j, 0})
 		}
 	}
+	if r.choose != nil && w.NextTrucks != turn {
+		r.chosen(stock)
+	}
 	for _, j := range w.Jobs {
 		if _, ok := r.jobs[j.ID]; ok {
 			continue
@@ -282,6 +292,26 @@ func (r *trace) do(work func(*War), f func()) {
 	}
 	if err := unwhole(w, r.start); err != nil {
 		r.wrong("%v", err)
+	}
+}
+
+// chosen shows choose what the factions had before them: every store and truck before the first
+// of this minute's left.
+func (r *trace) chosen(stock [][2]float64) {
+	was := &War{Rules: r.w.Rules, Places: slices.Clone(r.w.Places), Links: r.w.Links, Now: r.w.Now}
+	for i := range was.Places {
+		was.Places[i].Stock = stock[i]
+	}
+	sent := map[string]*Job{}
+	for _, j := range r.w.Jobs {
+		if _, ok := r.jobs[j.ID]; ok {
+			was.Jobs = append(was.Jobs, j)
+		} else if !j.Squad {
+			sent[j.Faction] = j
+		}
+	}
+	for _, f := range r.w.Rules.Factions {
+		r.choose(was, f, sent[f])
 	}
 }
 

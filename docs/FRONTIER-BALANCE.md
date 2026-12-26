@@ -14,15 +14,23 @@ From the root. No server, no database, no player: the war alone, on the shipped 
 # A day without players, seeds 0 to 5, steps of 5 s (CI runs it), about 10 s
 (cd server && go test ./internal/war -run '^TestFrontierBalance$' -count=1 -v)
 
-# The whole matrix, with every trace and the scorecard in a folder outside git, about 6 MB a day
-(cd server && SA_BALANCE_SEEDS=0-29 SA_BALANCE_OUT=/some/folder \
-  go test ./internal/war -run '^TestFrontierBalance$' -count=1 -v)
+# The scenarios: split demand, pressure, isolation, flank, comeback (CI runs it), about 5 s
+(cd server && go test ./internal/war -run '^(TestDispatch|TestFrontierMatrix)$' -count=1 -v)
+
+# Before anything is tuned: thirty seeds, on the real roads and turns, with every trace and scorecard in a
+# folder outside git (about 6 MB a day, 1 GB in all). The first command writes roads.json there.
+export SA_BALANCE_OUT=/some/folder
+(cd server && go test ./internal/server -run '^TestWarRoads$' -count=1 -v)
+(cd server && SA_BALANCE_SEEDS=0-29 SA_BALANCE_ROADS=$SA_BALANCE_OUT/roads.json \
+  go test ./internal/war -run '^(TestFrontierBalance|TestFrontierMatrix)$' -count=1 -v)
 ```
 
 | Variable | |
 |---|---|
 | `SA_BALANCE_SEEDS` | `0-29`, `4` or `1,7`. Without it `0-5` |
-| `SA_BALANCE_OUT` | the folder for `trace-<run>-<seed>.csv` and `scorecard-<run>.csv`. Without it nothing is written |
+| `SA_BALANCE_HOURS` | how long `TestFrontierBalance` goes on, `72` for three days. Without it 24 |
+| `SA_BALANCE_OUT` | the folder for `trace-<run>-<seed>.csv`, `scorecard-<run>.csv` and `matrix.csv`. Without it nothing is written |
+| `SA_BALANCE_ROADS` | a `roads.json`: the lengths of the ways and the turns through places as the server has them. Without it a way is 1.1 times the great circle and has no turns |
 
 **The same command gives the same numbers.** The test prints a `trace` digest of each run, over every row
 of it; two builds with the same digest played the same day. The first seed is run twice each time.
@@ -33,6 +41,8 @@ of it; two builds with the same digest played the same day. The first seed is ru
   than 1e-7. The test does the work of every place again on a copy, and then a truck, a capture or the shuttle has to
   explain each difference that is left. It names the run, the seed, the second and the last row that was right.
 - A truck on a way that is not its faction's or not for trucks, two sent within a minute, more than six on the road.
+- A truck that the rule does not send, or does not when it should. `explain` in `dispatch_test.go` is the rule of
+  FRONTIER-WAR.md "Freight" read a second time, and is held against each choice of each faction, every minute.
 - A capital, town, camp or depot that changes hands without a player (C307).
 
 It does **not** fail for a bad balance: it prints the scorecard, and somebody reads it.
@@ -67,6 +77,8 @@ minute. Stocks are in cases, after the step in which it happened. A step is 5 s,
 | `taken` | `from <owner>` | `moved` is what the capture costs, apart from any load |
 | `state`, `cut`, `connected` | `supplied to short` … | |
 | `shuttled` | | raw that went home |
+| `waits` | `supply: …`, `raw: …` | why a load for this place, or from this camp or town, does not go; a row when that changes |
+| `draw` | `given`, `refused` | a player of a scenario asks for a vehicle |
 
 ## The scorecard
 
@@ -77,6 +89,24 @@ A seed is one observation; minutes and trucks are not. `none` is a share of noth
 - *Held* is time as owner, of all the time. *Short or out*, *out* and *cut* are of the time a place was held.
 - *Accepted* is of loads that have ended. What is still on the road stands apart.
 - *Attacks won* counts squads when they arrive.
+
+**The second table** ("Scorecard") is section 4 of the plan. A side's *control* is its part of the time that either side
+held a crossing; each crossing of a border weighs the same, and each border of a faction. The other rows compare the
+faction with the highest mean and the one with the lowest, seed for seed. The interval is the 95% of 10,000 draws of
+whole runs. `over` means that the mean is over the plan's trigger and the interval does not touch zero: a reason to
+look, not a verdict. Many seeds play nearly the same day, since only losses by chance differ: a narrow interval says that it
+always happens, and nothing about players.
+
+## The scenarios
+
+| | Changed on purpose | Read it for |
+|---|---|---|
+| How far freight goes | the crossing is given to the sender; one truck | road metres and seconds from each capital |
+| Both main crossings short | no attacks, no losses; 19 of 80 at both, or 18 and 19 | who is served first, how long the second waits |
+| The same demand everywhere | a main crossing each; 0, 1 or 3 draws at each outpost at 15, 30 and 45 min | refusals, freight, what is short |
+| Cut off for 126 min | the depot; then town, depot, other town and crossing are nobody's; then the depot is back | ways round, 19 cases at 12 min and none at 126, the first load, respawn and vehicle |
+| A crossing blocked, or lost | no attacks, no losses; trucks stand on its road for an hour, or it changes hands at 10 min | a roadblock never cuts a place off |
+| Who begins with both mains | nothing but the start | whether anybody takes one back |
 
 ## A sample
 
