@@ -1,5 +1,7 @@
 # Home stations • Departure decks and export piers
 
+Use the [combined Claude handoff](../launch/LAUNCH-OPUS.md) and [launch facility atlas](../launch/README.md) to join the home factories, site 4 loading halls and home station export piers. The shuttle stands on a separate elevated deck.
+
 [Offline gallery](index.html) · [Capital and factory atlas](../README.md) · [Freight contract](../../../INTERPLANETARY.md) · [Implementation plan](../../frontier/INTERPLANETARY-SUPPLY-OPUS.md) · [Frontier receiving stations](../../frontier/interiors/README.md)
 
 These are the **origin stations**. Each serves its own home capital and loads a line freighter for the Frontier. The public hangar and passenger line exist. The annex, crew bridge, freight lift, origin store and carrier berth are proposed additions. The overhead sheets govern layout. Use the paintings for sightlines, atmosphere, costumes and activity. Keep workers in pressurized spaces, even when a painted cutaway exposes the hull.
