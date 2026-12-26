@@ -32,10 +32,10 @@ namespace SpaceAdventure.Game
             /// <summary>What it stands on, and is built again with.</summary>
             public Node Ground, Props;
             public Node3D Root;
-            public readonly FloorCut Cut = new FloorCut();
+            /// <summary>Shared with the other ports on the same ground.</summary>
+            public FloorCut Cut;
             public readonly List<PadView> Pads = new List<PadView>();
             public readonly List<(Label3D[] Rows, Label3D Line)> Screens = new List<(Label3D[], Label3D)>();
-            public List<Transform3D> Open = new List<Transform3D>();
             public double Looked = -1;
         }
 
@@ -87,6 +87,7 @@ namespace SpaceAdventure.Game
         private IEnumerable<int> BuildPort(PortDef def, Node ground)
         {
             var view = new PortView { Def = def, Ground = ground, Props = PropsOf(def), Root = new Node3D { Name = "Port " + def.Id } };
+            view.Cut = _portViews.Find(v => v.Ground == ground && v.Props == view.Props)?.Cut ?? new FloorCut();
             _portPaint ??= new HavenPort();
             (def.Station ? ground : _scenery).AddChild(view.Root);
             _portViews.Add(view);
@@ -130,9 +131,9 @@ namespace SpaceAdventure.Game
                 eye.AddChild(camera);
                 camera.LookAtFromPosition(middle + up * 11, middle, pads[0].Basis.Z);
                 camera.MakeCurrent();
-                view.Cut.Wear(true);
+                view.Cut.Warm(true);
                 for (int i = 0; i < 4; i++) yield return 1;
-                if (IsInstanceValid(view.Root) && view.Open.Count == 0) view.Cut.Wear(false);
+                view.Cut.Warm(false);
                 eye.QueueFree();
             }
             GD.Print($"hangar: {def.Id}: {view.Pads.Count} lifts, {view.Cut.Surfaces} surfaces over them in {view.Cut.Materials} materials");
@@ -162,22 +163,19 @@ namespace SpaceAdventure.Game
             {
                 if (!IsInstanceValid(port.Root)) continue;
                 bool here = port.Def.Place == PlaceId;
-                bool look = Clock.Now - port.Looked > .2, open = false;
+                bool look = Clock.Now - port.Looked > .2;
                 if (look) port.Looked = Clock.Now;
                 foreach (PadView pad in port.Pads)
                 {
                     PortBoard.Move move = here ? _ports.On(port.Def.Id, pad.No) : null;
                     if (move != null) Ride(pad, move, now);
                     else Rest(pad, look);
-                    open |= pad.Lift.Open;
                 }
                 if (look) WriteScreens(port, here);
-                if (!open && port.Open.Count == 0) continue;
-                List<Transform3D> holes = port.Pads.Where(p => p.Lift.Open).Select(p => p.Lift.Root.GlobalTransform).ToList();
-                if (holes.SequenceEqual(port.Open)) continue;
-                port.Open = holes;
-                port.Cut.Open(holes);
             }
+            foreach (FloorCut cut in _portViews.Select(v => v.Cut).Distinct())
+                cut.Open(_portViews.Where(v => v.Cut == cut && IsInstanceValid(v.Root)).SelectMany(v => v.Pads)
+                    .Where(p => p.Lift.Open).Select(p => p.Lift.Root.GlobalTransform).ToList(), _camera.GlobalPosition);
         }
 
         private void Ride(PadView pad, PortBoard.Move move, double now)
