@@ -124,7 +124,6 @@
  {"id":"struct.compact.floodlight","east":12,"north":-39.6,"yaw":0,"height":0},
  {"id":"struct.compact.floodlight","east":-46,"north":-30.3,"yaw":90,"height":0},
  {"id":"struct.compact.lamp","east":-66,"north":7.7,"yaw":0,"height":0},
- {"id":"struct.compact.lamp","east":-20,"north":7,"yaw":0,"height":0},
  {"id":"struct.compact.lamp","east":40,"north":7,"yaw":0,"height":0},
  {"id":"struct.compact.lamp","east":62,"north":7,"yaw":0,"height":0},
  {"id":"struct.compact.lamp","east":84,"north":7.7,"yaw":0,"height":0.43},

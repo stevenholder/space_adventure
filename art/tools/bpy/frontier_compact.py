@@ -2588,9 +2588,9 @@ def services():
         light(x, 1.4, H-.12)
         if clerk:
             with fine():
-                for k in range(3):
-                    box(x-1.2+k*1.1, 1.75, 1.3, .5, .4, .36, (blue, ivory, ochre)[(k+i) % 3], bevel=.03)
-                box(x+1.6, 1.6, 1.35, .5, .06, .36, screen)
+                for k, at in enumerate((-1.75, 1.15)):      # at the ends: one sees who stands behind it
+                    box(x+at, 1.75, 1.3-.06*k, .5, .4, .36-.12*k, (blue, ivory, ochre)[(k+i) % 3], bevel=.03)
+                box(x+1.75, 1.6, 1.35, .5, .06, .36, screen)
         else:
             box(x, .7, .09, 3.6, 2.4, .02, dark)
             with fine():

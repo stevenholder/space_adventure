@@ -22605,7 +22605,7 @@
     {
       "id": "struct.compact.services",
       "file": "structs/compact_services.glb",
-      "tris": 4262,
+      "tris": 4174,
       "license": "CC0",
       "source": "tools/bpy/frontier_compact.py",
       "description": "Service hall of the landing: five open counters under one roof, 34 m",
@@ -22632,7 +22632,7 @@
     {
       "id": "struct.compact.services.lod1",
       "file": "structs/compact_services.lod1.glb",
-      "tris": 1022,
+      "tris": 1000,
       "license": "CC0",
       "source": "tools/bpy/frontier_compact.py",
       "description": "Service hall of the landing: five open counters under one roof, 34 m, from afar",
