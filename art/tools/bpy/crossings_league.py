@@ -25,8 +25,15 @@ def piece(text, name=None, **more):
 chalk = paint('Sawn chalk', 'bcb6a7', .97)
 chalk2 = paint('Sawn chalk, weathered', 'a39c8c', .97)
 chalk3 = paint('Chalk with rust in it', '95876d', .97)
+raw = paint('Broken chalk', 'c4bdac', .97)
+raw1 = paint('Broken chalk, in the light', 'cec8b9', .97)
+raw2 = paint('Broken chalk, in the cracks', 'a79e8b', .97)
+raw3 = paint('Broken chalk, rust run over it', 'b39c78', .97)
 redrock = paint('Red sandstone', 'a4563a', tex='rock', span=9, bump=2.2)
 redrock2 = paint('Red sandstone, dark', '7c3d2c', tex='rock', span=7, bump=2.2)
+gorge = paint('Gorge rock', 'a45f45', tex='rock', span=8, bump=2.2)
+gorge2 = paint('Gorge rock, dark band', '8a4c3a', tex='rock', span=7, bump=2.2)
+gorge3 = paint('Gorge rock, pale band', 'b17350', tex='rock', span=9, bump=2.)
 sandcap = paint('Pale caprock', 'c08a5c', tex='rock', span=9, bump=2.)
 tin = paint('Cream tin', 'd9cda6', tex='ribs', metal=.1)
 tinroof = paint('Tin roof', '8f9a96', tex='ribs', metal=.4)
@@ -86,51 +93,154 @@ def gabled(w, d, eave, ridge, c, roof, front=(), back=(), left=(), right=(), ove
             box(0, s*(b+.03), .3, w, .06, .5, base)
 
 
-def frontage(w, d, tiers, back, c1, c2, seed, cols, lip):
-    """A rock face w long over tiers of (foot, top, set back): courses of blocks, a bench at each step, its top runs
-    back to `back`. The line at the foot is y 0, the face looks to +Y; its ends fit those of the next."""
+def frontage(w, tiers, back, seed):
+    """A broken rock face w long over tiers of (foot, top, set back): ribs and cracks from foot to crest, a crest that
+    goes up and down, benches with what fell on them, rubble at the foot. The line at the foot is y 0, the face looks
+    to +Y; its ends fit those of the next, and its top runs back to `back` at the height of the shelf."""
     rng = random.Random(seed)
+    n = round(w/1.25)
+    xs = [-w/2+w*i/n for i in range(n+1)]
+    calm = lambda i: min(1., 2.*min(i, n-i)/3.)                                             # 0 at both ends
     for k, (z0, z1, y) in enumerate(tiers):
-        n = cols+k % 2
-        rows = max(1, round((z1-z0)/3.1))
-        for j in range(rows):
-            a, b = z0+(z1-z0)*j/rows, z0+(z1-z0)*(j+1)/rows
-            edge = [-w/2]+[-w/2+w*(i+rng.uniform(-.22, .22))/n for i in range(1, n)]+[w/2]
-            for i in range(n):
-                if rng.random() < .22 and 0 < i < n-1:                                   # split across
-                    cut = a+(b-a)*rng.uniform(.4, .6)
-                    parts = ((a, cut), (cut, b))
-                else:
-                    parts = ((a, b),)
-                for p, q in parts:
-                    f = y+rng.uniform(-.55, .1)-(b-z0)*.03
-                    x0, x1 = edge[i], edge[i+1]
-                    q_ = rng.random()
-                    tone = chalk3 if q_ < .1 else c2 if q_ < .4 else c1
-                    box((x0+x1)/2, f-1.1, (p+q)/2, x1-x0-.05, 2.2, q-p-.04, tone, bevel=.07)
-                    if rng.random() < .55:                                              # drill marks
-                        with fine():
-                            for u in (.3, .62):
-                                box(x0+(x1-x0)*u, f, (p+q)/2-.1, .07, .05, (q-p)*.8, chalk3)
-        nxt = tiers[k+1][2] if k+1 < len(tiers) else back
-        box(0, (y-.2+nxt)/2, z1-.15, w, abs(nxt-y)-.1, .3, lip)                           # the bench over it
-        solid(0, (y-.2+nxt)/2, z1-.2, w, abs(nxt-y)-.1, .4)
-        solid(0, y-1.25, (z0+z1)/2-.1, w, 2.1, z1-z0-.2)
+        last = k+1 == len(tiers)
+        lo, hi = (-2.1, .35) if last else (-.05, 1.)                                       # how far its crest leaves the line
+        crest, v = [], 0.
+        for i in range(n+1):
+            if rng.random() < .42:                                                         # it breaks in steps, not in waves
+                v = rng.uniform(lo, hi)
+            crest.append(z1+(v+rng.uniform(-.15, .15))*calm(i))
+        rib = []
+        for i in range(n+1):
+            rib.append((rng.choice((-1.15, -.75, -.3, 0, .1, .3))+rng.uniform(-.15, .15))*calm(i))
+        rows = max(2, round((z1-z0)/1.7))
+        at = [[Vector((xs[i]+(rng.uniform(-.3, .3) if 0 < i < n else 0), y+rib[i]*(.35+.65*math.sin(math.pi*min(1, .2+j/rows)))-.07*(z1-z0)*j/rows+rng.uniform(-.22, .22)*calm(i),
+                       z0+(crest[i]-z0)*(j/rows)+(rng.uniform(-.45, .45) if 0 < j < rows else 0)*calm(i))) for j in range(rows+1)] for i in range(n+1)]
+        run = [rng.random() < .09 for _ in range(n)]
+        for i in range(n):
+            deep = rib[i]+rib[i+1] < -1.3
+            for j in range(rows):
+                a, b, c, d = at[i][j], at[i+1][j], at[i+1][j+1], at[i][j+1]
+                for q in (((a, b, c), (a, c, d)) if rng.random() < .5 else ((a, b, d), (b, c, d))):
+                    face(list(q), raw3 if run[i] and j else raw2 if deep or rng.random() < .16 else raw1 if rng.random() < .4 else raw, (0, 1, .1))
+        # the bench over it, back to the next lift or into the shelf
+        nxt = (back if last else tiers[k+1][2]-1.6)
+        mid = [Vector((xs[i], (at[i][-1].y*.45+nxt*.55), (crest[i]*.4+z1*.6 if last else crest[i])+rng.uniform(-.12, .12)*calm(i))) for i in range(n+1)]
+        for i in range(n):
+            a, b, m, o = at[i][-1], at[i+1][-1], mid[i+1], mid[i]
+            e, f = Vector((xs[i+1], nxt, z1 if last else crest[i+1])), Vector((xs[i], nxt, z1 if last else crest[i]))
+            for q in ((a, b, m), (a, m, o), (o, m, e), (o, e, f)):
+                face(list(q), raw2 if rng.random() < .3 else raw, (0, 0, 1))
+        for s in sides:                                                                    # its ends, where no other goes on
+            e = at[0 if s < 0 else n]
+            deepest = min(nxt, back+2)
+            net = [[Vector((s*(w/2+(rng.uniform(.1, 1.1) if 0 < u < 4 and j < rows else 0)), q.y+(deepest-q.y)*u/4, q.z+(rng.uniform(-.4, .4) if 0 < j < rows and u else 0))) for j, q in enumerate(e)] for u in range(5)]
+            for m, o in zip(net, net[1:]):
+                for j in range(rows):
+                    for q in ((m[j], o[j], o[j+1]), (m[j], o[j+1], m[j+1])):
+                        face(list(q), raw2 if rng.random() < .4 else raw, (s, 0, 0))
+        m = max(2, round(w/4))
+        for q in range(m):
+            i0, i1 = round(n*q/m), round(n*(q+1)/m)
+            top, front = sum(crest[i0:i1+1])/(i1-i0+1), y+sum(rib[i0:i1+1])/(i1-i0+1)*.8-.2
+            x0, x1 = xs[i0], xs[i1]
+            solid((x0+x1)/2, (front+nxt)/2, (z0+top)/2, x1-x0, front-nxt, top-z0)
+            if last:
+                solid((x0+x1)/2, (front*.35+nxt*.65), z1-.3, x1-x0, (front-nxt)*.68, .5)
+        if k:                                                                              # what fell on the bench below
+            for _ in range(max(2, round(w/3.6))):
+                r = rng.uniform(.4, 1.1)
+                x = rng.uniform(-w/2+1, w/2-1)
+                rock(x, y+rng.uniform(.5, 1.5), tiers[k-1][1]-.15+.5*(1-abs(x)*2/w), r*1.3, r, r*.8, rng.uniform(0, 180), rng.uniform(-15, 15), 0, seed*31+_, raw if rng.random() < .7 else raw2, hard=False, n=6)
+    # The rubble: fans against the foot, blocks that rolled further.
+    for q in range(max(1, round(w/7))):
+        x, h, wide, out = -w/2+w*(q+.5)/max(1, round(w/7))+rng.uniform(-1.2, 1.2), rng.uniform(1.2, 2.6), rng.uniform(2., 3.2), rng.uniform(1.1, 1.8)
+        wide = min(wide, w/2-abs(x)-.1)
+        c = Vector((x, -.5, h))
+        ring_ = [Vector((x+wide*math.cos(math.pi*i/7)*rng.uniform(.8, 1.), -.4+(out+.4)*math.sin(math.pi*i/7)*rng.uniform(.8, 1.1), -.3)) for i in range(8)]
+        waist = [c*.5+p*.5+Vector((rng.uniform(-.2, .2), rng.uniform(-.1, .3), rng.uniform(-.25, .1))) for p in ring_]
+        for a, b, d, e in zip(ring_, ring_[1:], waist[1:], waist):
+            for tri in ((a, b, d), (a, d, e), (e, d, c)):
+                face(list(tri), raw2 if rng.random() < .45 else raw, (0, 1, 1))
+        solid(x, .1, h*.25-.1, wide*1.3, 1.2, h*.5)
+    for i in range(round(w/2.3)):
+        r = rng.uniform(.35, 1.15)
+        rock(-w/2+1+2.2*i+rng.uniform(-.6, .6), rng.uniform(.5, 1.7), -.2, r*1.3, r, r*.85, rng.uniform(0, 180), rng.uniform(-14, 14), 0, seed*17+i, raw if i % 3 else raw2, hard=r > .8, n=6)
 
 
-@piece('Quarry face of Chalk Pass, 16 m long: sawn chalk in two lifts, 14 m, with a bench between them')
+@piece('Quarry face of Chalk Pass, 16 m long: broken chalk in two lifts, 14 m, a bench between them and rubble at its foot')
 def chalk_face():
-    frontage(16, 0, [(-1.6, 7.4, 0), (7.4, 14.05, -2.8)], -8.6, chalk, chalk2, 11, 5, chalk2)
+    frontage(16, [(-1.6, 7.4, 0), (7.4, 14.05, -2.8)], -8.6, 11)
 
 
 @piece('Quarry face of Chalk Pass, 16 m long, in three lifts')
 def chalk_step():
-    frontage(16, 0, [(-1.6, 4.4, 0), (4.4, 9.6, -2.2), (9.6, 14.05, -4.4)], -8.6, chalk, chalk2, 12, 4, chalk2)
+    frontage(16, [(-1.6, 4.4, 0), (4.4, 9.6, -2.2), (9.6, 14.05, -4.4)], -8.6, 12)
 
 
 @piece('Quarry face of Chalk Pass, 8 m long: closes a gap')
 def chalk_end():
-    frontage(8, 0, [(-1.6, 7.4, 0), (7.4, 14.05, -2.8)], -8.6, chalk, chalk2, 13, 3, chalk2)
+    frontage(8, [(-1.6, 7.4, 0), (7.4, 14.05, -2.8)], -8.6, 13)
+
+
+@piece('Quarry face of Chalk Pass, 16 m long, split by a chute: rough, with much rubble')
+def chalk_rough():
+    frontage(16, [(-1.6, 8.8, 0), (8.8, 14.05, -2.8)], -8.6, 14)
+
+
+def crag(bands, seed):
+    """Rock that stands out of a slope of 43 degrees (the walls of the gorge): bands of layers, each (x from, x to, foot,
+    height), its ends and its top going back into the slope. y 0 is where the slope passes height 0."""
+    rng = random.Random(seed)
+    lie = lambda z: -z/.95                                                                 # the slope at height z
+    for k, (xa, xb, z0, h) in enumerate(bands):
+        n = max(4, round((xb-xa)/1.7))
+        c1, c2 = ((gorge, gorge2), (gorge2, gorge), (gorge3, gorge))[k % 3]
+        front, top, gap = [], [], 0.
+        for i in range(n+1):
+            t = abs(2*i/n-1)
+            env = max(0., 1-t**3.2)
+            gap = rng.uniform(-1.3, -.5) if rng.random() < .22 else gap*.3+rng.uniform(-.25, .5)
+            front.append(lie(z0)+(-.25+gap)*env-2.2*(1-env))
+            top.append(max(.25, h*(.18+.82*env)*rng.uniform(.72, 1.08)))
+        xs = [xa+(xb-xa)*i/n+(rng.uniform(-.45, .45) if 0 < i < n else 0) for i in range(n+1)]
+        rows = [[Vector((xs[i]*.96+(xa+xb)*.02, front[i]-2.6, z0-3.6)), Vector((xs[i], front[i]+rng.uniform(0, .5), z0-rng.uniform(.1, .9))), Vector((xs[i]+rng.uniform(-.2, .2), front[i]+rng.uniform(-.1, .45), z0+top[i]*rng.uniform(.35, .6))),
+                 Vector((xs[i], front[i]-rng.uniform(.15, .6), z0+top[i])), Vector((xs[i], lie(z0+top[i]+.4)*.5+front[i]*.5-.3, z0+top[i]+rng.uniform(.15, .5))), Vector((xs[i], lie(z0+top[i]+1.2)-1.2, z0+top[i]+.7))] for i in range(n+1)]
+        for a, b in zip(rows, rows[1:]):
+            for j in range(5):
+                up = (0, 1, -.4) if j < 1 else (0, 1, .1) if j < 3 else (0, .2, 1)
+                c = (c1 if rng.random() < .8 else c2) if j < 3 else (gorge3 if rng.random() < .55 else c1)
+                for q in (((a[j], b[j], b[j+1]), (a[j], b[j+1], a[j+1])) if rng.random() < .5 else ((a[j], b[j], a[j+1]), (b[j], b[j+1], a[j+1]))):
+                    face(list(q), c, up)
+        m = max(1, round((xb-xa)/5))
+        for q in range(m):
+            i0, i1 = round(n*q/m), round(n*(q+1)/m)
+            f, u = sum(front[i0:i1+1])/(i1-i0+1), sum(top[i0:i1+1])/(i1-i0+1)
+            back = lie(z0+u)-1.
+            solid((xs[i0]+xs[i1])/2, (f+back)/2, z0+u/2-.5, xs[i1]-xs[i0], f-back, u+1.)
+        for i in range(max(1, round((xb-xa)/6))):                                          # loose rocks on its ledge
+            r, x = rng.uniform(.5, 1.3), rng.uniform(xa+2, xb-2)
+            i0 = min(n, max(0, round((x-xa)/(xb-xa)*n)))
+            rock(x, front[i0]-1.1, z0+top[i0]-.1, r*1.4, r, r*.8, rng.uniform(0, 180), rng.uniform(-14, 14), 0, seed*13+k*7+i, c1, hard=False, n=6)
+
+
+@piece('A buttress in the wall of Spindle\'s gorge, 26 m wide and 15 m high, in broken layers')
+def gorge_a():
+    crag([(-13, 9, -1., 4.6), (-8, 12, 4.4, 3.2), (-10.5, 4, 8.2, 4.), (-3, 7.5, 12.6, 2.6)], 301)
+
+
+@piece('Two ribs of rock in the wall of the gorge, 18 m wide and 11 m high')
+def gorge_b():
+    crag([(-9, 1.5, -1., 3.4), (-1, 9, .6, 5.), (-7.5, 3, 3.4, 4.2), (0, 7, 7.6, 3.2)], 302)
+
+
+@piece('A ledge of rock in the wall of the gorge, 12 m wide and 6 m high')
+def gorge_c():
+    crag([(-6, 5, -.8, 3.), (-4, 6, 2.9, 2.8)], 303)
+
+
+@piece('The rim of the gorge breaks off, 22 m wide and 5 m high')
+def gorge_rim():
+    crag([(-11, 3, -.6, 3.8), (-2, 11, -1.4, 3.), (-6, 6.5, 3.6, 1.8)], 304)
 
 
 @piece('A bluff of red sandstone, 16 m long and 9 m high, layer on layer')
@@ -808,33 +918,52 @@ def tanker_hull():
     fk.point('roof', 2.6, 0, T)
 
 
-salt = paint('Salt crust', 'c9c0b0', .85)
-salt2 = paint('Salt crust, dusty', 'b09a80', .9)
+salt = paint('Salt crust', '9c7f6a', .92)
+salt2 = paint('Salt crust, dusty', '8f6d58', .95)
+salt3 = paint('Salt crust, red dust over it', '7f5a47', .97)
 
 
-@piece('A stretch of salt pan, 20 by 16 m: white crust cracked into plates, thin at the edge')
+@piece('A stretch of salt pan, 20 by 16 m: a dull crust in plates of every size, thin and torn at the edge, gone into the dust there')
 def salt_pan():
     rng = random.Random(97)
-    s, nx, ny = 1.55, 7, 6
-    at = {(i, j): Vector((i*s+(j % 2)*s/2+rng.uniform(-.42, .42), j*s*.9+rng.uniform(-.38, .38), 0)) for i in range(-nx, nx+1) for j in range(-ny, ny+1)}
-    for (i, j), m in at.items():
-        r = math.hypot(m.x/10., m.y/8.)+rng.uniform(-.14, .14)
-        if r > .97:
+    lobes = [rng.uniform(.62, 1.) for _ in range(11)]
+    def rim(a):                                                                            # how far it goes that way: tongues and bays
+        u = (a/math.tau % 1)*11
+        i, f = int(u), u-int(u)
+        f = f*f*(3-2*f)
+        return lobes[i % 11]*(1-f)+lobes[(i+1) % 11]*f
+    pts = []
+    for _ in range(9000):
+        x, y = rng.uniform(-10.4, 10.4), rng.uniform(-8.4, 8.4)
+        r = math.hypot(x/10.4, y/8.4)/rim(math.atan2(y, x))
+        if r < 1.25 and all(math.hypot(x-p[0], y-p[1]) > (.5+.62*p[3])*(1.15-.35*min(1, r)) for p in pts):
+            pts.append((x, y, r, rng.random()))
+    for x, y, r, u in pts:
+        if r > .55 and rng.random() < (r-.55)*1.9 or r > 1.02:
             continue
-        o = j % 2
-        near = [at.get(k) for k in ((i+1, j), (i+o, j+1), (i+o-1, j+1), (i-1, j), (i+o-1, j-1), (i+o, j-1))]
-        if None in near:
+        cell = [Vector((x+2*math.cos(math.tau*i/12), y+2*math.sin(math.tau*i/12), 0)) for i in range(12)]
+        for q in pts:                                                                      # what is nearer to it than to the others
+            d = Vector((q[0]-x, q[1]-y, 0))
+            if 0 < d.length < 4:
+                m, nn, out = Vector((x, y, 0))+d/2, d.normalized(), []
+                for a, b in zip(cell, cell[1:]+cell[:1]):
+                    da, db = (a-m).dot(nn), (b-m).dot(nn)
+                    if da <= 0:
+                        out.append(a)
+                    if da*db < 0:
+                        out.append(a+(b-a)*(da/(da-db)))
+                cell = out
+        if len(cell) < 3:
             continue
-        k, h = .47 if r < .6 else .44-.12*(r-.6), .05+rng.uniform(0, .035)
-        edge = []                                                                         # its corners: between it and two neighbours
-        for a, b in zip(near, near[1:]+near[:1]):
-            c = (m+a+b)/3
-            edge.append(m+(c-m)*(k*2))
-        c = salt if rng.random() < .8 else salt2
+        o, k = Vector((x, y, 0)), .97-.3*max(0, r-.35)
+        t = r+rng.uniform(-.22, .22)
+        c, h = (salt if t < .5 else salt2 if t < .82 else salt3), max(.012, .05-.045*r+rng.uniform(0, .02))
+        edge = [o+(p-o)*k*rng.uniform(.93, 1.) for p in cell]
         face([(p.x, p.y, h) for p in edge], c, (0, 0, 1))
         for p, q in zip(edge, edge[1:]+edge[:1]):
-            face([(p.x, p.y, h), (q.x, q.y, h), (q.x+(q.x-m.x)*.12, q.y+(q.y-m.y)*.12, -.05), (p.x+(p.x-m.x)*.12, p.y+(p.y-m.y)*.12, -.05)], salt2, ((p+q)/2-m))
-    solid(0, 0, 0, 15, 11, .1)
+            e, g = p+(p-o)*.14, q+(q-o)*.14
+            face([(p.x, p.y, h), (q.x, q.y, h), (g.x, g.y, -.06), (e.x, e.y, -.06)], salt3, (p+q)/2-o)
+    solid(0, 0, 0, 13, 10, .05)
 
 
 @piece('Flood gauge of Dust Bowl: a striped pylon 17 m high on a drum of concrete, a gallery round it with the keeper\'s hut')

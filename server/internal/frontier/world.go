@@ -393,14 +393,25 @@ func (g *gen) outline() (o Outline) {
 
 // frost is 1 where a site has snow all year, and 0 well outside of it: its edge is 150 m of thinning
 // snow, and wanders, so that it is no ring.
-func (g *gen) frost(d Vec) (cold float64) {
+func (g *gen) frost(d Vec) float64 { return within(g.frosts, d) }
+
+// within is 1 inside the rings of places, r metres round each, thinning out over 150 m.
+func within(places []town, d Vec) (in float64) {
 	m := metres(d)
-	for _, f := range g.frosts {
+	for _, f := range places {
 		if far := f.at.Sub(m).Len(); far < f.r+260 {
-			cold = math.Max(cold, smooth(f.r+150, f.r, far+70*noise(d, 160, 47)+30*noise(d, 50, 48)))
+			in = math.Max(in, smooth(f.r+150, f.r, far+70*noise(d, 160, 47)+30*noise(d, 50, 48)))
 		}
 	}
-	return cold
+	return in
+}
+
+// redden makes the land red and dry where a site says so.
+func (g *gen) redden(d Vec, l land) land {
+	if k := within(g.rusts, d); k > 0 {
+		l.red, l.wet = math.Max(l.red, .95*k), l.wet*(1-.85*k)
+	}
+	return l
 }
 
 // cover is how wet, how red and how cold the land is, for its colours.
@@ -411,10 +422,11 @@ func (g *gen) cover() []byte {
 	parallel(terrain.NumFaces*n, func(i int) {
 		face, row := i/n, i%n
 		for col := range n {
-			x, y := mapPoint(terrain.Normalize(terrain.DirOf(face, 2*float64(col)/latticeN-1, 2*float64(row)/latticeN-1)))
-			l := atlas(x, y, 0)
+			d := terrain.Normalize(terrain.DirOf(face, 2*float64(col)/latticeN-1, 2*float64(row)/latticeN-1))
+			x, y := mapPoint(d)
+			l := g.redden(d, atlas(x, y, 0))
 			k := face*n*n + row*n + col
-			b[k], b[all+k], b[2*all+k] = uint8(l.wet*255), uint8(l.red*255), uint8(255*math.Max(smooth(900, 0, l.polar), g.frost(terrain.Normalize(terrain.DirOf(face, 2*float64(col)/latticeN-1, 2*float64(row)/latticeN-1)))))
+			b[k], b[all+k], b[2*all+k] = uint8(l.wet*255), uint8(l.red*255), uint8(255*math.Max(smooth(900, 0, l.polar), g.frost(d)))
 		}
 	})
 	return b

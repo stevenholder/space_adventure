@@ -75,6 +75,7 @@ type Site struct {
 		East, North float64
 	} `json:"put"`
 	Frost float64 `json:"frost"` // metres round the node where the ground is snow all year
+	Rust  float64 `json:"rust"`  // metres round the node where the ground and the cliffs are the red of the League
 	Trod  []Trod  `json:"trod"`
 }
 
