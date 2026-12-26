@@ -45,6 +45,7 @@ type Local struct {
 	Via    string  `json:"via"`
 	Access string  `json:"access"`
 	Label  string  `json:"label"`
+	Height float64 `json:"height,omitempty"` // of its middle over the sea; without it, as the land is
 }
 
 // Layout is the measured plan of one place, metres east and north of its node.
@@ -150,12 +151,6 @@ func Load(fsys fs.FS) (*Plan, error) {
 		}
 		p.Sites[id] = s
 	}
-	// Some of the map's small places stand where a city has been laid out since.
-	p.Locals = slices.DeleteFunc(p.Locals, func(l Local) bool {
-		return slices.ContainsFunc(p.Nodes, func(n Node) bool {
-			return n.Type == "capital" && arc(Dir(l.Lon, l.Lat), Dir(n.Lon, n.Lat)) < 390
-		})
-	})
 	for _, e := range p.Edges {
 		if p.node[e.A] == nil || p.node[e.B] == nil {
 			return nil, fmt.Errorf("frontier: edge %s-%s: no such node", e.A, e.B)

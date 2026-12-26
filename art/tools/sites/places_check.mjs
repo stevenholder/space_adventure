@@ -47,6 +47,10 @@ export function check(ground, args = [], bare = ground) {
     for (const p of t.people) if (g.w(p.east, p.north) > g.h(p.east, p.north) + 0.3) bad.push(`${p.def} stands in water`);
     // In from the road: from the way as far out as the map goes.
     const wayIn = t.lines.filter((l) => l.id).flatMap((l) => along(l.points, 1)).filter((q) => { const r = Math.max(Math.abs(q[0]), Math.abs(q[1])); return r > 40 && r < 58 && Math.abs(g.h(q[0], q[1]) - q[2]) < 0.6; }), start = wayIn[0] ?? [0, 0];
+    if (!wayIn.length) { // by a city it begins at the edge of that, nearer than others do
+      const l = t.lines.find((l) => l.id === g.id && l.points.length > 1), q = l?.points[0];
+      if (q && Math.hypot(q[0], q[1]) > 15 && Math.abs(g.h(q[0], q[1]) - q[2]) < 0.6) { wayIn.push(q); start.splice(0, 2, q[0], q[1]); }
+    }
     if (!wayIn.length && !/air/.test(g.access)) bad.push("no way comes in");
     bad.push(...t.check(g.h, [start[0], start[1]]));
     if (g.access === "spur") trucks(t, bad);

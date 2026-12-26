@@ -306,6 +306,11 @@ func (g *gen) pad(d Vec) (h float64, ok bool) {
 	return h, ok
 }
 
+// city: is d in or just outside a capital? The land there is laid out as it is, a small place takes it so.
+func (g *gen) city(d Vec) bool {
+	return slices.ContainsFunc(g.Nodes, func(n Node) bool { return n.Type == "capital" && arc(d, Dir(n.Lon, n.Lat)) < 420 })
+}
+
 // levelled makes a flat pad in the frame of a site.
 func (g *gen) levelled(f Frame, l Level, sea float64) {
 	s, c := math.Sincos(l.Yaw * deg)
@@ -335,12 +340,18 @@ func newGen(p *Plan) *gen {
 			g.openRoads = len(g.openAt)
 		}
 		for i := 0; i < len(w.Points); i += 6 {
+			if k >= g.roads && g.city(w.Points[i].Dir) {
+				continue
+			}
 			m := metres(w.Points[i].Dir)
 			g.openIndex.add(len(g.openAt), m, m, openFar)
 			g.openAt = append(g.openAt, m)
 		}
 	}
 	for _, l := range g.Locals {
+		if g.city(Dir(l.Lon, l.Lat)) {
+			continue
+		}
 		m := metres(Dir(l.Lon, l.Lat))
 		g.openIndex.add(len(g.openAt), m, m, openFar)
 		g.openAt = append(g.openAt, m)
@@ -427,6 +438,12 @@ func newGen(p *Plan) *gen {
 			end.H = math.Max(3, bare(end.Dir))
 			run := grades[w.Kind] * .8 * wayStep * float64(len(w.Points)-1)
 			end.H = math.Max(start.H-run, math.Min(start.H+run, end.H))
+			if h, ok := g.pad(end.Dir); ok { // on what a city has levelled
+				end.H = h
+			}
+			if l := g.local(w.ID); l.Height != 0 {
+				end.H = l.Height
+			}
 			g.localH[w.ID] = end.H
 		}
 		for k := range w.Points { // where it runs beside another way, it is as high
@@ -450,7 +467,11 @@ func newGen(p *Plan) *gen {
 				over[k] = water
 			}
 		}
-		g.profile(w, bare, func(k int) float64 {
+		land := bare
+		if from, to := w.Points[0], w.Points[len(w.Points)-1]; i >= g.roads && g.city(to.Dir) { // straight on over a city's ground
+			land = func(d Vec) float64 { return lerp(from.H, to.H, math.Min(1, arc(from.Dir, d)/arc(from.Dir, to.Dir))) }
+		}
+		g.profile(w, land, func(k int) float64 {
 			least := 3.0
 			if n := g.natural(w.Points[k].Dir, 0, 0); n.q < 60 {
 				least = math.Max(least, n.level+2.5)
@@ -539,6 +560,9 @@ func (g *gen) build(w *Way) {
 				near, away = 12, 230
 			} else if w.Kind == "spur" {
 				near, away = 20, 300
+			}
+			if (w.Kind == "path" || w.Kind == "spur") && g.city(a.Dir) {
+				near, away = 10, 40
 			}
 			g.addPull(a.Dir, a.H, near, away)
 		}
@@ -659,7 +683,11 @@ func (g *gen) makeSites() {
 	}
 	for _, l := range g.Locals {
 		at := Dir(l.Lon, l.Lat)
-		g.addPull(at, g.localH[l.ID], 34, 230)
+		away := 230.0
+		if g.city(at) {
+			away = 50
+		}
+		g.addPull(at, g.localH[l.ID], 34, away)
 		if g.Sites[l.ID] != nil {
 			continue
 		}
