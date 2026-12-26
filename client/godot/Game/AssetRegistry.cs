@@ -643,6 +643,40 @@ namespace SpaceAdventure.Game
             if (_loaded.TryGetValue(assetId, out GltfState state) && state != null && !Firsts.ContainsKey(state)) Generate(state)?.Free();
         }
 
+        // What a drawn mesh and a drawn picture were read from: asked of the graphics card
+        // the same corners hold up the frame, and other threads that make meshes meanwhile.
+        private static readonly Dictionary<Mesh, ImporterMesh> Read = new();
+        private static readonly Dictionary<Texture2D, (GltfState state, int image)> Pictures = new();
+
+        private static readonly Dictionary<(Mesh, int), Godot.Collections.Array> Made = new();
+
+        /// <summary>The corners of a mesh made here from another, for who asks for them later.</summary>
+        internal static void Keep(Mesh mesh, int surface, Godot.Collections.Array corners) => Made[(mesh, surface)] = corners;
+
+        /// <summary>Reads the corners of a surface where the graphics card is not asked, for a worker; null when they are not kept.</summary>
+        internal static Func<Godot.Collections.Array> Source(Mesh mesh, int surface) =>
+            Read.TryGetValue(mesh, out ImporterMesh file) ? () => file.GetSurfaceArrays(surface) :
+            Made.TryGetValue((mesh, surface), out var made) ? () => made : null;
+
+        /// <summary>The file a picture came from, which many models share, and how a worker reads it again; nulls when it came from elsewhere.</summary>
+        internal static (string file, Func<Image> read) Source(Texture2D picture)
+        {
+            if (!Pictures.TryGetValue(picture, out var from) || !from.state.Json.TryGetValue("images", out Variant all)) return default;
+            var row = all.AsGodotArray()[from.image].AsGodotDictionary();
+            string path = row.TryGetValue("uri", out Variant uri) ? Path.GetFullPath(Path.Combine(from.state.BasePath, uri.AsString())) : null;
+            if (path == null ? !row.ContainsKey("bufferView") : !File.Exists(path)) return default;
+            return (path, () =>
+            {
+                byte[] file = path != null ? File.ReadAllBytes(path) : from.state.GetBufferViews()[row["bufferView"].AsInt32()].LoadBufferViewData(from.state);
+                var image = new Image();
+                Error err = file.Length < 12 ? Error.FileCorrupt : file[0] == 0x89 ? image.LoadPngFromBuffer(file) : file[0] == 0xff ? image.LoadJpgFromBuffer(file) : image.LoadWebpFromBuffer(file);
+                return err == Error.Ok ? image : null;
+            });
+        }
+
+        /// <summary>No worker is reading a model just now.</summary>
+        internal static bool Quiet => Reading.TrueForAll(t => t.IsCompleted);
+
         private static readonly Dictionary<(Mesh, string), ArrayMesh> Cuts = new();
 
         /// <summary>A mesh made from another one, the first time; `how` says all it depends on.</summary>
@@ -655,6 +689,9 @@ namespace SpaceAdventure.Game
             foreach (Node first in Firsts.Values) first.Free();
             Firsts.Clear();
             Cuts.Clear();
+            Read.Clear();
+            Made.Clear();
+            Pictures.Clear();
         }
 
         /// <summary>
@@ -671,6 +708,8 @@ namespace SpaceAdventure.Game
             // bones go; CharacterAnim.Mix relies on every clip keying every bone.
             Node scene = new GltfDocument().GenerateScene(state, 30f, false, false);
             if (scene == null) return null;
+            var images = state.GetImages();
+            for (int i = 0; i < images.Count; i++) if (images[i] != null) Pictures.TryAdd(images[i], (state, i));
             var importers = new List<ImporterMeshInstance3D>(Descendants<ImporterMeshInstance3D>(scene));
             foreach (ImporterMeshInstance3D imi in importers)
             {
@@ -689,6 +728,7 @@ namespace SpaceAdventure.Game
                     Skeleton = imi.SkeletonPath, // a skinned mesh (char.player) deforms on its Skeleton3D
                     Visible = imi.Visible,
                 };
+                if (mi.Mesh != null) Read[mi.Mesh] = imi.Mesh;
                 Node parent = imi.GetParent();
                 int at = imi.GetIndex();
                 // Children (a hand node under an arm mesh) move across intact.

@@ -171,6 +171,7 @@ internal sealed partial class LandPlants : Node3D
     }
 
     private readonly List<ShaderMaterial> _paints;
+    private static readonly StringName Planet = "planet";
 
     // ---- what is wanted ----------------------------------------------------------
 
@@ -178,7 +179,7 @@ internal sealed partial class LandPlants : Node3D
     {
         if (++_tick % 2 == 0) return; // half as often will do
         Vector3 middle = GlobalPosition;
-        foreach (ShaderMaterial p in _paints) p.SetShaderParameter("planet", middle);
+        foreach (ShaderMaterial p in _paints) p.SetShaderParameter(Planet, middle);
         double height = Math.Max(0, eye.Length - _pack.Ground.Datum);
         int busy = 0;
         ulong start = Time.GetTicksUsec();

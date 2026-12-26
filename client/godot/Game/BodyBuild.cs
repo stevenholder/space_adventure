@@ -161,6 +161,7 @@ namespace SpaceAdventure.Game
                     copy.AddSurfaceFromArrays(src.SurfaceGetPrimitiveType(i), a);
                     copy.SurfaceSetMaterial(i, src.SurfaceGetMaterial(i));
                     copy.SurfaceSetName(i, src.SurfaceGetName(i));
+                    AssetRegistry.Keep(copy, i, a);
                 }
                 mi.Mesh = copy;
             }
