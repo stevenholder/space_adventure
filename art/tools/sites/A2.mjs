@@ -16,7 +16,7 @@ t.pad(-126, -90, 49, 62, 0);
 t.pad(49, -90, 132, 18, 0);
 t.pad(112.6, 63, 124, 90, 7.1);                            // the ends of the crest, on the banks
 t.pad(-126, 63, -98, 90, 7.1);
-t.pad(-97, 69.4, 111.6, 110, 5.4);                         // the shelf behind the weir
+t.pad(-97, 69.4, 111.6, 110, 4.6);                         // the shelf behind the weir
 t.level.push(
   { east: 142, north: 137, width: 13, depth: 90, height: 7.4, yaw: 30 }, { east: -146, north: 122, width: 15, depth: 72, height: 7.6, yaw: -44 },
   { east: -106, north: 184, width: 76, depth: 26, height: 10.5, yaw: 12 }, { east: -10, north: 200, width: 100, depth: 24, height: 7.8 }, { east: 98, north: 190, width: 100, depth: 28, height: 12, yaw: -8 },

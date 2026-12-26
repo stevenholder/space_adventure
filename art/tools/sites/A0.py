@@ -524,6 +524,10 @@ for b in range(0, 360, 8):           # the inside of the loop, behind the arcade
     e, n = ring(115+rng.uniform(-1, 1), b+rng.uniform(-1, 1))
     grow(('maple', 'maple', 'shrub', 'fir_b', 'lupin')[k], e, n, 2, 1.2)
 
+# The farm north of the city (sites/farm-22.json) has its own ground: no wood of ours on it, but what stands round the home there.
+WILD = {A+k for k in ('firs', 'fir_a', 'fir_b', 'fir_c', 'maple', 'thicket', 'shrub', 'fern', 'lupin', 'rock_a', 'rock_b')}
+put[:] = [p for p in put if not (p['id'] in WILD and abs(p['east']-131) < 32 and abs(p['north']-296) < 32 and math.hypot(p['east']-112, p['north']-275) > 13)]
+
 # ---- the people --------------------------------------------------------------------------------------
 JOB = dict(station='surveyor', tunnel='grower', archive='analyst', nursery='botanist', pumphall='tech', observatory='planner', terminal='steward',
            arcade='trader', stall='trader', basin='sampler', glasshouse='botanist', bridge='rigger')
@@ -542,7 +546,7 @@ for p in people:
         p.pop('route', None)
         p['def'] = GUARD
 marks, count = [], {}
-POSTS = {'checkpoint': (0, 1, 2, 3), 'bridge': (1,), 'bridge_tall': (0,), 'arcade': (0, 2, 4, 6), 'observatory': (1,), 'archive': (0,)}    # with those of the landing, the two at the river and the two in the halls: 16
+POSTS = {'checkpoint': (0, 1, 2, 3), 'bridge': (1,), 'bridge_tall': (0,), 'arcade': (0, 2, 4), 'observatory': (1,), 'archive': (0,)}    # with those of the landing, the two at the river, the one in the terminal and the two in the halls: 16
 
 
 def back(e, n, h, yaw):
@@ -603,6 +607,9 @@ walk('tech', (-236, -16), (-240, -30), (-236, -50))
 walk('runner', (-240, 9.5), (-290, 9.5), (-330, 9.5))
 for e, n, yaw in ((-372, 7.6, 270), (-372, -7.6, 270)):      # before the west gate, one at each side of the road
     people.append(dict({'def': GUARD}, east=e, north=n, height=round(site.ground(e, n), 2), yaw=yaw))
+people.append(dict({'def': GUARD}, east=59, north=43, height=.08, yaw=270))   # in the terminal, in sight of the recruiter and the quartermaster: it is safe ground
+if next(site.grid.hits(upright(59, 43, .5, 1.8, .8, .8), 0), None):
+    raise SystemExit('no room for the guard in the terminal')
 walk('runner', (222, -34), (250, -34), (200, -34))
 walk('sampler', (-190, -166), (-138, -166), (-86, -166))
 

@@ -172,6 +172,7 @@ internal sealed class LandPaint
             float slant=clamp(dot(NORMAL,VIEW),.12,1.);
             float through=max(0.,VERTEX.z-scene.z/scene.w);   // along the look
             float depth=mix(through*mix(slant,1.,.35),COLOR.r*16.,smoothstep(60.,260.,away));
+            depth=max(depth,COLOR.g*16.); // a lake in a town, where the ground under it is not its bed (KitTown.cs)
             vec2 x=flat_of(p,up);
             float t=TIME*.4;
             vec2 swell=vec2(grain(x*.35+t*.5),grain(x*.31-t*.4));
@@ -209,6 +210,7 @@ internal sealed class LandPaint
     {
         _skin = Stack(assets, "", _mean);
         _relief = Stack(assets, ".d", null);
+        Lake = _water;
     }
 
     private static Texture2DArray Stack(AssetRegistry assets, string tail, Vector3[] mean)
@@ -258,6 +260,9 @@ internal sealed class LandPaint
     }
 
     internal ShaderMaterial Water => _water;
+
+    /// <summary>The water of the land made last, for what lies in a town beside it (KitTown.cs).</summary>
+    internal static ShaderMaterial Lake { get; private set; }
 
     /// <summary>Per frame: where the light comes from, and where the planet's middle is drawn.</summary>
     internal void Sunlight(Vector3 way, Vector3 planet)
