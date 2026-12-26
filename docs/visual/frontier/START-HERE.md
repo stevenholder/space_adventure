@@ -1,6 +1,8 @@
 # Sunward Divide / Contested Frontier
 ## World design • 5 km radius
 
+Use the [Stillwater corridor implementation and playtest plan](STILLWATER-CORRIDOR-OPUS.md) to follow supplies from Moraine through Sailbank, Beacon and Buoy to the bridge.
+
 Follow each camp load through the [twelve town processing facilities](processing/README.md). The [town works gallery](processing/index.html) shows the buildings, conversion and onward depot routes.
 
 Start the raw freight loop at the [six gathering camps](camps/README.md). The [offline gallery](camps/index.html) pairs the camps with all twelve town destinations.
