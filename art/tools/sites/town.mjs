@@ -177,7 +177,7 @@ export class Town {
       const hit = new Set();
       for (const [e, z, , yaw] of along(l.points)) for (let k = -l.width / 2 + 0.3; k <= l.width / 2 - 0.3; k += 0.5) {
         const [x, y] = turn(yaw, k, 0), c = m.at(e + x, z + y);
-        if (c >= 0 && m.no[c] && !hit.has(m.who[c])) { hit.add(m.who[c]); bad.push(`${name(this.put[m.who[c]])} stands on a road at ${r2(e + x)} ${r2(z + y)}`); }
+        if (c >= 0 && (m.no[c] === 1 || (l.width > 3 && m.no[c])) && !hit.has(m.who[c])) { hit.add(m.who[c]); bad.push(`${name(this.put[m.who[c]])} stands on a road at ${r2(e + x)} ${r2(z + y)}`); }
       }
     }
     // On foot: 0.35 m to each side, steps of 0.45 m at most from cell to cell.

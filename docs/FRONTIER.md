@@ -109,7 +109,8 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
 | Full cover | 1.9 or more |
 | Window that can be shot through | sill 1.1, at least 0.9 high |
 
-- **Ids:** `struct.<compact|league|assembly>.<piece>`; what all share is `struct.common.<piece>`.
+- **Ids:** `struct.<compact|league|assembly>.<piece>`; what all share is `struct.common.<piece>`,
+  and what the small places need `struct.wild.<piece>`.
 - **Frame:** 1 unit is 1 m; origin on the ground in the middle of the footprint; the front is +Z in the game.
 - **Solids come from the model.** The Blender script marks them as it builds, and the export writes
   `art/structs/<file>.solids.json` beside the model: `solids` (`kind` box or tread, `center`, `half`,
@@ -148,6 +149,9 @@ where the ground is snow all year and the trees are spruce, with 150 m to thin o
 east, north, yaw, height), `people` and `nodes`. Heights are metres over the node; what has none stands on the ground there.
 East and north are measured at the node's height, not at the sea's, for the ground as for the pieces: 400 m over a node 58 m high are 4.6 m less at the sea.
 No tree or rock of the land grows within 7 m of a piece.
+
+In `layouts.json`, `fall` (optional: `[rise per metre east, rise per metre north]`) lets a place lie on a slope
+instead of level ground; the third number of a point in `links` is then the height of the road over the node.
 
 ### Which way is east
 
