@@ -233,20 +233,20 @@ internal static partial class Program
         {
             State truth = Step.SpawnState(flat);
             var walk = new Input { MoveY = 1, LookDir = truth.Facing };
-            var wall = new[] { new Sim.Collider { Kind = Sim.ColliderKind.Box, Center = truth.Pos + truth.Facing * 4, Rot = Quat.Identity, Half = new Vec3(2, 2, 2) } };
+            var wall = new[] { new SpaceAdventure.Sim.Collider { Kind = SpaceAdventure.Sim.ColliderKind.Box, Center = truth.Pos + truth.Facing * 4, Rot = Quat.Identity, Half = new Vec3(2, 2, 2) } };
             var p = new Predictor();
-            p.Seed(flat, Array.Empty<Sim.Collider>());
+            p.Seed(flat, Array.Empty<SpaceAdventure.Sim.Collider>());
             p.Reconcile(truth.Pos, truth.Vel, truth.Facing, truth.Grounded, 0);
             Vec3 look = truth.Facing, from = truth.Pos;
             double most = 0, held = 0;
             for (int made = 1; made <= 80; made++)
             {
-                p.SetColliders(Array.Empty<Sim.Collider>(), made <= 40 ? wall : null);
+                p.SetColliders(Array.Empty<SpaceAdventure.Sim.Collider>(), made <= 40 ? wall : null);
                 p.Apply((ushort)made, walk);
                 int ran = made - 6;
                 if (ran < 1) continue;
                 var input = walk;
-                input.Colliders = ran <= 40 ? wall : Array.Empty<Sim.Collider>();
+                input.Colliders = ran <= 40 ? wall : Array.Empty<SpaceAdventure.Sim.Collider>();
                 look = Step.Apply(ref truth, input, look, flat, Rules.DT);
                 p.Reconcile(truth.Pos, truth.Vel, truth.Facing, truth.Grounded, (ushort)ran, truth.Move);
                 most = Math.Max(most, p.LastCorrection);
