@@ -4,6 +4,7 @@ landing deck on marine piles, what moves between them, and the haul road. struct
 Blender 4.5 -b --python art/tools/bpy/compact_quay.py -- [piece ...]      (all, or those named)
 
 One frame for all of it, the atlas's: V is +Y here, U is -X. Heights count from the ground under the hall's middle.
+The other two homes' yards are this one in another make: league_yard.py puts its own finishes, names, walls, roof and legs in.
 """
 import math
 import sys
@@ -25,6 +26,10 @@ N = 11.             # half the nave
 EAVE, TOP = 10.2, 13.2      # the wings' roof at the outer wall and at the nave
 SPRING, RISE = 10., 9.2     # the nave's arch
 WALK = 17.          # the doors in the front, and the walks from them down to the deck
+NAMES = dict(yard='OUTER QUAY', desk='DRY SEAL', first='COIL HOUSE')
+FRONT = 17., 1.3    # the name over the hoist's mouth: height, size
+ROAD_JOIN = 233.     # how far in the road reaches where a street meets it
+ROAD_END = 12.4     # degrees of the ring on the side of IN where the haul road ends, past the city's street
 RIBS = (-17.4, -10.4, -2.5, 4.5, 11.6, 17.4)
 steelred = paint('Hold red', 'b23a2c', .5, .1)
 roller = paint('Roller steel', '9aa0a3', .35, .8)
@@ -261,7 +266,7 @@ def ground():
     case(15.4, 9.8, F, 1.2, 1.2, 1.1, blue)
     case(17.4, 6.4, F, 1.2, 1.4, 1.0, ivory)
     # Dry seal (the clerk) and Dispatch
-    for s, name in ((1, 'DRY SEAL'), (-1, 'DISPATCH')):
+    for s, name in ((1, NAMES['desk']), (-1, 'DISPATCH')):
         x0, x1 = sorted((s*20.4, s*(W-.4)))
         m = (x0+x1)/2
         fk.wall((x0, 1.2), (x1, 1.2), F, T-.4-F, lining, openings=[door(s*(-5.6), 1.8, leaf=blue), window(s*(-1.2), 3.4, 1.5, 1.0), window(s*3.6, 3.4, 1.5, 1.0, pane=clear, bars=1)], t=.3)
@@ -348,8 +353,8 @@ def quay_hall():
     shaft()
     upper()
     box(0, -D-.03, 12.7, 13.5, .14, 3, blue, bevel=.04)
-    letters('OUTER QUAY', 0, -D-.1, 12.65, 2.2, 180, white)
-    letters('OUTER QUAY', 0, D+.02, 17, 1.3, 0, white)
+    letters(NAMES['yard'], 0, -D-.1, 12.65, 2.2, 180, white)
+    letters(NAMES['yard'], 0, D+.02, *FRONT, 0, white)
     letters('IN', 28, -D-1.42, 6.4, 1.0, 180, white)
     letters('OUT', -28, -D-1.42, 6.4, 1.0, 180, white)
     strips([(s*x, y) for s in sides for x in (15.4, 28) for y in (-15, -7)], EAVE+.4, 0, 3)
@@ -357,10 +362,8 @@ def quay_hall():
     strips([(s*x, y) for s in sides for x in (15.4,) for y in (4.6, 8.4, 14)], T-.32, 0, 2.4)
 
 
-@piece('Landing deck of Outer Quay, 72 x 70 m on marine piles, 4 m over the shore; its origin is the hall\'s')
-def quay_pad():
-    fk.pit(-37, 29, 37, 101)
-    slab(-36, 30, 36, 100, P, tar, .8, stone, ivory)
+def legs():
+    """What the landing deck stands on."""
     for x in (-30, -18, -6, 6, 18, 30):
         box(x, 65, P-1.15, 1.1, 68, .7, stone)
         for y in (34, 46, 58, 70, 82, 95):
@@ -368,6 +371,13 @@ def quay_pad():
             box(x, y, P-1.65, 2.2, 2.2, .4, blue)
     for y in (34, 46, 58, 70, 82, 95):
         box(0, y, P-1.1, 70, .9, .6, stone)
+
+
+@piece('Landing deck of Outer Quay, 72 x 70 m on marine piles, 4 m over the shore; its origin is the hall\'s')
+def quay_pad():
+    fk.pit(-37, 29, 37, 101)
+    slab(-36, 30, 36, 100, P, tar, .8, stone, ivory)
+    legs()
     for s in sides:
         rail([(s*8.4, 30.2), (s*(WALK-1.6), 30.2)], P, ochre)
         rail([(s*(WALK+1.6), 30.2), (s*31, 30.2)], P, ochre)
@@ -491,7 +501,7 @@ def arc_road(a0, a1, r0, r1, z, color, n=6):
 def road(inner=True, outer=True):
     # 4 degrees of the ring as it lies on the sphere: what stands 242 m out in the zone's plane goes round 3.95 of its own
     A = 2*math.cos(math.atan(242/1500))
-    arc_road(-A-.01, A+.01, 237 if inner else 233, 247 if outer else 250.2, .09, tar)
+    arc_road(-A-.01, A+.01, 237 if inner else ROAD_JOIN, 247 if outer else 250.2, .09, tar)
     with fine():
         for r in (241.72, 242.12):
             arc_road(-A, A, r, r+.16, .102, ochre)
@@ -538,7 +548,7 @@ def quay_road_end():
         box(x, 0, .74, 2.62, .72, .2, ochre)
     for x in (-5.4, 5.4):
         box(x, 0, 1.5, .16, .16, 3.6, steel)
-    board(0, 0, 2.3, 0, ['COIL HOUSE'], 11, 1.)
+    board(0, 0, 2.3, 0, [NAMES['first']], 11, 1.)
     with fine():
         for x in (-4.4, -2.4, 2.4, 4.4):
             box(x, 0, 1.0, .3, .3, .16, warm)
@@ -551,7 +561,7 @@ def quay_sign():
     for x in (-2.3, 2.3):
         box(x, 0, 1.75, .16, .16, 4.1, steel)
         solid(x, 0, 1.75, .16, .16, 4.1)
-    board(0, 0, 2.35, 0, ['OUTER QUAY', 'COIL HOUSE'], 4.4)
+    board(0, 0, 2.35, 0, [NAMES['yard'], NAMES['first']], 4.4)
     lamps(0, 0, 3.72, 0, .3, .8)
 
 
@@ -784,7 +794,7 @@ def quay_apron():
             fk.glow(s*28, -20.5, 4.6, 'ffd7a0', 9, 1.4)
             fk.glow(s*38.4, 14.6, 3, 'ffd7a0', 6, 1.2)
     # where the haul road ends, beyond the city's street
-    a = math.radians(12.4)
+    a = math.radians(ROAD_END)
     for r in (238.3, 242, 245.7):
         x, y = r*math.sin(a), r*math.cos(a)-268
         z = g(x, y)
@@ -793,10 +803,17 @@ def quay_apron():
     solid(0, 0, -.9, 1, 1, 1)
 
 
-if __name__ == '__main__':
+def main(prefix='quay_', text=lambda t: t):
+    """Make the pieces named on the command line, or all; prefix: what their names begin with here."""
     want = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
-    for name in want or PIECES:
-        make, text = PIECES[name]
-        make()
-        fk.export(name, text)
+    for name in PIECES:
+        key = name.replace('quay_', prefix)
+        if not want or key in want:
+            make, what = PIECES[name]
+            make()
+            fk.export(key, text(what))
     fk.done()
+
+
+if __name__ == '__main__':
+    main()

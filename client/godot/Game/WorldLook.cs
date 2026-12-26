@@ -17,17 +17,18 @@ internal static class WorldLook
     private static readonly NodePath LandPath = "Land";
 
     /// <summary>The colours of one planet. City is how far out its streets reach; Sea 0 for a dry one. Quay is the
-    /// angle of its launch yard, Road the one where the haul road begins (docs/visual/homes/launch); 0 for none.</summary>
+    /// angle of its launch yard, 0 for none, Road and End those of the haul road, East and North where a street meets it
+    /// (tools/gen_worlds.py).</summary>
     private sealed record Kind(string Low, string High, string Rock, string Vein, string Yard, string Shore,
         string Zenith, string Haze, string Fog, float FogDensity, float City, float Sea, string Deep, string Shoal,
-        string Plant, string Bloom, float Tall, int Plants, float Quay = 0, float Road = 0);
+        string Plant, string Bloom, float Tall, int Plants, float Quay = 0, float Road = 0, float End = 0, float East = 0, float North = 0);
 
     private static readonly Dictionary<string, Kind> Kinds = new()
     {
         ["tidemark"] = new("4d6a35", "8b8a45", "3f444b", "23272d", "74767a", "8f8a76", "2a5f9e", "b9d2df", "9dbfd2", .0017f, 205, 1498.8f, "0b3f63", "2f98a0",
-            "7f8f3a", "e0c04a", .5f, 7000, 343, 285),
+            "7f8f3a", "e0c04a", .5f, 7000, 343, 280, 356, 240, -30),
         ["cinderbank"] = new("a8623c", "c98c4e", "7a3626", "3c2a2b", "8a6b55", "a8623c", "2f6db0", "ecc9a2", "d9ab84", .0015f, 205, 0, "", "",
-            "a99a4a", "c8402a", .55f, 4200),
+            "a99a4a", "c8402a", .55f, 4200, 278, 107, 299, 96, -222),
         ["ilex"] = new("33602b", "6f8f3b", "5b5a55", "39433c", "a39a80", "b5a67c", "2b74a6", "cfe6d2", "a9cfc0", .0016f, 212, 1498.8f, "0f5a5c", "4fc0ad",
             "3f86b8", "f2efdc", .75f, 9000),
         ["conflict"] = new("6d6a48", "9a7f56", "514c57", "2d2a35", "6f675f", "6d6a48", "3b4f8f", "d8c3c9", "b7a6b8", .0014f, 96, 0, "", "",
@@ -257,8 +258,8 @@ internal static class WorldLook
         double r = Math.Sqrt(e * e + n * n), angle = (Math.Atan2(n, e) * 180 / Math.PI + 360) % 360;
         double q = (angle - k.Quay) * Math.PI / 180, v = r * Math.Cos(q) - 268, u = r * Math.Sin(q);
         return v > -30 && v < 102 && Math.Abs(u) < 42
-            || r > 233 && r < 249 && angle > k.Road - 5 && angle < 356
-            || Math.Abs(n + 30) < 7 && e > 0 && r < 240;
+            || r > 233 && r < 249 && angle > k.Road && angle < k.End
+            || r < 240 && (Math.Abs(k.East) > Math.Abs(k.North) ? Math.Abs(n - k.North) < 7 && e * k.East > 0 : Math.Abs(e - k.East) < 7 && n * k.North > 0);
     }
 
     /// <summary>Tufts and flowers around the cities, thinner with the distance. Nobody stops at one.</summary>

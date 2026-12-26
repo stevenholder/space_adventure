@@ -85,7 +85,7 @@ const BUDGETS = [
   [/^struct\.(compact|league|assembly|common)\..*\.lod1$/, 7500],
   [/^struct\.compact\.(gate|market|lock|citadel|hall|desal|coldstore|coldhall|rescuehall|bargeshed|boathouse|loom|quay_hall)$/, 30000],
   [/^struct\.assembly\.(observatory|bridge|bridge_tall|seedvault|calyx|weir|turbines|market)$/, 30000],
-  [/^struct\.league\.(foundry|lift|viaduct|mill)$/, 30000],
+  [/^struct\.league\.(foundry|lift|viaduct|mill|yard_hall)$/, 30000],
   [/^struct\.(compact|league|assembly|common)\./, 14000],
   // The frontier's nature (tools/bpy/frontier_flora.py): the sum of the lods; NATURE below holds each to its own.
   [/^flora\.canopy$/, 5508],

@@ -17,7 +17,7 @@
      "yard": {"zone": "capital", "at": [256.29, -78.356], "yaw": 107, "height": 6, "out": 64, "road": 26}},
     {"faction": "league", "home": "cinderbank", "station": "cinderbank.station", "freighter": "Iron Span", "pier": "conflict.league", "shuttle": "Anvil", "capital": "L0", "depots": ["L5", "L6"],
      "ships": {"lift": "ship.lift.switchback", "carrier": "ship.carrier.switchback"}, "berth": -140, "pier_x": -96,
-     "yard": {"zone": "capital", "at": [216.817, 157.526], "yaw": 54, "height": 92, "out": 64, "road": 26}},
+     "yard": {"zone": "capital", "at": [37.298, -265.392], "yaw": 172, "height": 6, "out": 64, "road": 26}},
     {"faction": "assembly", "home": "ilex", "station": "ilex.station", "freighter": "Seedvault", "pier": "conflict.assembly", "shuttle": "Skimmer", "capital": "A0", "depots": ["A5", "A6"],
      "ships": {"lift": "ship.lift.lumen", "carrier": "ship.carrier.lumen"}, "berth": 124, "pier_x": 96,
      "yard": {"zone": "capital", "at": [172.267, -205.3], "yaw": 140, "height": 9, "out": 64, "road": 26}}

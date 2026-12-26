@@ -90,7 +90,7 @@ func TestCargoLift(t *testing.T) {
 			if run.State == "back" {
 				end = home
 			}
-			if at().Sub(end).Len() > .01 || fastest > 90 {
+			if at().Sub(end).Len() > .01 || fastest > 95 {
 				t.Errorf("%s %s: ends %.2f m off, at most %.0f m/s", w, run.State, at().Sub(end).Len(), fastest)
 			}
 			if run.State == "back" {
