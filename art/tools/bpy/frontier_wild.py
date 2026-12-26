@@ -27,11 +27,18 @@ redrock = P('Red bedrock', 'c06a44', tex='rock', bump=1.5)
 mossy = P('Mossed stone', '707a58', tex='rock', bump=1.4)
 inside = P('Cave wall', '6b6660', tex='rock', bump=1.6)
 redin = P('Red cave wall', '8c4a32', tex='rock', bump=1.6)
-ice = P('Blue ice', '9fd2ea', .22, .0, light=.12)
-icein = P('Vault ice', '4fa9d6', .18, .0, light=.35)
+ice = P('Blue ice', '8cc3de', .22, .0, light=.05)
+# The vault's ice from the foot to the crown. Hardly any light of its own: more, and its walls go flat.
+vault = [P('Vault ice, '+k, c, .35, tex='rock', span=7, bump=1.2, light=e) for k, c, e in (
+    ('foot', '35789a', .05), ('low', '4a8fb0', .06), ('middle', '62a6c4', .08), ('high', '84bfd6', .1), ('crown', 'abd6e6', .13))]
 snow = P('Packed snow', 'eef3f6', .9)
-quartz = P('Pale blue quartz', '7fcdf5', .15, light=.75)
-amberq = P('Amber quartz', 'f0a045', .15, light=.6)
+# In the sun a finish shows its own colour and its light on top: pale and bright together end in white.
+quartz = P('Blue quartz', '1f7fbe', .15, light=.12)
+quartzt = P('Blue quartz, tip', '58b4e2', .15, light=.3)
+amberq = P('Amber quartz', 'b4560f', .15, light=.12)
+amberqt = P('Amber quartz, tip', 'e89a35', .15, light=.3)
+TIP = {quartz: quartzt, amberq: amberqt, ice: P('Blue ice, tip', 'c3e3ef', .22, light=.05)}
+DIM = {ice: P('Blue ice, shaded side', '6aa9c9', .22, light=.04)}      # every second side: in the shade all look alike
 copper = P('Copper stain', '4f8f74', tex='rock', bump=1.)
 soil = P('Turned soil', '6a5138', tex='tarmac', span=3, bump=2.5)
 gravel = P('Spoil gravel', '8d867b', tex='tarmac', span=3, bump=3.)
@@ -167,9 +174,10 @@ def arch(p, side, hw, h, n, seed, low=0., rough=.0, out=1.):
     return res
 
 
-def cave(line, c, inner, seed, wall=1.6, roof=1.8, shut=True, n=11, hard=True, smooth=False):
+def cave(line, c, inner, seed, wall=1.6, roof=1.8, shut=True, n=11, hard=True, smooth=False, stops=None):
     """A tunnel through rock. line: (x, y, half width, height) from the mouth inwards; its floor is the ground.
-    The solids stand where the lining begins, so a body never sees through it."""
+    The solids stand where the lining begins, so a body never sees through it.
+    inner: a finish, or a list of them from the foot to the crown. stops: a simpler line for the solids."""
     P3 = [Vector((q[0], q[1], 0)) for q in line]
     go = [(P3[min(i+1, len(P3)-1)]-P3[max(i-1, 0)]).normalized() for i in range(len(P3))]
     side = [Vector((g.y, -g.x, 0)) for g in go]
@@ -182,12 +190,14 @@ def cave(line, c, inner, seed, wall=1.6, roof=1.8, shut=True, n=11, hard=True, s
             for j in range(n):
                 q = [rings[i][j], rings[i][j+1], rings[i+1][j+1], rings[i+1][j]]
                 o = (sum(q, Vector())/4-m)*sign
-                if (i+j) % 2:
-                    f = [face([q[0], q[1], q[2]], col, o), face([q[0], q[2], q[3]], col, o)]
-                else:
-                    f = [face([q[0], q[1], q[3]], col, o), face([q[1], q[2], q[3]], col, o)]
-                for k in f:
-                    k.smooth = smooth
+
+                def hue(*v):                            # bands that rise and sink along the wall
+                    if not isinstance(col, list):
+                        return col
+                    p = sum(v, Vector())/3
+                    return col[max(0, min(len(col)-1, int((p.z/line[i][3]+.45*noise.noise(p*.23+Vector((seed, 0, 0))))*len(col))))]
+                for t in (((q[0], q[1], q[2]), (q[0], q[2], q[3])) if (i+j) % 2 else ((q[0], q[1], q[3]), (q[1], q[2], q[3]))):
+                    face(list(t), hue(*t), o).smooth = smooth and sign > 0
     skin(ins, inner, -1)
     skin(outs, c, 1)
     for k in ([0] if shut else [0, -1]):
@@ -210,6 +220,11 @@ def cave(line, c, inner, seed, wall=1.6, roof=1.8, shut=True, n=11, hard=True, s
                 face([rings[-1][j], rings[-1][(j+1) % (n+1)], mid], col, d)
     if not hard:
         return
+    if stops:
+        line = stops
+        P3 = [Vector((q[0], q[1], 0)) for q in line]
+        go = [(P3[min(i+1, len(P3)-1)]-P3[max(i-1, 0)]).normalized() for i in range(len(P3))]
+        side = [Vector((g.y, -g.x, 0)) for g in go]
     for i in range(len(P3)-1):
         a, b, hw, h = P3[i], P3[i+1], (line[i][2]+line[i+1][2])/2, min(line[i][3], line[i+1][3])
         v = b-a
@@ -235,8 +250,8 @@ def crystal(x, y, z, h, r, c, lean=(0, 0), turn=0.):
     for i in range(n):
         j = (i+1) % n
         o = (a[i]+a[j])/2-Vector((x, y, z))
-        face([a[i], a[j], b[j], b[i]], c, o)
-        face([b[i], b[j], tip], c, o+Vector((0, 0, r)))
+        face([a[i], a[j], b[j], b[i]], DIM.get(c, c) if i % 2 else c, o)
+        face([b[i], b[j], tip], TIP.get(c, c), o+Vector((0, 0, r)))
 
 
 def cluster(x, y, z, size, c, seed, n=7):
@@ -429,12 +444,14 @@ def cave_moss():
     point('door', 0, 5.2, 0)
 
 
-@piece('The Blue Vault: a hall of glacier ice, 30 m through, with a side chamber')
+@piece('The Blue Vault: a hall of glacier ice, 30 m through')
 def cave_ice():
     line = [(0, 15, 6.4, 7.6), (.4, 10, 5.4, 6.4), (0, 5, 5.8, 7.4), (-1, 0, 6.6, 8.6), (-1.6, -5, 6, 7.6), (-.4, -10, 4.8, 6.2), (1.4, -15, 4.2, 5.2)]
-    cave(line, snow, icein, 31, 2.4, 2.2, shut=False, n=16, smooth=True)
+    fine_ = [tuple(a+(b-a)*k/3 for a, b in zip(p, q)) for p, q in zip(line, line[1:]) for k in range(3)]+[line[-1]]
+    cave([(x, y, w+.6*math.sin(i*1.9)**2, h+.7*math.sin(i*2.3)**2) if 0 < i < 18 else (x, y, w, h) for i, (x, y, w, h) in enumerate(fine_)],
+         snow, vault, 31, 2.4, 2.2, shut=False, n=20, smooth=True, stops=line)
     for x, y, l, d, h, s in ((-10.4, 11, 7, 9, 7, 1), (10.6, 9, 8, 10, 8.4, 2), (-12.4, -3, 7, 13, 8, 3), (9.6, -5, 7, 13, 9, 4), (8.4, -14.4, 7, 6, 6, 5), (-7.6, -14, 6, 6, 5.4, 6)):
-        rock(x, y, -1.5, l, d, h+1.5, 50+s, snow, 11, 1.3, rough=.3)
+        rock(x*1.13, y, -1.5, l, d, h+1.5, 50+s, snow, 11, 1.3, rough=.3)   # clear of the lining
     for i, (x, y, h) in enumerate(((4.6, 1, 2.6), (3.9, -1.2, 1.7), (-6.4, 2.4, 2.2), (-6., -4.6, 3), (3.4, -7.2, 1.9), (-4.6, 8.2, 1.6))):
         crystal(x, y, -.1, h, .42+.08*h, ice, (.2, .1*h), i)
         solid(x, y, h/2, .8, .8, h)
