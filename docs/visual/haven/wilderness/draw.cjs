@@ -719,4 +719,5 @@ async function main() {
       ";\n",
   );
 }
-main();
+if (require.main === module) main();
+module.exports = { relief, roadViews };
