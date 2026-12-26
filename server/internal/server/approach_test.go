@@ -113,6 +113,9 @@ func (p *planetTour) haul(r road, from, to float64, most func(float64) float64) 
 			return took, held, "SHUT " + wrong
 		}
 		took += (b - at) / 3 // slowly round it
+		if strings.Contains(wrong, "stands on") {
+			took -= patience // a person sees the corner coming
+		}
 		s = b
 	}
 	return took, held, ""

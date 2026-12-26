@@ -332,12 +332,14 @@ func (p *planetTour) drive(def string, r road, lane, from, to float64, most func
 		}
 		if s > best+.5 {
 			best, waited = s, 0
-		} else if waited++; waited > 6*sim.TickHz {
+		} else if waited++; waited > patience*sim.TickHz {
 			return fail("stands on %.0f degrees, against %s", p.terrain.Slope(up)*180/math.Pi, p.what(c.touches(p, c.cells, .15)))
 		}
 	}
 	return s, took, ""
 }
+
+const patience = 6 // s that drive waits before it says that a vehicle stands
 
 // pace is how fast a driver goes at s of r: as fast as it can turn in what comes.
 func pace(r road, lane, s float64, drive defs.VehicleDrive, most func(s float64) float64) float64 {
@@ -801,7 +803,7 @@ func (p *planetTour) search(from, to sim.Vec, near, within float64, jump, water 
 				continue
 			}
 			up := terrain.Normalize(next.Pos)
-			if !water && p.waterAt(up)-next.Pos.Len() > 1 {
+			if !water && (next.Swims() || p.waterAt(up)-next.Pos.Len() > 1) {
 				continue
 			}
 			if a >= 8 {
