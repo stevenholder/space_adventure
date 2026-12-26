@@ -1,0 +1,92 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const sharp = require("sharp");
+function clearance(name, structures, roads) {
+  let min = Infinity;
+  for (const l of roads)
+    for (let j = 1; j < l.length; j++)
+      for (let f = 0; f <= 500; f++) {
+        const [x, y] = l[j].map((v, k) => v + ((l[j - 1][k] - v) * f) / 500);
+        for (const [label, u, v, b, h] of structures) {
+          min = Math.min(
+            min,
+            label.startsWith("Bed ")
+              ? Math.hypot(x - u, y - v) - b / 2 - 4
+              : Math.hypot(
+                  Math.max(0, Math.abs(x - u) - b / 2),
+                  Math.max(0, Math.abs(y - v) - h / 2),
+                ) - 4,
+          );
+        }
+      }
+  console.log(name, min.toFixed(2), "m clearance");
+  assert(min >= 0);
+}
+async function check() {
+  const photos = [
+    "Planet",
+    "port",
+    "orbit",
+    "quay",
+    "kiln",
+    "canopy",
+    "commons",
+    "front",
+    "far",
+    "reedmarket",
+    "highleaf",
+    "spore",
+    "sluice",
+    "spillway",
+    "sluiceair",
+  ];
+  for (const name of [
+    "basin",
+    "sluice-district",
+    "sluice-survey",
+    "sluice-sites",
+    "sluice-works",
+  ]) {
+    assert(fs.existsSync(name + ".svg"));
+    photos.push(name);
+  }
+  const original = require("./sluice.json");
+  assert.equal(original.sites.length, 24);
+  assert.deepEqual(
+    original.sites.find((s) => s.name === "Sluice Nine").en,
+    [0, 0],
+  );
+  for (const [, name, , structures, roads] of original.details) {
+    clearance(name, structures, roads);
+  }
+
+  for (const key of ["iron", "narrows"]) {
+    const d = require("./" + key + ".json");
+    assert.deepEqual(d.nodes[3].en, [0, 0]);
+    assert.equal(d.roads.at(-1)[3][key === "iron" ? 0 : 1], d.span / 2);
+    photos.push(...d.art);
+    for (const suffix of ["district", "sites", "works"]) {
+      const stem = key + "-" + suffix;
+      photos.push(stem);
+      assert(fs.existsSync(stem + ".svg"));
+    }
+    for (const [i, [structures, roads]] of d.compounds.entries()) {
+      clearance(d.nodes[[0, 1, 2, 4][i]].name, structures, roads);
+    }
+  }
+  assert.deepEqual(
+    photos.slice().sort(),
+    fs
+      .readdirSync(".")
+      .filter((n) => n.endsWith(".webp"))
+      .map((n) => n.slice(0, -5))
+      .sort(),
+  );
+  for (const n of photos) {
+    const m = await sharp(n + ".webp").metadata();
+    assert.equal(m.format, "webp");
+    assert(m.width >= 1200);
+  }
+  console.log(photos.length, "WebP sheets and paintings");
+}
+check();

@@ -1,0 +1,132 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frontier fleet register</title><style>
+*{box-sizing:border-box}body{font:18px/1.55 system-ui;background:#091c27;color:#fff2da;margin:auto;padding:3vw;max-width:1600px}
+small,b{color:#8ee1e4}a,summary,output{color:#ffd079}h1,h2,h3{line-height:1.1;letter-spacing:-.03em;margin:.3em 0 .5em}h1{font-size:clamp(45px,6vw,90px)}h2{font-size:44px}h3{font-size:29px}
+section{border-top:1px solid #335364;padding:30px 0}article{border-top:8px solid var(--paint);padding:24px 0 40px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}img{display:block;width:100%;height:auto}
+nav{position:sticky;top:0;background:#091c27;padding:14px 0}select{max-width:100%;font:inherit;color:inherit;background:#18374a;border:1px solid #41778e;padding:9px}
+summary,select{cursor:pointer}aside{padding:18px;background:#113140;margin:26px 0}output{display:block;margin:12px 0}details img{max-width:1050px}
+@media(max-width:800px){.pair{grid-template-columns:1fr}nav{position:static}}
+</style><small>SUNWARD DIVIDE &nbsp; / &nbsp; FIELD REFERENCE</small><h1>Frontier fleet register</h1>
+<p>Compare six roles across three factions. Each painting explores a service identity. The adjacent drawing uses the existing model and vehicle data. Patrol and supply studies share the neutral truck as their size reference. Expand their body layouts to see the proposed differences.</p>
+<aside><b>Centred ground vehicle · stationary fit check</b><p>Compare the reference hull with a straight opening. This ignores turning, grade, wheel travel, obstacles and doors.</p>
+<select id="base" aria-label="Reference vehicle"><option>vehicle.buggy.rivet</option><option>vehicle.utility.rivet</option><option>vehicle.truck.neutral</option><option>vehicle.buggy.switchback</option><option>vehicle.utility.switchback</option><option>vehicle.buggy.lumen</option><option>vehicle.utility.lumen</option></select>
+<select id="lane" aria-label="Opening width"><option value="5">Truck door · 5 × 4.6 m</option><option value="7">Track · 7 m</option><option value="12">Road · 12 m</option></select>
+<output id="fit"></output></aside>
+<nav><select aria-label="Faction" id="faction"><option value="">All factions</option><option value="C">Breakwater Compact</option><option value="L">Kiln League</option><option value="A">Canopy Assembly</option></select>
+<select aria-label="Service class" id="kind"><option value="">All roles</option><option value="buggy">Civilian buggy</option><option value="utility">Utility rover</option><option value="patrol">Military patrol</option><option value="truck">Supply truck</option><option value="scout">Reconnaissance aircraft</option><option value="shuttle">Passenger shuttle</option></select> &nbsp; <a href="#top">Top ↑</a></nav>
+<article id="C" style="--paint:#2458B8">
+<small>Rivet Works &nbsp; / &nbsp; #2458B8</small><h2>Breakwater Compact</h2><h3>Flat brow • paired beacons • lintel over arch</h3><p>Graphite frames and ochre shells carry removable cobalt panels. Rescue yellow singles out handholds. Square the shoulder line and wrap the leading edge. Pair lamps horizontally. Keep ropes and steps inside the silhouette.</p>
+<section data-role="buggy"><small>Civilian buggy &nbsp; / &nbsp; Service study</small>
+ <h3>Skiff · Market courier</h3>
+ <div class="pair"><a href="fleet-C-buggy.webp"><img loading="lazy" alt="Skiff perspective study" src="fleet-C-buggy.webp"></a><a href="plans/C-buggy.webp"><img loading="lazy" alt="vehicle.buggy.rivet reference" src="plans/C-buggy.webp"></a></div>
+ <div class="pair"><p>A shallow roll hoop and coiled line frame the parcel locker. Exchange a dry bag at the mill and return an empty tote. <a href="../routes/sheets/C6-C2.webp">Sailbank ↗</a></p>
+ <p><b>vehicle.buggy.rivet</b><br>1 seats including crew · 150 kg hold · 8 m placement clearance</p></div>
+ </section><section data-role="utility"><small>Utility rover &nbsp; / &nbsp; Service study</small>
+ <h3>Slipway · Dock repair</h3>
+ <div class="pair"><a href="fleet-C-utility.webp"><img loading="lazy" alt="Slipway perspective study" src="fleet-C-utility.webp"></a><a href="plans/C-utility.webp"><img loading="lazy" alt="vehicle.utility.rivet reference" src="plans/C-utility.webp"></a></div>
+ <div class="pair"><p>A broad bumper, sealed tool doors and yellow grips survive salt spray. Carry a pump and a fitter to the rescue garage. <a href="../routes/sheets/C0-C5.webp">Haven Lock ↗</a></p>
+ <p><b>vehicle.utility.rivet</b><br>2 seats including crew · 400 kg hold · 8 m placement clearance</p></div>
+ </section><section data-role="patrol"><small>Military patrol &nbsp; / &nbsp; Proposed truck body</small>
+ <h3>Breakwall · Military escort</h3>
+ <div class="pair"><a href="fleet-C-patrol.webp"><img loading="lazy" alt="Breakwall perspective study" src="fleet-C-patrol.webp"></a><a href="plans/C-patrol.webp"><img loading="lazy" alt="vehicle.truck.neutral reference" src="plans/C-patrol.webp"></a></div>
+ <div class="pair"><p>Closed rescue cab, storm shutters and a folded observation head. Meet the freight driver at the checkpoint. Return after relief. <a href="../routes/sheets/C10-X1.webp">Buoy ↗</a></p>
+ <p><b>vehicle.truck.neutral</b><br>2 seats including crew · 2500 kg hold · 12 m placement clearance</p></div>
+ <details><summary>Proposed body layout · Breakwall</summary><a href="body-C-patrol.webp"><img loading="lazy" alt="Proposed packaging plan" src="body-C-patrol.webp"></a></details></section><section data-role="truck"><small>Supply truck &nbsp; / &nbsp; Proposed truck body</small>
+ <h3>Cold store · Medical freight</h3>
+ <div class="pair"><a href="fleet-C-truck.webp"><img loading="lazy" alt="Cold store perspective study" src="fleet-C-truck.webp"></a><a href="plans/C-truck.webp"><img loading="lazy" alt="vehicle.truck.neutral reference" src="plans/C-truck.webp"></a></div>
+ <div class="pair"><p>A white insulated box splits into twin doors with square latch blocks. Check the cold packs before rolling toward Buoy. <a href="../routes/sheets/C6-C10.webp">Beacon ↗</a></p>
+ <p><b>vehicle.truck.neutral</b><br>2 seats including crew · 2500 kg hold · 12 m placement clearance</p></div>
+ <details><summary>Proposed body layout · Cold store</summary><a href="body-C-truck.webp"><img loading="lazy" alt="Proposed packaging plan" src="body-C-truck.webp"></a></details></section><section data-role="scout"><small>Reconnaissance aircraft &nbsp; / &nbsp; Service study</small>
+ <h3>Petrel · Search flight</h3>
+ <div class="pair"><a href="fleet-C-scout.webp"><img loading="lazy" alt="Petrel perspective study" src="fleet-C-scout.webp"></a><a href="plans/C-scout.webp"><img loading="lazy" alt="ship.scout.rivet reference" src="plans/C-scout.webp"></a></div>
+ <div class="pair"><p>A low amber visor and paired flush lamps pick out the nose. Check the lake approaches and report a delayed convoy. <a href="../routines/maps/X1.webp">Stillwater ↗</a></p>
+ <p><b>ship.scout.rivet</b><br>1 seats including crew · 400 kg hold · 10 m placement clearance</p></div>
+ </section><section data-role="shuttle"><small>Passenger shuttle &nbsp; / &nbsp; Service study</small>
+ <h3>Lifeline · Passenger shuttle</h3>
+ <div class="pair"><a href="fleet-C-shuttle.webp"><img loading="lazy" alt="Lifeline perspective study" src="fleet-C-shuttle.webp"></a><a href="plans/C-shuttle.webp"><img loading="lazy" alt="ship.shuttle.rivet reference" src="plans/C-shuttle.webp"></a></div>
+ <div class="pair"><p>A heavy lintel shelters the windows. Paired lamps flank the collar. Bring the relief shift in and take the off-duty crew home. <a href="../capitals/CS-deck.webp">Breakwater Watch ↗</a></p>
+ <p><b>ship.shuttle.rivet</b><br>8 seats including crew · 0 kg hold · 12 m placement clearance</p></div>
+ </section></article>
+<article id="L" style="--paint:#BC442B">
+<small>Switchback Cooperative &nbsp; / &nbsp; #BC442B</small><h2>Kiln League</h2><h3>Wedge nose • diagonal braces • twin slashes</h3><p>Red repair plates, exposed steel and flexible canvas carry vermilion twin slashes. Break the roof into angled planes. Keep loads visible through triangular gaps. Show fasteners, wear edges and field repairs.</p>
+<section data-role="buggy"><small>Civilian buggy &nbsp; / &nbsp; Service study</small>
+ <h3>Clinker · Shift courier</h3>
+ <div class="pair"><a href="fleet-L-buggy.webp"><img loading="lazy" alt="Clinker perspective study" src="fleet-L-buggy.webp"></a><a href="plans/L-buggy.webp"><img loading="lazy" alt="vehicle.buggy.switchback reference" src="plans/L-buggy.webp"></a></div>
+ <div class="pair"><p>Diagonal bars protect a canvas parcel sling behind the seat. Return signed weigh tickets before the next shift. <a href="../routes/sheets/L5-L1.webp">Flint Row ↗</a></p>
+ <p><b>vehicle.buggy.switchback</b><br>1 seats including crew · 150 kg hold · 8 m placement clearance</p></div>
+ </section><section data-role="utility"><small>Utility rover &nbsp; / &nbsp; Service study</small>
+ <h3>Bench vise · Mobile fitter</h3>
+ <div class="pair"><a href="fleet-L-utility.webp"><img loading="lazy" alt="Bench vise perspective study" src="fleet-L-utility.webp"></a><a href="plans/L-utility.webp"><img loading="lazy" alt="vehicle.utility.switchback reference" src="plans/L-utility.webp"></a></div>
+ <div class="pair"><p>An open tool bed and a triangular rack frame the rear. Bring a spare coupling to the wheel hoist. <a href="../routes/sheets/L6-L3.webp">Tongs ↗</a></p>
+ <p><b>vehicle.utility.switchback</b><br>2 seats including crew · 400 kg hold · 8 m placement clearance</p></div>
+ </section><section data-role="patrol"><small>Military patrol &nbsp; / &nbsp; Proposed truck body</small>
+ <h3>Anvil guard · Military escort</h3>
+ <div class="pair"><a href="fleet-L-patrol.webp"><img loading="lazy" alt="Anvil guard perspective study" src="fleet-L-patrol.webp"></a><a href="plans/L-patrol.webp"><img loading="lazy" alt="vehicle.truck.neutral reference" src="plans/L-patrol.webp"></a></div>
+ <div class="pair"><p>A sloped brow and twin steel braces enclose the observation cab. Relieve the bridge watch and wait off the freight lane. <a href="../routes/sheets/L10-Y1.webp">Sinter ↗</a></p>
+ <p><b>vehicle.truck.neutral</b><br>2 seats including crew · 2500 kg hold · 12 m placement clearance</p></div>
+ <details><summary>Proposed body layout · Anvil guard</summary><a href="body-L-patrol.webp"><img loading="lazy" alt="Proposed packaging plan" src="body-L-patrol.webp"></a></details></section><section data-role="truck"><small>Supply truck &nbsp; / &nbsp; Proposed truck body</small>
+ <h3>Long iron · Axle freight</h3>
+ <div class="pair"><a href="fleet-L-truck.webp"><img loading="lazy" alt="Long iron perspective study" src="fleet-L-truck.webp"></a><a href="plans/L-truck.webp"><img loading="lazy" alt="vehicle.truck.neutral reference" src="plans/L-truck.webp"></a></div>
+ <div class="pair"><p>An open cage reveals strapped axles. Twin slashes run along a brace. Match the stamped load to the repair call at Sinter. <a href="../routes/sheets/L6-L10.webp">Anvil ↗</a></p>
+ <p><b>vehicle.truck.neutral</b><br>2 seats including crew · 2500 kg hold · 12 m placement clearance</p></div>
+ <details><summary>Proposed body layout · Long iron</summary><a href="body-L-truck.webp"><img loading="lazy" alt="Proposed packaging plan" src="body-L-truck.webp"></a></details></section><section data-role="scout"><small>Reconnaissance aircraft &nbsp; / &nbsp; Service study</small>
+ <h3>Kite · Survey flight</h3>
+ <div class="pair"><a href="fleet-L-scout.webp"><img loading="lazy" alt="Kite perspective study" src="fleet-L-scout.webp"></a><a href="plans/L-scout.webp"><img loading="lazy" alt="ship.scout.switchback reference" src="plans/L-scout.webp"></a></div>
+ <div class="pair"><p>An angular canopy frame and dark paired exhausts echo a workshop truss. Inspect the canyon route after a dust front. <a href="../routines/maps/Y1.webp">Spindle ↗</a></p>
+ <p><b>ship.scout.switchback</b><br>1 seats including crew · 400 kg hold · 10 m placement clearance</p></div>
+ </section><section data-role="shuttle"><small>Passenger shuttle &nbsp; / &nbsp; Service study</small>
+ <h3>Shift bell · Passenger shuttle</h3>
+ <div class="pair"><a href="fleet-L-shuttle.webp"><img loading="lazy" alt="Shift bell perspective study" src="fleet-L-shuttle.webp"></a><a href="plans/L-shuttle.webp"><img loading="lazy" alt="ship.shuttle.switchback reference" src="plans/L-shuttle.webp"></a></div>
+ <div class="pair"><p>Two red trusses tie the wedge cabin to replaceable side panels. Return the weigh crew before the next ore shift. <a href="../capitals/LS-deck.webp">Kiln Crossing ↗</a></p>
+ <p><b>ship.shuttle.switchback</b><br>8 seats including crew · 0 kg hold · 12 m placement clearance</p></div>
+ </section></article>
+<article id="A" style="--paint:#17664F">
+<small>Lumen Instruments &nbsp; / &nbsp; #17664F</small><h2>Canopy Assembly</h2><h3>Curved shells • repeated ribs • ring and dot</h3><p>Pearl ceramic and teal seams carry jade service bands. Keep the ring closed around its centre dot. Overlap curved panels like scales. Recess catches and lamps. Keep the circular inspection port visible from a landing or a boardwalk.</p>
+<section data-role="buggy"><small>Civilian buggy &nbsp; / &nbsp; Service study</small>
+ <h3>Pollen run · Seed courier</h3>
+ <div class="pair"><a href="fleet-A-buggy.webp"><img loading="lazy" alt="Pollen run perspective study" src="fleet-A-buggy.webp"></a><a href="plans/A-buggy.webp"><img loading="lazy" alt="vehicle.buggy.lumen reference" src="plans/A-buggy.webp"></a></div>
+ <div class="pair"><p>A narrow roll arc protects a sealed seed tube behind the driver. Take sealed cuttings to the seed hall. <a href="../routes/sheets/A5-A1.webp">Fern Step ↗</a></p>
+ <p><b>vehicle.buggy.lumen</b><br>1 seats including crew · 150 kg hold · 8 m placement clearance</p></div>
+ </section><section data-role="utility"><small>Utility rover &nbsp; / &nbsp; Service study</small>
+ <h3>Field lens · Survey rover</h3>
+ <div class="pair"><a href="fleet-A-utility.webp"><img loading="lazy" alt="Field lens perspective study" src="fleet-A-utility.webp"></a><a href="plans/A-utility.webp"><img loading="lazy" alt="vehicle.utility.lumen reference" src="plans/A-utility.webp"></a></div>
+ <div class="pair"><p>A domed cab and sample cabinet sit between partial wheel fairings. Collect filter readings with a second field worker. <a href="../routes/sheets/A6-A2.webp">High Weir ↗</a></p>
+ <p><b>vehicle.utility.lumen</b><br>2 seats including crew · 400 kg hold · 8 m placement clearance</p></div>
+ </section><section data-role="patrol"><small>Military patrol &nbsp; / &nbsp; Proposed truck body</small>
+ <h3>Reed watch · Military escort</h3>
+ <div class="pair"><a href="fleet-A-patrol.webp"><img loading="lazy" alt="Reed watch perspective study" src="fleet-A-patrol.webp"></a><a href="plans/A-patrol.webp"><img loading="lazy" alt="vehicle.truck.neutral reference" src="plans/A-patrol.webp"></a></div>
+ <div class="pair"><p>Layered wheel shields sit beneath a recessed circular sensor. Check the wetland approach and hand over at the gate. <a href="../routes/sheets/A10-Z1.webp">Seed ↗</a></p>
+ <p><b>vehicle.truck.neutral</b><br>2 seats including crew · 2500 kg hold · 12 m placement clearance</p></div>
+ <details><summary>Proposed body layout · Reed watch</summary><a href="body-A-patrol.webp"><img loading="lazy" alt="Proposed packaging plan" src="body-A-patrol.webp"></a></details></section><section data-role="truck"><small>Supply truck &nbsp; / &nbsp; Proposed truck body</small>
+ <h3>Cool bloom · Culture freight</h3>
+ <div class="pair"><a href="fleet-A-truck.webp"><img loading="lazy" alt="Cool bloom perspective study" src="fleet-A-truck.webp"></a><a href="plans/A-truck.webp"><img loading="lazy" alt="vehicle.truck.neutral reference" src="plans/A-truck.webp"></a></div>
+ <div class="pair"><p>Jade ribs secure a sealed pearl cold box with round catches. Confirm the sample seal and return the empty carriers. <a href="../routes/sheets/A6-A10.webp">Spore ↗</a></p>
+ <p><b>vehicle.truck.neutral</b><br>2 seats including crew · 2500 kg hold · 12 m placement clearance</p></div>
+ <details><summary>Proposed body layout · Cool bloom</summary><a href="body-A-truck.webp"><img loading="lazy" alt="Proposed packaging plan" src="body-A-truck.webp"></a></details></section><section data-role="scout"><small>Reconnaissance aircraft &nbsp; / &nbsp; Service study</small>
+ <h3>Glasswing · Canopy survey</h3>
+ <div class="pair"><a href="fleet-A-scout.webp"><img loading="lazy" alt="Glasswing perspective study" src="fleet-A-scout.webp"></a><a href="plans/A-scout.webp"><img loading="lazy" alt="ship.scout.lumen reference" src="plans/A-scout.webp"></a></div>
+ <div class="pair"><p>A teardrop cockpit flows into an annular sensor collar. Report cloud breaks over the delta to the field station. <a href="../routines/maps/Z1.webp">Reed Gate ↗</a></p>
+ <p><b>ship.scout.lumen</b><br>1 seats including crew · 400 kg hold · 10 m placement clearance</p></div>
+ </section><section data-role="shuttle"><small>Passenger shuttle &nbsp; / &nbsp; Service study</small>
+ <h3>Greenhouse · Passenger shuttle</h3>
+ <div class="pair"><a href="fleet-A-shuttle.webp"><img loading="lazy" alt="Greenhouse perspective study" src="fleet-A-shuttle.webp"></a><a href="plans/A-shuttle.webp"><img loading="lazy" alt="ship.shuttle.lumen reference" src="plans/A-shuttle.webp"></a></div>
+ <div class="pair"><p>Repeated ribs shelter curved windows and frame the access collar. Rotate survey staff while the field lab stays open. <a href="../capitals/AS-deck.webp">Canopy Vigil ↗</a></p>
+ <p><b>ship.shuttle.lumen</b><br>8 seats including crew · 0 kg hold · 12 m placement clearance</p></div>
+ </section></article>
+<script>
+const stats=[{"key":"C-buggy","reference":"vehicle.buggy.rivet","asset":"vehicles/buggy.rivet.v2.glb","scale":156,"width":2.5,"height":1.55,"length":3,"upper":1.65,"seats":1,"crew":0,"cargo":150,"clear":8,"exit":[2.2,0,0]},{"key":"C-utility","reference":"vehicle.utility.rivet","asset":"vehicles/utility.rivet.v2.glb","scale":132,"width":2.4,"height":2.95,"length":4.24,"upper":2.65,"seats":2,"crew":0,"cargo":400,"clear":8,"exit":[2.2,0,0]},{"key":"C-patrol","reference":"vehicle.truck.neutral","asset":"vehicles/truck.neutral.v1.glb","scale":104,"width":2.8,"height":3.76,"length":8,"upper":3.2,"seats":2,"crew":0,"cargo":2500,"clear":12,"exit":[2.4,0,2.6]},{"key":"C-truck","reference":"vehicle.truck.neutral","asset":"vehicles/truck.neutral.v1.glb","scale":104,"width":2.8,"height":3.76,"length":8,"upper":3.2,"seats":2,"crew":0,"cargo":2500,"clear":12,"exit":[2.4,0,2.6]},{"key":"C-scout","reference":"ship.scout.rivet","asset":"ships/scout_rivet.glb","scale":90,"width":7.6,"height":2.5,"length":8.9,"upper":2.5,"seats":1,"crew":0,"cargo":400,"clear":10,"exit":[2.4,0,0.9]},{"key":"C-shuttle","reference":"ship.shuttle.rivet","asset":"ships/shuttle_rivet.glb","scale":35,"width":5.6,"height":5.39,"length":19.86,"upper":5.1,"seats":8,"crew":2,"cargo":0,"clear":12,"exit":[0,1.4,-3]},{"key":"L-buggy","reference":"vehicle.buggy.switchback","asset":"vehicles/buggy.switchback.v2.glb","scale":156,"width":2.54,"height":1.55,"length":3,"upper":1.65,"seats":1,"crew":0,"cargo":150,"clear":8,"exit":[2.2,0,0]},{"key":"L-utility","reference":"vehicle.utility.switchback","asset":"vehicles/utility.switchback.v2.glb","scale":132,"width":2.32,"height":3.15,"length":4.46,"upper":2.65,"seats":2,"crew":0,"cargo":400,"clear":8,"exit":[2.2,0,0]},{"key":"L-patrol","reference":"vehicle.truck.neutral","asset":"vehicles/truck.neutral.v1.glb","scale":104,"width":2.8,"height":3.76,"length":8,"upper":3.2,"seats":2,"crew":0,"cargo":2500,"clear":12,"exit":[2.4,0,2.6]},{"key":"L-truck","reference":"vehicle.truck.neutral","asset":"vehicles/truck.neutral.v1.glb","scale":104,"width":2.8,"height":3.76,"length":8,"upper":3.2,"seats":2,"crew":0,"cargo":2500,"clear":12,"exit":[2.4,0,2.6]},{"key":"L-scout","reference":"ship.scout.switchback","asset":"ships/scout_switchback.glb","scale":90,"width":7.6,"height":2.5,"length":8.9,"upper":2.5,"seats":1,"crew":0,"cargo":400,"clear":10,"exit":[2.4,0,0.9]},{"key":"L-shuttle","reference":"ship.shuttle.switchback","asset":"ships/shuttle_switchback.glb","scale":35,"width":5.6,"height":5.39,"length":19.86,"upper":5.1,"seats":8,"crew":2,"cargo":0,"clear":12,"exit":[0,1.4,-3]},{"key":"A-buggy","reference":"vehicle.buggy.lumen","asset":"vehicles/buggy.lumen.v2.glb","scale":156,"width":2.54,"height":1.55,"length":3.04,"upper":1.65,"seats":1,"crew":0,"cargo":150,"clear":8,"exit":[2.2,0,0]},{"key":"A-utility","reference":"vehicle.utility.lumen","asset":"vehicles/utility.lumen.v2.glb","scale":133,"width":2.32,"height":3,"length":4.4,"upper":2.65,"seats":2,"crew":0,"cargo":400,"clear":8,"exit":[2.2,0,0]},{"key":"A-patrol","reference":"vehicle.truck.neutral","asset":"vehicles/truck.neutral.v1.glb","scale":104,"width":2.8,"height":3.76,"length":8,"upper":3.2,"seats":2,"crew":0,"cargo":2500,"clear":12,"exit":[2.4,0,2.6]},{"key":"A-truck","reference":"vehicle.truck.neutral","asset":"vehicles/truck.neutral.v1.glb","scale":104,"width":2.8,"height":3.76,"length":8,"upper":3.2,"seats":2,"crew":0,"cargo":2500,"clear":12,"exit":[2.4,0,2.6]},{"key":"A-scout","reference":"ship.scout.lumen","asset":"ships/scout_lumen.glb","scale":90,"width":7.6,"height":2.5,"length":8.9,"upper":2.5,"seats":1,"crew":0,"cargo":400,"clear":10,"exit":[2.4,0,0.9]},{"key":"A-shuttle","reference":"ship.shuttle.lumen","asset":"ships/shuttle_lumen.glb","scale":35,"width":5.6,"height":5.39,"length":19.86,"upper":5.1,"seats":8,"crew":2,"cargo":0,"clear":12,"exit":[0,1.4,-3]}],el=id=>document.getElementById(id)
+function fit(){
+ const r=stats.find(a=>a.reference===el('base').value),w=Number(el('lane').value)
+ el('fit').value=((w-r.width)/2).toFixed(2)+' m per side'+(w===5?' · '+(4.6-r.upper).toFixed(2)+' m above hull at level origin':'')
+}
+el('base').value='vehicle.truck.neutral'
+el('base').onchange=el('lane').onchange=fit
+fit()
+function filter(){
+ const f=el('faction').value,k=el('kind').value
+ for(const a of document.querySelectorAll('article'))a.hidden=!!f&&a.id!==f
+ for(const a of document.querySelectorAll('section'))a.hidden=!!k&&a.dataset.role!==k
+}
+el('faction').onchange=el('kind').onchange=filter
+</script></html>
