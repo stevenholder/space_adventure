@@ -1146,4 +1146,5 @@ ITEMS = {k: ready(f) for k, f in {
 # the icons look down 28 degrees, but further into the open tray and onto the flat hide
 VIEWS = dict.fromkeys(ITEMS, "38 28") | {"mat.parts": "38 42", "mat.hide": "38 58"}
 
-build(ITEMS, __file__, 512, views=VIEWS)
+if __name__ == "__main__":
+    build(ITEMS, __file__, 512, views=VIEWS)

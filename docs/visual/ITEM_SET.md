@@ -43,6 +43,7 @@ own icon camera, `margin` keeps a lamp off its neighbour in a small atlas.
 | Kind | Asset id | Folder | Origin and size | Triangles, atlas |
 |---|---|---|---|---|
 | Material | the item's id (`mat.*`) | `items/` | base at the origin, up +Y, at most 0.4 m wide | 300–5,000, 512 px |
+| Freight case | `freight.*` | `items/` | the same, 0.60 x 0.40 m, 0.36 m from one to the next (it stacks) | 5,000–9,000, 1024 px |
 | Component | `prop.component.*` | `props/` | the same | 1,000–5,000, 512 px |
 | Ammunition, mod, medical, scanner, charm | the item's id | `items/` | the same | 800–5,000, 512 px |
 | Throwable, flask | `throw.*`, `potion.heal` | `items/` | upright, centred on its middle, `grip` | 1,500–5,000, 512 px |
