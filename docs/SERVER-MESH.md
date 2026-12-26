@@ -752,7 +752,7 @@ headless.
 `space.haven-station` hangs 1,000 m over Haven's port (2,500 m from the centre): a hangar with one flat deck,
 open on one side. Haven's host simulates it, so flying there from the port is
 no crossing, it has no lease of its own, and who stands there is in the place
-`haven`. Until #742 it was in open space, at 3,850 m; migration 023 moved down who and what was
+`haven`. Until #742 it was in open space, at 3,850 m; migration 024 moved down who and what was
 saved there. It is in `stations` of `haven` in `server/data/haven/system.json`: the
 floor, the pads, and the boxes that stop ships, people and shots. Client and
 server build the same from it.
