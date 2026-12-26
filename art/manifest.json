@@ -34120,7 +34120,7 @@
     {
       "id": "struct.compact.coldhall",
       "file": "structs/compact_coldhall.glb",
-      "tris": 25177,
+      "tris": 26113,
       "license": "CC0",
       "source": "tools/bpy/compact_west.py",
       "description": "Cold hall of Rime Bay, 58 x 38 m, 13 m to the crown of its vault: three truck bays, the cold room behind them full of racks and ice, on its roof a deck with the office, a door out of it to the ice stair, a walk along the crown",
@@ -34162,7 +34162,7 @@
     {
       "id": "struct.compact.coldhall.lod1",
       "file": "structs/compact_coldhall.lod1.glb",
-      "tris": 6040,
+      "tris": 6265,
       "license": "CC0",
       "source": "tools/bpy/compact_west.py",
       "description": "Cold hall of Rime Bay, 58 x 38 m, 13 m to the crown of its vault: three truck bays, the cold room behind them full of racks and ice, on its roof a deck with the office, a door out of it to the ice stair, a walk along the crown, from afar",
