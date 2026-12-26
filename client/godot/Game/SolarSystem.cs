@@ -7,6 +7,7 @@
 // is the same, and what is nearer still hides what is farther.
 
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Godot;
 using SpaceAdventure.Game.UI;
@@ -37,7 +38,7 @@ internal sealed record SkyBody(string Id, string Owner, string Text, Color Tint,
 
 internal partial class SolarSystem : Node3D
 {
-    private static readonly StringName Solid = "solid", Strength = "strength", LimbName = "limb", Air = "air", Sun = "sun"; // set in every frame
+    private static readonly StringName Solid = "solid", Strength = "strength", LimbName = "limb", Air = "air", Dark = "dark", Sun = "sun"; // set in every frame
     private const float Near = 6000, Far = 9500; // drawn at its true distance up to Near, never beyond Far
     private const float GroundFrom = 6000, GroundTo = 7200; // where Haven's terrain gives way to its ball
 
@@ -52,7 +53,17 @@ internal partial class SolarSystem : Node3D
     private readonly List<(StationDef Def, PlaceDef Of)> _stations = new();
 
     /// <summary>Where a station is now: it goes round with its planet, over one spot of it.</summary>
-    private static Vec3 Now((StationDef Def, PlaceDef Of) s) => s.Of.InSystem(At(s.Def.Pos), Frame.Time);
+    private Vec3 Now((StationDef Def, PlaceDef Of) s) => s.Of.InSystem(At(s.Def.Pos), _time);
+
+    private double _time; // of the picture: the servers', but for -uiHour
+    private readonly double? _hour = double.TryParse(Boot.Arg("-uiHour"), NumberStyles.Float, CultureInfo.InvariantCulture, out double h) ? h : null;
+
+    /// <summary>The way to the sun from the planet that is drawn, or from us far out, and that planet's pole; as they are drawn.</summary>
+    internal Vector3 Sunwards { get; private set; } = Vector3.Up;
+    internal Vector3 Pole { get; private set; } = Vector3.Up;
+    /// <summary>From the picture's axes to the stars'.</summary>
+    internal Basis ToStars { get; private set; } = Basis.Identity;
+    private readonly DayDef _year;
     private bool _away;
 
     /// <summary>The body chosen on the map: its tag is drawn brighter.</summary>
@@ -87,6 +98,7 @@ internal partial class SolarSystem : Node3D
         }
         foreach (PlaceDef p in places)
             foreach (StationDef s in p.Stations) _stations.Add((s, p));
+        _year = places.Find(p => p.Space)?.Year;
         hud.AddChild(_tags);
         hud.MoveChild(_tags, 0);
         _tags.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -129,9 +141,18 @@ internal partial class SolarSystem : Node3D
         if (drawnOf != null && _home?.Place.Id != drawnOf.Id) { _home = _bodies.Find(b => b.Place.Id == drawnOf.Id); _away = true; }
         if (eye == null) return;
         Vector3 drawn = eye.GlobalPosition;
-        Vec3 from = here?.InSystem(Frame.Where(drawn), Frame.Time) ?? Frame.Where(drawn); // in 64 bits: these are far away
-        Quat axes = drawnOf == null ? Quat.Identity : drawnOf.Turn(Frame.Time).Back;
+        _time = Frame.Time;
+        if (_hour is double asked && drawnOf?.Day != null && here == drawnOf && _sun != null)
+            _time = Daylight.When(drawnOf, new Vec3(0, 1, 0), (_sun.At - drawnOf.Middle).Normalized(), _time, asked);
+        Vec3 from = here?.InSystem(Frame.Where(drawn), _time) ?? Frame.Where(drawn); // in 64 bits: these are far away
+        Quat axes = drawnOf == null ? Quat.Identity : drawnOf.Turn(_time).Back;
         Vector3 Drawing(Vec3 v) => Frame.ToGodot(Quat.Rotate(axes, v));
+        bool away = _home != null && (from - _home.At).Length > GroundTo;
+        if (_sun != null) Sunwards = Drawing((_sun.At - (away || _home == null ? from : _home.At)).Normalized());
+        Pole = drawnOf?.Day == null ? Vector3.Up : Frame.ToGodot(At(drawnOf.Day.Pole));
+        ToStars = Frame.BasisOf(PlaceDef.Turn(_year, _time).Back * axes.Back);
+        // The other worlds are pale by day and themselves at night.
+        float dark = drawnOf?.Day == null ? 0 : 1 - Daylight.Day(Sunwards.Dot(Drawing((from - drawnOf.Middle).Normalized())));
         foreach (Body b in _bodies)
         {
             Vector3 way = Drawing(b.At - from);
@@ -141,7 +162,7 @@ internal partial class SolarSystem : Node3D
             float solid = b == _home ? Mathf.SmoothStep(GroundFrom, GroundTo, d) : 1;
             if (solid < 1) { k *= .9f; size *= .9f; } // as large, but clear of the terrain it fades over
             b.Ball.Visible = solid > 0 && (b != _sun || air < 1); // by day the sky draws the sun
-            b.Ball.GlobalTransform = new Transform3D(Frame.BasisOf(axes * b.Place.Turn(Frame.Time)).Scaled(Vector3.One * size), drawn + way * k);
+            b.Ball.GlobalTransform = new Transform3D(Frame.BasisOf(axes * b.Place.Turn(_time)).Scaled(Vector3.One * size), drawn + way * k);
             b.Paint.SetShaderParameter(Solid, b == _sun ? 1 - air : solid);
             if (b.Glow != null)
             {
@@ -153,16 +174,16 @@ internal partial class SolarSystem : Node3D
                 continue;
             }
             b.Paint.SetShaderParameter(Air, air);
-            if (_sun != null) b.Paint.SetShaderParameter(Sun, Frame.ToGodot(Quat.Rotate(b.Place.Turn(Frame.Time).Back, (_sun.At - b.At).Normalized()))); // along its own axes
+            b.Paint.SetShaderParameter(Dark, dark);
+            if (_sun != null) b.Paint.SetShaderParameter(Sun, Frame.ToGodot(Quat.Rotate(b.Place.Turn(_time).Back, (_sun.At - b.At).Normalized()))); // along its own axes
         }
 
         // Out here the terrain is a speck that the depth buffer cannot sort,
         // and the light is on us, no longer on the ground.
-        bool away = _home != null && (from - _home.At).Length > GroundTo;
         if (ground != null) ground.Visible = !away;
-        if (_sun != null && light != null && _home != null && (away || _away || _home.Place.Id != "haven"))
+        if (_sun != null && light != null && _home != null && drawnOf?.Day == null && (away || _away || _home.Place.Id != "haven"))
         {
-            Vector3 way = Drawing((_sun.At - (away ? from : _home.At)).Normalized());
+            Vector3 way = Sunwards;
             if (!away && _home.Place.Id != "haven")
                 way = WorldLook.Sunlight(way, Drawing((from - _home.At).Normalized()), air, ground);
             light.LookAtFromPosition(Vector3.Zero, -way, Mathf.Abs(way.Y) > .99f ? Vector3.Right : Vector3.Up);
@@ -248,6 +269,7 @@ internal partial class SolarSystem : Node3D
         uniform float has_land = 0.;
         uniform vec3 sun = vec3(0.,1.,0.);
         uniform float air = 0.;
+        uniform float dark = 0.; // 1 at night
         uniform float solid = 1.;
         varying vec3 n;
         varying vec3 world;
@@ -267,7 +289,7 @@ internal partial class SolarSystem : Node3D
             float day=1.;
             if(air>0.){
                 vec3 up=normalize(CAMERA_POSITION_WORLD), ray=normalize(world-CAMERA_POSITION_WORLD);
-                day=.55*lit*(1.-cloud_cover(cloud_noise(cloud_uv(ray,up)),max(0.,dot(ray,up)+.075)));
+                day=mix(.55*lit,1.,dark)*(1.-cloud_cover(cloud_noise(cloud_uv(ray,up)),max(0.,dot(ray,up)+.075)));
             }
             ALPHA=solid*mix(1.,day,air);
         }

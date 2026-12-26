@@ -115,6 +115,7 @@
   "places": [
     {
       "id": "haven",
+      "day": {"length": 5400, "pole": [-0.0022, 0.6428, -0.7660]},
       "name": "Haven",
       "origin": [0, 0, 0],
       "radius": 1500,
@@ -214,6 +215,7 @@
     { "id": "sun", "name": "The Sun", "origin": [188100, 179300, 149900], "radius": 7500, "enter": 10000, "closed": "hot" },
     {
       "id": "space",
+      "year": {"length": 2592000, "pole": [0, 1, 0]},
       "name": "Open space",
       "origin": [0, 0, 0]
     }

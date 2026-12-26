@@ -33,6 +33,9 @@ internal static class HavenCoast
         float cloud_cover(float thick, float high) { return smoothstep(.535,.685,thick)*smoothstep(.0,.21,high); }
         """;
 
+    /// <summary>Lights that stand for the sun's: they go with it (Daylight).</summary>
+    internal const string ByDay = "by_day";
+
     internal static ShaderMaterial Paint(string source) =>
         new() { Shader = Look.Shader(source.Replace("// NOISE", Noise)) };
 
@@ -42,23 +45,63 @@ internal static class HavenCoast
         // 1 on the ground, 0 out in space, where only the stars are left (Travel.cs).
         uniform float air = 1.;
         uniform sampler2D stars : source_color, filter_linear, repeat_enable, hint_default_black;
+        uniform mat3 star_axes = mat3(1.); // from the picture to the stars
+        uniform vec3 sun_way = vec3(.6269,.5975,.4996);
+        uniform vec3 moon_way = vec3(0.,-1.,0.);
+        uniform vec3 zenith : source_color = vec3(.045,.255,.59);
+        uniform vec3 haze : source_color = vec3(.71,.85,.94);
+        uniform vec3 bank_day : source_color = vec3(.46,.64,.76);
+        vec3 night_sky(vec3 ray) {
+            vec3 s=star_axes*ray;
+            return texture(stars,vec2(atan(s.x,-s.z)/6.2831853+.5,acos(clamp(s.y,-1.,1.))/3.1415927)).rgb;
+        }
         void sky() {
             vec3 up=normalize(POSITION+vec3(0,.001,0));
             vec3 ray=EYEDIR;
-            float h=max(0.,dot(ray,up)+.075);
-            vec3 c=mix(vec3(.71,.85,.94),vec3(.045,.255,.59),pow(h,.39));
-            float sun=max(dot(ray,normalize(vec3(.64,.61,.51))),0.);
+            float horizon=dot(ray,up);
+            float h=max(0.,horizon+.075);
+            float high=dot(sun_way,up);
+            // From full day at 10 degrees to full night at 12 below: Daylight.cs has the same.
+            float day=smoothstep(-.12,.174,high);
+            float dark=1.-smoothstep(-.208,-.02,high);
+            float dusk=exp(-pow((high+.01)/.1,2.));
+            // 1 on the side of the sun, 0 across from it.
+            float side=.5+.5*dot(normalize(ray-up*horizon+1e-4),normalize(sun_way-up*high+1e-4));
+            float sun=max(dot(ray,sun_way),0.);
+            vec3 low=mix(vec3(.47,.36,.53),mix(vec3(.93,.5,.36),vec3(1.,.66,.36),pow(sun,7.)),side*side);
+            vec3 c=mix(vec3(.052,.085,.17),haze,day);
+            c=mix(c,low,dusk*.9);
+            vec3 top=mix(mix(vec3(.01,.022,.066),zenith,day),vec3(.13,.15,.34),dusk*.62);
+            c=mix(c,top,pow(h,mix(.39,.52,dusk)));
+            // The clouds: white by day, lit from below as the sun goes, a shade against the stars.
             vec2 uv=cloud_uv(ray,up);
             float n=cloud_noise(uv);
             float clouds=cloud_cover(n,h);
-            c=mix(c,mix(vec3(.57,.69,.82),vec3(1.,.98,.93),smoothstep(.56,.81,n+.07*grain(uv*8.+.09))),clouds);
-            c+=vec3(1.,.87,.61)*(.25*pow(sun,15.)+.54*pow(sun,160.)+smoothstep(.99955,.9997,sun));
+            float body=smoothstep(.56,.81,n+.07*grain(uv*8.+.09));
+            vec3 white=mix(vec3(.57,.69,.82),vec3(1.,.98,.93),body);
+            vec3 glow=mix(vec3(.42,.31,.45),mix(vec3(.93,.5,.45),vec3(1.,.7,.4),side*side),body*(.35+.65*side));
+            float moon=max(dot(ray,moon_way),0.);
+            vec3 shade=mix(vec3(.05,.075,.135),vec3(.12,.16,.25),body)+vec3(.16,.19,.24)*pow(moon,18.)*(1.-.5*body);
+            vec3 cloud=mix(mix(shade,white,day),glow,dusk*.9);
+            float veil=clouds*mix(.8,1.,day);
+            float dim=dark*(1.-clouds)*smoothstep(.03,.33,horizon);
+            c+=night_sky(ray)*1.5*dim;
+            // The moon: a disc with its seas, and a ring of light in the haze.
+            float disc=smoothstep(.99958,.99966,moon);
+            vec2 face=cloud_plane((ray-moon_way*moon)*62.,moon_way);
+            float seas=smoothstep(.38,.66,field(face*1.35+4.));
+            float shown=(1.-smoothstep(-.02,.12,high))*(1.-.86*clouds)*smoothstep(-.02,.03,horizon);
+            c=mix(c,mix(vec3(.97,.97,.91),vec3(.66,.7,.74),seas),disc*shown);
+            c+=vec3(.6,.72,.95)*(.05*pow(moon,14.)+.16*pow(moon,420.))*(1.-disc)*shown;
+            c=mix(c,cloud,veil);
+            vec3 warm=mix(vec3(1.,.56,.26),vec3(1.,.87,.61),day);
+            c+=warm*(.25*pow(sun,15.)+.54*pow(sun,160.)+smoothstep(.99955,.9997,sun))*smoothstep(-.09,.03,high);
             // A low bank of marine haze softens the short horizon of the sphere.
             float bank=field(ray.xz*7.+ray.y*vec2(1.7,6.1));
-            float horizon=dot(ray,up);
-            c=mix(vec3(.46,.64,.76),c,smoothstep(-.19,.04,horizon+.09*(bank-.5)));
-            c+=vec3(.062,.058,.051)*smoothstep(.39,.72,bank)*(1.-smoothstep(.0,.13,abs(horizon+.035)));
-            COLOR=air<1. ? mix(1.44*texture(stars,SKY_COORDS).rgb,c,air) : c;
+            vec3 mist=mix(mix(vec3(.04,.068,.13),bank_day,day),low*.8,dusk*.85);
+            c=mix(mist,c,smoothstep(-.19,.04,horizon+.09*(bank-.5)));
+            c+=vec3(.062,.058,.051)*mix(.35,1.,day)*smoothstep(.39,.72,bank)*(1.-smoothstep(.0,.13,abs(horizon+.035)));
+            COLOR=air<1. ? mix(1.44*night_sky(ray),c,air) : c;
         }
         """;
 
@@ -172,6 +215,10 @@ internal static class HavenCoast
         shader_type spatial;
         render_mode cull_back, depth_draw_never;
         // NOISE
+        // The light of the hour: Daylight.cs.
+        global uniform vec3 key_way;
+        global uniform vec3 key_light;
+        global uniform vec3 sky_light;
         uniform sampler2D bed : hint_depth_texture, filter_nearest, repeat_disable;
         varying vec3 p;
         uniform bool harbour=false;
@@ -230,7 +277,7 @@ internal static class HavenCoast
             sea+=vec3(.09,.13,.105)*caustic*(1.-smoothstep(.25,2.,depth));
             float foam=(1.-smoothstep(.0,.16,depth))*smoothstep(.5,1.3,a+b+.26*sin(t*3.+x.x));
             vec3 reflection=reflect(-VIEW,NORMAL);
-            float sun=pow(max(dot(reflection,mat3(VIEW_MATRIX)*normalize(vec3(.64,.61,.51))),0.),220.);
+            float sun=pow(max(dot(reflection,mat3(VIEW_MATRIX)*key_way),0.),220.);
             ALBEDO=mix(sea,vec3(.82,.95,.91),foam);
             // Reproject the sky through the wave normal. Keep the shore transparent.
             vec3 ray=mat3(INV_VIEW_MATRIX)*reflection;
@@ -239,8 +286,8 @@ internal static class HavenCoast
             vec2 skyUV=cloud_plane(pt,up);
             float footprint=length(fwidth(skyUV));
             float cloud=mix(smoothstep(.39,.78,field(skyUV*2.2)),.32,smoothstep(.12,1.1,footprint));
-            vec3 sky=mix(vec3(.12,.36,.61),vec3(.57,.76,.92),cloud);
-            EMISSION=(lagoon ? sea*.19 : vec3(0.))+sky*(.085+.53*fresnel)+vec3(1.,.94,.74)*sun;
+            vec3 sky=mix(vec3(.12,.36,.61),vec3(.57,.76,.92),cloud)*sky_light;
+            EMISSION=(lagoon ? sea*.19*sky_light : vec3(0.))+sky*(.085+.53*fresnel)+vec3(1.,.94,.74)*key_light*sun;
             float fade=smoothstep(.0,.19,depth+.025*(a+b-1.));
             ALPHA=min(1.,fade*(mix(.26,.95,smoothstep(.0,1.25,depth))+foam*.43));
             if(lagoon){
@@ -250,13 +297,13 @@ internal static class HavenCoast
                 float splash=min(length(q-vec2(-35.5,-5.)),min(length(q-vec2(-17.33,19.54)),length(q-vec2(-27.46,15.79))));
                 float rings=smoothstep(.79,.99,cos(splash*7.-TIME*3.2+.83*b))*(1.-smoothstep(2.,7.,splash));
                 float shade=smoothstep(14.,25.,q.y)+smoothstep(30.,42.,-q.x);
-                ALBEDO=sea*(.48+.24*angle+.13*a)+sky*(.12+.52*fresnel)+vec3(.067*caustic+.12*rings);
+                ALBEDO=sea*(.48+.24*angle+.13*a)*sky_light+sky*(.12+.52*fresnel)+vec3(.067*caustic+.12*rings)*sky_light;
                 ALBEDO*=1.-.34*min(1.,shade);
                 float reflectionWidth=2.76+1.64*a;
                 float column=1.-smoothstep(0.,reflectionWidth,min(abs(q.x+17.33),abs(q.x+27.46))+.87*b);
                 column*=smoothstep(3.,18.,q.y);
                 column+=smoothstep(24.,36.,-q.x)*(1.-smoothstep(.34,reflectionWidth,abs(q.y+5.)+.8*a));
-                ALBEDO=mix(ALBEDO,vec3(.63,.89,.93),column*(.14+.44*a));
+                ALBEDO=mix(ALBEDO,vec3(.63,.89,.93)*sky_light,column*(.14+.44*a));
                 ALPHA=fade*.93;
             }
             ROUGHNESS=.16;
@@ -394,9 +441,10 @@ internal static class HavenCoast
         env.TonemapExposure = env.TonemapWhite = 1;
         env.SsaoEnabled = false;
         env.FogAerialPerspective = env.FogSunScatter = 0;
+        Daylight.Declare();
         ShaderMaterial sky = Paint(Atmosphere);
         if (env.Sky?.SkyMaterial is PanoramaSkyMaterial night) sky.SetShaderParameter("stars", night.Panorama);
-        else if (env.Sky?.SkyMaterial is ShaderMaterial old) sky.SetShaderParameter("stars", old.GetShaderParameter("stars"));
+        else if (env.Sky?.SkyMaterial is ShaderMaterial old && old.GetShaderParameter("stars").AsGodotObject() != null) sky.SetShaderParameter("stars", old.GetShaderParameter("stars"));
         env.Sky = new Godot.Sky { SkyMaterial = sky, RadianceSize = Godot.Sky.RadianceSizeEnum.Size64 };
         env.AmbientLightSource = Godot.Environment.AmbientSource.Color;
         env.AmbientLightColor = new Color("b8d5ef");
@@ -445,6 +493,8 @@ internal static class HavenCoast
             SpotRange=149,SpotAttenuation=0,SpotAngle=48,SpotAngleAttenuation=.45f,
             ShadowEnabled=true,ShadowBias=.025f,ShadowNormalBias=.72f };
         planet.AddChild(fill);
+        fill.AddToGroup(ByDay);
+        fill.SetMeta("noon", fill.LightEnergy);
         var reach=new Vector3(-.5f,0,.8660254f);
         fill.LookAtFromPosition(basin*1569+reach*39-reach.Cross(basin)*26,basin*1500-reach*7,basin);
         yield return 42;

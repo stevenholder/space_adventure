@@ -31,6 +31,8 @@ type Place struct {
 	Closed string `json:"closed,omitempty"`
 	// Day is how it turns; without one it stands still, as open space always does.
 	Day *Day `json:"day,omitempty"`
+	// Year is how all of them go round the sun together, on open space's row. It moves nothing here: a client's stars drift by it.
+	Year *Day `json:"year,omitempty"`
 	// Stations are those that the place's own host simulates.
 	Stations []*Station `json:"stations,omitempty"`
 }
@@ -318,6 +320,11 @@ func loadSystem(fsys fs.FS, kit Kit) ([]Place, []Ferry, []Port, error) {
 			return nil, nil, nil, fmt.Errorf("defs: system.json: place %q is unnamed or there twice", p.ID)
 		}
 		seen[p.ID] = true
+		if p.Year != nil {
+			if err := p.Year.check(); err != nil || !p.Space() {
+				return nil, nil, nil, fmt.Errorf("defs: system.json: %s has no such year: %w", p.ID, cmp.Or(err, errors.New("open space has it for all")))
+			}
+		}
 		if p.Day != nil {
 			if err := p.Day.check(); err != nil || p.Space() {
 				return nil, nil, nil, fmt.Errorf("defs: system.json: %s has no such day: %w", p.ID, cmp.Or(err, errors.New("it is space")))

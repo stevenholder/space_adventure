@@ -267,11 +267,24 @@ public partial class Boot
         AddChild(_solar = new SolarSystem(defs.Places, _ui.Root));
     }
 
+    private static readonly StringName StarAxes = "star_axes"; // set in every frame
+
     private void SkyFrame()
     {
         if (_solar == null || !_worldBuilt) return;
         _solar.Chosen = _map.ChosenBody;
         _solar.Look(GetViewport().GetCamera3D(), _air, _planet, _sun, !ModalOpen && !_map.Open && !Flag("-uiNoMarkers"), _here, _drawn);
+        var sky = _environment?.Environment?.Sky?.SkyMaterial as ShaderMaterial;
+        sky?.SetShaderParameter(StarAxes, _solar.ToStars);
+        if (_drawn?.Day == null) return;
+        Vector3 from = Frame.ToGodot(Frame.Native(Frame.Where(GetViewport().GetCamera3D().GlobalPosition)));
+        Daylight.Light(from, _solar.Sunwards, _solar.Pole, (float)_drawn.Radius, _air, _sun, _environment?.Environment);
+        float day = Mathf.Lerp(1, Daylight.Day(from.Normalized().Dot(_solar.Sunwards)), _air);
+        // What we hold has a light of its own, that follows us about.
+        _rigLight.LightEnergy = Mathf.Lerp(.8f, 2.5f, day);
+        _rigLight.LightColor = new Color("c3d0ff").Lerp(Colors.White, day);
+        foreach (Node n in GetTree().GetNodesInGroup(HavenCoast.ByDay))
+            if (n is Light3D fill) fill.LightEnergy = (float)fill.GetMeta("noon", fill.LightEnergy) * day;
     }
 
     private void SetPlace(PlaceDef place)
@@ -987,6 +1000,7 @@ public partial class Boot
             Enumerable.Range(1, 600).All(i => SolarSystem.Drawn(i * 500) > SolarSystem.Drawn(i * 500 - 500)) && SolarSystem.Drawn(1e9f) <= 9500);
         OriginChecks(Check);
         TurnChecks(Check);
+        Daylight.Checks(Check);
         CruiseChecks(Check);
         Check("travel: the air ends below the border", AirAt(0) == 1 && AirAt(1250) == 0);
     }
