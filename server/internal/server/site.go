@@ -103,7 +103,7 @@ func startVehicleRows(reg *defs.Registry, st *store.Store, p store.Player) {
 	defer cancel()
 	for _, id := range reg.StartVehicles {
 		v := newRow(reg.Vehicles[id])
-		v.Owner, v.OwnerName, v.Planet, v.Rev = p.CharacterID, p.Name, p.Planet, 1
+		v.Owner, v.OwnerName, v.Planet, v.Port, v.Rev = p.CharacterID, p.Name, p.Planet, defs.NoPort, 1
 		if err := store.MakeVehicle(ctx, st.DB, &v); err != nil {
 			log.Printf("vehicles: a new character's %s: %v", id, err)
 		}
