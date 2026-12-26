@@ -62,7 +62,6 @@ type trip struct {
 	state    tripState
 	ship     uint32
 	row      string    // the vehicle's id in the database, "" for a loaner
-	ferry    bool      // the shuttle
 	crew     []*client // everyone aboard, who flies it first
 	to       *defs.Place
 	tr       *mesh.Transfer
@@ -322,7 +321,7 @@ func (s *Server) whoComes(t *trip, tr *mesh.Transfer) func(*mesh.Call) {
 		for _, m := range tr.Members {
 			c.Characters = append(c.Characters, m.CharacterID)
 		}
-		c.Ferry, c.Ship = t.ferry, fmt.Sprintf("%s/%d", s.mesh.host.UID, t.ship)
+		c.Ship = fmt.Sprintf("%s/%d", s.mesh.host.UID, t.ship)
 	}
 }
 

@@ -70,13 +70,8 @@ func (s *Server) expect(_ context.Context, call *mesh.Call) (meshAnswer, error) 
 	}
 	x := s.mesh.expect[call.Transfer]
 	if x == nil {
-		// Any ship may leave a planet, or two full places would block each
-		// other, and the shuttle's passengers cannot wait.
-		if call.Ferry {
-			if !s.hasRoom(len(call.Characters), true) {
-				return meshAnswer{Reason: refusedFull}, nil
-			}
-		} else if a := s.inLine(call.Ship, len(call.Characters), s.inSpace()); a.Reason != "" {
+		// Any ship may leave a planet, or two full places would block each other.
+		if a := s.inLine(call.Ship, len(call.Characters), s.inSpace()); a.Reason != "" {
 			return a, nil
 		}
 		x = &expected{chars: call.Characters, waiting: map[string]*client{}}
@@ -487,14 +482,23 @@ func (s *Server) arriveIn(snap *shipSnapshot) *vehicle {
 	return v
 }
 
-// openSpace is a point well clear of the first open planet's border.
+// openSpace is a point clear of the first open planet's border, over its port,
+// and of every ship. Under s.mu.
 func (s *Server) openSpace() sim.Vec {
-	for i := range s.reg.System {
-		if p := &s.reg.System[i]; !p.Space() && p.Closed == "" {
-			return shift(p, s.mesh.here).Add(sim.Vec{0, p.Leave + 200, 0})
+	p := s.firstPlanet()
+	over := shift(p, s.mesh.here).Add(sim.Vec{0, p.Leave + 200, 0})
+	for n := 0; ; n++ { // side by side, further and further out
+		at := over.Add(sim.Vec{float64(n%5-2) * 40, 0, float64(n/5) * 40})
+		if !slices.ContainsFunc(s.worldEnts, func(e *sim.Ent) bool { return sim.Vec(e.Pos).Sub(at).Len() < 30 }) {
+			return at
 		}
 	}
-	return sim.Vec{}
+}
+
+// firstPlanet is Haven: the first planet anybody may enter.
+func (s *Server) firstPlanet() *defs.Place {
+	i := slices.IndexFunc(s.reg.System, func(p defs.Place) bool { return !p.Space() && p.Closed == "" })
+	return &s.reg.System[i]
 }
 
 // RecoverArrivals brings back everybody whose crossing committed to a host of

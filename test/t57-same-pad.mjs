@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { len3 } from './lib/wire.mjs'
 import { play, until, sleep, sub, flyAlong, shipsOf, boardShip, land, stepOut } from './lib/pilot.mjs'
 
-const station = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places.find((p) => p.id === 'space').stations[0]
+const station = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places.find((p) => p.id === 'haven').stations[0]
 const checks = []
 const check = (name, ok, detail = '') => { checks.push({ name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`) }
 const run = Date.now(), PAD = 2 // 1 is the shuttle's
@@ -26,9 +26,9 @@ const all = await Promise.all(['ann', 'ben', 'cid', 'dot'].map(async (name) => {
 const out = await Promise.all(all.map(async (c) => {
   if (!await boardShip(c, await until(() => shipsOf(c, c.name).pop()))) return false
   c.steer = flyAlong(c, () => c.ship().pos)
-  return until(() => c.phases.some((p) => p.phase === 'arrive'), 90000)
+  return until(() => c.ship() && len3(c.ship().pos) > 1900, 90000)
 }))
-check('four ships are in open space', out.every(Boolean), all.map((c) => c.phases.map((p) => p.phase + (p.reason ? ':' + p.reason : '')).join()).join(' / '))
+check('four ships are on their way up', out.every(Boolean), all.map((c) => len3(c.ship()?.pos ?? [0, 0, 0]).toFixed(0)).join(' / '))
 // The closest any two came, all the way in: centre to centre. Coming down they
 // may touch; the hulls have to push them apart again at once.
 let closest = Infinity, inside = 0, longest = 0

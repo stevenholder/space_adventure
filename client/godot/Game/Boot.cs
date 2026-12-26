@@ -976,7 +976,7 @@ namespace SpaceAdventure.Game
             };
 
             // Far enough that the whole planet reads as a planet from any
-            // altitude a flight reaches, including Haven Station at 5,350 m.
+            // altitude a flight reaches, up to the border at 2,850 m.
             _camera = new Camera3D { Name = "Eye", Near = 0.05f, Far = 10000f, Fov = 60f };
             AddChild(_camera);
             _camera.Current = true;

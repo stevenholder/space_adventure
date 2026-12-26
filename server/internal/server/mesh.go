@@ -968,6 +968,33 @@ func (s *Server) safePlace(c *client) *mesh.SafePlace {
 	return at
 }
 
+// stowStranded has what was towed in open space, where no port is, stored at the
+// station over the first planet. This host then finds it gone and that one finds
+// it come (sameVehicles). No lock held.
+func (s *Server) stowStranded(ctx context.Context) {
+	if !s.inSpace() {
+		return
+	}
+	s.mu.Lock()
+	some := false
+	for _, v := range s.vehicles {
+		some = some || v.stored && !v.gone && !v.dirty && v.State == store.VehicleTowed
+	}
+	s.mu.Unlock()
+	p := s.firstPlanet()
+	i := slices.IndexFunc(s.reg.Ports, func(o defs.Port) bool { return o.Station && o.Place == p.ID })
+	if !some || i < 0 {
+		return
+	}
+	s.structWriteMu.Lock() // no save is under way
+	defer s.structWriteMu.Unlock()
+	if n, err := s.mesh.host.Stow(ctx, s.mesh.place, mesh.Place{ID: p.ID}, s.reg.Ports[i].ID); err != nil {
+		log.Printf("vehicles: storing what was left in space: %v", err)
+	} else if n > 0 {
+		log.Printf("vehicles: %d left in space, stored at %s", n, s.reg.Ports[i].Name)
+	}
+}
+
 // vehicleCheck compares which vehicles are here with what the database says, and
 // whose they are with who is left: another host's site may have deleted one. They
 // differ after a failover to a standby that had not heard of a crossing: the
@@ -976,6 +1003,7 @@ func (s *Server) vehicleCheck(ctx context.Context) {
 	if err := s.abandonLost(ctx); err != nil && ctx.Err() == nil {
 		log.Printf("vehicles: whose are left: %v", err)
 	}
+	s.stowStranded(ctx)
 	s.mu.Lock()
 	here := map[string]bool{}
 	for id, v := range s.vehicles {
@@ -1091,7 +1119,7 @@ func (s *Server) loseVehicle(v *vehicle) {
 		}
 		c.seatVehicle, c.seat, c.sat = 0, 0, nil
 		if s.inSpace() {
-			s.standInSpace(c, nil)
+			s.standInSpace(c)
 		} else {
 			c.entity.State = s.clearSpawn(c.entity.ID)
 			c.entity.PrevLook = c.entity.State.Facing

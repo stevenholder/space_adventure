@@ -47,9 +47,9 @@ sun is within 6 degrees of the horizon for 8 minutes a day.
 
 ### Haven Station comes along
 
-Haven Station is in open space, 3,850 m over the port. Haven would turn away
+Haven Station was in open space, 3,850 m over the port. Haven would turn away
 beneath it, and half the day the way of the shuttle would go through the planet. It
-moves into the place `haven`, 1,000 m over the port, as the stations of the other
+has moved into the place `haven`, 1,000 m over the port, as the stations of the other
 four worlds are over theirs. Then it turns with its planet and hangs over the
 port for good, and the way there is no crossing any more. At 40 degrees from the
 plane of the sun it is never in Haven's shadow.
@@ -148,7 +148,7 @@ distance between two worlds.** Ask for where a place is, with the time.
 | # | What | State |
 |---|---|---|
 | S1 | This contract | here |
-| S2 | Haven Station in Haven's place, with the migration | |
+| S2 | Haven Station in Haven's place, with the migration | here |
 | S3 | `clock`, `day`, the border that turns, in the server, the client and the harness; no place turns yet | |
 | S4 | Haven's sky, moon, light and lamps; Haven gets its `day` and the system its `year` | |
 | S5 | Flashlight and headlights | |

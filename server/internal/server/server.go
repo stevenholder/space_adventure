@@ -337,6 +337,7 @@ func NewSpace() (*Server, error) {
 		return nil, err
 	}
 	s.space = true
+	s.ferries.lines = nil // no line has an end out there
 	return s, nil
 }
 
@@ -1523,8 +1524,12 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	s.seated[c] = struct{}{}
 
 	safe := s.savedHere(c, c.ident.player.Safe)
-	if c.landing == nil && !s.sitBack(c, safe) && s.inSpace() {
-		s.standInSpace(c, safe)
+	if c.landing == nil && !s.sitBack(c, safe) {
+		if s.inSpace() {
+			s.standInSpace(c)
+		} else {
+			s.standOnStation(c, safe)
+		}
 	}
 	c.ident.player.Safe = c.sat // nobody else has it yet
 	c.ident.start()
@@ -1893,7 +1898,7 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	case protocol.OpRevive, protocol.OpExecute, protocol.OpGiveUp:
 		return s.softDeathCmd(c, req)
 	}
-	if s.inSpace() && (req.Opcode == protocol.OpDrop || req.Opcode == protocol.OpPlace) { // onto what?
+	if (req.Opcode == protocol.OpDrop || req.Opcode == protocol.OpPlace) && s.noGround(c) {
 		return protocol.CmdResult{Seq: req.Seq, Opcode: req.Opcode, Status: protocol.StatusRefused,
 			Data: encodeJSON(map[string]string{"reason": "no_ground"})}
 	}

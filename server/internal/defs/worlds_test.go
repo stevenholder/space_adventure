@@ -40,7 +40,7 @@ func TestWorlds(t *testing.T) {
 			field := BuildTerrain(reg)
 			for i := range reg.Ferries {
 				f := &reg.Ferries[i]
-				_, st := reg.StationOf(f)
+				st := reg.StationOf(f)
 				zone, ok := reg.Zones[f.Port.Zone]
 				if st == nil || !ok {
 					t.Fatalf("%s goes from %q to %v", f.ID, f.Port.Zone, st)

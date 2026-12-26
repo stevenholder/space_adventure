@@ -2,7 +2,7 @@
 
 [Explore the station](../Explore.html#station) · [Approach](approach.webp) · [Deck guide](guide-plan.webp) · [Original elevation](../orbit.webp) · [Built hull](../../HAVEN_STATION.md)
 
-Haven Station sits 3,850 m above the port. The amber brackets face +Z. The original five landing targets occupy one hangar. Pad 02 serves the [public shuttle](../../../SHUTTLE.md). The other four connect to ship storage. The private training station is a separate location.
+Haven Station sits 1,000 m above the port. The amber brackets face +Z. The original five landing targets occupy one hangar. Pad 02 serves the [public shuttle](../../../SHUTTLE.md). The other four connect to ship storage. The private training station is a separate location.
 
 The current walk ends at the sealed Arrivals door. All connections through the pressure hull, room layouts, staff routines and jobs below are proposals for #193. Use the plans for placement. The paintings explore light, materials and daily life, with some variation in scale and ship type.
 
