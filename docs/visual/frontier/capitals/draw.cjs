@@ -10,7 +10,7 @@ const name=id=>world.nodes.find(n=>n.id===id).name
 async function render(letter,d,mode){
  const station=mode==='deck', core=mode==='landing'
  const id=letter+(station?'S':'0'), accent=d.color
- const zone=require('../../../../server/data/conflict/zones/'+d.zone+'.json')
+ const zone=require('../../../../server/data/frontier/zones/'+d.zone+'.json')
  const ferry=system.ferries.find(f=>f.port.zone===d.zone)
  const hull=system.hulls[d.owner], k=station?17:core?4.55:1.63
  const X=x=>630+x*k, Y=z=>685-z*k

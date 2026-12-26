@@ -18,13 +18,24 @@ marked *default* are open to review. A task that finds one wrong changes it here
 - Deep water is swum slowly, without shooting, and stops ground vehicles.
 - Tripo Studio credits and the TRELLIS server may be used for art.
 
-## Beside the live world
+## In place of the small planet
 
-The new planet is built as place `frontier` (`SA_WORLD=frontier`, `server/data/frontier/`), radius
-5,000 m. The live `conflict` (2,500 m) stays as it is, in production too. One pull request, with the
-owner's approval, makes `frontier`'s data `conflict`'s: it moves the stations and the borders and
-turns saved positions and vehicles over by direction and height. Zone ids (`watch`, `crossing`,
-`vigil`), pads, shuttle lines and station ids are the live ones from the start.
+The place is `conflict`, radius 5,000 m; its data is in `server/data/frontier/`. The planet of
+2,500 m that stood there before is gone from the code. The stations hang 1,000 m over the three
+capitals, 6,000 m from the centre; the border is 6,250 m out and 6,350 m back. Zone ids (`watch`,
+`crossing`, `vigil`), pads, shuttle lines and station ids are the ones it had.
+
+**What stood on the small planet.** Everything saved there is now deep in the ground, and none of
+it is lost (`server/internal/server/moved.go`). Whatever is more than 100 m under the ground when it is read:
+
+| What | Where it goes |
+|---|---|
+| A player | starts at a landing, as everybody who joins on a planet does |
+| A ship, with its hold | into the hangar, to be had back at any port |
+| A chest, bench or other building | onto the ground above, the nearest dry and free spot, with what is in it |
+
+The server's image carries the planet ready made: making it takes a minute and more. A host of this
+place needs 1 GiB of memory (360 MB at rest, 433 MB with 8 players; it starts in 5 s on half a core).
 
 ## The world file ("pack")
 

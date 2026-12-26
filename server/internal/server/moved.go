@@ -26,7 +26,7 @@ func (s *Server) sunk(pos sim.Vec) bool {
 		}
 		return false
 	}
-	return pos.Len() > 1 && pos.Len() < s.terrain.SampleRadius(terrain.Normalize(pos))-sunkBy
+	return s.Place() == "conflict" && pos.Len() > 1 && pos.Len() < s.terrain.SampleRadius(terrain.Normalize(pos))-sunkBy
 }
 
 // unbury puts v, just read, into the hangar if it is sunk.
@@ -47,7 +47,7 @@ func (s *Server) above(pos sim.Vec) sim.Vec {
 	}
 	up := terrain.Normalize(pos).Scale(s.terrain.SampleRadius(terrain.Normalize(pos)))
 	// Rings that grow: near the place on land, and as far as the shore out at sea.
-	for far := 0.0; far < s.terrain.Radius; far = max(far+12, far*1.15) {
+	for far := 0.0; far < up.Len(); far = max(far+12, far*1.15) {
 		for k := range 16 {
 			a := float64(k) * math.Pi / 8
 			at := stand(up.Add(east.Scale(far * math.Cos(a))).Add(north.Scale(far * math.Sin(a))))

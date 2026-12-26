@@ -28,7 +28,7 @@
   {
    "name": "its three stations are equally far from each other",
    "ok": true,
-   "detail": "6062.18,6062.18,6062.18 m"
+   "detail": "10392.30,10392.30,10392.30 m"
   },
   {
    "name": "one gets in, and is told of every line",
@@ -38,22 +38,22 @@
   {
    "name": "one starts on its ground",
    "ok": true,
-   "detail": "0.0,2500.0,0.0"
+   "detail": "0.0,5009.1,0.0"
   },
   {
    "name": "somebody is there",
    "ok": true,
-   "detail": "84 entities"
+   "detail": "156 entities"
   },
   {
    "name": "at the pad",
    "ok": true,
-   "detail": "-24.9,2499.5,41.6"
+   "detail": "-24.9,5008.8,41.7"
   },
   {
    "name": "the shuttle stands on it",
    "ok": true,
-   "detail": "-34.0,2499.0,60.0"
+   "detail": "-34.1,5008.5,60.1"
   },
   {
    "name": "one walks in",
@@ -73,7 +73,7 @@
   {
    "name": "it lands at the station",
    "ok": true,
-   "detail": "{\"line\":\"conflict.compact\",\"vehicle\":\"ship.shuttle.rivet\",\"state\":\"boarding\",\"tick\":8700,\"cases\":6,\"leg\":120,\"end\":1,\"next\":9900,\"name\":\"Breakwater Watch\",\"stops\":[[-33.98707105833785,2499.0493425248414,59.9771842205962],[0,3500,6]]}"
+   "detail": "{\"line\":\"conflict.compact\",\"vehicle\":\"ship.shuttle.rivet\",\"state\":\"boarding\",\"tick\":3836,\"cases\":2,\"leg\":120,\"end\":1,\"next\":5036,\"name\":\"Breakwater Watch\",\"stops\":[[-34.058000505171854,5008.529486054685,60.10235383265622],[0,6000,6]]}"
   },
   {
    "name": "on the deck of Breakwater Watch",
@@ -83,7 +83,7 @@
   {
    "name": "out, and on the deck",
    "ok": true,
-   "detail": "0.0,0.0,-7.5"
+   "detail": "0.0,0.0,-7.4"
   },
   {
    "name": "no jump on the way",
@@ -98,7 +98,7 @@
   {
    "name": "and back on the ground",
    "ok": true,
-   "detail": "-34.0,2499.3,46.5"
+   "detail": "-34.1,5008.8,46.6"
   },
   {
    "name": "on one connection",
