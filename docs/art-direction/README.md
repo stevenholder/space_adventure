@@ -12,6 +12,8 @@ Open the galleries with the neighboring folders intact. For HUD image export and
 
 ## Using these studies with docs/visual
 
+Explore [Rimehouse Transit](Rimehouse-Transit-v1/README.md) for refrigerated freight equipment, crew armor, weapons, ships, vehicles and facilities, plus a proposed company history.
+
 Follow the production guides in `docs/visual` on main. These studies extend the art bible’s Stylized Frontier Realism. Use the silhouettes, materials and physical cues for visual review. Keep generated references and HTML prototypes outside game imports and the CC0 manifest.
 
 - **World and scale.** “Contested Frontier” is a working label for the unnamed contested world in WORLD_BIBLE.md. The mountain vistas illustrate a larger planet. Preserve the short horizon on the starter sphere. Leave the origin of the three suspended objects open.
