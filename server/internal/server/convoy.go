@@ -480,6 +480,10 @@ func (s *Server) placeCars(c *convoy) {
 // for people, and where both sides are shut: two vehicles across the road stop it.
 func (s *Server) chooseLane(c *convoy) {
 	const over = -convoyLane * 1.2
+	in := convoyLane // where it is: half way round somebody it is as stuck as before them
+	if c.lane <= 0 {
+		in = over
+	}
 	goes := c.lane < 0 || c.want == over && !s.inLane(c, c.lane, 2, true) // it is on its way round something
 	c.push = false
 	switch {
@@ -487,8 +491,8 @@ func (s *Server) chooseLane(c *convoy) {
 		c.want, c.stuck = convoyLane, 0
 	case (goes || c.stuck > 2*sim.TickHz && !s.inLane(c, 0, convoyNear, true) && !s.inLane(c, convoyLane, convoyNear, true)) && s.laneFree(c, over):
 		c.want = over
-	case c.stuck > convoyPush && c.lane > 0 && !s.inLane(c, convoyLane, convoyPast, false):
-		c.want, c.push = convoyLane, true
+	case c.stuck > convoyPush && !s.inLane(c, in, convoyPast, false):
+		c.want, c.push = in, true
 	default:
 		c.want = math.NaN()
 		c.stuck += 4

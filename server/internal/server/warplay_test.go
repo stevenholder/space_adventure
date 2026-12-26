@@ -266,6 +266,22 @@ func TestConvoyBlocked(t *testing.T) {
 	}
 }
 
+// Who stands just left of the middle shuts both sides for the truck, but not for the
+// escort before it: the truck sees that when it is half way over, and waits there no
+// longer than on its own side.
+func TestConvoyBlockedHalfWay(t *testing.T) {
+	for _, lane := range []float64{.4, .2, 0, -.1, -.2, -.3, -.5, -.8} {
+		f := newFront(t)
+		j := f.job(false, "C0", f.next("C0"))
+		j.At = 200
+		f.at = f.beside(j, 200+convoyLead+40, lane)
+		f.run(90*sim.TickHz, func(int) bool { return j.At > 200+convoyLead+60 })
+		if c := f.war.convoys[j.ID]; j.At <= 200+convoyLead+60 {
+			t.Errorf("%.1f m right of the middle: it stands at %.0f m, lane %.1f", lane, j.At, c.lane)
+		}
+	}
+}
+
 // C305: a truck that is attacked stops and its people fight. When they are dead it stands
 // open with its cases, which are in no other place any more.
 func TestConvoyRaided(t *testing.T) {

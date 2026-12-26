@@ -187,7 +187,12 @@ try {
     const crew = [...a.ents.values()].filter((e) => e.parentId === truck.entity)
     check('with people in it, who are armed', crew.length > 0 && crew.every((e) => a.armed.has(e.id)), `${crew.length}`)
   }
-  check('its cases arrive', await until(() => a.news.some((n) => n.kind === 'delivered' && n.place === 'X9'), 120000), J(a.places.X9))
+  const left = Date.now()
+  let line = '', kept = ''
+  const watch = setInterval(() => { const p = a.ents.get(truck?.entity)?.pos, t = a.seen.findLast((x) => x.id === truck?.id); const now = `${p ? len3(sub(p, places.C0.marks.counter)).toFixed(0) : '-'} m ${t?.state}`; if (now !== kept) line += ` ${((Date.now() - left) / 1000).toFixed(0)}s:${kept = now}` }, 5000)
+  check('its cases arrive', await until(() => a.news.some((n) => n.kind === 'delivered' && n.place === 'X9'), 120000), J([a.places.X9.supply, a.seen.at(-1), b.me()?.pos, a.ents.get(truck?.entity)?.pos]))
+  clearInterval(watch)
+  console.log(`the truck: ${line}; ${((Date.now() - left) / 1000).toFixed(0)} s`)
   check('who stood on the road held it up, but not for good', b.me()?.health > 0, `${b.me()?.health} health`)
   check('and the crossing has them', await until(() => a.places.X9.supply >= stock + 10, 5000), `${a.places.X9.supply}`)
   check('a guest was told only of trucks it saw', b.seen.every((t) => t.entity), `${b.seen.length}`)
