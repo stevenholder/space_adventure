@@ -224,7 +224,7 @@ const ringed = [];
 for (const r of [151, 152]) for (let a = 0; a < 360; a += 2.5) {
   const id = ["home", "villa", "row", "home", "villa"][ringed.length % 5], [e, n] = at(a, r);
   if (!t.onPad(...at(a, r + 6), 1) && r + 6 > 156) continue;
-  if (t.tryAdd(id, e, n, a + 180, 0, 2.2, 1.2)) ringed.push(a);
+  if (t.tryAdd(id, e, n, a + 180, 0.1, 2.2, 1.2)) ringed.push(a);
 }
 t.keepDoors();
 if (arg("grow")) {
@@ -258,6 +258,7 @@ for (let i = 0; i < 48; i++) {
 }
 
 // ---- streets dressed: lamps, trees, benches, signs, heather --------------------------------------------------------------------------
+for (const p of t.put.filter((p) => /terrace_steps/.test(p.id))) t.keep.push({ r: 7.4, e: p.east, n: p.north });   // no lamp in a stair
 for (const s of [-1, 1]) for (let e = -90; e <= 88; e += 16) t.tryAdd((e + 90) % 32 ? "lamp" : "lantern", e + 4, s * 8.6, s > 0 ? 180 : 0, 0, 0.2, 0.5);
 for (const l of t.lines.slice(3)) {
   if (l.width === 13 && l.points.length === 2) continue;

@@ -67,7 +67,7 @@ t.add("powerblock", 74, -20, 0, 0);
 t.add("wellhouse", -70, 74, 90, 0);
 for (const e of [69, 92, 115]) t.add("row", e, 64, 180, 1.6);
 for (const e of [80, 104]) t.add("row", e, 88.4, 180, 1.6);
-for (const [e, n, y] of [[-10, 82, 180], [14, 86, 180], [-88, 74, 160], [-86, 98, 170], [40, 60, 180]]) t.add("cottage", e, n, y, null);
+for (const [e, n, y, h] of [[-10, 82, 180, 0], [14, 86, 180, 0.1], [-88, 74, 160, 0.3], [-86, 98, 170, 0.75], [40, 60, 180, 0.1]]) t.add("cottage", e, n, y, h);
 t.add("villa", -24, 104, 180, null);
 t.keepDoors();
 t.keep.push({ e: -54, n: -52, r: 8 }, { e: 52, n: -56, r: 6 });

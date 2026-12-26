@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SITES = ROOT/'server/data/frontier/sites'
 ROWS = {r['id']: r for r in json.loads((ROOT/'art/manifest.json').read_text(encoding='utf8'))['assets']}
+FLOOR = .08                         # how far a building's floor lies over its place
 FLAT = .36                          # a wheel rolls over what is lower
 TRUCK = (8., 2.8, 3.6)
 TURN = 10.
@@ -191,13 +192,25 @@ def check(site, zone=None, join=(), gates=()):
         for _, k in site.grid.hits(box, .02, {i}|flat):
             out.append(f'{name} of {where(i)} is shut off by {where(k)}')
             break
+    # Where pads of two heights overlap, the generator makes the ground between them: a slope, as beside a ramp or a
+    # house on a hill. Wrong it is only where a floor then lies under the ground, or hangs over it.
     pads = [upright(l['east'], l['north'], -1, 1, l['width'], l['depth'], l.get('yaw', 0)) for l in site.level]
     yard = Grid(30)
-    for i, b in enumerate(pads):              # the generator averages two pads where they overlap
-        for _, k in yard.hits(b, .15):
-            if site.level[k]['height'] != site.level[i]['height']:
-                out.append(f"two pads overlap at {b.c[0]:.0f}, {b.c[2]:.0f} and {pads[k].c[0]:.0f}, {pads[k].c[2]:.0f}")
+    for i, b in enumerate(pads):
         yard.add(b, i)
+    for i, p in enumerate(site.put):
+        floor = p['height']+FLOOR
+        for b in site.boxes[i]:
+            if i in told or i in flat or abs(b.hi[1]-floor) > .06 or b.hi[0]-b.lo[0] < 3 or b.hi[2]-b.lo[2] < 3:
+                continue
+            for u, v in ((u/4, v/4) for u in range(-4, 5) for v in range(-4, 5)):
+                e, n = (b.c[k]+.98*u*b.h[0]*b.a[0][k]+.98*v*b.h[2]*b.a[2][k] for k in (0, 2))
+                there = {site.level[k]['height'] for _, k in yard.hits(upright(e, n, -1, 1, .02, .02), 0)}
+                mid = sum(there)/len(there) if there else floor
+                if len(there) > 1 and not floor-1.5 < mid < floor+.05:
+                    told.add(i)
+                    out.append(f'pads of {" and ".join(map(str, sorted(there)))} m overlap under {where(i)}: the ground there is {mid-floor:+.1f} m from its floor')
+                    break
     bridges = {i for i, s in enumerate(short) if 'bridge' in s or 'checkpoint' in s}
     for kind, w, pts in site.roads:
         tall = 2.2 if w < 5 else 4.6
