@@ -4,6 +4,8 @@ We are continuing development of Sunward Divide.
 
 For the supply loop, start with the [five-site implementation and playtest plan](STILLWATER-CORRIDOR-OPUS.md). It covers the controlled relay, live routing and four-player crossing test.
 
+Follow the [League corridor from Cuttings to Spindle](SPINDLE-CORRIDOR-OPUS.md) and the [Assembly corridor from Lichen to Reed Gate](REED-GATE-CORRIDOR-OPUS.md) for the other two fronts.
+
 For town production, start with the [Sailbank loom hall](processing/README.md). Follow the Moraine receipt through processing to Beacon, then repeat the checks on the Cuttings to Flint Row to Auger route.
 
 For the raw freight pass, follow [Moraine to Sailbank](camps/README.md). Keep the loading area clear of through traffic and preserve town receiving access and the independent supply runs to the front.
