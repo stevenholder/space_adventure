@@ -311,7 +311,7 @@ func (g *gen) levelled(f Frame, l Level, sea float64) {
 	s, c := math.Sincos(l.Yaw * deg)
 	mid := f.At(l.East, l.North)
 	k := Radius / f.R / 2
-	b := bed{a: metres(mid), ha: sea + l.Height, slope: .65, pad: true, halfE: l.Width * k, halfN: l.Depth * k,
+	b := bed{a: metres(mid), ha: sea + l.Height, slope: cmp.Or(l.Slope, .65), pad: true, halfE: l.Width * k, halfN: l.Depth * k,
 		east: f.East.Scale(c).Add(f.North.Scale(-s)), north: f.East.Scale(s).Add(f.North.Scale(c))}
 	b.b = b.a
 	g.addBed(b, math.Hypot(b.halfE, b.halfN))
@@ -631,10 +631,10 @@ func (g *gen) makeSites() {
 			if l.Heights && h > 8 {
 				continue // a booth up on a bridge or a gallery
 			}
-			g.levelled(f, Level{num(p[1]), num(p[2]), num(p[3]) + 5, num(p[4]) + 5, h, 0}, n.Height)
+			g.levelled(f, Level{num(p[1]), num(p[2]), num(p[3]) + 5, num(p[4]) + 5, h, 0, 0}, n.Height)
 		}
 		if len(l.Apron) > 0 {
-			g.levelled(f, Level{101, 47.5, 116, 80, 0, 0}, n.Height)
+			g.levelled(f, Level{101, 47.5, 116, 80, 0, 0, 0}, n.Height)
 		}
 		for _, lane := range l.Lanes {
 			w := &Way{Kind: "lane", Width: num(lane[0])}

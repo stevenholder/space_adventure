@@ -51,7 +51,7 @@ export class Town {
   rnd() { return (this.seed = (this.seed * 16807) % 2147483647) / 2147483647; }
   pick(l) { return l[Math.floor(this.rnd() * l.length)]; }
   full(id) { return id.startsWith("struct.") ? id : `struct.${this.kit}.${id}`; }
-  pad(e0, n0, e1, n1, h) { this.level.push({ east: r2((e0 + e1) / 2), north: r2((n0 + n1) / 2), width: r2(e1 - e0), depth: r2(n1 - n0), height: h, yaw: 0 }); }
+  pad(e0, n0, e1, n1, h, slope) { this.level.push({ east: r2((e0 + e1) / 2), north: r2((n0 + n1) / 2), width: r2(e1 - e0), depth: r2(n1 - n0), height: h, yaw: 0, ...(slope && { slope }) }); }
   road(width, pts, soft = 2) { const points = bend(pts, soft); this.roads.push({ width, points }); this.lines.push({ width, points }); return points; }
   /** A road the world makes itself: known here, not written. */
   known(width, pts) { this.lines.push({ width, points: pts }); }

@@ -9,11 +9,13 @@ import fs from "node:fs";
 import { Town, along, turn } from "./town.mjs";
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")).map(([k, v]) => [k, v ?? true]));
-const FLOOR = /[.](apron|loadmarks|landing|bridge_still|bridge_still_west|bridge_still_east|deck_\w+|gallery\w*|bridge\d+|truss\d+|end\d+|walk|walk_end|ice_cave|ropewalk|ropewalk_end)$/;
+const r2 = (v) => Math.round(v * 100) / 100;
+const FLOOR = /[.](apron|loadmarks|landing|bridge_still|bridge_still_west|bridge_still_east|deck_\w+|gallery_\w+|bridge\d+|truss\d+|end\d+|walk|walk_end|ice_cave|ropewalk|ropewalk_end|chalk_(face|step|end)|bluff)$/;
 
 export class Crossing extends Town {
   constructor(id, opts = {}) {
     super(id, "common", { r: 340, ...opts });
+    this.above = opts.above;
     const file = args.ground && fs.readFileSync(args.ground);
     const h = file && new Float32Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
     this.ground = h ? (e, n) => {
@@ -22,7 +24,8 @@ export class Crossing extends Town {
     } : (e, n) => super.height(e, n);
     this.missed = [];
   }
-  isFloor(p) { return FLOOR.test(p.id); }
+  /** above: what stands over the ground one walks on, like a high bridge. */
+  isFloor(p) { return FLOOR.test(p.id) && !this.above?.test(p.id); }
   height(e, n) { return this.ground ? this.ground(e, n) : super.height(e, n); }
   /** A road of the network: the generator lays it, trucks come in by it. */
   net(width, points) { this.known(width, points); this.lines.at(-1).main = true; return points; }
@@ -40,6 +43,18 @@ export class Crossing extends Town {
       for (let k = 0; k < n; k++) { const q = (k + 0.5) / n; this.want(id, a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, yaw + face, h, -0.12); }
     }
   }
+  /** Rock faces side by side from a to b, `long` metres each, that look to the `side` of it (1 right, -1 left); they may run into one another. */
+  faces(ids, long, a, b, h, side) {
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / long - 0.12), yaw = Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI + 90 * side;
+    for (let i = 0; i < n; i++) { const q = n < 2 ? 0.5 : (long / 2 + (d - long) * i / (n - 1)) / d; this.add(ids[i % ids.length], a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, yaw, h); }
+  }
+  /** The shelf behind such faces: a pad `deep` metres deep, its steep edge `back` metres behind their foot. */
+  shelf(a, b, h, side, { deep = 32, back = 8.4, slope = 4 } = {}) {
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]), yaw = Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI, [x, z] = turn(yaw, -side * (back + deep / 2), 0);
+    this.level.push({ east: r2((a[0] + b[0]) / 2 + x), north: r2((a[1] + b[1]) / 2 + z), width: deep, depth: r2(d), height: h, yaw: r2(yaw), slope });
+  }
+  /** Trodden, bare ground: laid like a road, in nobody's way. */
+  bare(width, points) { this.roads.push({ width, points: points.map(([e, n]) => [e, n, r2(this.height(e, n))]) }); }
   /** Rocks, drifts and the like over the open ground: `most` of the ids, `room` metres apart, off what else is there. where(e, n) says where. */
   scatter(ids, most, { room = 9, reach = 180, road = 1.2, where = () => true } = {}) {
     for (let i = 0, k = 0; i < most * 80 && k < most; i++) {
@@ -63,7 +78,7 @@ export class Crossing extends Town {
   worker(who, stops, jobs) { this.person("npc.haven." + who, stops, Object.entries(jobs).map(([stop, [action, face]]) => ({ stop: +stop, action, face: [face[0], face[1], face[2] ?? this.height(face[0], face[1])] }))); }
 
   finish(start) {
-    const bad = this.check(this.ground, start), kinds = {};
+    const bad = this.check(this.ground, start).filter((b) => !(this.allow ?? []).some((q) => q.test(b))), kinds = {};
     for (const p of this.put) kinds[p.id.split(".").slice(-1)[0]] = (kinds[p.id.split(".").slice(-1)[0]] ?? 0) + 1;
     this.missed.forEach((m) => console.log("no room:", m));
     bad.slice(0, 80).forEach((b) => console.error("FAIL", b));

@@ -1,0 +1,7 @@
+{
+ "id": "struct.common.salt_pan",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.0, 0.0], "half": [7.5, 0.05, 5.5], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}
