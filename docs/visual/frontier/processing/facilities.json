@@ -1,0 +1,374 @@
+[
+  {
+    "id": "C1",
+    "name": "Rime Bay",
+    "product": "sealed water and coolant packs",
+    "stops": [
+      [
+        "icevault",
+        "Ice vault"
+      ],
+      [
+        "coldhall",
+        "Cold hall"
+      ],
+      [
+        "truckshed",
+        "Truck shed"
+      ]
+    ],
+    "stations": [
+      "Glacial ice",
+      "Condenser",
+      "Fill line",
+      "Seal test",
+      "Cold packs"
+    ],
+    "notes": [
+      "Check the sled seals at the upper vault.",
+      "Fill and inspect water and coolant packs.",
+      "Stage at the truck shed. Keep the stair open."
+    ]
+  },
+  {
+    "id": "C2",
+    "name": "Sailbank",
+    "product": "folded field tarps and shelter bags",
+    "stops": [
+      [
+        "dryer",
+        "Drying loft"
+      ],
+      [
+        "loom",
+        "Loom hall"
+      ],
+      [
+        "dispatch",
+        "Dispatch"
+      ]
+    ],
+    "stations": [
+      "Fibre bales",
+      "Rinse vats",
+      "Loom",
+      "Seam test",
+      "Tarps"
+    ],
+    "notes": [
+      "Pair rinse water with locally grown fibre.",
+      "Weave the cloth and inspect stitched edges.",
+      "Bind rolls clear of the Stillwater approach."
+    ]
+  },
+  {
+    "id": "C3",
+    "name": "Low Wharf",
+    "product": "boxed field water filters",
+    "stops": [
+      [
+        "freightyard",
+        "Freight yard"
+      ],
+      [
+        "bargeshed",
+        "Barge shed"
+      ],
+      [
+        "dispatch",
+        "Dispatch"
+      ]
+    ],
+    "stations": [
+      "Silica bins",
+      "Sieve",
+      "Fill bench",
+      "Flow test",
+      "Filters"
+    ],
+    "notes": [
+      "Move sealed grit bins off the west apron.",
+      "Fill filter sleeves and check water flow.",
+      "Keep the lower quay open under the ramp."
+    ]
+  },
+  {
+    "id": "C4",
+    "name": "Bell Sound",
+    "product": "coiled emergency power cable kits",
+    "stops": [
+      [
+        "garage",
+        "Garage"
+      ],
+      [
+        "boathouse",
+        "Boathouse"
+      ],
+      [
+        "truck",
+        "Truck stand"
+      ]
+    ],
+    "stations": [
+      "Copper stock",
+      "Reel feed",
+      "Winder",
+      "Seal test",
+      "Cable kits"
+    ],
+    "notes": [
+      "Receive prepared stock at the upper garage.",
+      "Wind rescue leads and inspect end seals.",
+      "Protect both exits from the cable trench."
+    ]
+  },
+  {
+    "id": "L1",
+    "name": "Flint Row",
+    "product": "strapped repair tile bundles",
+    "stops": [
+      [
+        "slabstack",
+        "Stone stacks"
+      ],
+      [
+        "sawshed",
+        "Saw shed"
+      ],
+      [
+        "store",
+        "Store"
+      ]
+    ],
+    "stations": [
+      "Slab blanks",
+      "Feed bed",
+      "Wet saw",
+      "Gauge",
+      "Tile packs"
+    ],
+    "notes": [
+      "Check the skids beside the crane.",
+      "Size the slabs and gauge each repair tile.",
+      "Keep the Stillwater road visible below the crane."
+    ]
+  },
+  {
+    "id": "L2",
+    "name": "Cinder Cut",
+    "product": "pallets of bagged road aggregate",
+    "stops": [
+      [
+        "crusher",
+        "Crusher"
+      ],
+      [
+        "sorthall",
+        "Sort hall"
+      ],
+      [
+        "freight",
+        "Freight stand"
+      ]
+    ],
+    "stations": [
+      "Stone bins",
+      "Hopper",
+      "Screens",
+      "Bag scale",
+      "Aggregate"
+    ],
+    "notes": [
+      "Tip rough stone at the crusher intake.",
+      "Screen aggregate and weigh closed bags.",
+      "Leave both paths under the belt clear."
+    ]
+  },
+  {
+    "id": "L3",
+    "name": "Tongs",
+    "product": "cases of replacement bushings and fittings",
+    "stops": [
+      [
+        "freight",
+        "Freight stacks"
+      ],
+      [
+        "repairbay",
+        "West bay"
+      ],
+      [
+        "store",
+        "Parts store"
+      ]
+    ],
+    "stations": [
+      "Iron stock",
+      "Blank rack",
+      "Lathe",
+      "Fit gauge",
+      "Bushings"
+    ],
+    "notes": [
+      "Separate rough ore and prepared blanks.",
+      "Machine the blanks and check the fit.",
+      "Keep both bay ends and pit bridges open."
+    ]
+  },
+  {
+    "id": "L4",
+    "name": "Rust Basin",
+    "product": "pump maintenance packs",
+    "stops": [
+      [
+        "store",
+        "East store"
+      ],
+      [
+        "saltshed",
+        "Salt shed"
+      ],
+      [
+        "freight",
+        "Freight stand"
+      ]
+    ],
+    "stations": [
+      "Mineral bins",
+      "Strainers",
+      "Fit bench",
+      "Leak test",
+      "Pump kits"
+    ],
+    "notes": [
+      "Receive sealed batches below the header tank.",
+      "Seat the filter media in service housings.",
+      "Leave the west berm gap open for walkers."
+    ]
+  },
+  {
+    "id": "A1",
+    "name": "Fern Step",
+    "product": "boxed field nursery kits",
+    "stops": [
+      [
+        "shed",
+        "East shed"
+      ],
+      [
+        "glasshouse",
+        "Glasshouse"
+      ],
+      [
+        "dispatch",
+        "Dispatch"
+      ]
+    ],
+    "stations": [
+      "Inserts",
+      "Tray prep",
+      "Sensor fit",
+      "Read test",
+      "Field trays"
+    ],
+    "notes": [
+      "Receive padded crystals and cold cases.",
+      "Fit monitors to nursery trays and test them.",
+      "Keep the upper walk clear behind the houses."
+    ]
+  },
+  {
+    "id": "A2",
+    "name": "High Weir",
+    "product": "portable water gauge kits",
+    "stops": [
+      [
+        "store",
+        "Intake store"
+      ],
+      [
+        "workshop",
+        "Workshop"
+      ],
+      [
+        "dispatch",
+        "Dispatch"
+      ]
+    ],
+    "stations": [
+      "Crystals",
+      "Mounts",
+      "Test rig",
+      "Dial check",
+      "Gauges"
+    ],
+    "notes": [
+      "Stage instrument blanks above the court.",
+      "Calibrate gauges against the test manifold.",
+      "Preserve spillway and bridge access."
+    ]
+  },
+  {
+    "id": "A3",
+    "name": "Silt Yard",
+    "product": "bundled weatherproof walkway panels",
+    "stops": [
+      [
+        "bargehall",
+        "Barge hall"
+      ],
+      [
+        "workshop",
+        "Timber shop"
+      ],
+      [
+        "dispatch",
+        "Dispatch"
+      ]
+    ],
+    "stations": [
+      "Resin jars",
+      "Cut boards",
+      "Press",
+      "Cure rack",
+      "Panels"
+    ],
+    "notes": [
+      "Match resin lots to boards from the slip.",
+      "Coat and clamp the walkway panels.",
+      "Leave the quay clear for a moored barge."
+    ]
+  },
+  {
+    "id": "A4",
+    "name": "Root Bend",
+    "product": "sealed field ration cases",
+    "stops": [
+      [
+        "crates",
+        "Mill intake"
+      ],
+      [
+        "juicemill",
+        "Juice mill"
+      ],
+      [
+        "dispatch",
+        "Dispatch"
+      ]
+    ],
+    "stations": [
+      "Local fruit",
+      "Press",
+      "Bottler",
+      "Seal test",
+      "Rations"
+    ],
+    "notes": [
+      "Keep resin for outer cases away from food.",
+      "Press fruit and close bottles on a clean line.",
+      "Keep both orchard aisles and ramps open."
+    ]
+  }
+]

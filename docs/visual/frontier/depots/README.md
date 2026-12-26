@@ -1,5 +1,7 @@
 # Supply depots • From convoy to outpost
 
+For finished supplies arriving from town, see the [twelve processing facilities](../processing/README.md) and [production preview](../processing/index.html).
+
 For the earlier stage of production see [raw freight from camps to towns](../camps/README.md). Towns process raw cases before distributing supplies.
 
 Continue with the [frontline outpost handoff](../outposts/README.md) for receiving, storage, troop issue and vehicle bays at all six destinations.
