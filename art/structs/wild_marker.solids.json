@@ -1,0 +1,7 @@
+{
+ "id": "struct.wild.marker",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.325, 0.0], "half": [0.055, 0.725, 0.055], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

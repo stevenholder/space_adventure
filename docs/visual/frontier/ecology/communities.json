@@ -1,0 +1,208 @@
+[
+  {
+    "id": "steppe",
+    "title": "Sailgrass uplands",
+    "color": "#d4b253",
+    "animal": "Copperhart",
+    "scale": "1.8 m shoulder • 3–7",
+    "plant": "Violet sailgrass",
+    "growth": "0.8 m • clumps on sunny slopes",
+    "pattern": "Gold grass bends in broad bands. Preserve gaps between violet sails and scattered pines.",
+    "cycle": "At dawn calves shadow adults between seed banks. Ground birds chase insects behind the herd.",
+    "sign": "Paired hoof cuts and hollow antler knocks",
+    "response": "Lead animal raises its neck, then takes the herd across the slope to tree cover. Birds return first.",
+    "kit": [
+      "flora.pine",
+      "flora.broadleaf",
+      "flora.acacia"
+    ]
+  },
+  {
+    "id": "lake",
+    "title": "Lakes and feeder streams",
+    "color": "#4faacf",
+    "animal": "Paddleback",
+    "scale": "1.1 m long • 2–4",
+    "plant": "Curlleaf",
+    "growth": "0.35 m • sheltered shallows",
+    "pattern": "Nest rosettes against quiet gravel margins. Leave whitewater, culverts and launch lanes bare.",
+    "cycle": "Silver fry mass under leaves. A pair hunts the current seam at first light, then dries on flat stones.",
+    "sign": "Bubbles run upstream and a wet slide crosses gravel",
+    "response": "Dive toward connected deep water. A short whistle resumes before either animal surfaces.",
+    "kit": [
+      "flora.boulder",
+      "flora.mossrock"
+    ]
+  },
+  {
+    "id": "timber",
+    "title": "Frostwood",
+    "color": "#49786f",
+    "animal": "Tuftcat",
+    "scale": "0.7 m shoulder • solitary",
+    "plant": "Lantern lichen",
+    "growth": "0.15 m • shaded snags",
+    "pattern": "Hang amber lobes below snow on old spruce. Leave windward bark clean and scatter pine needles in hollows.",
+    "cycle": "Blue seed birds feed at cones. A tuftcat stalks along fallen logs at dusk and pauses above a clearing.",
+    "sign": "Round paw pairs in snow and sudden bird silence",
+    "response": "Drop behind a log, retreat into spruce. Seed birds resume one tree at a time.",
+    "kit": [
+      "flora.pine",
+      "flora.spruce.snow",
+      "flora.boulder"
+    ]
+  },
+  {
+    "id": "alpine",
+    "title": "High scree",
+    "color": "#a7a3a1",
+    "animal": "Crescent ram",
+    "scale": "1 m shoulder • 2–5",
+    "plant": "Sun cushion",
+    "growth": "0.12 m • lee cracks",
+    "pattern": "Expose most tilted stone. Pin yellow flowers to pockets of grit below the snow line.",
+    "cycle": "Rams graze along shelves in sun. A dark sailwing rides thermals, its shadow moving before its call.",
+    "sign": "Chipped stone fans and short nasal bleats",
+    "response": "Freeze, then traverse a tested ledge. A lone lookout remains until the last juvenile clears.",
+    "kit": [
+      "flora.boulder"
+    ]
+  },
+  {
+    "id": "polar",
+    "title": "Polar ice",
+    "color": "#d2eef4",
+    "animal": "Snow hauler",
+    "scale": "1.4 m long • 2–6",
+    "plant": "Copper rosette",
+    "growth": "0.06 m • exposed rock only",
+    "pattern": "Reserve pink algal seams for melt lines. Leave the ice interior almost empty with rare black stones and shards.",
+    "cycle": "Six broad feet brace against wind. Families gather at sun-warmed outcrops and nose through thaw for tiny grazers.",
+    "sign": "Six-print trails and low contact hums",
+    "response": "Huddle in the lee during a squall. After noise, move along firm snow away from cracks.",
+    "kit": [
+      "flora.shard",
+      "flora.boulder"
+    ]
+  },
+  {
+    "id": "dry",
+    "title": "Red basin",
+    "color": "#c7774c",
+    "animal": "Banner monitor",
+    "scale": "1.7 m long • solitary",
+    "plant": "Star column",
+    "growth": "4.5 m • fractured terraces",
+    "pattern": "Keep exposed red fins. Cluster flowering columns on ledge toes, with deadwood and sparse umbrella shade.",
+    "cycle": "A turquoise throat fan warms in early sun. Tiny runners hunt insects beneath acacias when the monitor seeks shade.",
+    "sign": "Tail furrow between claw prints and a dry rasp",
+    "response": "Fold the fan, slip under a slab. Resume basking on the shaded side after traffic passes.",
+    "kit": [
+      "flora.column",
+      "flora.acacia",
+      "flora.deadwood",
+      "flora.redrock",
+      "flora.fin"
+    ]
+  },
+  {
+    "id": "wash",
+    "title": "Seasonal washes",
+    "color": "#eccd9d",
+    "animal": "Glass ear",
+    "scale": "0.38 m shoulder • 2–3",
+    "plant": "Beadwort",
+    "growth": "0.22 m • high silt margins",
+    "pattern": "Place burgundy succulent bands at the last wet edge. Keep the active channel and mineral crust open.",
+    "cycle": "After runoff, blue beetles break the crust. Runners listen for them under silt at twilight.",
+    "sign": "Pinholes beside fan-shaped digs and ticking shells",
+    "response": "Scatter up opposite banks to burrows. After flooding, leave tracks only above the high-water mark.",
+    "kit": [
+      "flora.deadwood",
+      "flora.redrock"
+    ]
+  },
+  {
+    "id": "forest",
+    "title": "Rain canopy",
+    "color": "#28664d",
+    "animal": "Ember glider",
+    "scale": "0.55 m body • 2–5",
+    "plant": "Spiral cup",
+    "growth": "0.45 m • damp branch forks",
+    "pattern": "Layer tall crowns, broadleaf shade and palm ferns. Concentrate dripping lime cups at light gaps over moss.",
+    "cycle": "Pale moths visit rain cups at dusk. Gliders leap between clear, occupied trunks to intercept them.",
+    "sign": "Hollow drips, shed wing scales and a two-note chirrup",
+    "response": "Climb above the disturbance. Resume short glides along the outer crown before crossing a gap.",
+    "kit": [
+      "flora.canopy",
+      "flora.palmfern",
+      "flora.broadleaf",
+      "flora.mossrock"
+    ]
+  },
+  {
+    "id": "marsh",
+    "title": "Delta and salt marsh",
+    "color": "#80ae72",
+    "animal": "Coral spoon",
+    "scale": "1.3 m tall • 3–8",
+    "plant": "Bronze reed",
+    "growth": "1.5 m • mud bench",
+    "pattern": "Set reed islands behind mangrove roots. Cut open mud and sight corridors through them. Use salt-tolerant reed alone on exposed levees.",
+    "cycle": "Crested waders sweep coral bills through shallow water for blue crabs. Crabs shelter in root holes.",
+    "sign": "Three-toed fans, bill sweeps and clacking calls",
+    "response": "Walk upstream, then lift together over open water. Crabs emerge before birds return.",
+    "kit": [
+      "flora.mangrove",
+      "flora.palmfern",
+      "flora.mossrock"
+    ]
+  },
+  {
+    "id": "coast",
+    "title": "Surf shelf",
+    "color": "#59c6bc",
+    "animal": "Twinfin",
+    "scale": "2.3 m long • 2–5",
+    "plant": "Ribbon kelp",
+    "growth": "1.6 m • anchored below surf",
+    "pattern": "Indigo ribbons with amber floats collect in tidal pools. Leave a torn wrack line above the splash zone.",
+    "cycle": "Ridged grazers haul onto wet shelves between waves. Shorebirds pick through stranded kelp behind them.",
+    "sign": "Broad flipper scuffs and broken whistling breaths",
+    "response": "Slide down a clear rock ramp to the sea. Keep heads offshore until the shelf clears.",
+    "kit": [
+      "flora.boulder"
+    ]
+  },
+  {
+    "id": "island",
+    "title": "Southern nesting islands",
+    "color": "#bc95bd",
+    "animal": "Forkwing",
+    "scale": "1.5 m span • colony",
+    "plant": "Silver mat",
+    "growth": "0.09 m • spray shelter",
+    "pattern": "Keep flowering silver mats low behind the crest. Bare rings around nests mark repeated landings.",
+    "cycle": "Blue-footed birds carry small fish inland in the morning, banking into the same wind lane above the colony.",
+    "sign": "White streaks, loose feathers and a rising chorus",
+    "response": "Circle seaward, leaving the landing strip clear. A scout lands first on a safe upper shelf.",
+    "kit": [
+      "flora.boulder"
+    ]
+  },
+  {
+    "id": "sea",
+    "title": "Open ocean",
+    "color": "#184368",
+    "animal": "Lantern ray",
+    "scale": "11 m span • 1–3",
+    "plant": "Driftlace",
+    "growth": "2 m rafts • surface currents",
+    "pattern": "Bunch floating golden fronds along convergence lines. Leave long blue gaps and brief teal plankton wakes.",
+    "cycle": "Silver baitfish shelter beneath air sacs. Four-finned filter feeders follow the plankton ribbon at evening.",
+    "sign": "A curved slick and dotted cyan pulses under the surface",
+    "response": "Bank away from hulls into verified deep water. Return as distant silhouettes beyond the wake.",
+    "kit": []
+  }
+]

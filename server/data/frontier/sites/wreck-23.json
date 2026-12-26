@@ -1,0 +1,54 @@
+{
+"id": "wreck-23",
+"made_by": "art/tools/sites/places.mjs (broken lander, raiders)",
+"level": [
+ {"east":1.25,"north":-12.94,"width":51,"depth":31,"height":0,"yaw":174.48},
+ {"east":1.25,"north":-12.94,"width":43.8,"depth":41.8,"height":0,"yaw":174.48},
+ {"east":1.25,"north":-12.94,"width":33,"depth":49,"height":0,"yaw":174.48}
+],
+"cut": [],
+"roads": [
+ {"width":6.5,"points":[[-20.04,-42.12,-0.4],[-15.6,-35.48,-0.46],[-13.23,-32.05,-0.47],[-11.46,-29.61,-0.47],[-9.39,-26.96,-0.46],[-5.85,-22.67,-0.4]]}
+],
+"trod": [
+ {"width":7,"points":[[0.19,-1.99],[0.87,-8.96]]},
+ {"width":2.2,"points":[[-2.81,-7.3],[-2.81,-7.3]]},
+ {"width":2.2,"points":[[10.02,-10.08],[10.02,-10.08]]},
+ {"width":2.2,"points":[[-8.51,-15.89],[-8.51,-15.89]]}
+],
+"put": [
+ {"id":"struct.wild.lander_old","east":5.62,"north":-16.54,"yaw":229.48},
+ {"id":"struct.wild.engine_rust","east":-11.4,"north":-17.18,"yaw":274.48},
+ {"id":"struct.wild.wing_rust","east":16.41,"north":-3.44,"yaw":204.48},
+ {"id":"struct.wild.scatter","east":-6.2,"north":-8.64,"yaw":174.48},
+ {"id":"struct.wild.scatter","east":-11.63,"north":-25.23,"yaw":264.48},
+ {"id":"struct.wild.tripod","east":7.35,"north":-3.31,"yaw":174.48},
+ {"id":"struct.wild.campfire","east":-11.24,"north":1.93,"yaw":174.48},
+ {"id":"struct.wild.stores","east":-15.03,"north":3.77,"yaw":114.48},
+ {"id":"struct.wild.woodpile","east":-7.19,"north":3.73,"yaw":254.48},
+ {"id":"struct.wild.dish","east":-6.47,"north":10.25,"yaw":37.51},
+ {"id":"struct.wild.stones_red","east":16.47,"north":-24.8,"yaw":27.53},
+ {"id":"struct.wild.stones_red","east":-22.82,"north":-18.02,"yaw":61.23},
+ {"id":"struct.wild.stones_red","east":-18.42,"north":-7.18,"yaw":133.55},
+ {"id":"struct.wild.stones_red","east":-26.03,"north":-5.57,"yaw":257.32},
+ {"id":"struct.league.tree","east":8.52,"north":5.52,"yaw":205.28},
+ {"id":"struct.league.tree","east":16.51,"north":11.26,"yaw":177.96},
+ {"id":"struct.league.tree","east":-17.51,"north":-14.27,"yaw":252.94},
+ {"id":"struct.league.tree","east":17.09,"north":-30.31,"yaw":104.03},
+ {"id":"struct.league.brush","east":-14.16,"north":-6.38,"yaw":99.15},
+ {"id":"struct.league.brush","east":10.68,"north":-10.97,"yaw":120.29},
+ {"id":"struct.league.brush","east":-11.36,"north":10.92,"yaw":107.57},
+ {"id":"struct.league.brush","east":-8.04,"north":-10.37,"yaw":278.36},
+ {"id":"struct.league.brush","east":19.1,"north":-18.27,"yaw":86.83},
+ {"id":"struct.league.brush","east":-25.43,"north":-12.26,"yaw":43.12}
+],
+"people": [
+ {"def":"npc.raider.guard","east":-2.81,"north":-7.3,"yaw":354},
+ {"def":"npc.raider.gunner","east":10.02,"north":-10.08,"yaw":324},
+ {"def":"npc.raider.guard","east":-8.51,"north":-15.89,"yaw":14}
+],
+"nodes": [
+ {"def":"node.wreck","east":17.75,"north":-11.83,"grade":4},
+ {"def":"node.wreck","east":15.78,"north":-17.8,"grade":4}
+]
+}

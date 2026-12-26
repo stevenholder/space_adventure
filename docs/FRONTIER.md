@@ -109,7 +109,8 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
 | Full cover | 1.9 or more |
 | Window that can be shot through | sill 1.1, at least 0.9 high |
 
-- **Ids:** `struct.<compact|league|assembly>.<piece>`; what all share is `struct.common.<piece>`.
+- **Ids:** `struct.<compact|league|assembly>.<piece>`; what all share is `struct.common.<piece>`,
+  and what the small places need `struct.wild.<piece>`.
 - **Frame:** 1 unit is 1 m; origin on the ground in the middle of the footprint; the front is +Z in the game.
 - **Solids come from the model.** The Blender script marks them as it builds, and the export writes
   `art/structs/<file>.solids.json` beside the model: `solids` (`kind` box or tread, `center`, `half`,
@@ -149,6 +150,9 @@ east, north, yaw, height), `people` and `nodes`. Heights are metres over the nod
 East and north are measured at the node's height, not at the sea's, for the ground as for the pieces: 400 m over a node 58 m high are 4.6 m less at the sea.
 No tree or rock of the land grows within 7 m of a piece.
 
+In `layouts.json`, `fall` (optional: `[rise per metre east, rise per metre north]`) lets a place lie on a slope
+instead of level ground; the third number of a point in `links` is then the height of the road over the node.
+
 ### Which way is east
 
 - Longitudes of the plan and the concept maps grow towards the player's LEFT when facing north.
@@ -156,12 +160,41 @@ No tree or rock of the land grows within 7 m of a piece.
   +X of the simulation, which the game's maps draw on the left and its compass calls west.
 
 A small place (`research-01` and the like, `sites` in world.json) has a file of the same form. It has no
-height of its own: its middle must lie on a `level` pad of height 0, and heights are over that.
+height of its own: its middle must lie on a `level` pad of height 0, and heights are over that. Without `trod`
+it gets a round yard by its kind.
+
+`trod` (`width`, `points`) is where feet and wheels keep the ground bare, for the eye only: strips with
+round ends, a yard over 3 m wide, a footpath or a game trail under that.
+
+The small places are written by `art/tools/sites/places.mjs` ([art/README.md](../art/README.md)); do not edit
+their files by hand. 383 of the 388 stand: five of the map lie inside a capital's town and are left out
+(`service-08`, `hamlet-09`, `farm-18`, `farm-22`, `bunker-03`). A place belongs to the holder of the
+strategic node nearest to it: its buildings, colours and guards are that faction's. *Defaults:* raiders hold 9 bunkers, 13
+caves and 11 wrecks, all of them off the roads.
 
 The bridges of the roads (`bridges` of the plan) are pieces of the field kit too, but in no file: the server
 stands them when it opens the world, spans end to end with an end on each bank and piers to the bed
 (`server/internal/defs/bridges.go`), and writes them into the world file with everything else. A
 site with a file of its own brings its own bridges, as pieces with `bridge` or `viaduct` in the id.
+
+### Along the roads
+
+`server/internal/defs/roadside.go` stands things beside the ways by rule, from the map alone, so every start
+makes the same: no file and nothing on the wire. *Defaults:*
+
+| What | Where |
+|---|---|
+| Signpost with two fingers (`struct.wild.to_<node>`) | on the right of who sets out, where a way leaves the places at its ends |
+| Board with the kind of place, and a lamp in the colours of the nearest holder | where the spur of a small place turns off |
+| Rail | the land falls more than 3.4 m within 9 m of the edge, or 1.8 m outside a bend |
+| Marker posts, a warning before it | the outside of a sharp bend; a warning also before each bridge |
+| Kilometre stone, drain | every 1,000 m; at the low points |
+| Cairn | every 110 m of a trail, 160 m of a path |
+| Scene (`scenes`: burnt truck, rest, shrine, stacked freight, flat tyre, road works, bones, walker …) | about every 620 m of a road, 480 m of a trail; none twice within five; others on the ice |
+
+Nothing stands nearer than 0.5 m to the edge of a way, within 8 m of what a place has built, in a tree, in
+water or on a bridge. `TestRoadsideLeavesTheRoadsClear` looks at every half metre of every way, over its whole
+width and up to 4.5 m. A new node needs its finger: `frontier_wild.py -- to`.
 
 ### What a place may cost
 
@@ -177,7 +210,7 @@ site with a file of its own brings its own bridges, as pieces with `bridge` or `
 | Outpost | 300 | 18 | 14 | 1 | a bunker or keep with `capture`, walls with two gates and a way over, 1 `bay` |
 | Camp | 220 | 16 | 6 | 4 | a work site with `capture`, 1 `bay` |
 | Crossing | 450 | 18 | 12, of nobody | 3 | `capture`, 1 `bay`, cover on each way in, a way round for people on foot |
-| Small place | 60 | 5 | 2 | 1 or 2 | one thing worth stopping for |
+| Small place | 60 | 5 | 2; 2 to 5 raiders where they hold it | 1 or 2 | one thing worth stopping for |
 
 - **To fight in:** every `capture` can be reached by three ways, one of them over a roof or an upper floor
   or under the ground; no gate or roof sees all three; from the last cover to the building is at

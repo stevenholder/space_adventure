@@ -1,0 +1,7 @@
+{
+ "id": "struct.wild.gabion",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.5, 0.0], "half": [2.0, 0.6, 0.5], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

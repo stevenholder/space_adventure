@@ -477,7 +477,8 @@ one), kept through death and restart. A guest's bank is session-only.
 **Zones.** `defs` gains `security`: `[{"zone","security","dir","radius"}]`
 sorted by zone id — `security` `safe` / `contested`, `dir` the zone's unit
 origin direction, `radius` a safe zone's arc radius in metres (0 for
-contested). A point is SAFE when its great-circle distance to a safe zone's
+contested). The small places of the frontier (`research-01` and the like)
+are not listed: they are contested, as all open ground is. A point is SAFE when its great-circle distance to a safe zone's
 `dir` is within `radius`; everywhere else is contested. PvP damage — shots,
 swings, a player's thrown charge — lands only when the attacker AND the
 victim stand in contested space on that tick (positions now, never

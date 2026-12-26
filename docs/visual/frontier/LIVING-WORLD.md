@@ -1,5 +1,9 @@
 # What happens between the towns
 
+Use the [natural history guide](ecology/index.html) to choose local signs, feeding behavior and escape routes. The [ecology handoff](ecology/README.md) covers the 60 wildlife clearings and six southern sites. Test quiet travel, passing freight and recovery after a firefight.
+
+[Trace the 466 approaches and bearings](routes/index.html) · [Roadside activity, bridges and playtest distances](routes/README.md)
+
 [Build order and coordinates](START-HERE.md) · [Location studies](FIELD-GUIDE.md)
 
 ![Contested Frontier with local sites and southern destinations](Field.webp)

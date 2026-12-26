@@ -2,6 +2,7 @@ package frontier
 
 import (
 	"cmp"
+	"maps"
 	"math"
 	"runtime"
 	"slices"
@@ -24,6 +25,7 @@ type pull struct {
 	at         Vec // metres
 	h          float64
 	near, away float64
+	fall       Vec // how the ground rises there, metres to a metre
 }
 
 // bed is a flat piece of ground, a road's or a pad's, with slopes around it.
@@ -113,7 +115,7 @@ func (g *gen) macro(d Vec) nature {
 		}
 		k := 1 - s/q.away
 		k = k * k / (s*s + 3000)
-		sum += k * q.h
+		sum += k * (q.h + q.fall.Dot(p.Sub(q.at))*math.Min(1, 60/(s+1)))
 		weight += k
 		u := math.Max(.02, (s-q.near)/(q.away-q.near))
 		u *= u * u
@@ -272,7 +274,7 @@ func (g *gen) dug(d Vec) (top, water float64) {
 func (g *gen) addPull(at Vec, h, near, away float64) {
 	p := metres(at)
 	g.pullIndex.add(len(g.pulls), p, p, away)
-	g.pulls = append(g.pulls, pull{p, h, near, away})
+	g.pulls = append(g.pulls, pull{at: p, h: h, near: near, away: away})
 }
 
 func (g *gen) addBed(b bed, r float64) {
@@ -464,10 +466,17 @@ func newGen(p *Plan) *gen {
 		if _, ok := g.localH[l.ID]; !ok {
 			d := Dir(l.Lon, l.Lat)
 			g.localH[l.ID] = math.Max(5, bare(d))
+			near := 13.0
 			for _, w := range g.ways[:g.roads] { // on the road itself
-				for _, p := range w.Points {
-					if arc(p.Dir, d) < 13 {
-						g.localH[l.ID] = p.H
+				for i := 0; i+1 < len(w.Points); i++ {
+					p, q := w.Points[i], w.Points[i+1]
+					a, b, whole := arc(p.Dir, d), arc(q.Dir, d), arc(p.Dir, q.Dir)
+					t := 0.0
+					if whole > 0 {
+						t = math.Max(0, math.Min(1, (a*a-b*b+whole*whole)/(2*whole*whole)))
+					}
+					if off := math.Sqrt(math.Max(0, a*a-t*t*whole*whole)); off < near {
+						near, g.localH[l.ID] = off, p.H+(q.H-p.H)*t
 					}
 				}
 			}
@@ -599,6 +608,11 @@ func (g *gen) makeSites() {
 				for no := -r; no <= r; no += r / 3 {
 					if math.Hypot(e, no) <= r*1.01 {
 						g.addPull(f.At(e, no), n.Height, 40, 320)
+						if l != nil {
+							q := &g.pulls[len(g.pulls)-1]
+							q.h += l.Fall[0]*e + l.Fall[1]*no
+							q.fall = f.East.Scale(l.Fall[0]).Add(f.North.Scale(l.Fall[1]))
+						}
 					}
 				}
 			}
@@ -653,7 +667,8 @@ func (g *gen) makeSites() {
 			"bunker": 20, "habitat": 18, "cave": 14, "wreck": 16}[l.Type] / 2
 		g.addBed(bed{a: metres(at), b: metres(at), ha: g.localH[l.ID], half: r, slope: .4, pad: true, east: FrameAt(at, 0).East, north: FrameAt(at, 0).North}, r)
 	}
-	for id, s := range g.Sites {
+	for _, id := range slices.Sorted(maps.Keys(g.Sites)) { // in one order, so that every start makes the same planet
+		s := g.Sites[id]
 		f, h := g.where(id)
 		for _, l := range s.Level {
 			g.levelled(f, l, h)

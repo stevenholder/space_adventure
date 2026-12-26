@@ -1,0 +1,49 @@
+{
+"id": "wreck-25",
+"made_by": "art/tools/sites/places.mjs (hold and tail)",
+"level": [
+ {"east":-7.91,"north":11.55,"width":53,"depth":33,"height":0,"yaw":325.62},
+ {"east":-7.91,"north":11.55,"width":45.8,"depth":43.8,"height":0,"yaw":325.62},
+ {"east":-7.91,"north":11.55,"width":35,"depth":51,"height":0,"yaw":325.62}
+],
+"cut": [],
+"roads": [],
+"trod": [
+ {"width":7,"points":[[-1.13,1.65],[-5.08,7.43]]},
+ {"width":1.5,"points":[[-15.49,7.46],[-13.75,13.75],[5.25,16.75],[5.51,16.56],[-15.25,15.75],[-15.49,7.46],[-15.49,7.46]]},
+ {"width":1.5,"points":[[-13.41,21.2],[-16.25,22.25],[-25.25,12.75],[-26.75,12.25],[-30.35,16.42],[-26.75,12.25],[-16.75,17.25],[-16.75,21.75],[-14.75,22.25],[-13.41,21.2],[-13.41,21.2]]}
+],
+"put": [
+ {"id":"struct.wild.hold_rust","east":-15.33,"north":6.47,"yaw":350.62},
+ {"id":"struct.wild.tail_rust","east":-7.56,"north":28.76,"yaw":165.62},
+ {"id":"struct.wild.engine_rust","east":5.65,"north":14.77,"yaw":265.62},
+ {"id":"struct.wild.wing_rust","east":-29.06,"north":17.68,"yaw":45.62},
+ {"id":"struct.wild.scatter","east":-13.55,"north":19.81,"yaw":5.62},
+ {"id":"struct.wild.scatter","east":-17.11,"north":-6.86,"yaw":325.62},
+ {"id":"struct.wild.graves","east":14.9,"north":6.56,"yaw":235.62},
+ {"id":"struct.wild.woodpile","east":-2.04,"north":8.3,"yaw":355.62},
+ {"id":"struct.wild.menhir","east":14.89,"north":11.43,"yaw":44.16},
+ {"id":"struct.wild.stones_moss","east":3.85,"north":-22.06,"yaw":218.9},
+ {"id":"struct.wild.stones_moss","east":-24.73,"north":6.11,"yaw":125.3},
+ {"id":"struct.wild.stones_moss","east":-7.27,"north":-18.9,"yaw":68.03},
+ {"id":"struct.wild.stones_moss","east":-1.48,"north":23.82,"yaw":87.76},
+ {"id":"struct.assembly.fir_b","east":2.42,"north":26.13,"yaw":64.92},
+ {"id":"struct.assembly.fir_c","east":0.64,"north":-12.13,"yaw":307.52},
+ {"id":"struct.assembly.maple","east":-17.84,"north":34.33,"yaw":60.88},
+ {"id":"struct.assembly.fir_c","east":12.5,"north":-10.32,"yaw":191.51},
+ {"id":"struct.assembly.lupin","east":15.01,"north":-16.22,"yaw":312.38},
+ {"id":"struct.assembly.shrub","east":11.66,"north":13.76,"yaw":329.16},
+ {"id":"struct.assembly.fern","east":9.12,"north":-1.56,"yaw":306.22},
+ {"id":"struct.assembly.lupin","east":-14.53,"north":-10.33,"yaw":294.48},
+ {"id":"struct.assembly.shrub","east":16.16,"north":19.37,"yaw":302.21},
+ {"id":"struct.assembly.shrub","east":-6.89,"north":20.17,"yaw":305.98}
+],
+"people": [
+ {"def":"npc.haven.breaker","east":-15.49,"north":7.46,"yaw":171,"route":[[-13.75,13.75],[5.25,16.75],[5.51,16.56],[-15.25,15.75],[-15.49,7.46]],"jobs":[{"stop":2,"action":"service","face":[5.65,14.77]},{"stop":4,"action":"service","face":[-15.33,6.47]}]},
+ {"def":"npc.haven.sorter","east":-13.41,"north":21.2,"yaw":186,"route":[[-16.25,22.25],[-25.25,12.75],[-26.75,12.25],[-30.35,16.42],[-26.75,12.25],[-16.75,17.25],[-16.75,21.75],[-14.75,22.25],[-13.41,21.2]],"jobs":[{"stop":3,"action":"load","face":[-29.06,17.68]},{"stop":8,"action":"load","face":[-13.55,19.81]}]}
+],
+"nodes": [
+ {"def":"node.wreck","east":-10.76,"north":22.47,"grade":2},
+ {"def":"node.wreck","east":-9.1,"north":-7.34,"grade":2}
+]
+}
