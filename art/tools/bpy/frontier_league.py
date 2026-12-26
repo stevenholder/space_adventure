@@ -3444,5 +3444,46 @@ def main():
     fk.done()
 
 
+# ---- colours: what changes with the owner (docs/FRONTIER-WAR.md) ------------------------------------
+
+flag = P('Banner red', 'b8321c', .92)
+bone2 = P('Banner white', 'efe6d2', .92)
+
+
+def longcloth(o, w, h, n=Vector((0, 1, 0))):
+    """A long red cloth with the slashes on both of its sides, hanging from the middle of its top."""
+    u = Vector((n.y, -n.x, 0))
+    q = [o-u*w/2, o+u*w/2, o+n*.12+u*w/2-Vector((0, 0, h)), o+n*.12-Vector((0, 0, h-w*.4)), o+n*.12-u*w/2-Vector((0, 0, h))]
+    m = [o+n*.22-u*w/2-Vector((0, 0, h*.5)), o+n*.22+u*w/2-Vector((0, 0, h*.5))]        # it bellies out a little
+    for f in ((q[0], q[1], m[1], m[0]), (m[0], m[1], q[2], q[3]), (m[0], q[3], q[4])):
+        cloth(f, flag, n)
+    for side in sides:
+        for i in sides:
+            k, s = i*.22*w, w*.36
+            p = [(k-.6*s, -.9*s), (k-.15*s, -.9*s), (k+.6*s, .9*s), (k+.15*s, .9*s)]
+            face([o+n*(.13+side*.13)-u*side*a+Vector((0, 0, b-h*.42)) for a, b in p], bone2, n*side)
+
+
+@piece('Banner: a tall pole with a long red cloth from its arm; whose place this is')
+def banner():
+    block(0, 0, -.6, .5, 1., 1., conc)
+    beam((0, 0, .4), (0, 0, 8.4), .16, .16, dark)
+    solid(0, 0, 4, .2, .2, 8)
+    box(0, 0, 8.45, .26, .26, .26, ochre)
+    beam((-.1, 0, 7.9), (2.1, 0, 7.9), .1, .1, dark)
+    with fine():
+        beam((0, 0, 7.1), (1., 0, 7.9), .06, .06, dark)
+    longcloth(Vector((1.15, 0, 7.84)), 1.6, 5.2)
+
+
+@piece('Banner to hang on a wall, eight metres long; whose place this is')
+def banner_long():
+    beam((-1.8, .3, 0), (1.8, .3, 0), .12, .12, dark)
+    for s in sides:
+        beam((s*1.6, 0, 0), (s*1.6, .3, 0), .1, .1, dark)
+    longcloth(Vector((0, .3, 0)), 3.1, 8.)
+    solid(0, .15, 0, 3.6, .3, .12)
+
+
 if __name__ == '__main__':
     main()

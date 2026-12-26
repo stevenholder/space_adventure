@@ -117,6 +117,8 @@ def lay():
     verges()
     green()
     kerbs()
+    colours()
+    garrison()
     jobs()
 
 
@@ -744,7 +746,7 @@ def crowd():
                     break
 
 
-JOBS = dict(guard='watch', sentry='watch', marshal='signal', controller='signal', yardmaster='signal', trader='shop', steward='shop', courier='deliver', porter='load',
+JOBS = dict(marshal='signal', controller='signal', yardmaster='signal', trader='shop', steward='shop', courier='deliver', porter='load',
             runner='deliver', stevedore='load', loader='load', handler='load', sorter='load', smelter='forge', caster='forge', breaker='repair', fitter='repair')
 
 
@@ -769,6 +771,38 @@ def jobs():
             if best:
                 kind = p['def'].split('.')[-1]
                 p.setdefault('jobs', []).append(dict(stop=i, action=JOBS.get(kind, 'service'), face=best[1]))
+
+
+def colours():
+    """Banners on poles, three or more in sight of each way in: they change with the owner."""
+    b = Ground()
+    for e, n, yaw in ((-296, 11, 270), (-296, -11, 270), (-262, 10, 270), (-238, 10, 270),                    # the west road
+                      (344, 12, 90), (344, -12, 90), (372, 11, 90), (238, 11, 90), (238, -11, 90),            # the bridge
+                      (6, -246, 180), (-6, -246, 180), (5, -212, 180), (-5, -176, 180),                       # the south trail
+                      (-233, 88, 90), (-233, 72, 90), (-14, 104, 0), (14, -104, 180), (-104, 14, 270), (104, -14, 90)):     # the union, the port
+        h = 4 if 40 < n < 100 and e < -200 else 0
+        spots = sorted(((x/2, y/2) for x in range(-16, 17) for y in range(-16, 17)), key=lambda q: math.hypot(*q))
+        x, y = next((q for q in spots if b.dry(e+q[0], n+q[1], 1.2) and b.clear('banner', e+q[0], n+q[1], yaw, h, .5) and (h == 0 or inside(e+q[0], n+q[1], h))), (None, None))
+        if x is None:
+            print(f'no room for a banner by {e},{n}')
+            continue
+        b.add('banner', e+x, n+y, yaw, h)
+
+
+def garrison():
+    """Who defends it. A third of them stand where nobody sees them from outside."""
+    for kind, e, n, yaw, h in (
+            ('guard', -278.6, 8.4, 270, 0), ('guard', -272, -8, 270, 0), ('gunner', -220, 15, 270, 9.4),
+            ('guard', 364.6, -8.4, 90, 0), ('guard', 352.5, 7, 90, 0), ('gunner', 341, 9.6, 90, .28),
+            ('guard', 2.6, -238, 180, 0), ('guard', -2.6, -238, 180, 0), ('gunner', 15, -188, 180, 9.4),
+            ('guard', -236, 82.6, 90, 4), ('guard', -236, 77.4, 90, 4), ('gunner', -241, 80, 90, 8.2), ('gunner', -242, 80, 90, 13.2),
+            ('guard', -249, 73, 90, 4), ('guard', -247, 88, 180, 4), ('gunner', 205, -42.2, 0, 8.5)):
+        people.append({'def': 'npc.league.'+kind, 'east': e, 'north': n, 'yaw': yaw, 'height': h})
+
+
+# Where the hall's capture point and desks are, and the store by it.
+MARKS = [dict(id='capture', east=-252, north=80, height=4), dict(id='recruit', east=-258.2, north=83, height=4), dict(id='store', east=-251.8, north=85.4, height=4),
+         dict(id='counter', east=-173, north=73.2, height=0)]
 
 
 def lamps():
@@ -868,7 +902,7 @@ def folk():
                             ('marshal', -46, 47, 90), ('handler', -18, 60, 90), ('loader', 16, 34, 270), ('bosun', 15.5, 62, 250)):
         who(kind, e, n, yaw)
     for kind, route in (
-            ('courier', ((-20, 6), (-20, -20), (20, -20), (20, 6))), ('guard', ((-14, -57), (14, -57))), ('sentry', ((-84, -4), (-84, 5), (-74, 5))),
+            ('courier', ((-20, 6), (-20, -20), (20, -20), (20, 6))), 
             ('porter', ((14, 46), (14, 74), (-15, 76))), ('runner', ((-28, 32), (-28, 4), (17, 4), (17, 30))), ('stevedore', ((28.3, 6), (28.3, 30))),
             ('smelter', ((54, 22), (54, 44))), ('trader', ((-28, 14), (-28, -14))),
             ('courier', ((-215, 64), (-215, 96))), ('steward', ((-187.4, 62), (-187.4, 78), (-187.4, 94))), ('botanist', ((-206, 98), (-190, 98))),
@@ -879,7 +913,7 @@ def folk():
             ('rigger', ((-222, -84), (-222, -106))), ('millwright', ((-204, -68), (-204, -136))), ('breaker', ((74, -205.4), (108, -205.4))),
             ('sorter', ((112, -199), (140, -199))), ('sampler', ((-136, -173), (-136, -148))), ('surveyor', ((-242, -174), (-250, -200))),
             ('runner', ((-2.4, -140), (-2.4, -236))), ('custodian', ((2.4, -230), (2.4, -146))), ('medic', ((8, 173), (30, 173))),
-            ('courier', ((-60, 176), (-30, 176))), ('guard', ((-271, 7.6), (-265, 7.6))), ('guard', ((352.5, 7), (352.5, -7))),
+            ('courier', ((-60, 176), (-30, 176))), 
             ('yardmaster', ((194, -43.5), (218, -43.5))), ('planner', ((-190, 7.4), (-250, 7.4))), ('porter', ((-240, -7.4), (-150, -7.4)))):
         a = route[0]
         who(kind, *a, round(math.degrees(math.atan2(route[1][0]-a[0], route[1][1]-a[1])) % 360), route)
@@ -1315,7 +1349,7 @@ def tidy(v):
 
 def write():
     lay()
-    doc = dict(level=level, cut=cut, roads=roads, put=put, people=people, nodes=nodes)
+    doc = dict(level=level, cut=cut, roads=roads, put=put, marks=MARKS, people=people, nodes=nodes)
     lines = [f'  {json.dumps(k)}: {json.dumps(v)}' for k, v in (('zone', 'crossing'), ('gates', [[-370, 35.6, 300], [240, 0, 90]]),        # for layout.py
                                                              ('join', sorted(sorted(q)*(2 if len(q) == 1 else 1) for q in JOINED | {frozenset((a, b)) for a in ROCK for b in ROCK})))]
     lines += [f'  {json.dumps(k)}: [\n    '+',\n    '.join(json.dumps(tidy(r), separators=(',', ':')) for r in v)+'\n  ]' for k, v in doc.items()]

@@ -23105,6 +23105,39 @@
         "tex/frontier_tarmac_n.jpg",
         "tex/frontier_tarmac_r.jpg"
       ]
+    },
+    {
+      "id": "struct.league.banner",
+      "file": "structs/league_banner.glb",
+      "tris": 78,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Banner: a tall pole with a long red cloth from its arm; whose place this is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.banner_long",
+      "file": "structs/league_banner_long.glb",
+      "tris": 54,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Banner to hang on a wall, eight metres long; whose place this is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
     }
   ],
   "palettes": {
