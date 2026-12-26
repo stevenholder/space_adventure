@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * t71: the supply war on the Contested Frontier, over the wire (docs/FRONTIER-WAR.md; C301-C306).
+ * t72: the supply war on the Contested Frontier, over the wire (docs/FRONTIER-WAR.md; C301-C306).
  *
  * Its server runs the frontier without its buildings and with two places of the test's own: a
  * crossing 300 m from the Compact's capital (and from the start), and behind it an outpost of
@@ -15,7 +15,7 @@
  *  7 a restart: places, stock and standing are as they were
  *
  * Self-contained: SA_SERVER_BIN skips the build, SA_PORT (default 18300),
- * T71_DATABASE_URL=postgres://… instead of SQLite.
+ * T72_DATABASE_URL=postgres://… instead of SQLite.
  */
 import { spawn, execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -28,10 +28,10 @@ import { play, until, sleep, sub, walkTo, still } from './lib/pilot.mjs'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const port = Number(process.env.SA_PORT ?? 18300)
 if (port === 18080) throw Error('18080 is the kind cluster')
-const dir = mkdtempSync(join(tmpdir(), 't71-'))
+const dir = mkdtempSync(join(tmpdir(), 't72-'))
 const bin = process.env.SA_SERVER_BIN ?? join(dir, 'server')
 if (!process.env.SA_SERVER_BIN) execFileSync('go', ['build', '-o', bin, './cmd/server'], { cwd: join(root, 'server'), stdio: 'inherit' })
-const db = process.env.T71_DATABASE_URL ?? `sqlite://${join(dir, 't71.db')}`
+const db = process.env.T72_DATABASE_URL ?? `sqlite://${join(dir, 't72.db')}`
 const J = JSON.stringify
 
 const world = join(dir, 'world')
@@ -70,7 +70,7 @@ const run = Date.now().toString(36)
 
 /** A player who keeps the war as it is told, and its standing. */
 async function joins (name, query = '?pack=1&war=1') {
-  const c = play(name, `t71-${name}-${run}`, query)
+  const c = play(name, `t72-${name}-${run}`, query)
   Object.assign(c, { frames: 0, full: null, places: {}, trucks: new Map(), seen: [], gone: [], news: [], standing: [], armed: new Set(), hits: 0, died: 0 })
   c.onWar = (w) => {
     c.frames++

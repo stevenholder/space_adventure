@@ -58,7 +58,9 @@ const made = Object.values(defs.items).flatMap((it) => [it.id, ...(it.skins ?? [
 // Phase 24: a site's `becomes` (structure.dock) is built in place from the
 // site's bill, never crafted — like the raws, it is no recipe's output.
 const BUILT = new Set(Object.values(defs.items).map((it) => it.site?.becomes).filter(Boolean))
-const orphans = made.filter((it) => !RAWS.has(it.id) && !BUILT.has(it.id) && it.kind !== 'vehicle' && it.id !== 'bag.body' /* Phase 31: a dead body's bag, never made */ && it.id !== 'undersuit.standard' /* issued, never made */ && outs[it.id] !== 1).map((it) => `${it.id}:${outs[it.id] ?? 0}`)
+// #547: the war's freight cases come out of a place's stock at its counter, never made.
+const FREIGHT = new Set(['freight.raw', 'freight.supply'])
+const orphans = made.filter((it) => !RAWS.has(it.id) && !BUILT.has(it.id) && !FREIGHT.has(it.id) && it.kind !== 'vehicle' && it.id !== 'bag.body' /* Phase 31: a dead body's bag, never made */ && it.id !== 'undersuit.standard' /* issued, never made */ && outs[it.id] !== 1).map((it) => `${it.id}:${outs[it.id] ?? 0}`)
 check('C183 every item past the raws is exactly one recipe\'s output', orphans.length === 0, orphans.join(' ') || `${defs.recipes.length} recipes`)
 // The station set: hand, the Phase 22 bench/forge, the Phase 24 dock and
 // the Phase 33 machines (smelter, fabricator, assembler, chemplant).
