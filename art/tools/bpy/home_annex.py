@@ -30,6 +30,13 @@ board = paint('Board', '0f2a33', .3, light=.25)
 plaster = paint('Warm plaster', 'e8d9ba', tex='plaster')
 clear = paint('Hall glass', 'a9cdd2', .06, .1, alpha=.07)
 rope = paint('Rope', 'c9b182', .9)
+kick = paint('Kick plate', '4f4b48', tex='steel')
+honey = paint('Honey', 'e08a1e', .15, .1, light=.25)
+
+
+def dado():
+    """What the walls are clad with at the foot."""
+    return dict(compact=planks, league=kick, assembly=enamel2)[hs.STYLE]
 
 
 def piece(text):
@@ -93,9 +100,19 @@ def side(x, y, turn, long, n, kinds):
         for j in range(m):
             c = a+(j-(m-1)/2)*w/m
             on = (i*7+j*3+int(turn)) % 5
-            box(*off(x, y, turn, c, .06), 10.5, w/m-.7, .12, 1.3, cabin if on in (0, 2, 3) else glass_dark, turn)
+            glow = cabin if on in (0, 2, 3) else glass_dark
+            if hs.STYLE == 'assembly':                  # portholes
+                spun((*off(x, y, turn, c, 0), 10.5), (*off(x, y, turn, c, 1), 10.5), [(.0, .95), (.22, .95), (.26, .8), (.14, .72)], cobalt, 10)
+                spun((*off(x, y, turn, c, 0), 10.5), (*off(x, y, turn, c, 1), 10.5), [(.12, .74), (.13, 0)], glow, 10)
+            else:
+                box(*off(x, y, turn, c, .06), 10.5, w/m-.7, .12, 1.3, glow, turn)
             box(*off(x, y, turn, c-w/m/2, .1), 10.5, .3, .2, 1.7, enamel, turn)
         box(*off(x, y, turn, a+w/2, .1), 10.5, .3, .2, 1.7, enamel, turn)
+        if hs.STYLE == 'league':                        # the trestles go on over the quarters
+            for k in sides:
+                bar((*off(x, y, turn, a+k*(bw/2-.5), .95), 7.9), (*off(x, y, turn, a, .95), 13.9), .2, cobalt, 6)
+                with fine():
+                    bar((*off(x, y, turn, a+k*(bw/2-.5), 1.), 13.9), (*off(x, y, turn, a, .95), 13.9), .14, cobalt, 5)
 
 
 def shell(north, south, east, west):
@@ -121,12 +138,48 @@ def shell(north, south, east, west):
             solid(a, b, TOP+1.2, w, d, 1.5)
 
 
+def garden(x, y, z, r=9.4, h=8.4):
+    """Trees under a dome of glass, over the middle of the hall."""
+    lathe(x, y, [(r+.9, z), (r+.9, z+3.2), (r+.2, z+4.4), (r-.3, z+4.4)], enamel, 32, False)
+    lathe(x, y, [(r+1., z+2.2), (r+1., z+2.9)], cobalt, 32, False)
+    lathe(x, y, [(r-.3, z+4.1), (0, z+4.3)], fc.soil, 24, False)
+    dome = [(r*math.cos(math.pi/2*i/6), z+4.4+(h-1)*math.sin(math.pi/2*i/6)) for i in range(7)]
+    for i in range(12):
+        t = math.tau*i/12
+        for (a, b), (c, d) in zip(dome, dome[1:]):
+            bar((x+a*math.cos(t), y+a*math.sin(t), b), (x+c*math.cos(t), y+c*math.sin(t), d), .16, enamel, 5)
+    for i, k in ((2, .1), (4, .1)):
+        lathe(x, y, [(dome[i][0]+k, dome[i][1]-.14), (dome[i][0]+k, dome[i][1]+.14)], cobalt, 24, False)
+    lathe(x, y, dome, clear, 24)
+    lathe(x, y, [(1., dome[-1][1]-.2), (.8, dome[-1][1]+.7), (.1, dome[-1][1]+2.6)], enamel, 12)
+    solid(x, y, z+5.5, 1.6*r, 1.6*r, 11.)
+    for i in range(9):
+        t, q = math.tau*i/8, 0 if i == 8 else 4.4+1.8*(i % 2)
+        tree(x+q*math.cos(t), y+q*math.sin(t), z+4.2, 4.6 if i == 8 else 2.7+.7*(i % 3), i)
+    fc.lamps(x, y-2.2, z+5., 0, 1.2)
+
+
+def tree(x, y, z, h, seed=0):
+    bar((x, y, z), (x+.1*h*(-1)**seed*.4, y, z+h*.62), .035*h, wood, 6)
+    for i in range(3):
+        t = math.tau*i/3+seed
+        fc.bush(x+.2*h*math.cos(t), y+.2*h*math.sin(t), z+h*(.46+.12*i), .3*h, 'small', seed+i)
+
+
 def roof_and_keel():
     z = TOP+.5
     # a lantern of glass over the cross hall, the plant beside it
-    extrude((-25, 0, z), (25, 0, z), [(-7, 0), (7, 0), (7, 1.2), (4, 4.2), (-4, 4.2), (-7, 1.2)], enamel)
     solid(0, 0, z+2, 50, 13, 4)
-    for i in range(9):
+    if hs.STYLE == 'league':
+        hs.saw(7, 25, z, 7, True)
+    elif hs.STYLE == 'assembly':
+        hs.vault((-25, 0, z), (25, 0, z), 6.4, 4., 8)
+        garden(0, 0, z)
+        for q in (-31, -10.5, 10.5, 31):
+            hs.hoop(q, W/2-.6, 7.6, z)
+    else:
+        extrude((-25, 0, z), (25, 0, z), [(-7, 0), (7, 0), (7, 1.2), (4, 4.2), (-4, 4.2), (-7, 1.2)], enamel)
+    for i in range(9) if hs.STYLE == 'compact' else ():
         a = -22+i*5.5
         for s in sides:
             box(a, s*5.56, z+2.75, 4.2, 2.9, .16, cabin if (i*3+(s > 0)) % 4 else glass_dark, 0, -s*45)
@@ -177,9 +230,10 @@ def strips(xs, ys, turn=0, w=2.6, z=H):
             box(x, y, z-.16, w-.16, .34, .05, warm, turn)
 
 
-def trim(x, y, w, d, gaps=(), low=planks, h=.85, band=cobalt, z=4.05):
+def trim(x, y, w, d, gaps=(), low=None, h=.85, band=cobalt, z=4.05):
     """What runs round a room, w by d inside: boards to h, a brass rail, a painted band. gaps: (wall, at, width) with
     wall n s e w and `at` along Blender's X or Y from the room's middle, where boards stop for a door."""
+    low = low or dado()
     for key, turn, long, off_ in (('n', 180, w, d/2), ('s', 0, w, d/2), ('e', 90, d, w/2), ('w', 270, d, w/2)):
         px, py = dict(n=(x, y+off_), s=(x, y-off_), e=(x+off_, y), w=(x-off_, y))[key]
         flat = 0 if key in 'ns' else 90
@@ -200,9 +254,33 @@ def trim(x, y, w, d, gaps=(), low=planks, h=.85, band=cobalt, z=4.05):
                     box(px, py, z+k*.24, long, .08, .05, brass, flat)
 
 
+def lattice(a, b, h, n):
+    """A flat girder of flat iron between two points of one height."""
+    a, b = Vector(a), Vector(b)
+    m, v, up = (a+b)/2, b-a, Vector((0, 0, h/2))
+    turn = math.degrees(math.atan2(v.x, v.y))
+    for k in sides:
+        box(m.x, m.y, m.z+k*h/2, .3, v.length, .12, cobalt, turn)
+    with fine():
+        for i in range(n):
+            bar(tuple(a+v*i/n+up*(-1)**i), tuple(a+v*(i+1)/n-up*(-1)**i), .07, cobalt, 4)
+
+
 def beams(x, y, w, ys, color=wood, z=H, h=.42):
+    """Under a ceiling: timber with the Compact, red lattice with the League, white bows with light in the coves between
+    them with the Assembly."""
     for q in ys:
-        box(x, y+q, z-h/2, w, .34, h, color)
+        if hs.STYLE == 'league':
+            lattice((x-w/2, y+q, z-.36), (x+w/2, y+q, z-.36), .62, 10)
+        elif hs.STYLE == 'assembly':
+            low = [(x+w/2*math.cos(math.pi*i/12), z-1.15+1.*math.sin(math.pi*i/12)) for i in range(13)]
+            hs.over(y+q, .2, low+[(x-w/2, z), (x+w/2, z)], enamel, 0)
+        else:
+            box(x, y+q, z-h/2, w, .34, h, color)
+    if hs.STYLE == 'assembly':
+        for a, b in zip(ys, ys[1:]):
+            for k in sides:
+                box(x+k*(w/2-.5), y+(a+b)/2, z-.5, .9, b-a-.7, .08, hs.vaulted, 0, 0, k*40)
 
 
 def cloth(x, y, z, turn, w=1.5, h=3., color=None):
@@ -216,7 +294,7 @@ def cloth(x, y, z, turn, w=1.5, h=3., color=None):
 
 
 def mark(x, y, z, s, turn):
-    fc.arch(x, y, z, s, turn)
+    hs.emblem(x, y, z, s, turn)
 
 
 def chart(x, y, z, turn, w=2.2, h=1.4, seed=0):
@@ -240,7 +318,9 @@ def ware_counter(x, y, turn, w=4.6, seed=0):
         for i in range(5):
             a = off(x, y, turn, (i-2)*w/5.2, .1*(-1)**i)
             k = (i+seed) % 4
-            if k == 0:
+            if hs.STYLE != 'compact':
+                ware(*a, k, turn)
+            elif k == 0:
                 lathe(*a, [(.13, 1.05), (.13, 1.12), (.1, 1.14), (.1, 1.4), (.14, 1.42), (.04, 1.52)], brass, 10)
                 lathe(*a, [(.085, 1.16), (.085, 1.38)], hs.globe, 8, False)
             elif k == 1:
@@ -252,6 +332,62 @@ def ware_counter(x, y, turn, w=4.6, seed=0):
             else:
                 for j in range(3):
                     box(*off(*a, turn, -.2+j*.2, 0), 1.17, .13, .34, .24, (ochre, white, cobalt)[j], turn, bevel=.03)
+
+
+def ware(x, y, k, turn):
+    """What lies on the others' counters: wheels, cable, tool cases and bearings; honey, greens, sample cases and lenses."""
+    if hs.STYLE == 'league':
+        if k == 0:
+            cog((x, y, 1.05), (x, y, 2), .24)
+            cog((x, y, 1.15), (x, y, 2), .16)
+        elif k == 1:
+            for j in range(3):
+                lathe(x, y, [(.15, 1.05+j*.09), (.26, 1.07+j*.09), (.26, 1.12+j*.09), (.15, 1.13+j*.09)], dark, 12, False)
+        elif k == 2:
+            box(x, y, 1.2, .66, .4, .3, dark, turn, bevel=.03)
+            for j in sides:
+                box(*off(x, y, turn, j*.25, 0), 1.2, .1, .43, .32, orange, turn, bevel=.02)
+            box(x, y, 1.38, .3, .05, .05, steel, turn)
+        else:
+            for j in range(3):
+                lathe(*off(x, y, turn, -.24+j*.24, 0), [(.05, 1.05), (.1, 1.06), (.1, 1.22+.06*j), (.05, 1.23+.06*j)], steel, 10, False)
+    elif k == 0:
+        for j in range(3):
+            q = off(x, y, turn, -.22+j*.22, .08*(-1)**j)
+            lathe(*q, [(.08, 1.05), (.09, 1.08), (.09, 1.26), (.07, 1.29)], honey, 10)
+            lathe(*q, [(.075, 1.29), (.075, 1.33), (0, 1.34)], brass, 8, False)
+    elif k == 1:
+        box(x, y, 1.13, .62, .44, .18, wood, turn, bevel=.02)
+        for j in sides:
+            fc.bush(*off(x, y, turn, j*.15, 0), 1.2, .17, 'small', j+2)
+    elif k == 2:
+        box(x, y, 1.18, .6, .4, .27, enamel2, turn, bevel=.04)
+        box(x, y, 1.2, .62, .42, .04, cobalt, turn)
+        box(x, y, 1.34, .24, .05, .05, steel, turn)
+    else:
+        for j in range(2):
+            q = off(x, y, turn, -.17+j*.34, 0)
+            lathe(*q, [(.12, 1.05), (.04, 1.09), (.04, 1.2)], steel, 10, False)
+            lens((*q, 1.36), (*off(*q, turn, 0, 1), 1.36), .16)
+
+
+def cog(a, b, r):
+    """A gearwheel at a, its axle towards b."""
+    spun(a, b, [(0, .25*r), (0, .8*r), (.35*r, .8*r), (.35*r, .25*r)], steel, 14)
+    a, b = Vector(a), Vector(b)
+    v = (b-a).normalized()
+    p = v.cross(Vector((0, 0, 1)) if abs(v.z) < .9 else Vector((1, 0, 0))).normalized()
+    q = v.cross(p)
+    for i in range(9):
+        t = math.tau*i/9
+        o = a+v*.17*r+(p*math.cos(t)+q*math.sin(t))*.88*r
+        bar(tuple(o-v*.15*r), tuple(o+v*.15*r), .13*r, steel, 4)
+
+
+def lens(a, b, r):
+    spun(a, b, [(-.12*r-.02, r), (.12*r+.02, r), (.12*r+.02, .84*r), (-.12*r-.02, .84*r)], cobalt, 16)
+    spun(a, b, [(-.1*r, .85*r), (-.02, .5*r), (0, 0)], clear, 14)
+    spun(a, b, [(.1*r, .85*r), (.02, .5*r), (0, 0)], clear, 14)
 
 
 def pendant(x, y, z=3., s=1.):
@@ -271,9 +407,19 @@ def planter(x, y, w=2.4, d=.8, turn=0, seed=0):
             fc.bush(*off(x, y, turn, (i-(n-1)/2)*.75, 0), .6, .55, 'small', seed+i)
 
 
+def planter_up(x, y, z, seed):
+    """A trough under the ceiling with green that hangs out of it."""
+    box(x, y, z, 2.2, .5, .36, enamel2, bevel=.05)
+    for i in range(4):
+        fc.bush(x-.8+i*.54, y, z-.12-.16*((i+seed) % 3), .4, 'small', seed+i)
+
+
 def buoy(x, y, z, turn, r=.36):
-    """A life ring on a wall, white and orange."""
+    """A life ring on a wall, white and orange; with the League a gearwheel, with the Assembly a lens."""
     with fine():
+        if hs.STYLE != 'compact':
+            (cog if hs.STYLE == 'league' else lens)((*off(x, y, turn, 0, .1), z), (*off(x, y, turn, 0, 1), z), r)
+            return
         pts = [(*off(x, y, turn, r*math.cos(math.tau*i/16), .1), z+r*math.sin(math.tau*i/16)) for i in range(17)]
         for i in range(16):
             bar(pts[i], pts[i+1], .085, orange if i//2 % 4 != 1 else white, 7)
@@ -340,7 +486,7 @@ def room(gx, cy, front, back=(), east=(), west=(), skin=plaster, inn=plaster, fl
             box(x+k*10.04, cy, 4.05, .1, 26, .06, brass)
         f = math.copysign(1, cy)                        # and at the end towards the gallery
         for a, w in ((0, 20),) if not back else ((-5.2, 9.6), (9.35, 1.3)) if back[0]['w'] < 3 else ():
-            box(x+a*f, cy+f*13.03, .42, w, .07, .84, planks)
+            box(x+a*f, cy+f*13.03, .42, w, .07, .84, dado())
             box(x+a*f, cy+f*13.05, .87, w, .12, .07, brass)
         box(x, cy+f*13.03, 4.85 if back and back[0]['w'] > 3 else 4.3, 20, .08, .4, cobalt)
         if not (back and back[0]['w'] > 3):
@@ -388,7 +534,7 @@ def stores(gx, cy):
     for i in (-1, 0, 1):
         fc.lockers(x+i*4.2, b, 0, t, 6, (cobalt, enamel2, cobalt)[i+1])
     box(x, b, 3.4, 12, .12, 1.5, cobalt, bevel=.04)
-    letters('ROPE  LAMPS  STORES', *off(x, b, t, 0, .08), 3.36, 1.25, t, white)
+    letters(dict(compact='ROPE  LAMPS  STORES', league='TOOLS  LINES  BEARINGS', assembly='SEED  LINES  LENSES')[hs.STYLE], *off(x, b, t, 0, .08), 3.36, 1.25, t, white)
 
 
 def exchange(gx, cy):
@@ -420,6 +566,27 @@ def exchange(gx, cy):
     with fine():
         for k in sides:
             box(*off(x, b, t, k*6.3, .14), 3.3, .1, .1, 2.6, brass, t)
+    if hs.STYLE == 'league':                            # a platform scale in the way in, its dial beside it
+        box(x, cy-f*8.4, .03, 3.6, 3.6, .05, fc.grate, bevel=.01)
+        hs.frame_mark(x, cy-f*8.4, 4., 4., ochre, .2, .02)
+        box(x+3.1, cy-f*8.4, .9, .34, .34, 1.8, under, bevel=.05)
+        for k in sides:
+            spun((x+3.1, cy-f*8.4, 2.2), (x+3.1, cy-f*8.4+k, 2.2), [(.0, .56), (.16, .56), (.18, .5), (.16, .47)], brass, 20)
+            spun((x+3.1, cy-f*8.4, 2.2), (x+3.1, cy-f*8.4+k, 2.2), [(.14, .48), (.15, 0)], white, 20)
+            with fine():
+                box(x+3.1, cy-f*8.4+k*.17, 2.32, .04, .03, .36, hs.hold, 0, 0, 25)
+        solid(x+3.1, cy-f*8.4, 1.3, .6, .5, 2.6)
+    elif hs.STYLE == 'assembly':                        # the home world, on a stand
+        gx_, gy = x+3.4, cy-f*8.6
+        lathe(gx_, gy, [(.62, 0), (.6, .3), (.2, .5), (.16, .9)], enamel, 16)
+        lathe(gx_, gy, [(.8*math.sin(math.pi*i/10), 1.7-.8*math.cos(math.pi*i/10)) for i in range(11)], fc.sea, 20)
+        with fine():
+            for i in range(9):
+                t, w = 2.4*i, -.5+.13*i
+                k = math.sqrt(max(.05, .78**2-w*w))
+                fc.bush(gx_+k*math.cos(t), gy+k*math.sin(t), 1.7+w-.12, .2, 'small', i)
+        spun((gx_, gy, 1.7), (gx_+.3, gy, 2.7), [(-.05, 1.05), (.05, 1.05), (.05, .95), (-.05, .95)], brass, 24)
+        solid(gx_, gy, 1.2, 1.3, 1.3, 2.4)
     for i in range(3):                                  # rows for who waits
         for k in sides:
             bank(x+k*4.4, cy+f*(2.2-i*3.1), t+180, 4.4)
@@ -433,10 +600,54 @@ def exchange(gx, cy):
             globes(x+k*9.85, cy+q, 2.7, -90*k, .9)
 
 
+def hoist(x, y):
+    """The League mends a crane's winch: its drum with the wire on it, its gears, its motor, under a chain block."""
+    for k in sides:
+        block(x, y+k*2.2, .7, 1.05, 2.6, .3, under, bevel=.05, hard=False)
+        fk.shape([(x+a, y+k*2.2+e*.16, z) for e in sides for a, z in ((-1.1, 1.05), (1.1, 1.05), (.5, 2.3), (-.5, 2.3))],
+                 [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], cobalt, .04)
+    spun((x, y-2., 1.8), (x, y+2., 1.8), [(0, .2), (0, 1.05), (.14, 1.05), (.14, .74), (3.86, .74), (3.86, 1.05), (4., 1.05), (4., .2)], under, 22)
+    with fine():
+        for i in range(17):                             # the wire
+            spun((x, y-1.75+i*.21, 1.8), (x, y+3, 1.8), [(0, .74), (.02, .8), (.09, .82), (.17, .8), (.19, .74)], hs.copper if i < 11 else steel, 18)
+    cog((x, y+2.4, 1.8), (x, y+4, 1.8), 1.05)
+    cog((x-1.05, y+2.45, 1.15), (x-1.05, y+4, 1.15), .42)
+    box(x, y-3.1, 1.35, 1.5, 1.4, 1.3, ochre, bevel=.12)
+    spun((x, y-3.9, 1.5), (x, y-3.1, 1.5), [(0, 0), (0, .5), (.1, .58), (.8, .58)], steel, 16)
+    beam_ = (x, y-4.6, 5.5), (x, y+4.6, 5.5)
+    hs.beam(*beam_, .5, .36, ochre)
+    box(x, y+.4, 5.05, .7, .9, .5, under, bevel=.06)
+    with fine():
+        for k in sides:
+            bar((x+k*.12, y+.4, 4.8), (x+k*.12, y+.4, 3.5), .03, steel, 4)
+            bar((x, y+.4, 3.3), (x, y+.4+k*1.2, 2.66), .035, orange, 4)
+    box(x, y+.4, 3.4, .3, .3, .34, ochre, bevel=.05)
+
+
+def telescope(x, y):
+    """The Assembly grinds a survey telescope: the tube on its cradle, the great lens before it, a ring of light over it."""
+    for k in sides:
+        fk.shape([(x+a, y+k*2.2+e*.18, z) for e in sides for a, z in ((-1.2, .7), (1.2, .7), (.95, 1.5), (.5, 1.2), (-.5, 1.2), (-.95, 1.5))],
+                 [tuple(range(6)), tuple(range(6, 12))]+[(j, (j+1) % 6, (j+1) % 6+6, j+6) for j in range(6)], cobalt, .04)
+    spun((x, y-2.9, 1.95), (x, y+2.6, 1.95), [(0, .3), (0, .55), (.3, .62), (1.6, .66), (1.8, .8), (5.1, .86), (5.2, .95), (5.5, .95), (5.5, .82), (5.1, .8)], enamel, 24)
+    for a, q in ((1.75, .84), (3.6, .9)):
+        spun((x, y-2.9+a, 1.95), (x, y+2.6, 1.95), [(0, q-.04), (0, q+.05), (.3, q+.05), (.3, q-.04)], cobalt, 24)
+    lens((x, y+2.5, 1.95), (x, y+4, 1.95), .82)
+    lens((x, y+3.5, 1.95), (x, y+5, 1.95), .95)
+    block(x, y+3.5, .55, .98, 1.2, .3, under, hard=False)
+    spun((x, y-3.6, 1.95), (x, y-2.9, 1.95), [(0, 0), (0, .2), (.4, .24), (.4, .3), (.7, .3)], brass, 16)
+    lathe(x, y, [(1.5, 4.6), (1.75, 4.6), (1.75, 4.8), (1.5, 4.8), (1.5, 4.6)], enamel, 28)
+    lathe(x, y, [(1.52, 4.59), (1.73, 4.59)], warm, 28, False)
+    with fine():
+        for i in range(3):
+            t = math.tau*i/3
+            bar((x+1.62*math.cos(t), y+1.62*math.sin(t), 4.8), (x+1.62*math.cos(t), y+1.62*math.sin(t), H), .025, steel, 4)
+
+
 def workshop(gx, cy):
     """The rescue shop: a lifeboat on its cradle, benches, slings to mend, a wall of tools."""
     x, f = -gx, math.copysign(1, cy)
-    fc.lifeboat(x-2.4, cy+f*2.6, .55, 0, 0, .74)
+    dict(compact=lambda a, b: fc.lifeboat(a, b, .55, 0, 0, .74), league=hoist, assembly=telescope)[hs.STYLE](x-2.4, cy+f*2.6)
     for q in (-2.2, 2.2):
         block(x-2.4, cy+f*2.6+q, 0, .7, 2.8, .5, ochre, bevel=.08)
     solid(x-2.4, cy+f*2.6, 1.6, 3., 8., 2.2)
@@ -463,7 +674,7 @@ def workshop(gx, cy):
     with fine():
         for i in range(9):
             q = cy-f*(5.2+i*.52)
-            box(px, q, 1.5, .5, .2, .62, orange if i % 4 else ochre, bevel=.08)
+            box(px, q, 1.5, .5, .2, .62, (cobalt if hs.STYLE == 'assembly' else orange) if i % 4 else ochre, bevel=.08)
             box(px, q, 1.44, .52, .22, .1, white)
             bar((px, q, 1.8), (px, q, 2.02), .015, steel, 4)
     solid(px, cy-f*7.3, 1.1, .6, 5., 2.2)
@@ -542,6 +753,8 @@ def cafe(gx, cy):
             pendant(x+a, cy+f*b, 2.5, .9)
     for k in sides:
         planter(x+k*8.4, cy+f*12.2, 2.6, .8, 0, 5+k)
+        if hs.STYLE == 'assembly':                      # the orchard
+            tree(x+k*8.4, cy+f*12.2, .6, 4.2, 3+k)
     for q in (-8, -3.2, 1.6):
         globes(x-9.85, cy+q*f, 2.6, 90, .9)
     box(x-9.8, cy-f*9., 2.2, .08, 2.6, 1.6, board)
@@ -549,22 +762,41 @@ def cafe(gx, cy):
 
 # ---- the whole --------------------------------------------------------------------------------------------------------------
 
+ROOMS = dict(tidemark=('CHANDLERS\' ROW', 'SOUNDINGS DESK', 'RESCUE SHOP', 'PILOT BUNKS', 'LANTERN CAFE', 'NIGHT WATCH'),
+             cinderbank=('TOOL ARCADE', 'WEIGH OFFICE', 'HOIST REPAIR', 'RIGGERS\' REST', 'SHIFT KITCHEN', 'DRIVERS\' REST'),
+             ilex=('FIELD SUPPLIES', 'SURVEY DESK', 'OPTICS LAB', 'SURVEY CABINS', 'ORCHARD CAFE', 'CREW CABINS'))
+
+
 @piece('Public hall of Tidemark Station, 76 x 70 m: six rooms round a cross hall, a gallery with windows round them, a shut storey above')
 def tidemark_annex():
+    annex('tidemark')
+
+
+@piece('Public hall of Cinderbank Station: as Tidemark\'s, its bridge on the other side, with the League\'s trestles and trades')
+def cinderbank_annex():
+    annex('cinderbank')
+
+
+@piece('Public hall of Ilex Station: as Tidemark\'s, with the Assembly\'s round arches, a garden dome and an optics lab')
+def ilex_annex():
+    annex('ilex')
+
+
+def annex(home):
+    hs.site(home)
     big = [window(a, 6.2, 3.3, .95, pane=clear, bars=3) for a in (-31.5, -22.5, -13.5, -4.5, 4.5, 13.5, 22.5, 31.5)]
     flank = [window(a, 5.4, 3., 1.05, pane=clear, bars=2) for a in (-28.2, -18.8, -9.4, 9.4, 18.8, 28.2)]
     links = [bay(a, 6., 4.2) for a in (-12, 12)]+[window(a, 5., 3., 1.05, pane=clear, bars=2) for a in (-29.5, 29.5)]
-    way = [bay(0, 5., 3.6)]                             # to the bridge, at -X of Blender
-    shell(links, big, flank, flank+way)
+    way = [bay(0, 5., 3.6)]                             # to the bridge, on the pier's side
+    shell(links, big, flank+way if hs.O > 0 else flank, flank if hs.O > 0 else flank+way)
     side(0, -D/2, 180, 72, 8, 'w'*8)
-    side(W/2, 0, 90, 65.8, 7, 'wwwbwww')
-    side(-W/2, 0, 270, 65.8, 7, 'wwwowww')
+    for k in sides:
+        side(k*W/2, 0, 90*k % 360, 65.8, 7, 'wwwowww' if k == hs.O else 'wwwbwww')
     for s in sides:                                     # towards the hangar only what the block over the links leaves free
         side(s*29.2, D/2, 0, 13.6, 1, 'w')
     roof_and_keel()
     with fine():
-        inside(('CHANDLERS\' ROW', stores), ('SOUNDINGS DESK', exchange), ('RESCUE SHOP', workshop),
-               ('PILOT BUNKS', bunks), ('LANTERN CAFE', cafe), ('NIGHT WATCH', lambda g, c: bunks(g, c, True)), -1)
+        inside(*zip(ROOMS[home], (stores, exchange, workshop, bunks, cafe, lambda g, c: bunks(g, c, True))), hs.O)
 
 
 def inside(r1, r2, r3, r4, r5, r6, bridge):
@@ -596,7 +828,7 @@ def inside(r1, r2, r3, r4, r5, r6, bridge):
     for gx in (-24, 0, 24):                             # boards along the hall, and what hangs between the ways in
         for q in sides:
             for k in sides:
-                box(gx+k*6.2 if (q > 0 or gx == 0) else gx+k*5.7, q*4.97, .42, 7.2 if (q > 0 or gx == 0) else 8.4, .07, .84, planks)
+                box(gx+k*6.2 if (q > 0 or gx == 0) else gx+k*5.7, q*4.97, .42, 7.2 if (q > 0 or gx == 0) else 8.4, .07, .84, dado())
     for q in sides:
         for gx in (-24, 24):
             if q < 0:
@@ -614,10 +846,20 @@ def inside(r1, r2, r3, r4, r5, r6, bridge):
     for i, x in enumerate((-22, -4, 4, 22)):            # seats and green in the hall
         planter(x+(3.2 if i % 2 else -3.2), 0, 1.6, .9, 0, i)
         bank(x, .02, 0 if i % 2 else 180, 3.4)
+    if hs.STYLE == 'league':                            # girders along the hall
+        for k in sides:
+            lattice((-36.4, k*3.7, 5.95), (36.4, k*3.7, 5.95), .72, 36)
+    elif hs.STYLE == 'assembly':                        # light in the coves, and green that hangs from them
+        for k in sides:
+            for a, b in ((-34, -15.2), (-9, 9), (15.2, 34)):
+                box((a+b)/2, k*4.5, 5.9, b-a, 1.1, .08, hs.vaulted, 0, k*40)
+        for i, a in enumerate((-29, -19, -5, 5, 19, 29)):
+            for k in sides:
+                planter_up(a, k*4.6, 5.0, i+k)
     # the far end of the hall: the station's name over a picture of the harbour
     x, t = -bridge*(W/2-.75), 90*bridge
     box(x, 0, 2.7, 9.4, .1, 3.8, cobalt, t, bevel=.04)
-    fc.arch(*off(x, 0, t, 0, .06), 3.1, 1.25, t)
+    hs.emblem(*off(x, 0, t, 0, .06), 3.1, 1.25, t)
     with fine():
         for i in range(9):                              # the swell under it
             box(*off(x, 0, t, -4+i, .08), 1.25+.12*(-1)**i, .9, .04, .22, fc.sea if i % 2 else white, t, 0, 9*(-1)**i)
@@ -643,7 +885,7 @@ def inside(r1, r2, r3, r4, r5, r6, bridge):
     e = bridge*(W/2-1.2)
     arch(e, 0, 90, 2.5, 3.6, ochre, .5, .5)
     box(e-bridge*.3, 0, 4.75, .16, 5.6, .8, cobalt, bevel=.03)
-    letters('OUTER QUAY', e-bridge*.4, 0, 4.72, .62, 90 if bridge < 0 else 270, white)
+    letters(hs.YARD, e-bridge*.4, 0, 4.72, .62, 90 if bridge < 0 else 270, white)
     for k in sides:
         block(e-bridge*2.2, k*3.6, 0, 1.1, .9, 1.2, enamel2, bevel=.08)
         with fine():
@@ -655,7 +897,22 @@ def inside(r1, r2, r3, r4, r5, r6, bridge):
 
 @piece('The two links between the hangar of Tidemark Station and its public hall, with the hangar\'s rear wall round them')
 def tidemark_links():
+    links('tidemark')
+
+
+@piece('The two links between the hangar of Cinderbank Station and its public hall')
+def cinderbank_links():
+    links('cinderbank')
+
+
+@piece('The two links between the hangar of Ilex Station and its public hall')
+def ilex_links():
+    links('ilex')
+
+
+def links(home):
     """Origin at (0, 0, -34): the hangar's rear wall is at +10, the hall's at -10; the hull is 8 m thick there."""
+    hs.site(home)
     for s in sides:
         x = s*12
         box(x, 0, -.35, 6.8, 20, .7, tile)
@@ -687,7 +944,7 @@ def tidemark_links():
             box(s*a, 10.06, .5, w+.1, .2, 1., steel)
             box(s*a, 10.12, 1.25, w, .1, .16, brass)
         box(s*19.1, 10.12, 3.8, 5., .1, 3.6, cobalt, bevel=.03)
-        fc.arch(s*19.1, 10.2, 3.9, 1.3, 0)
+        hs.emblem(s*19.1, 10.2, 3.9, 1.3, 0)
         box(s*14, 9.98, 6.8, 16, .3, .5, cobalt)
         for a in (8, 12, 16, 20):
             box(s*a, 9.96, 10.4, 3.7, .16, 6.4, enamel2, bevel=.06)
@@ -728,6 +985,18 @@ def _portal(x, y, half, high, half2, high2, color):
 
 @piece('Staff bridge of Tidemark Station, 54 m: a shut walk with windows from the public hall to the pier')
 def tidemark_bridge():
+    staff_bridge(54.)
+
+
+@piece('Staff bridge of Cinderbank Station, 70 m: it clears the ore arms of the hull')
+def cinderbank_bridge():
+    hs.site('cinderbank')
+    staff_bridge(70.)
+
+
+@piece('Staff bridge of Ilex Station, 54 m')
+def ilex_bridge():
+    hs.site('ilex')
     staff_bridge(54.)
 
 
@@ -777,6 +1046,22 @@ def staff_bridge(long):
 
 @piece('Gate of the staff bridge, shut: two glazed leaves, 5 x 3.6 m')
 def crewgate():
+    crew_gate()
+
+
+@piece('Gate of the staff bridge of Cinderbank Station, shut')
+def cinderbank_crewgate():
+    hs.site('cinderbank')
+    crew_gate()
+
+
+@piece('Gate of the staff bridge of Ilex Station, shut')
+def ilex_crewgate():
+    hs.site('ilex')
+    crew_gate()
+
+
+def crew_gate():
     for k in sides:
         box(k*1.25, 0, .5, 2.44, .14, 1., cobalt, bevel=.04)
         box(k*1.25, 0, 3.45, 2.44, .14, .3, cobalt, bevel=.04)
@@ -798,6 +1083,7 @@ def main():
     want = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     for key in want or PIECES:
         f, text = PIECES[key]
+        hs.site('tidemark')                             # unless the piece says whose it is
         f()
         fk.export(key, text, 7400 if key.endswith('_annex') else None)
     fk.done()

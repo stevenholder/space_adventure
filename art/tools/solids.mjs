@@ -20,7 +20,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const art = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const MOVES = /^struct\.home\.(collar\d|clamp|crane|trolley|hook)$/;
+const MOVES = /^struct\.home\.(\w+_)?(collar\d|clamp|crane|trolley|hook)$/;
 const KIT = /^struct\.(compact|league|assembly|common|wild|home)\./;
 const POINT = /^((door|bay|stock|post|work)(\.\d+)?|capture|spawn|roof)$/;
 const DOOR = [1.4, 2.4], BAY = [5.0, 4.6], TRUCK = [2.8, 8], STEEP = 35.2;

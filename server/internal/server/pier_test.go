@@ -24,7 +24,7 @@ type homePier struct {
 // homePiers are those that are built.
 func homePiers(t *testing.T) []homePier {
 	var out []homePier
-	for id, x := range map[string]float64{"tidemark": 124} {
+	for id, x := range map[string]float64{"tidemark": 124, "cinderbank": -140} {
 		s, err := NewPlanet(id)
 		if err != nil {
 			t.Fatal(err)
@@ -125,14 +125,15 @@ func TestPierHall(t *testing.T) {
 					pass([2]float64{x, -79 + k*7}, [2]float64{x, -79 + k*3})
 				}
 			}
-			pass([2]float64{35.8, -79}, [2]float64{35.6, -73}, [2]float64{34.9, -46.5}, [2]float64{12, -46.5}, [2]float64{-34.9, -46.5}, // the gallery round it
-				[2]float64{-34.9, -79}, [2]float64{-34.9, -111.5}, [2]float64{34.9, -111.5}, [2]float64{35.6, -85}, [2]float64{35.8, -79})
-			if h.walk(t, &st, 60, -79); h.local(st.Pos)[0] > 38 {
+			k := h.side
+			pass([2]float64{k * 35.8, -79}, [2]float64{k * 35.6, -73}, [2]float64{k * 34.9, -46.5}, [2]float64{k * 12, -46.5}, [2]float64{k * -34.9, -46.5}, // the gallery round it
+				[2]float64{k * -34.9, -79}, [2]float64{k * -34.9, -111.5}, [2]float64{k * 34.9, -111.5}, [2]float64{k * 35.6, -85}, [2]float64{k * 35.8, -79})
+			if h.walk(t, &st, k*60, -79); k*h.local(st.Pos)[0] > 38 {
 				t.Errorf("one gets on the crew's bridge, to %.1f", h.local(st.Pos))
 			}
 			solids := h.s.solidIndex
 			h.s.solidIndex = h.without("door.bridge", "door.crew")
-			pass([2]float64{h.x - h.side*20, -79}, [2]float64{h.x, -79}, [2]float64{h.x - h.side*20, -79}, [2]float64{33, -79})
+			pass([2]float64{h.x - k*20, -79}, [2]float64{h.x, -79}, [2]float64{h.x - k*20, -79}, [2]float64{k * 33, -79})
 			h.s.solidIndex = solids
 			pass([2]float64{12, -79}, [2]float64{12, -46}, [2]float64{12, -21}, h.st.Arrive)
 			// Nobody gets off: at every edge of the hall and the links, had they no walls.

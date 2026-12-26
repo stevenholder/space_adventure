@@ -42,6 +42,9 @@ def kit(name):
     _kit = name
 
 
+ALIAS = {}            # finish -> finish: export() paints a whole piece again, for one shape in several liveries
+
+
 # ---- finishes ----------------------------------------------------------------------------------
 
 SPAN = dict(concrete=4, plate=4, steel=4, ribs=2, tarmac=8, slabs=4, tread=1, cloth=2, timber=2, leaves=2, shell=4, rooms=4, plaster=4, rock=6, bark=1.5, gravel=2.4)
@@ -790,6 +793,11 @@ def export(key, text, lod=None):
         if not bm.faces:
             continue
         bm.normal_update()
+        if ALIAS:
+            names = list(sk.materials)
+            swap = {names.index(a): names.index(b) for a, b in ALIAS.items() if a in names}
+            for f in bm.faces:
+                f.material_index = swap.get(f.material_index, f.material_index)
         _uv(bm)
         bmesh.ops.triangulate(bm, faces=list(bm.faces))
         tris += len(bm.faces)

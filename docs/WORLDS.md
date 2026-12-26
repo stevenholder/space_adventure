@@ -110,6 +110,10 @@ Soundings desk with the public board and the rescue shop towards the hangar; the
 runs round them. Nothing there is sold, crafted or stored, and nothing says what the freight does. A bridge for the crew leads from the hall to the pier; its
 gate (`door.bridge`) and the pier's door (`door.crew`) are shut.
 
+**Cinderbank Station** has the same plan in the League's hand: chamfered red portals, lattice girders, sawtooth roofs. Its rooms are the tool arcade, the weigh
+office with the public board, hoist repair, the riggers' rest, the shift kitchen and the drivers' rest. Its pier, Trestle Yard, lies on the other side, at X −140, so
+its bridge is 70 m long and clears the ore boxes on the hull.
+
 A station over a planet belongs to that planet's place and host, Haven's too: no crossing on the way up. Everything else under "The station" in SERVER-MESH holds.
 
 ## In the client
