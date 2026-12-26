@@ -14,7 +14,8 @@ import (
 	"space-adventure/server/internal/terrain"
 )
 
-// deliverTowed puts c's towed vehicles down, at their dock or the port. Under s.mu.
+// deliverTowed puts those of c's towed vehicles down that no port has, at their
+// dock or where the place's stand. Under s.mu.
 func (s *Server) deliverTowed(c *client) {
 	var dock *sim.Ent
 	key := c.ownerKey()
@@ -32,8 +33,10 @@ func (s *Server) deliverTowed(c *client) {
 		if v.OwnerName != c.entity.Name { // renamed on the site
 			s.setOwner(v, c.char, c.entity.Name)
 		}
-		if v.State == store.VehicleTowed {
-			s.park(v, dock)
+		if v.State == store.VehicleTowed && s.reg.PortIn(s.Place(), v.Port) == nil {
+			if s.park(v, dock); v.ent == nil {
+				v.Port = "" // no room: the main port has it
+			}
 		}
 	}
 	s.tellOwner(c.char) // of having none, too

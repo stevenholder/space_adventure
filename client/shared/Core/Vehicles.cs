@@ -21,6 +21,10 @@ namespace SpaceAdventure.Game
         [JsonProperty("entity")] public uint Entity { get; set; }
         [JsonProperty("place")] public string Place { get; set; } = "";
         [JsonProperty("state")] public string State { get; set; } = "";
+        /// <summary>The port it is stored at; empty for one that is not, or that waits for us at none.</summary>
+        [JsonProperty("port")] public string Port { get; set; } = "";
+        /// <summary>What is in its hold.</summary>
+        [JsonProperty("kg")] public double Kg { get; set; }
         /// <summary>The last saved position; null for a towed one.</summary>
         [JsonProperty("pos")] public double[] Pos { get; set; }
         [JsonProperty("locked")] public bool Locked { get; set; }
@@ -28,6 +32,29 @@ namespace SpaceAdventure.Game
 
         public const string World = "world", Away = "away", Towed = "towed";
         [JsonIgnore] public bool Stands => State == World && Pos?.Length == 3;
+    }
+
+    /// <summary>The event `lift`: entity_id is on a pad's lift, which began to move at Tick and takes 8 s.</summary>
+    public sealed class LiftNote
+    {
+        [JsonProperty("port")] public string Port { get; set; } = "";
+        [JsonProperty("pad")] public int Pad { get; set; }
+        [JsonProperty("dir")] public string Dir { get; set; } = "";
+        [JsonProperty("tick")] public uint Tick { get; set; }
+        [JsonIgnore] public bool Out => Dir == "out";
+    }
+
+    /// <summary>The event `port`: how many wait for a lift there, and what it is to us (docs/HANGARS.md "Wire").</summary>
+    public sealed class PortNote
+    {
+        [JsonProperty("port")] public string Port { get; set; } = "";
+        [JsonProperty("line")] public int Line { get; set; }
+        /// <summary>Our place in the line, from 1; 0 when we are not in it.</summary>
+        [JsonProperty("position")] public int Position { get; set; }
+        [JsonProperty("vehicle")] public string Vehicle { get; set; } = "";
+        /// <summary>Idle, Unused, Left, or empty.</summary>
+        [JsonProperty("reason")] public string Reason { get; set; } = "";
+        public const string Idle = "idle", Unused = "unused", Left = "left";
     }
 
     /// <summary>The event `vehicle_taken`.</summary>
@@ -315,6 +342,7 @@ namespace SpaceAdventure.Game
             seconds < 2 * 3600 ? $"{(int)(seconds / 60)} min" : seconds < 48 * 3600 ? $"{(int)(seconds / 3600)} h" : $"{(int)(seconds / 86400)} days";
 
         /// <summary>Why it is no use to press, for the server's `locked`.</summary>
+        public const string WhoStores = "only its owner can store it";
         public const string NotYours = "only its owner and their party can take the controls here";
 
         /// <summary>A name for each of ours in their order: the second Buggy is "Buggy 2".</summary>
@@ -336,8 +364,8 @@ namespace SpaceAdventure.Game
             !(def?.Lock > 0) ? "" : (alarm ? "somebody is or was at it, " : "") + (v.Locked ? "locked" : "unlocked") + (v.Auto ? ", locks itself" : ", does not lock itself");
 
         /// <summary>Where one of ours is, in words; `metres` below 0 when it is not in this world.</summary>
-        public static string Where(OwnVehicle v, string here, double metres, Func<double, string> distance, Func<string, string> placeName) =>
-            v.State == OwnVehicle.Towed ? "towed, back at next sign-in"
+        public static string Where(OwnVehicle v, string here, double metres, Func<double, string> distance, Func<string, string> placeName, Func<string, string> portName = null) =>
+            v.State == OwnVehicle.Towed ? string.IsNullOrEmpty(v.Port) || portName == null ? "towed, back at next sign-in" : "stored, " + portName(v.Port)
             : !string.IsNullOrEmpty(here) && v.Place != here ? "at " + placeName(v.Place)
             : v.State == OwnVehicle.Away ? "left in open space"
             : metres >= 0 ? distance(metres) : "";

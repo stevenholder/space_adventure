@@ -234,6 +234,31 @@ namespace SpaceAdventure.Net
         [JsonIgnore] public Sim.Deck Deck => new(new Sim.Vec3(Pos[0], Pos[1], Pos[2]), Half[0], Half[1], Height);
     }
 
+    /// <summary>Where vehicles are put away and brought out by a lift (server/internal/defs/ports.go Port).</summary>
+    public sealed class PortDef
+    {
+        [JsonProperty("id")] public string Id { get; set; } = "";
+        [JsonProperty("name")] public string Name { get; set; } = "";
+        [JsonProperty("place")] public string Place { get; set; } = "";
+        /// <summary>Whose frame the spots are in: a zone's (empty: the middle one), or for a station the deck of the one with our id.</summary>
+        [JsonProperty("zone")] public string Zone { get; set; } = "";
+        [JsonProperty("station")] public bool Station { get; set; }
+        [JsonProperty("pads")] public PortSpot[] Pads { get; set; } = Array.Empty<PortSpot>();
+        [JsonProperty("kiosks")] public PortSpot[] Kiosks { get; set; } = Array.Empty<PortSpot>();
+        /// <summary>Half the opening of a lift, and how far a port's ground goes from a kiosk.</summary>
+        public const double LiftHalfX = 4.2, LiftHalfZ = 4.7, Reach = 60;
+    }
+
+    /// <summary>x and z on the floor; the yaw turns the nose of a ship, or the front of a kiosk, from +Z towards +X.</summary>
+    public sealed class PortSpot
+    {
+        /// <summary>A pad's number, as painted on it.</summary>
+        [JsonProperty("no")] public int No { get; set; }
+        [JsonProperty("at")] public double[] At { get; set; } = new double[2];
+        [JsonProperty("height")] public double Height { get; set; }
+        [JsonProperty("yaw")] public double Yaw { get; set; }
+    }
+
     public sealed class ConsumableDef
     {
         [JsonProperty("heal")] public int Heal { get; set; }
@@ -525,6 +550,8 @@ namespace SpaceAdventure.Net
         [JsonProperty("planet")] public PlanetDef Planet { get; set; }
         /// <summary>The server mesh's places; null from a world that is alone.</summary>
         [JsonProperty("system")] public List<PlaceDef> Places { get; set; }
+        /// <summary>Those of every place (docs/HANGARS.md).</summary>
+        [JsonProperty("ports")] public List<PortDef> Ports { get; set; } = new();
         /// <summary>Phase 31: safe and contested zones; empty from an older server (all contested).</summary>
         [JsonProperty("security")] public List<SecurityDef> Security { get; set; } = new List<SecurityDef>();
 

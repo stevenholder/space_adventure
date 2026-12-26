@@ -281,7 +281,8 @@ Constants:
   "Machines". Phase 32 (GDD "Weapon customization"): `0x0022` `mod`,
   `0x0023` `ammo` — bodies in the cmd table. `0x0024` `vehicle_lock` and
   `0x0025` `vehicle_breach`: "Vehicles". `0x0026` is `loot`.
-  `0x0027` `grab` and `0x0028` `let_go`: "Soft death".
+  `0x0027` `grab` and `0x0028` `let_go`: "Soft death". `0x002A` `vehicle_fetch`
+  and `0x002B` `vehicle_store`: "Vehicles".
 - `cmd_result` `status`: `0` ok; `1` unknown opcode; `2` malformed body;
   `3` refused by a game rule (cannot afford, out of range, unknown item,
   magazine full); `4` rate limited; `5` target not found.
@@ -1174,14 +1175,21 @@ one. When the owner changes, `despawn` and
 - Event `0x0018` `vehicles`, to the owner only, on joining and on every change:
   all of theirs, in every place (on the mesh those of another host's place follow
   within a second),
-  `[{"id","def","entity","place","state","pos","locked","auto"}]`. `state` is
+  `[{"id","def","entity","place","state","port","kg","pos","locked","auto"}]`. `state` is
   `world`, `away` or `towed`; `entity` is there only for one in the world; `pos`
-  is the last saved position, and absent for a towed one. `locked` is the
+  is the last saved position, and absent for a towed one. A towed one is stored at
+  `port`; without a port it stands at the place's when its owner comes. `kg` is the
+  weight in its hold, absent when empty. `locked` is the
   lock now, `auto` whether it locks itself behind the last one out. A stranger is not told
   that a vehicle is locked: they find out by trying.
 - Event `0x0019` `vehicle_taken`, to the old owner, at once or when they next sign
   in: `{"id","def","by"}`, `by` the name of who took it.
 
+- `defs` has the ports of every place in `ports`:
+  `[{"id","name","place","main","zone","station","pads","kiosks"}]`, a spot being
+  `{"no","at":[x,z],"height","yaw"}` ([HANGARS](HANGARS.md) "Ports and pads").
+- Cmd `0x002A` `vehicle_fetch` and `0x002B` `vehicle_store`, events `0x001E` `lift` and
+  `0x001F` `port`: [HANGARS](HANGARS.md) "Wire".
 - Event `0x0020` `standing` (#547), to one player on joining and whenever it changes:
   `{"faction":"league","rank":25,"standing":{"compact":0,"league":31,"assembly":-4},"left":0}`.
   `faction` is `""` for none, `rank` the standing it begins at (0, 25, 50, 75), `left` when

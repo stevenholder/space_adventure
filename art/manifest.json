@@ -13749,10 +13749,10 @@
     {
       "id": "struct.field.row",
       "file": "structs/field_row.glb",
-      "tris": 674,
+      "tris": 462,
       "license": "CC0",
       "source": "tools/bpy/field.py",
-      "description": "Four marked berths for player ships, with edge lights",
+      "description": "Numbers and edge lights of the four berths with a lift",
       "author": "Space Adventure",
       "pbr": true
     },
@@ -13933,6 +13933,16 @@
       "license": "CC0",
       "source": "tools/bpy/field.py",
       "description": "Windsock on a banded mast",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.kiosk",
+      "file": "structs/field_kiosk.glb",
+      "tris": 2876,
+      "license": "CC0",
+      "source": "tools/bpy/kiosk.py",
+      "description": "Kiosk of a port: a screen for its pads and the vehicles stored there",
       "author": "Space Adventure",
       "pbr": true
     },

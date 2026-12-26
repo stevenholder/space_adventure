@@ -152,6 +152,8 @@ type Station struct {
 	Arrive [2]float64   `json:"arrive"`           // where a body without a ship stands, x and z
 	Pads   [][2]float64 `json:"pads"`             // where ships are parked, x and z, nose to +Z
 	Solids [][6]float64 `json:"solids,omitempty"` // boxes: middle, half size
+	// Kiosks make it a port (Port): its pads but the shuttle's have a lift.
+	Kiosks []PortSpot `json:"kiosks,omitempty"`
 }
 
 // Deck is its floor.
@@ -216,60 +218,62 @@ func (reg *Registry) PlaceByID(id string) *Place {
 }
 
 // loadSystem reads system.json; a world without one is alone.
-func loadSystem(fsys fs.FS) ([]Place, []Ferry, error) {
+func loadSystem(fsys fs.FS) ([]Place, []Ferry, []Port, error) {
 	raw, err := fs.ReadFile(fsys, "system.json")
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	if err != nil {
-		return nil, nil, fmt.Errorf("defs: read system.json: %w", err)
+		return nil, nil, nil, fmt.Errorf("defs: read system.json: %w", err)
 	}
 	var f struct {
 		Hulls   map[string]Station `json:"hulls"`
 		Places  []Place            `json:"places"`
 		Ferries []Ferry            `json:"ferries"`
+		Ports   []Port             `json:"ports"` // on the ground
 	}
 	if err := json.Unmarshal(raw, &f); err != nil {
-		return nil, nil, fmt.Errorf("defs: parse system.json: %w", err)
+		return nil, nil, nil, fmt.Errorf("defs: parse system.json: %w", err)
 	}
 	seen, spaces := map[string]bool{}, 0
 	for _, p := range f.Places {
 		if p.ID == "" || seen[p.ID] {
-			return nil, nil, fmt.Errorf("defs: system.json: place %q is unnamed or there twice", p.ID)
+			return nil, nil, nil, fmt.Errorf("defs: system.json: place %q is unnamed or there twice", p.ID)
 		}
 		seen[p.ID] = true
 		if p.Space() {
 			spaces++
 			if p.Closed != "" {
-				return nil, nil, fmt.Errorf("defs: system.json: %s is space and closed", p.ID)
+				return nil, nil, nil, fmt.Errorf("defs: system.json: %s is space and closed", p.ID)
 			}
 		} else if p.Closed != "" {
 			if p.Closed != ClosedYet && p.Closed != ClosedHot {
-				return nil, nil, fmt.Errorf("defs: system.json: %s: closed %q is no reason", p.ID, p.Closed)
+				return nil, nil, nil, fmt.Errorf("defs: system.json: %s: closed %q is no reason", p.ID, p.Closed)
 			}
 			if p.Enter <= p.Radius || p.Leave != 0 {
-				return nil, nil, fmt.Errorf("defs: system.json: %s: closed, want radius < enter and no leave", p.ID)
+				return nil, nil, nil, fmt.Errorf("defs: system.json: %s: closed, want radius < enter and no leave", p.ID)
 			}
 		} else if p.Enter <= p.Radius || p.Leave <= p.Enter {
-			return nil, nil, fmt.Errorf("defs: system.json: %s: want radius < enter < leave", p.ID)
+			return nil, nil, nil, fmt.Errorf("defs: system.json: %s: want radius < enter < leave", p.ID)
 		}
 		for _, st := range p.Stations {
 			if h, ok := f.Hulls[st.Hull]; ok {
-				st.Half, st.Height, st.Arrive, st.Pads, st.Solids = h.Half, h.Height, h.Arrive, h.Pads, h.Solids
+				st.Half, st.Height, st.Arrive, st.Pads, st.Solids, st.Kiosks = h.Half, h.Height, h.Arrive, h.Pads, h.Solids, h.Kiosks
 			} else if st.Hull != "" {
-				return nil, nil, fmt.Errorf("defs: system.json: %s: no hull %q", st.ID, st.Hull)
+				return nil, nil, nil, fmt.Errorf("defs: system.json: %s: no hull %q", st.ID, st.Hull)
 			}
 			if err := st.check(p.Radius); err != nil {
-				return nil, nil, fmt.Errorf("defs: system.json: %w", err)
+				return nil, nil, nil, fmt.Errorf("defs: system.json: %w", err)
 			}
 			if r := terrain.Vec(st.Pos).Len(); seen[st.ID] || !p.Space() && r+100 > p.Enter {
-				return nil, nil, fmt.Errorf("defs: system.json: %s is there twice, or reaches over %s's border", st.ID, p.ID)
+				return nil, nil, nil, fmt.Errorf("defs: system.json: %s is there twice, or reaches over %s's border", st.ID, p.ID)
 			}
 			seen[st.ID] = true
 		}
 	}
 	if spaces != 1 {
-		return nil, nil, fmt.Errorf("defs: system.json: %d places are space, want one", spaces)
+		return nil, nil, nil, fmt.Errorf("defs: system.json: %d places are space, want one", spaces)
 	}
-	return f.Places, f.Ferries, nil
+	ports, err := makePorts(f.Ports, f.Places, f.Ferries)
+	return f.Places, f.Ferries, ports, err
 }

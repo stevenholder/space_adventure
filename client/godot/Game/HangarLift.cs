@@ -1,13 +1,13 @@
 // The lift that brings a ship or a rover up out of a port's floor, or puts it away (#518,
-// docs/HANGARS.md). A PROTOTYPE: only the rig puts one up (Boot.Lift.cs).
+// docs/HANGARS.md). Boot.Hangar.cs puts one in each pad and moves it.
 //
 // Everything that moves is a function of the seconds since it began, so all who look on see the
 // same, and whoever comes in the middle sees the middle. The floor over the shaft is cut only
-// while it is open: what lies there gets a copy of its shader with a hole, and its own back after.
+// while it is open (FloorCut): what lies there gets a copy of its shader with holes, and its own
+// back after.
 
 using System;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 using Godot;
 
 namespace SpaceAdventure.Game;
@@ -25,6 +25,10 @@ internal readonly record struct LiftPose(float Leaf, float Plate, float Rail, bo
             t > 0 && t < Length && !(outwards && t >= Arrives), outwards && t >= Arrives);
     }
 
+    public const double Shuts = 1.8;
+    /// <summary>What drove off left the plate up: it sinks a little and the leaves come over it. Nobody else sees when, so it is by our own clock.</summary>
+    public static LiftPose Shut(double t) => t >= Shuts ? default : new(1 - Ease(t, .4, 1.7), 1 - .095f * Ease(t, 0, .4), 0, false, false);
+
     private static float Ease(double t, double from, double to) => (float)Mathf.SmoothStep(from, to, t);
 }
 
@@ -32,31 +36,33 @@ internal sealed class HangarLift
 {
     public const string Asset = "struct.lift.v1";
     // As in art/tools/bpy/lift.py.
-    private const float HalfX = 4.2f, HalfZ = 4.7f, Deep = 5.5f, Way = 5, Sink = .22f, Slide = 4.45f;
+    internal const float HalfX = 4.2f, HalfZ = 4.7f, Deep = 5.5f, Way = 5;
+    private const float Sink = .22f, Slide = 4.45f;
 
     /// <summary>Its middle on the floor, +Z where the ship's nose points.</summary>
     public readonly Node3D Root;
-    /// <summary>What stands on the platform hangs here, its feet at zero.</summary>
-    public readonly Node3D Load = new() { Name = "load" };
     private readonly Node3D _left, _right, _plate, _rail, _caps, _warn, _ready;
     private readonly List<Light3D> _shaft = new(), _beacons = new();
-    private readonly List<(GeometryInstance3D Node, int Surface, Material Own, Material Hole)> _floor = new();
     private readonly Sfx _sfx;
-    private bool _cut;
     private double _last;
     private Node _motor;
 
-    /// <summary>`floors`: what the hole goes through, with everything under it.</summary>
-    public HangarLift(AssetRegistry assets, Node3D parent, Transform3D at, IEnumerable<Node> floors, Sfx sfx)
+    /// <summary>There is a hole in the floor. As it was shown last.</summary>
+    public bool Open { get; private set; }
+    /// <summary>How far under the floor the plate is, m.</summary>
+    public float Down { get; private set; } = Way;
+    /// <summary>What is on the plate is to be seen: the hatch is not shut over it.</summary>
+    public bool Seen { get; private set; }
+
+    public HangarLift(AssetRegistry assets, HavenPort paint, Node3D parent, Transform3D at, Sfx sfx)
     {
         _sfx = sfx;
-        parent.AddChild(Root = new Node3D { Name = "lift" });
-        Root.GlobalTransform = at;
+        parent.AddChild(Root = new Node3D { Name = "lift", Transform = at });
         Node3D model = null;
         assets.Attach(Asset, Root, node => model = node);
-        Root.AddChild(Load);
         if (model == null) return;
-        new HavenPort().Finish(model, false);
+        paint.Finish(model, false);
+        foreach (var mesh in AssetRegistry.Descendants<MeshInstance3D>(model)) mesh.VisibilityRangeEnd = 300;
         Node3D Part(string name) => AssetRegistry.FindNode(model, name);
         (_left, _right, _plate, _rail) = (Part("leaf.l"), Part("leaf.r"), Part("plate"), Part("rail"));
         (_caps, _warn, _ready) = (Part("rail.warn"), Part("lamp.warn"), Part("lamp.ready"));
@@ -64,8 +70,7 @@ internal sealed class HangarLift
             Lamp(_shaft, new(0, y, 0), "ffdfae", y < -3 ? 1.5f : 1.1f, 7.5f);
         foreach (int s in new[] { -1, 1 })
             Lamp(_beacons, new(s * (HalfX + .1f), 1.15f, s * (HalfZ + .1f)), "ff8a1a", 1.6f, 6);
-        foreach (Node floor in floors) Find(floor);
-        Show(0, true);
+        Show(default, 0);
     }
 
     private void Lamp(List<Light3D> to, Vector3 at, string color, float energy, float reach)
@@ -75,116 +80,30 @@ internal sealed class HangarLift
         to.Add(lamp);
     }
 
-    /// <summary>Stands as it does `t` seconds after it began. A model without a part is drawn as it is.</summary>
+    /// <summary>Moves, `t` seconds after it began.</summary>
     public void Show(double t, bool outwards)
     {
-        LiftPose p = LiftPose.At(t, outwards);
+        Show(LiftPose.At(t, outwards), t);
+        Sound(t, outwards);
+    }
+
+    /// <summary>Stands so. A model without a part is drawn as it is.</summary>
+    public void Show(LiftPose p, double t)
+    {
         float slide = Mathf.SmoothStep(.18f, 1, p.Leaf) * Slide, sink = Mathf.Min(1, p.Leaf / .18f) * Sink;
         if (_left != null) _left.Position = new(slide, -sink, 0);
         if (_right != null) _right.Position = new(-slide, -sink, 0);
-        if (_plate != null) _plate.Position = new(0, (p.Plate - 1) * Way, 0);
-        Load.Position = new(0, (p.Plate - 1) * Way + .04f, 0);
-        if (_rail != null) _rail.Position = new(0, (p.Rail - 1) * 1.06f, 0);
+        Down = (1 - p.Plate) * Way;
+        Seen = p.Leaf > 0;
+        Open = Seen && p.Plate < 1;
+        if (_plate != null) (_plate.Position, _plate.Visible) = (new(0, -Down, 0), Seen);
+        if (_rail != null) (_rail.Position, _rail.Visible) = (new(0, (p.Rail - 1) * 1.06f, 0), p.Rail > 0);
         bool blink = p.Warn && t % .8 < .5;
         if (_caps != null) (_caps.Position, _caps.Visible) = (new(0, (p.Rail - 1) * 1.06f, 0), blink);
         if (_warn != null) _warn.Visible = blink;
         if (_ready != null) _ready.Visible = p.Ready;
-        bool open = p.Leaf > 0 && p.Plate < 1;
-        foreach (Light3D lamp in _shaft) lamp.Visible = open;
+        foreach (Light3D lamp in _shaft) lamp.Visible = Open;
         foreach (Light3D lamp in _beacons) lamp.Visible = blink;
-        if (open != _cut) Cut(open);
-        Sound(t, outwards);
-    }
-
-    // ---- the hole -------------------------------------------------------------
-
-    private void Cut(bool open)
-    {
-        _cut = open;
-        foreach (var (node, surface, own, hole) in _floor)
-        {
-            if (!GodotObject.IsInstanceValid(node)) continue;
-            if (surface < 0) node.MaterialOverride = open ? hole : own;
-            else ((MeshInstance3D)node).SetSurfaceOverrideMaterial(surface, open ? hole : own);
-        }
-    }
-
-    /// <summary>Every surface under `node` that reaches into the shaft, with the material it wears there and one with a hole.</summary>
-    private void Find(Node node)
-    {
-        foreach (GeometryInstance3D part in AssetRegistry.Descendants<GeometryInstance3D>(node))
-        {
-            if (part is Label3D || Root.IsAncestorOf(part)) continue;
-            // Paving is bent onto the planet as it is drawn, up to a metre from where the file has it.
-            Aabb reach = (Root.GlobalTransform.AffineInverse() * part.GlobalTransform * part.GetAabb()).Grow(1);
-            if (!reach.Intersects(new Aabb(new(-HalfX, -Deep, -HalfZ), new(2 * HalfX, Deep, 2 * HalfZ)))) continue;
-            if (part.MaterialOverride is { } all) _floor.Add((part, -1, all, Holed(all)));
-            else if (part is MeshInstance3D { Mesh: { } mesh } solid)
-                for (int i = 0; i < mesh.GetSurfaceCount(); i++)
-                    if (solid.GetActiveMaterial(i) is { } own) _floor.Add((solid, i, own, Holed(own)));
-        }
-    }
-
-    private readonly Dictionary<Material, Material> _holed = new();
-    private readonly Dictionary<Shader, Shader> _shaders = new();
-
-    /// <summary>The same material with nothing drawn inside the opening.</summary>
-    private Material Holed(Material own)
-    {
-        if (_holed.TryGetValue(own, out Material done)) return done;
-        ShaderMaterial hole;
-        if (own is ShaderMaterial drawn && drawn.Shader != null)
-        {
-            hole = new ShaderMaterial { RenderPriority = drawn.RenderPriority };
-            if (!_shaders.TryGetValue(drawn.Shader, out Shader cut))
-                _shaders[drawn.Shader] = cut = new Shader { Code = WithHole(drawn.Shader.Code) };
-            hole.Shader = cut;
-            foreach (Godot.Collections.Dictionary uniform in drawn.Shader.GetShaderUniformList())
-            {
-                var name = uniform["name"].AsStringName();
-                if (drawn.GetShaderParameter(name) is { VariantType: not Variant.Type.Nil } value) hole.SetShaderParameter(name, value);
-            }
-        }
-        else if (own is BaseMaterial3D plain)
-        {
-            hole = new ShaderMaterial { Shader = new Shader { Code = WithHole(Plain) } };
-            hole.SetShaderParameter("albedo", plain.AlbedoColor);
-            hole.SetShaderParameter("tex", plain.AlbedoTexture);
-            hole.SetShaderParameter("metal", plain.Metallic);
-            hole.SetShaderParameter("rough", plain.Roughness);
-            hole.SetShaderParameter("glow", plain.EmissionEnabled ? plain.Emission * plain.EmissionEnergyMultiplier : Colors.Black);
-        }
-        else return _holed[own] = own;
-        hole.SetShaderParameter("lift_inv", new Projection(Root.GlobalTransform.AffineInverse()));
-        return _holed[own] = hole;
-    }
-
-    private const string Plain = """
-        shader_type spatial;
-        uniform vec4 albedo : source_color;
-        uniform sampler2D tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
-        uniform vec4 glow : source_color;
-        uniform float metal;
-        uniform float rough;
-        void fragment() {
-            ALBEDO = albedo.rgb * texture(tex, UV).rgb;
-            METALLIC = metal;
-            ROUGHNESS = rough;
-            EMISSION = glow.rgb;
-        }
-        """;
-
-    internal static string WithHole(string code)
-    {
-        Match body = Regex.Match(code, @"void\s+fragment\s*\(\s*\)\s*\{");
-        if (!body.Success) return code;
-        code = code.Insert(body.Index + body.Length, FormattableString.Invariant($$"""
-
-                    vec3 lift_at = (lift_inv * INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xyz;
-                    if (abs(lift_at.x) < {{HalfX}} && abs(lift_at.z) < {{HalfZ}} && lift_at.y < .2 && lift_at.y > -{{Deep + .3f}}) discard;
-
-            """));
-        return code.Insert(body.Index, "uniform mat4 lift_inv;\n");
     }
 
     // ---- sound ----------------------------------------------------------------
@@ -244,7 +163,12 @@ internal sealed class HangarLift
         check("lift: the hatch is out of the way before a ship reaches it", clear);
         check("lift: the rails are up while there is a hole", railed);
         check("lift: putting away is the same backwards", back);
-        check("lift: the hole goes into a shader once", WithHole(Plain).Split("discard").Length == 2 && WithHole("shader_type sky;") == "shader_type sky;");
+        LiftPose left = LiftPose.Shut(0), over = LiftPose.Shut(LiftPose.Shuts);
+        bool under = true;
+        for (double t = 0; t < LiftPose.Shuts; t += .02) // the leaves are .16 thick, and slide while they are sunk
+            under &= LiftPose.Shut(t) is var p && (p.Leaf >= 1 || (1 - p.Plate) * Way > Sink + .16f);
+        check("lift: an empty plate is covered from level to shut, and the leaves pass over it", left is { Leaf: 1, Plate: 1 } && over is { Leaf: 0, Plate: 0 } && under);
+        check("lift: the holes go into a shader once", FloorCut.WithHoles(FloorCut.Plain).Split("discard").Length == 1 + FloorCut.Most && FloorCut.WithHoles("shader_type sky;") == "shader_type sky;");
         var stage = new Node3D();
         Node3D model = null;
         new AssetRegistry(null).Attach(Asset, stage, m => model = m);

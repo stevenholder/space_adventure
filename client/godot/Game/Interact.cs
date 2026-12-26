@@ -241,8 +241,20 @@ namespace SpaceAdventure.Game
 
             TargetType = 0;
             Seat = 0;
+            Kiosk = null;
+            foreach (var (port, foot) in Kiosks?.Invoke() ?? Array.Empty<(PortDef, Vector3)>())
+            {
+                if (foot.DistanceTo(eye - Frame.Up(eye) * eyeHeight) > PortRules.Kiosk - .1f) continue;
+                float off = OffAim(eye, look, foot, Frame.Up(foot), 2.4f, .9f);
+                if (off > ConeDeg) continue;
+                best = Mathf.Cos(Mathf.DegToRad(off)); // a ship behind it is as near the look, and farther away
+                Kiosk = port;
+                Prompt = $"{InteractKey}  ·  {port.Name}: your vehicles";
+                Note = "Take out or store a vehicle";
+            }
             foreach (EntityView v in _views.All)
             {
+                if (Busy?.Invoke(v.Id) == true) continue;
                 // A body's loot is there as soon as it falls; its own model waits for the fall to end.
                 if (v.Root == null || !v.Root.Visible && v.CorpseSource == 0) continue;
                 if (v.Type != EntityType.Npc && v.Type != EntityType.Loot &&
@@ -308,6 +320,7 @@ namespace SpaceAdventure.Game
                 if (dot < best) continue;
 
                 best = dot;
+                Kiosk = null;
                 Target = v.Id;
                 TargetType = v.Type;
                 Prompt = downed ?? v.Type switch
@@ -386,6 +399,12 @@ namespace SpaceAdventure.Game
 
         /// <summary>Whose a vehicle is and who sits in it (Boot.Vehicles sets this).</summary>
         public Func<EntityView, VehicleSight> Sight;
+
+        /// <summary>The ports' kiosks of this place, their feet (Boot.Hangar.cs), and the one we look at from close by.</summary>
+        public Func<System.Collections.Generic.IEnumerable<(PortDef Port, Vector3 Foot)>> Kiosks;
+        public PortDef Kiosk { get; private set; }
+        /// <summary>Nothing can be done with that one just now: it is on a lift.</summary>
+        public Func<uint, bool> Busy;
 
         /// <summary>Phase 31: a downed body's prompt (non-null = it is downed; Boot.Phase31 sets this).</summary>
         public Func<EntityView, string> DownedPrompt;
