@@ -210,6 +210,18 @@ func (w *War) drive(j *Job, dt float64) {
 	w.Move(j, dt*w.Speed(j))
 }
 
+// Leg is how far j's At goes on that leg of its way: the road's end, how much further it is
+// through the place there, and where on the next road it goes on.
+func (w *War) Leg(j *Job, leg int) (end, through, next float64) {
+	road, on := w.RoadOf(j, leg), w.RoadOf(j, leg+1)
+	end = w.Links[road].Length
+	if w.Turn != nil && on >= 0 {
+		cut, long, joins := w.Turn(j.Way[leg+1], road, on)
+		return end - cut, long, joins
+	}
+	return end, 0, 0
+}
+
 // Move brings j m metres further, over junctions, and does what happens there.
 func (w *War) Move(j *Job, m float64) {
 	for m > 0 && slices.Contains(w.Jobs, j) {
@@ -218,25 +230,37 @@ func (w *War) Move(j *Job, m float64) {
 			w.arrive(j)
 			return
 		}
-		left := w.Links[road].Length - j.At
-		if m < left {
+		end, _, _ := w.Leg(j, j.Leg)
+		if j.At < end { // on the road
+			if m < end-j.At {
+				j.At += m
+				return
+			}
+			m -= end - j.At
+			if !j.Seen && !j.Squad && w.risky(j) && w.rng.Float64() < w.Rules.Truck.Risk {
+				j.At = w.Links[road].Length * (.3 + .4*w.rng.Float64()) // somewhere on the way here
+				w.Wrecks = append(w.Wrecks, j)
+				w.Lose(j)
+				return
+			}
+			if j.At = end; j.Leg+2 >= len(j.Way) {
+				j.Leg, j.At = j.Leg+1, 0
+				w.arrive(j)
+				return
+			}
+			w.reroute(j)
+			if !slices.Contains(w.Jobs, j) {
+				return
+			}
+		}
+		end, through, next := w.Leg(j, j.Leg)
+		if m < end+through-j.At {
 			j.At += m
 			return
 		}
-		m -= left
-		if !j.Seen && !j.Squad && w.risky(j) && w.rng.Float64() < w.Rules.Truck.Risk {
-			j.At = w.Links[road].Length * (.3 + .4*w.rng.Float64()) // somewhere on the way here
-			w.Wrecks = append(w.Wrecks, j)
-			w.Lose(j)
-			return
-		}
+		m = max(0, m-(end+through-j.At))
 		j.Leg++
-		j.At = 0
-		if j.Leg+1 >= len(j.Way) {
-			w.arrive(j)
-			return
-		}
-		w.reroute(j)
+		j.At = next
 	}
 }
 
@@ -252,8 +276,8 @@ func (w *War) risky(j *Job) bool {
 	return false
 }
 
-// reroute looks, at a junction, whether the rest of the way still is j's
-// faction's, and finds another, or a place to leave the load at.
+// reroute looks, where j's road reaches a place, whether the rest of the way still is j's
+// faction's, and finds another, or a place to leave the load at. It goes on from that road.
 func (w *War) reroute(j *Job) {
 	if j.Squad {
 		if to := &w.Places[j.To()]; to.Owner == j.Faction {
@@ -262,13 +286,13 @@ func (w *War) reroute(j *Job) {
 		return
 	}
 	ok := true
-	for _, p := range j.Way[j.Leg+1:] {
+	for _, p := range j.Way[j.Leg+2:] {
 		ok = ok && w.Places[p].Owner == j.Faction
 	}
 	if ok {
 		return
 	}
-	here := j.Way[j.Leg]
+	here := j.Way[j.Leg+1]
 	far, before := w.ways(here, j.Faction)
 	to := j.To()
 	if math.IsInf(far[to], 1) {
@@ -283,8 +307,9 @@ func (w *War) reroute(j *Job) {
 		w.Lose(j)
 		return
 	}
-	j.Way, j.Leg, j.At = wayTo(before, to), 0, 0
+	j.Way, j.Leg = append([]int{j.Way[j.Leg]}, wayTo(before, to)...), 0
 	if to == here {
+		j.Leg, j.At = 1, 0
 		w.arrive(j)
 	}
 }

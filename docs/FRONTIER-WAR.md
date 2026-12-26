@@ -90,7 +90,9 @@ The server keeps a **job**: `id`, faction, cargo, from, to, the way, when it lef
 The cases leave the store when it is made and are in exactly one place all the time: the store, the
 job, the truck's hold, a wreck, somebody's bag.
 
-- **Nobody near** (700 m): it is a point that moves along its road.
+- **Nobody near** (700 m): it is a point that moves along its road. Where two roads of a place end apart
+  (a capital's at its ring), it goes from one to the other along the place's own streets that are 6 m wide or
+  more. `at` on the wire counts the roads only: there it stands at the end of the first.
 - **Somebody near**: it is a truck (`vehicle.truck.neutral`) and a rover 22 m ahead of it, two people
   in each, on the right side of the same road, at the same point. It stops for people and vehicles on the
   road and drives round them; where people shut the road it creeps on after 20 s, on a side with no vehicle in it; vehicles across both lanes stop it. Shot at, or with an
@@ -192,6 +194,16 @@ making and using is caught up, and trucks go on from where they were.
 | W5 | capture, garrisons, flags, NPC attacks | W2, sites with `capture` |
 | W6 | respawning, drawing and repairing | W5 |
 | C | the client: map with places, ways and trucks; the bar; counter, recruiter, store and respawn screens | the wire above |
+
+## The tour
+
+`SA_TOUR=1 go test ./internal/server -run TestTour -v` uses the whole planet as a player does, with the
+server's own simulation and the shipped files: a truck and a rover on every road in both directions; every
+way a convoy takes through every place, metre by metre; a walk from every road's end to the capture point,
+the counter, the bays and a capital's services, and back; every respawn; a drive out of every bay. It names
+what is wrong with the piece, the place and the metres east and north of its middle. `SA_TOUR=A4,X2` asks for
+some places or roads (`C5-C1`). Without `SA_TOUR`, as in CI, it is one town and one road. Run it for a place
+after every change to its site.
 
 ## Criteria
 

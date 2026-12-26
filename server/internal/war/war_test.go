@@ -243,3 +243,50 @@ func BenchmarkStep(b *testing.B) {
 		w.News = w.News[:0]
 	}
 }
+
+// A truck goes through a place between two roads whose ends are apart as far as that is, in
+// small steps and in one, and looks where its road ends whether it can go on.
+func TestThroughAPlace(t *testing.T) {
+	for _, step := range []float64{.6, 7, 1e4} {
+		w := planet(t, 1)
+		a, b, c := at(t, w, "C0"), at(t, w, "C5"), at(t, w, "C1")
+		w.Turn = func(place, from, to int) (cut, through, joins float64) {
+			if place != b || from != w.Between(a, b) || to != w.Between(b, c) {
+				return 0, 0, 0
+			}
+			return 10, 50, 20
+		}
+		one, two := w.Links[w.Between(a, b)].Length, w.Links[w.Between(b, c)].Length
+		send := func() *Job {
+			j := &Job{Faction: "compact", Cases: 5, Way: []int{a, b, c}, Seen: true}
+			w.Jobs = []*Job{j}
+			return j
+		}
+		roll := func(j *Job, m float64) {
+			for ; m > 1e-9; m -= step {
+				w.Move(j, min(m, step))
+			}
+		}
+		j := send()
+		roll(j, one-10+30)
+		if j.Leg != 0 || math.Abs(j.At-(one+20)) > 1e-6 {
+			t.Errorf("by %g m: in the place it is on leg %d at %.1f of %.1f", step, j.Leg, j.At, one)
+		}
+		roll(j, 25)
+		if j.Leg != 1 || math.Abs(j.At-25) > 1e-6 {
+			t.Errorf("by %g m: behind the place it is on leg %d at %.1f", step, j.Leg, j.At)
+		}
+		if roll(j, two-26); len(w.Jobs) != 1 {
+			t.Errorf("by %g m: it is there too early", step)
+		}
+		if roll(j, 2); len(w.Jobs) != 0 {
+			t.Errorf("by %g m: it never gets there", step)
+		}
+		j = send()
+		w.Places[c].Owner = "league"
+		roll(j, one+30)
+		if j.To() == c {
+			t.Errorf("by %g m: it goes on to a place that is lost", step)
+		}
+	}
+}
