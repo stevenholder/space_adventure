@@ -3,6 +3,8 @@
 // it stands in, and so do the banners, plaques and signs on its buildings (KitMarks.cs).
 // All of them are painted by the town's own shader from two numbers on each copy, so
 // that a flag costs no more to draw than a wall does.
+// In the same way a stillage shows as many cases as the store of its place has, and a
+// machine stands still while the place has no work (FRONTIER-WAR.md "A yard shows its store").
 
 using System;
 using System.Collections.Generic;
@@ -10,6 +12,7 @@ using System.Linq;
 using Godot;
 using Newtonsoft.Json.Linq;
 using SpaceAdventure.Game.UI;
+using SpaceAdventure.Net;
 using SpaceAdventure.Sim;
 
 namespace SpaceAdventure.Game;
@@ -81,6 +84,9 @@ internal sealed class KitFlags
         internal Vec3 At;
         internal float Built, Now, Was, Turn = 1;
         internal WarPlace Place;
+        internal bool Flies, Store;         // whose the place is; what it has in store, or whether it works
+        internal int RoomRaw, RoomSupply;   // the cases it can show
+        internal int Raw, Supply, Works = 1; // what it shows
     }
 
     private readonly List<Flag> _all = new(), _turning = new();
@@ -92,17 +98,69 @@ internal sealed class KitFlags
 
     internal static float Code(string faction) => Array.IndexOf(Factions.All, faction) + 1;
 
-    /// <summary>What a copy starts with: the colours of the kit it is of.</summary>
-    internal static Color Built(string asset) => new(Code(asset.Split('.')[1]), Code(asset.Split('.')[1]), 1);
+    /// <summary>What a copy starts with: the colours of the kit it is of, or more than half of what it can hold.</summary>
+    internal static Color Built(string asset, bool flies, int raw, int supply) =>
+        flies ? new(Code(asset.Split('.')[1]), Code(asset.Split('.')[1]), 1, 1) : new(Some(raw), Some(supply), 0, 1);
 
-    internal void Stand(MultiMesh many, Transform3D[] spots, string asset)
+    private static int Some(int room) => (room * 5 + 7) / 8;
+
+    internal void Stand(MultiMesh many, Transform3D[] spots, string asset, bool flies, bool store, int raw, int supply)
     {
         float built = Code(asset.Split('.')[1]);
         for (int i = 0; i < spots.Length; i++)
-            _all.Add(new Flag { Many = many, I = i, At = Frame.ToSim(spots[i].Origin), Built = built, Now = built, Was = built });
+            _all.Add(new Flag { Many = many, I = i, At = Frame.ToSim(spots[i].Origin), Built = built, Now = built, Was = built, Flies = flies, Store = store, RoomRaw = raw, RoomSupply = supply, Raw = Some(raw), Supply = Some(supply) });
     }
 
-    private static void Paint(Flag f) => f.Many.SetInstanceCustomData(f.I, new Color(f.Now, f.Was, f.Turn));
+    private static void Paint(Flag f) => f.Many.SetInstanceCustomData(f.I, f.Flies ? new Color(f.Now, f.Was, f.Turn, f.Works) : new Color(f.Raw, f.Supply, 0, f.Works));
+
+    /// <summary>
+    /// Shares what a place has in store among all that can show it, each as full as the next, down to a single
+    /// case: where a place has room for as many cases as it holds, there is one for each.
+    /// </summary>
+    internal static int[] Share(int[] rooms, double stock, double holds)
+    {
+        int all = rooms.Sum(), left = holds <= 0 || all == 0 ? 0 : (int)Math.Clamp(Math.Ceiling(Math.Floor(stock) * all / holds - 1e-6), 0, all);
+        var each = rooms.Select(r => all == 0 ? 0 : (int)((long)left * r / all)).ToArray();
+        left -= each.Sum();
+        for (int i = 0; left > 0; i = (i + 1) % rooms.Length) if (each[i] < rooms[i]) { each[i]++; left--; }
+        return each;
+    }
+
+    /// <summary>The yard of one place. A piece and its lod1 are two copies in one spot, and show the same.</summary>
+    private sealed class Yard
+    {
+        internal WarPlace Place;
+        internal Flag[][] Stands;
+        internal Flag[] Machines;
+        internal int[] Raw, Supply;     // what each stand has room for
+        internal (double, double, double) Told = (-1, 0, 0);
+    }
+
+    private readonly List<Yard> _yards = new();
+
+    private void FindYards()
+    {
+        _yards.Clear();
+        foreach (var place in _all.Where(f => f.Store && f.Place != null).GroupBy(f => f.Place))
+        {
+            Flag[][] stands = place.Where(f => f.RoomRaw + f.RoomSupply > 0).GroupBy(f => f.At).OrderBy(g => g.Key.X).ThenBy(g => g.Key.Z).Select(g => g.ToArray()).ToArray();
+            _yards.Add(new Yard { Place = place.Key, Stands = stands, Machines = place.Where(f => f.RoomRaw + f.RoomSupply == 0).ToArray(), Raw = stands.Select(g => g[0].RoomRaw).ToArray(), Supply = stands.Select(g => g[0].RoomSupply).ToArray() });
+        }
+    }
+
+    private static void Store(WarState war, Yard y)
+    {
+        WarPlace p = y.Place;
+        var now = (p.Now.Raw, p.Now.Supply, WarMarket.Holds(war.Rules, p, Freight.Supply));
+        if (!p.Known || now == y.Told) return;
+        y.Told = now;
+        int works = war.Works(p) ? 1 : 0;
+        int[] raw = Share(y.Raw, p.Now.Raw, WarMarket.Holds(war.Rules, p, Freight.Raw)), supply = Share(y.Supply, p.Now.Supply, now.Item3);
+        for (int i = 0; i < y.Stands.Length; i++)
+            foreach (Flag f in y.Stands[i])
+                if ((f.Raw, f.Supply, f.Works) != (raw[i], supply[i], works)) { (f.Raw, f.Supply, f.Works) = (raw[i], supply[i], works); Paint(f); }
+        foreach (Flag f in y.Machines) if (f.Works != works) { f.Works = works; Paint(f); }
+    }
 
     /// <summary>Each frame: what changed hands runs up its new flag.</summary>
     internal void Follow(WarState war, float dt)
@@ -119,11 +177,12 @@ internal sealed class KitFlags
                     _near[square] = near = war?.Places.Values.Where(p => war.Metres(f.At.Normalized(), p) < Reach).OrderBy(p => war.Metres(f.At.Normalized(), p)).FirstOrDefault();
                 f.Place = near;
             }
+            FindYards();
         }
         if (first || war != null && war.Version != _version)
         {
             _version = war?.Version ?? -1;
-            foreach (Flag f in _all)
+            foreach (Flag f in _all.Where(f => f.Flies))
             {
                 float now = f.Place == null ? f.Built : Code(f.Place.Owner);
                 if (now == f.Now) continue;
@@ -131,6 +190,7 @@ internal sealed class KitFlags
                 Paint(f);
                 if (!first && !_turning.Contains(f)) _turning.Add(f);
             }
+            if (war is { On: true }) foreach (Yard y in _yards) Store(war, y);
         }
         for (int i = _turning.Count - 1; i >= 0; i--)
         {
@@ -142,5 +202,12 @@ internal sealed class KitFlags
     }
 
     /// <summary>What the flags near a spot show, for the tests: faction codes.</summary>
-    internal IEnumerable<float> Flown(string place) => _all.Where(f => f.Place?.Id == place).Select(f => f.Now);
+    internal IEnumerable<float> Flown(string place) => _all.Where(f => f.Flies && f.Place?.Id == place).Select(f => f.Now);
+
+    /// <summary>What the stores of a place show, for the tests: cases of raw freight and of supplies, and whether it works.</summary>
+    internal (int Raw, int Supply, bool Works) Shown(string place)
+    {
+        var there = _all.Where(f => f.Store && f.Place?.Id == place).GroupBy(f => f.At).Select(g => g.First()).ToArray();
+        return (there.Sum(f => f.Raw), there.Sum(f => f.Supply), there.Length > 0 && there.All(f => f.Works == 1));
+    }
 }

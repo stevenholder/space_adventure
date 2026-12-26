@@ -270,6 +270,24 @@ func (w *War) Garrison(p int) float64 {
 	return .25
 }
 
+// Works is whether the people and machines of p have something to do: a town turns raw into supply while it has raw
+// and room for what it makes, a camp digs and a capital makes while there is room, and elsewhere stores are handled
+// while there are any. In whole cases, as the client counts them (WarState.Works); one short of full is full, or a
+// full town would stop and start with every case it uses.
+func (w *War) Works(p int) bool {
+	a := &w.Places[p]
+	raw, supply := math.Floor(a.Stock[Raw]), math.Floor(a.Stock[Supply])
+	switch {
+	case a.kind.Turns > 0:
+		return raw >= 1 && supply < a.kind.HoldsSupply-1
+	case a.kind.Raw > 0:
+		return raw < a.kind.HoldsRaw-1
+	case a.kind.Supply > 0:
+		return supply < a.kind.HoldsSupply-1
+	}
+	return supply >= 1
+}
+
 // Holds is how much of g has room in p.
 func (w *War) Holds(p int, g Good) float64 { return w.Places[p].kind.holds(g) }
 

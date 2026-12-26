@@ -25,6 +25,24 @@ func loadOf(hold store.Stacks) (l load) {
 	return l
 }
 
+// aboard is what is seen of a hold: a truck of the war is loaded case by case while it waits to leave.
+// The hold itself has them all from the first moment. Under s.mu.
+func (w *warState) aboard(e *sim.Ent, l load) load {
+	if w == nil {
+		return l
+	}
+	for _, c := range w.convoys {
+		if c.job.Wait <= 0 || len(c.cars) == 0 || c.cars[0].ent != e || c.doing != drives {
+			continue
+		}
+		part := 1 - min(c.job.Wait/w.Rules.Truck.Loading, 1)
+		for i := range l {
+			l[i] = uint16(part * float64(l[i]))
+		}
+	}
+	return l
+}
+
 func loadFrame(id uint32, l load) []byte {
 	return protocol.EncodeEvent(protocol.Event{EntityID: id, EventID: protocol.EventLoad, Data: appendU16(appendU16(nil, l[0]), l[1])})
 }
@@ -36,7 +54,7 @@ func (s *Server) loadFrames(e *sim.Ent) [][]byte {
 	}
 	for _, v := range s.vehicles {
 		if v.ent == e {
-			if l := loadOf(v.Stacks); l != (load{}) {
+			if l := s.war.aboard(v.ent, loadOf(v.Stacks)); l != (load{}) {
 				return [][]byte{loadFrame(e.ID, l)}
 			}
 			break
@@ -55,7 +73,7 @@ func (s *Server) stepLoads(tick uint32) {
 		if v.ent == nil {
 			continue
 		}
-		if l := loadOf(v.Stacks); l != v.shown {
+		if l := s.war.aboard(v.ent, loadOf(v.Stacks)); l != v.shown {
 			v.shown = l
 			s.tell(v.ent, loadFrame(v.ent.ID, l))
 		}

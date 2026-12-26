@@ -2315,6 +2315,78 @@ def roadlamp():
     solid(0, 0, .6, .2, .2, 1.3)
 
 
+# ==== what a place has in store ==========================================================================
+# Its cases are those of art/tools/bpy/freight.py, 0.60 x 0.40 x 0.36 m, in this kit's finishes: a truck's bed and a yard
+# show the same thing. The client draws as many of them as the server says there are, lowest first (KitMoves.cs), so a
+# layer is a quarter of what the place holds: under one it is short of it.
+
+case_shell = paint('Freight shell', 'e9e6dc', .62, .05)
+case_lid = paint('Freight lid', 'e07b26', .6)
+case_slat = paint('Freight timber', '7a5636', .85, tex='timber')
+case_ore = paint('Freight ore', '7d4a33', .95, tex='rock')
+case_verdigris = paint('Freight verdigris', '5f8a77', .9, tex='rock')
+case_frame = paint('Stillage steel', '39434d', .6, .5, tex='steel')
+
+
+def freight_case(x, y, z, good, seed=0):
+    """Its long side along X, z its underside."""
+    L, W, H = .6, .4, .36
+    if good == 'supply':
+        box(x, y, z+.135, L-.03, W-.03, .23, case_shell)
+        prism([(x-L/2+.012, y-W/2+.012), (x+L/2-.012, y-W/2+.012), (x+L/2-.012, y+W/2-.012), (x-L/2+.012, y+W/2-.012)], z+.25, z+.335, case_lid)
+    else:
+        box(x, y, z+.14, L-.04, W-.04, .23, case_slat)
+        rng = random.Random(seed)
+        for k in sides:
+            w, h = rng.uniform(.2, .25), rng.uniform(.28, .335)
+            fk.sk.shape([(x+k*.13+a*w/2, y+b*.15, z+.24) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]+[(x+k*.13+a*w/3.4+rng.uniform(-.03, .03), y+b*.08, z+h) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
+                        [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], case_verdigris if rng.random() < .25 else case_ore)
+    with fine():
+        for a in sides:
+            for b in sides:
+                box(x+a*(L/2-.026), y+b*(W/2-.026), z+H/2, .052, .052, H, dark)
+        for b in sides:
+            if good == 'supply':
+                for k in (-.12, .12):
+                    box(x+k, y+b*(W/2-.008), z+.255, .05, .024, .08, metal)
+                box(x, y+b*(W/2-.012), z+.125, .17, .012, .11, dark)
+            else:
+                for q in (.05, .255):
+                    box(x, y+b*(W/2-.016), z+q, L-.08, .024, .03, dark)
+
+
+def stillage(good, bays):
+    """bays of 16 cases side by side, 1.4 m each: two by two on four layers. Full cover, 1.75 m."""
+    w, d, h = 1.4, 1., 1.75
+    x0 = -(bays-1)*w/2
+    box(0, 0, .12, bays*w, d, .07, case_frame)
+    for i in range(bays+1):
+        for b in sides:
+            box(x0+(i-.5)*w, b*(d/2-.04), h/2, .07, .07, h, case_frame)
+            box(x0+(i-.5)*w, b*(d/2-.04), .04, .16, .16, .08, case_frame)
+        box(x0+(i-.5)*w, 0, h-.05, .05, d-.1, .05, case_frame)
+        with fine():
+            bar((x0+(i-.5)*w, -d/2+.06, .2), (x0+(i-.5)*w, d/2-.06, h-.1), .018, case_frame, 4)
+    for b in sides:
+        box(0, b*(d/2-.04), h-.035, bays*w, .05, .07, case_frame)
+        with fine():
+            box(0, b*(d/2+.002), .12, bays*w-.1, .012, .05, case_lid if good == 'supply' else case_ore)     # one reads it empty too
+    n = 0
+    for layer in range(4):
+        for i in range(bays):
+            for a in sides:
+                for b in sides:
+                    n += 1
+                    with fk.stocked(good, n):
+                        freight_case(x0+i*w+a*.31, b*.21, .155+layer*.36, good, n)
+    solid(0, 0, h/2, bays*w, d, h)
+
+
+for good, what in (('supply', 'supplies'), ('raw', 'raw freight')):
+    piece(f'Stillage for 16 cases of {what}: shows how full the store of its place is', f'stillage_{good}')(lambda good=good: stillage(good, 1))
+    piece(f'Stillage for 48 cases of {what}, 4.2 m: shows how full the store of its place is', f'stillage_{good}_3')(lambda good=good: stillage(good, 3))
+
+
 def build(pieces):
     """Export those of the pieces that the command line names, or all; other scripts bring their own (crossings.py)."""
     names = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []

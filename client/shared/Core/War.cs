@@ -230,6 +230,17 @@ namespace SpaceAdventure.Game
             Version++;
         }
 
+        /// <summary>Whether a place's people and machines have something to do, as the server counts it (war.War.Works).</summary>
+        public bool Works(WarPlace p)
+        {
+            if (!Rules.Kinds.TryGetValue(p.Kind, out WarRules.Kind k)) return true;
+            double raw = Math.Floor(p.Now.Raw), supply = Math.Floor(p.Now.Supply);
+            if (k.Turns > 0) return raw >= 1 && supply < k.HoldsSupply - 1;
+            if (k.Raw > 0) return raw < k.HoldsRaw - 1;
+            if (k.Supply > 0) return supply < k.HoldsSupply - 1;
+            return supply >= 1;
+        }
+
         // ---- roads and trucks --------------------------------------------------
 
         /// <summary>The way between two neighbours: a truck's before a trail, and the shorter.</summary>
