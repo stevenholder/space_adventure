@@ -155,6 +155,26 @@ The passengers' round of 240 s knows nothing of them, and they nothing of it.
   `due`, and `back` begins there: it stands for the first fifth of that time and is back at its end. The freighter is seen for the first and the
   last 40 s of a trip; between them it is nowhere.
 
+### The launch yards of the homes
+
+A yard is one rigid group of pieces (`yards` in the capital's zone file, [WORLDS.md](WORLDS.md)). Its frame is the atlas's:
+U to the right of who looks from the hall to the pad, V outward, metres; the origin is on the ground under the hall's middle. Outer Quay: 268 m from the middle of Lantern Reach at 343 degrees. Transfer plane
+6.0 m, landing deck 4.0 m, hall floor 0.08 m, top of every roller bed 0.33 m.
+
+Everything in the zone file stands in its pose at rest. These move, all of them pieces of their own, each along one line.
+The client draws them where the freight's state says and at rest without one:
+
+| Part, `struct.compact.` | Origin of the piece, at rest (U, height, V) | End of its way, from there | When |
+|---|---|---|---|
+| `quay_platform`, 16 × 28 m | (0, 0, 2), its rollers at 0.33 | +5.67 up: rollers on the transfer plane | the hoist |
+| `quay_gate`, 3.4 m, three at U +8.75 (V -6, 1, 8: ready 3, 2, 1), one at U -8.75 (V 0.8: inspection) | (±8.75, 0.08, V) | +2.4 up | open only while the platform is down |
+| `quay_door`, two leaves of 8 × 10 m | (∓4, 6, 18.35), the second turned by 180 | 8.2 aside, away from the middle | open before the bridge goes out |
+| `quay_leaf`, 16 × 12 m, the outer half of the bridge | (0, 4, 24), under its fixed root (V 18 to 30) | +12 V, then +0.45 up: V 30 to 42, on the plane | only with the lift down and its stern door open |
+
+Fixed, for the lots: ready beds 1, 2, 3 at (13.3, 0.33, V 8, 1, -6), the inspection's bed at (-14, 0.33, 0.8), the red cage round
+(-14.5, 0.08, 7.4). The lift stands at (0, 6, 64). Its envelope, the way straight up from it and the way in from the sea are free
+(`TestOuterQuayFree`); lamps and rails keep 16 m from its sides.
+
 ## Checks
 
 | | |

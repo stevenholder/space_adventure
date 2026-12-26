@@ -656,6 +656,8 @@ type Zone struct {
 	// load into DERIVED colliders and props (layout.go) — one source for
 	// what you see and what you hit.
 	Layout *ZoneLayout `json:"layout,omitempty"`
+	// Yards are the parts of it that stand on a plane of their own (yard.go).
+	Yards []Yard `json:"yards,omitempty"`
 	// Planet (Phase 29) is the planet the zone stands on; "" reads as the
 	// registry's default at load.
 	Planet string `json:"planet,omitempty"`
@@ -1126,6 +1128,7 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		}
 		reg.NPCs[n.ID] = n
 	}
+	kit := Kit{}
 	for _, zf := range zoneFiles {
 		raw, err := fs.ReadFile(world, zf)
 		if err != nil {
@@ -1136,6 +1139,9 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 			return nil, fmt.Errorf("defs: parse %s: %w", zf, err)
 		}
 		if err := ExpandLayout(&z); err != nil {
+			return nil, fmt.Errorf("defs: %s: %w", zf, err)
+		}
+		if err := readYards(fsys, kit, &z); err != nil {
 			return nil, fmt.Errorf("defs: %s: %w", zf, err)
 		}
 		reg.Zones[z.ID] = z

@@ -79,7 +79,7 @@ const BUDGETS = [
   // The frontier's kits (docs/FRONTIER.md "The building kit"); tools/solids.mjs holds small props to
   // 3,000 and a lod1 to a quarter. Landmarks are named, one line for each faction.
   [/^struct\.(compact|league|assembly|common)\..*\.lod1$/, 7500],
-  [/^struct\.compact\.(gate|market|lock|citadel|hall|desal|coldstore|coldhall|rescuehall|bargeshed|boathouse|loom)$/, 30000],
+  [/^struct\.compact\.(gate|market|lock|citadel|hall|desal|coldstore|coldhall|rescuehall|bargeshed|boathouse|loom|quay_hall)$/, 30000],
   [/^struct\.assembly\.(observatory|bridge|bridge_tall|seedvault|calyx|weir|turbines|market)$/, 30000],
   [/^struct\.league\.(foundry|lift|viaduct|mill)$/, 30000],
   [/^struct\.(compact|league|assembly|common)\./, 14000],

@@ -67,7 +67,21 @@ internal sealed class KitTown
         internal readonly Skin[] Skins = { new(), new(), new(), new() }; // solid, leaves, glass, lake
         internal Aabb Box;
         internal ArrayMesh Mesh;
+        internal string Part;    // what moves as a whole: its name
+        internal Vector3 End;    // and the end of its way, from where it stands
+        internal readonly List<(Vector3 At, Color Hue, float Reach, float Power)> Lamps = new();
     }
+
+    /// <summary>A piece that moves, by the name of its node in the file, part.&lt;name&gt; (docs/INTERPLANETARY.md
+    /// "The launch yards of the homes"). It stands at rest until somebody says otherwise; what is solid of it does not move.</summary>
+    internal sealed record Part(string Name, Node3D Node, Transform3D Rest, Vector3 End)
+    {
+        /// <summary>0 at rest, 1 at the end of its way.</summary>
+        internal void Go(float t) => Node.Transform = Rest.TranslatedLocal(End * t);
+    }
+
+    /// <summary>All of them, those of one name in the order of the zone's file.</summary>
+    internal readonly List<Part> Parts = new();
 
     private sealed class Skin
     {
@@ -123,7 +137,18 @@ internal sealed class KitTown
         var model = new Model { Flag = marks.Any };
         foreach (JToken node in doc["nodes"])
         {
-            if (node["mesh"] == null) continue;
+            string called = (string)node["name"] ?? "";
+            if (node["mesh"] == null)
+            {
+                float[] o = node["translation"]?.Select(v => (float)v).ToArray() ?? new float[3];
+                var spot = new Vector3(-o[0], o[1], -o[2]);
+                string[] said = called.Split('_');
+                if (called.StartsWith("part.") && called.EndsWith(".end")) model.End = spot;
+                else if (said.Length == 5 && said[0] == "light")
+                    model.Lamps.Add((spot, new Color(said[2]), float.Parse(said[3], System.Globalization.CultureInfo.InvariantCulture), float.Parse(said[4], System.Globalization.CultureInfo.InvariantCulture)));
+                continue;
+            }
+            if (called.StartsWith("part.")) model.Part = called[5..];
             Vector4 going = KitMoves.Going((string)node["name"]) ?? default;
             model.Moves |= going != default;
             foreach (JToken part in doc["meshes"][(int)node["mesh"]]["primitives"])
@@ -274,7 +299,23 @@ internal sealed class KitTown
         work.GetAwaiter().GetResult();
         foreach (Model m in models.Values) { Build(m); yield return 50; }
 
-        foreach (var stand in props.GroupBy(p => (p.Asset, Mathf.FloorToInt(p.PosX / Cell), Mathf.FloorToInt(p.PosY / Cell), Mathf.FloorToInt(p.PosZ / Cell))))
+        foreach (Prop p in props)
+        {
+            if (!models.TryGetValue(p.Asset, out Model m) || m.Part == null && m.Lamps.Count == 0) continue;
+            var at = new Transform3D(Frame.BasisOf(new Quat(p.QuatX, p.QuatY, p.QuatZ, p.QuatW)), Frame.ToGodot(new Vec3(p.PosX, p.PosY, p.PosZ)));
+            foreach (var (spot, hue, reach, power) in m.Lamps)
+                root.AddChild(new OmniLight3D
+                {
+                    Position = at * spot, LightColor = hue, OmniRange = reach, LightEnergy = power, LightSpecular = .3f, ShadowEnabled = false,
+                    DistanceFadeEnabled = true, DistanceFadeBegin = 90, DistanceFadeLength = 30,
+                });
+            if (m.Part == null) continue;
+            var node = new MeshInstance3D { Name = $"part_{m.Part}_{Parts.Count(q => q.Name == m.Part) + 1}", Mesh = m.Mesh, Transform = at, VisibilityRangeEnd = 1200 };
+            root.AddChild(node);
+            Parts.Add(new Part(m.Part, node, at, m.End));
+        }
+
+        foreach (var stand in props.Where(p => !models.TryGetValue(p.Asset, out Model m) || m.Part == null).GroupBy(p => (p.Asset, Mathf.FloorToInt(p.PosX / Cell), Mathf.FloorToInt(p.PosY / Cell), Mathf.FloorToInt(p.PosZ / Cell))))
         {
             if (!models.TryGetValue(stand.Key.Asset, out Model near)) continue;
             Transform3D[] spots = stand.Select(p => new Transform3D(Frame.BasisOf(new Quat(p.QuatX, p.QuatY, p.QuatZ, p.QuatW)), Frame.ToGodot(new Vec3(p.PosX, p.PosY, p.PosZ)))).ToArray();

@@ -55,6 +55,8 @@ namespace SpaceAdventure.Game
         internal Vector3[] Streets = System.Array.Empty<Vector3>(), Buildings = System.Array.Empty<Vector3>();
         /// <summary>The flags of the frontier's towns, null elsewhere.</summary>
         internal KitFlags Flags { get; private set; }
+        /// <summary>What moves in the launch yard of a home (KitTown.Part).</summary>
+        internal IReadOnlyList<KitTown.Part> Parts { get; private set; } = System.Array.Empty<KitTown.Part>();
         internal ReclaimCrane Crane { get; private set; }
         internal KilnConveyor Conveyor { get; private set; }
         internal BreakwaterHoist Hoist { get; private set; }
@@ -104,6 +106,7 @@ namespace SpaceAdventure.Game
             _parent.AddChild(_propRoot);
             Masts.Clear();
             Flags = null;
+            Parts = System.Array.Empty<KitTown.Part>();
             Hoist=null;
             Conveyor=null;
             Crane=null;
@@ -115,6 +118,7 @@ namespace SpaceAdventure.Game
             {
                 var stands = new KitTown(_assets);
                 Flags = stands.Flags;
+                Parts = stands.Parts;
                 foreach (int step in stands.Build(_propRoot, town)) yield return step;
                 props = System.Array.FindAll(props, p => !KitTown.Has(p.Asset));
             }
