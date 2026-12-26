@@ -39,20 +39,20 @@ t.row("debris_fence", 8, [[-29, 66], [3, 90]], -90);
 t.row("debris_fence", 8, [[5, 90], [69, 80]], -90); t.row("debris_fence", 8, [[70.5, 79], [103, 55.5]], -90);
 for (const [e, n, y] of [[42, 18.6, 270], [57.6, 18.8, 268]]) t.want(e < 50 ? "towtruck" : "wreck_truck", e, n, y, 1.2);
 t.want("roadlamp", 63, 22, 180, 1.2); t.want("drums", 50, 21.6, 0, 1.2);
-t.verge("guardrail", 7, [[63, 71], [112, 37], [109, 17], [74, 9]], { step: 4, off: 0.8, sides: [1] });
-t.verge("guardrail", 7, [[-60, 0], [-87, -13], [-116, -33], [-81, -53]], { step: 4, off: 0.8, sides: [1] });
-t.verge("guardrail", 7, [[20, -56], [54, -58], [107, -42], [130, -18]], { step: 4, off: 0.8, sides: [-1] });
+t.verge("guardrail", 7, [[63, 71], [112, 37], [109, 17], [74, 9]], { step: 4, gap: -0.2, off: 1.6, road: 1.2, sides: [1] });
+t.verge("guardrail", 7, [[-60, 0], [-87, -13], [-116, -33], [-81, -53]], { step: 4, gap: -0.2, off: 0.8, sides: [1] });
+t.verge("guardrail", 7, [[20, -56], [54, -58], [107, -42], [130, -18]], { step: 4, gap: -0.2, off: 0.8, sides: [-1] });
 for (const [id, e, n, y] of [["kmpost", -52, 40.4, 180], ["kmpost", 78, 3.6, 0], ["sign_bend", 44, 81.6, 100], ["sign_bend", -58, -14, 80], ["sign_bend", -56, -60, 270]]) t.want(id, e, n, y);
 
 // ---- the approach from Low Wharf ------------------------------------------------------------------------------------------------
 t.add("gate", -145, 44.4, 297, 11.9);
 const bunker = t.want("bunker", -152, 26, 290, 9);
-for (const [id, e, n, y] of [["nest", -140, 53, 290], ["nest", -140, 33, 290], ["gabion", -152, 60, 300], ["gabion", -136, 56, 20], ["barrier", -158, 49, 300], ["barrier", -164, 57, 280], ["wreck_cab", -172, 66, 100], ["trench", -160, 68, 300], ["trench", -158, 71.6, 300], ["wire_coil", -166, 72, 300], ["wire_coil", -163, 36, 290], ["wire_coil", -164, 30, 280], ["board_x2", -180, 71, 300], ["kmpost", -134, 45, 0], ["gabion", -126, 29, 180], ["barrier", -112, 32, 180]]) t.want(id, e, n, y);
+for (const [id, e, n, y] of [["nest", -140, 53, 290], ["nest", -140, 33, 290], ["gabion", -152, 60, 300], ["gabion", -136, 56, 20], ["barrier", -158, 49, 300], ["barrier", -167, 52, 280], ["wreck_cab", -172, 66, 100], ["trench", -160, 68, 300], ["trench", -158, 71.6, 300], ["wire_coil", -166, 72, 300], ["wire_coil", -163, 36, 290], ["wire_coil", -164, 30, 280], ["board_x2", -180, 71, 300], ["kmpost", -134, 45, 0], ["gabion", -126, 29, 180], ["barrier", -112, 32, 180]]) t.want(id, e, n, y);
 
 // ---- the approach from Rust Basin -------------------------------------------------------------------------------------------------
 t.add("gate", 150, 14, 23, -5.3);
 const tower = t.want("watchtower", 132, -3, 40, -3.4);
-for (const [id, e, n, y] of [["nest", 144, 20, 40], ["nest", 158, 8, 30], ["gabion", 160, 18, 60], ["gabion", 143, 6, 20], ["barrier", 160, 32, 20], ["barrier", 154, 34, 50], ["wreck_side", 172, 48, 60], ["trench", 146, 30, 30], ["trench", 142, 32, 30], ["wire_coil", 150, 38, 40], ["wire_coil", 168, 24, 60], ["board_x2", 176, 62, 40], ["sign_bend", 140, -20, 30], ["gabion", 118, -28, 60], ["barrier", 100, -36, 100]]) t.want(id, e, n, y);
+for (const [id, e, n, y] of [["nest", 144, 20, 40], ["nest", 158, 8, 30], ["gabion", 160, 18, 60], ["gabion", 143, 6, 20], ["barrier", 160, 32, 20], ["barrier", 154, 34, 50], ["wreck_side", 178, 42, 60], ["trench", 146, 30, 30], ["trench", 142, 32, 30], ["wire_coil", 150, 38, 40], ["wire_coil", 168, 24, 60], ["board_x2", 176, 62, 40], ["sign_bend", 140, -20, 30], ["gabion", 118, -28, 60], ["barrier", 100, -36, 100]]) t.want(id, e, n, y);
 
 // ---- the raiders' camp by the shelter ---------------------------------------------------------------------------------------------------
 for (const [id, e, n, y] of [["wreck_truck", -57, -87.2, 90], ["freight", -44, -80, 90], ["generator", -46, -93, 0], ["lightmast", -71, -77, 130], ["lightmast", -43, -75, 230], ["crates", -66.4, -93, 10], ["drums", -51, -94.6, 0], ["fuelstand", -43.5, -87, 270]]) t.want(id, e, n, y, -8.4);

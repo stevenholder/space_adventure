@@ -10,6 +10,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Linq;
 using Godot;
 using SpaceAdventure.Net;
 using Action = System.Action;
@@ -389,7 +390,7 @@ namespace SpaceAdventure.Game.UI
     /// with the output, the skill and level, the seconds, the inputs as
     /// have/need, and CRAFT or the reason it is greyed.
     /// </summary>
-    public sealed class CraftList
+    public sealed partial class CraftList
     {
         private readonly Character _character;
         private readonly SkillSheet _skills;
@@ -449,10 +450,13 @@ namespace SpaceAdventure.Game.UI
 
         /// <summary>Set by a station with a queue strip above the recipes, which needs the height.</summary>
         internal bool Short;
+        internal bool Full;
+        private string stationQuery = "";
         private bool _readyOnly;
         public bool Starter;
         public void SelectHand(string id)
         {
+            _query = "";
             _station = "hand";
             _selection = id;
             _readyOnly = ShowAll = false;
@@ -468,6 +472,7 @@ namespace SpaceAdventure.Game.UI
             if (_station != station)
             {
                 _station = station;
+                stationQuery = "";
                 _selection = null;
                 _scroll = 0;
                 _readyOnly = false;
@@ -480,7 +485,14 @@ namespace SpaceAdventure.Game.UI
                 opts.AddChild(FrontierPanel.Button("All stations", ShowAll, () => { ShowAll = true; _scroll = 0; rebuild(); }));
             }
             opts.AddChild(FrontierPanel.Button("Ready only", _readyOnly, () => { _readyOnly = !_readyOnly; _scroll = 0; rebuild(); }));
-            opts.AddChild(Styles.Grow(new Control()));
+            LineEdit search = null;
+            if (station != "hand")
+            {
+                search = new LineEdit { Text=stationQuery,PlaceholderText="Find recipe or material",MaxLength=50 };
+                WorkshopUI.Search(search);
+                opts.AddChild(Styles.Grow(search));
+            }
+            else opts.AddChild(Styles.Grow(new Control()));
             opts.AddChild(FrontierPanel.Label("Use grade", 15, Styles.Dust));
             opts.AddChild(FrontierPanel.Button("Lowest", Pick != "high", () => { Pick = "low"; rebuild(); }));
             opts.AddChild(FrontierPanel.Button("Highest", Pick == "high", () => { Pick = "high"; rebuild(); }));
@@ -491,15 +503,25 @@ namespace SpaceAdventure.Game.UI
             bool Ready(RecipeDef r) => CraftRules.StationOf(r) == station && Verdict(r).Ok;
             rows = CraftRules.Ranked(rows, Ready, r => CraftRules.Qualified(r,_skills.Level));
             if (_readyOnly) rows.RemoveAll(r => !Ready(r));
-            if (rows.Count == 0)
+            var results = Styles.Column(5);
+            body.AddChild(results);
+            void Filter()
             {
-                body.AddChild(FrontierPanel.Label(_readyOnly ? "Nothing ready. Clear the filter to see missing materials." : "No recipes available here.", 16, Styles.Dust));
-                return;
+                foreach (Node old in results.GetChildren()) { results.RemoveChild(old); old.QueueFree(); }
+                var visible = rows.Where(r=>r.Name.Contains(stationQuery,StringComparison.OrdinalIgnoreCase)
+                    || r.Inputs.Exists(i=>defs.ItemName(i.Item).Contains(stationQuery,StringComparison.OrdinalIgnoreCase))).ToList();
+                if (visible.Count == 0)
+                {
+                    WorkshopUI.Text(results,_readyOnly ? "Nothing ready. Clear the filter to see missing materials." : "No matching recipes here.",WorkshopUI.Soft);
+                    return;
+                }
+                var selected = visible.Find(r => r.Id == _selection) ?? visible[0];
+                _selection = selected.Id;
+                Browser(results, visible, selected, r => { _selection = r.Id; rebuild(); },
+                    station, () => Press(npc, selected.Id, out _), rebuild);
             }
-            var selected = rows.Find(r => r.Id == _selection) ?? rows[0];
-            _selection = selected.Id;
-            Browser(body, rows, selected, r => { _selection = r.Id; rebuild(); },
-                station, () => Press(npc, selected.Id, out _), rebuild);
+            if (search != null) search.TextChanged += value=> { stationQuery=value.Trim(); _scroll=0; Filter(); };
+            Filter();
         }
 
         // Training provides a restricted list and its own command. Both modes use the same material checks.
@@ -523,6 +545,13 @@ namespace SpaceAdventure.Game.UI
                 bool wrongStation = !training && CraftRules.StationOf(r) != station;
                 bool blocked = wrongStation || built || craft == null || (!check.Ok && !check.MissingMaterials);
                 bool active = r.Id == selected.Id;
+                if (!training && station != "hand")
+                {
+                    var item = WorkshopUI.Entry(r.Name,WorkshopUI.Status(check),active,()=>select(r));
+                    item.AddThemeFontSizeOverride("font_size",16);
+                    names.AddChild(item);
+                    continue;
+                }
                 var entry = FrontierPanel.Button(r.Name + (built ? "  ✓" : ""), false, () => select(r));
                 entry.Alignment = HorizontalAlignment.Left;
                 entry.ClipText = true;
@@ -581,6 +610,11 @@ namespace SpaceAdventure.Game.UI
             var verdict = Verdict(selected);
             foreach (var n in verdict.Inputs)
             {
+                if (!training && station != "hand")
+                {
+                    WorkshopUI.Ingredient(inputs,defs,_icons,n);
+                    continue;
+                }
                 var row = Styles.Row(10);
                 inputs.AddChild(row);
                 row.AddChild(Icon(n.Item,36));
@@ -606,9 +640,9 @@ namespace SpaceAdventure.Game.UI
             buttons.AddChild(Styles.Grow(new Control()));
             if (craft == null) return null;
             bool done = training && selected.Id.StartsWith("training.") && Held(result.Item) > 0;
-            var button = FrontierPanel.Button(done ? "Made" : "Craft", true, craft);
+            var button = FrontierPanel.Button(done ? "Made" : Short && !training ? Full ? "Queue full" : "Queue" : "Craft", true, craft);
             button.CustomMinimumSize = new(106,44);
-            button.Disabled = !verdict.Ok || !here || done;
+            button.Disabled = !verdict.Ok || !here || done || (Full && !training);
             buttons.AddChild(button);
             return button.Disabled ? null : button;
         }

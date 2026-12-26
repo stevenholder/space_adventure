@@ -1078,6 +1078,7 @@ namespace SpaceAdventure.Game
             _partyView = new PartyView(_ui.Root, _partyState, () => _character.Defs?.Places, NearbyPlayers, NextCmdSeq, b => _net.Send(b));
             _partyFrames = new PartyFrames(_ui.Root);
             _skillsView = new SkillsView(_ui.Root, _skills, _character);
+            _skillsView.RefreshTab = () => { if (_locker?.InSkills == true) _locker.Refresh(); };
             _skillsView.OpenRecipe = recipe => {
                 CloseAllPanels();
                 _handbook.SelectRecipe(recipe);
@@ -1310,11 +1311,13 @@ namespace SpaceAdventure.Game
             // old "Esc frees the cursor" latch is gone.
             if (_input.Pressed(Key.Escape))
             {
-                if (_locker?.Inspecting == true || _locker?.InSection == true) _locker.Show(false);
+                if (_treeView?.Open == true) _treeView.Show(false);
+                else if (_locker?.Inspecting == true || _locker?.InSection == true) _locker.Show(false);
                 else ToggleGameMenu();
             }
             LeavingFrame(); // Boot.Leaving.cs
-            _input.Muted |= _marketView.Open || _gameMenu.Open || _settingsView.Open || _controlsView.Open || _leaveView.Open;
+            _input.Muted |= _marketView.Open || _gameMenu.Open || _settingsView.Open || _controlsView.Open || _leaveView.Open
+                || (_locker != null && GetViewport().GuiGetFocusOwner() is LineEdit);
             if (_input.Pressed(Key.F3)) _hud.DebugOpen = !_hud.DebugOpen;
             if (_input.Pressed(Binds.Of("map"))) _map.Toggle();
             // R reloads when a gun is worn; the server would refuse otherwise,
@@ -1344,7 +1347,11 @@ namespace SpaceAdventure.Game
             _hotbarView.Shift = (Hotbar.ShiftRow && _input.Held(Binds.Of("sprint"))) || _rigShift;
             foreach (Key k in Hotbar.Keys) // a pilot's keys fly, and the gestures are numbered
                 if (!Piloting && !_emoteView.Open && _input.Pressed(k)) FireHotbar(Hotbar.SlotFor(k, _hotbarView.Shift));
-            if (_input.Pressed(Binds.Of("bags"))) ToggleLocker(false);
+            if (_input.Pressed(Binds.Of("bags")))
+            {
+                if (_skillsView.Open) _skillsView.Show(false);
+                ToggleLocker(false);
+            }
             if (_input.Pressed(Binds.Of("journal")))
             {
                 if (_journalView.Open) _journalView.Show(false);
@@ -2405,6 +2412,8 @@ namespace SpaceAdventure.Game
             switch (name)
             {
                 case "bags": case "backpack": ToggleLocker(false); break;
+                case "bag-skills": ToggleLocker(false); _locker.Skills(); break;
+                case "queues": ToggleLocker(false); _locker.Queues(); break;
                 case "sheet": case "character": ToggleLocker(true); break;
                 case "map": _map.Toggle(); break;
                 case "journal": OpenJournal(); break;
@@ -2843,6 +2852,12 @@ namespace SpaceAdventure.Game
         /// <summary>K: the skills panel, refreshed from the server each time it opens.</summary>
         private void ToggleSkills()
         {
+            if (_locker?.Skills != null && !_locker.Paired && _locker.Chest == null)
+            {
+                if (_locker.InSkills) _locker.Show(false);
+                else _locker.Skills();
+                return;
+            }
             bool open = !_skillsView.Open;
             _skillsView.Show(open);
             if (open)
@@ -3408,6 +3423,30 @@ namespace SpaceAdventure.Game
                 PilotName = () => CharacterView.SheetName(_views.LabelOf(_net.EntityId),_character.Name),
                 Chest = _chestView.Open ? _chestView : null,
                 Close = CloseLocker,
+                Queues = () => {
+                    _locker.ShowSection("Production queues",body => {
+                        WorkshopUI.Text(body,"Orders continue while you are away. Each timer shows time until pickup.",WorkshopUI.Ice,20);
+                        var tables = Styles.Row(16);
+                        body.AddChild(tables);
+                        foreach (string station in new[] { "bench","forge" })
+                        {
+                            var card = WorkshopUI.Card(tables,16);
+                            card.AddChild(new QueueStrip {
+                                Station = station=="bench" ? "Workbench" : "Forge",
+                                Table = () => _views.OrderAt(station), Defs=_character.Defs, Icons=_icons,
+                                Capacity=Proficiency.WorkshopLimit(_skills.Level("construction"))
+                            });
+                        }
+                        WorkshopUI.Text(body,"Use Take all at a matching station to collect. Public stations are in Haven Port’s Foundry.",WorkshopUI.Paper,19,true);
+                        WorkshopUI.Text(body,"Open each automated machine to manage its own jobs, inputs and output storage.",WorkshopUI.Soft,18,true);
+                    });
+                    _net.Send(Character.RefreshCmd(NextCmdSeq()));
+                    _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
+                },
+                Skills = () => {
+                    _locker.ShowSection("Skills & unlocks", _skillsView.FillTab);
+                    _net.Send(Encode.Cmd(NextCmdSeq(), Op.Skills, "{}"));
+                },
                 Equip = (st,slot) => _net.Send(_character.EquipCmd(NextCmdSeq(),slot,st)),
                 Remove = slot => _net.Send(_character.UnequipCmd(NextCmdSeq(),slot)),
                 Drop = st => _net.Send(GradeRules.DropCmd(NextCmdSeq(),st,st.qty)),
@@ -3428,7 +3467,10 @@ namespace SpaceAdventure.Game
                     _locker.ShowSection("Craft by hand", body => {
                         if (HavenWorkshopHint(false) is { Length: > 0 } hint)
                             body.AddChild(FrontierHud.Line(hint, 17, true));
-                        _bagsView.Craft.Fill(body,"hand",0,()=>_locker?.Refresh());
+                        _bagsView.Craft.Workshop(body,(item,runs) => {
+                            _handbook.SelectItem(item,runs);
+                            _locker?.Handbook?.Invoke();
+                        });
                     });
                     _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
                 },
@@ -3931,6 +3973,13 @@ namespace SpaceAdventure.Game
                     + "{\"item\":\"weapon.pulse\",\"qty\":1,\"uid\":-8,\"quality\":72,\"dur\":90,\"dur_max\":100,\"maker\":\"Kade\",\"skin\":\"dune\",\"mods\":[]},"
                     + "{\"item\":\"ammo.cell\",\"qty\":90}],\"equipped\":{\"primary\":{\"item\":\"weapon.pulse\",\"qty\":1,\"uid\":-8,\"quality\":72,\"dur\":90,\"dur_max\":100,\"maker\":\"Kade\",\"skin\":\"dune\",\"mods\":[]}}}");
                 var shown29 = c29.BagShown();
+                var stacks = new System.Collections.Generic.List<ItemStack>(c29.Inventory);
+                Check("backpack: find maker and preserve exact instance",
+                    EquipmentLocker.OrganizeBag(d29,stacks,"kAde",1,0).Single().uid == -8);
+                Check("backpack: sort quality, wear and quantity without moving the original stacks",
+                    EquipmentLocker.OrganizeBag(d29,stacks,"",0,2)[0].uid == -8 &&
+                    EquipmentLocker.OrganizeBag(d29,stacks,"",5,5).Single().uid == -8 &&
+                    EquipmentLocker.OrganizeBag(d29,stacks,"",0,3)[0].qty == 90 && stacks[0].uid == 7);
                 string eq29 = Encoding.UTF8.GetString(c29.EquipCmd(1, "primary", "weapon.pulse"));
                 Check("instances: two rifles, only the worn one (by uid) is off the bag, equip sends a uid",
                     c29.Primary == "weapon.pulse.dune" && c29.EquippedInst["primary"].maker == "Kade" && c29.Count("weapon.pulse") == 2

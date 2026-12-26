@@ -2556,7 +2556,38 @@ Vehicles are then **crafted at the dock** and leave the shop.
 - **Not in 24.** Walls, plots, territory, more buildings; a second dock;
   anyone else's vehicles on your pad.
 
+### Backpack and equipment
+
+B opens the backpack with the character, equipped slots and quick slots.
+The right-hand tabs switch between Backpack, Outfit, Vehicles, Skills,
+Stats, Craft, Handbook and Queues. Escape closes the recipe tree first,
+returns from a tab to the backpack and then closes
+it. Shops, containers, loot and training keep their contextual layouts.
+
+Search by name, slot or maker. Filters and sorting affect only the view.
+Select a piece to compare with the equipped item for its slot. Pin a
+carried piece to compare it with another for that slot. The lower line
+shows the reference value and signed change. Gun values include fitted
+mods and ammunition. Armor class reflects quality and wear. Use Equip,
+right-click or drag to a compatible slot. Right-click worn gear to remove
+it. Changes still go through the server and identify individual items.
+
 ### The production chain — tiers, grades, machines (Phase 33)
+
+**Craft and Handbook.** Search by recipe or ingredient. Ready in Craft
+checks skills and carried inputs for the chosen batch count. All stations
+also shows recipes that need a visit to the named station. Max selects
+as many batches as the bag can supply, up to ten. The handbook list checks
+one batch. The detail page compares the full recipe bill with your bag,
+then calculates what remains to gather for your total goal after existing
+stock, intermediate outputs and queued orders. Guide opens an ingredient
+page, and Back returns to the previous batch count.
+
+**Queues.** The backpack shows personal workbench and forge orders,
+remaining time to pickup for each job, and completed orders. Use Take all
+at the corresponding station. Automated machines keep their own queues.
+Manage jobs and transfers there. Input counts compare a machine's local
+buffer with the selected job cost before linked storage supplies it.
 
 **Starter workshop.** An account can gather Scrap from wrecks by hand.
 Six Scrap make a Field Workbench by hand in five seconds. Place it, then

@@ -1,5 +1,16 @@
 # Roadmap
 
+**Personal tabs (defaults chosen, open to review).** B opens Backpack.
+Eight labeled icon tabs on the right switch the main view. Inventory search, sorting
+and comparison pins last until the panel closes. Playtest finding worn
+gear and comparing two copies of the same weapon at different qualities.
+
+**Workshop interface (defaults chosen, open to review).** Craft ranks
+available recipes first. Handbook tracks a total output goal, and Queues
+shows personal workbench and forge orders. Playtest the first workbench,
+finding raw inputs for a two-batch order, and collecting finished items
+while another order runs.
+
 **Demand and trade history.** Funded whole-lot requests, seller delivery,
 refunds and buyer pickup join the local market. The Demand view shows
 seven days of real sales and compares production costs against bids.
@@ -3080,6 +3091,14 @@ everything but the capitals can be lost). Rules in `docs/GDD.md` "The supply war
 The owner approved building the planet of `docs/visual/frontier`, and the decisions, the order of work and
 the shared contract are in [FRONTIER](FRONTIER.md). It is built as place `frontier` beside the live
 `conflict` and replaces it only with the owner's approval.
+
+Owner, 2026-12-25: the work follows the
+[master plan of the supply war](visual/frontier/SUPPLY-WAR-MASTER-OPUS.md) in its order, with measurements before
+any balance number changes. The new planet takes the place of `conflict` after the simulated balance runs have
+passed, and then with the owner's approval. The three [capital freight yards](visual/frontier/aprons/README.md) are
+built after the three supply corridors work.
+The [freight from the home worlds](INTERPLANETARY.md) follows the ground baseline, the Compact's route first; Haven
+Lock's yard is built with its fourth slice. What it does to the economy is not decided.
 
 ## Moves, shown actions and dragging (#496, decided 2026-12-25; defaults open to review)
 

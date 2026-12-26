@@ -214,7 +214,7 @@ namespace SpaceAdventure.Game.UI
         private int _pickScroll;
 
         public MachineView(Control root, Character character, SkillSheet skills, Icons icons, Func<ushort> nextSeq, Action<byte[]> send, Func<double> now)
-            : base(root, "Machine", 1160, 0.05f, 0.5f)
+            : base(root, "Machine", 1440, 0.04f, 0.5f, category:"W O R K S H O P    /    AUTOMATION")
         {
             _character = character;
             _skills = skills;
@@ -322,15 +322,15 @@ namespace SpaceAdventure.Game.UI
             var top = Styles.Row(10);
             string stall = MachineRules.StalledText(State.stalled);
             string tag = stall != "" ? stall : State.jobs.Count == 0 ? "IDLE  ·  queue a recipe below" : "RUNNING";
-            var tagLab = Styles.Display_(tag, 14, stall != "" ? Styles.Danger : State.jobs.Count == 0 ? Styles.Dust : Styles.Good);
+            var tagLab = FrontierPanel.Label(tag, 19, stall != "" ? Styles.Danger : State.jobs.Count == 0 ? Styles.Dust : Styles.Good);
             top.AddChild(tagLab);
             top.AddChild(Styles.Grow(new Control()));
-            top.AddChild(Styles.Display_($"queue {State.jobs.Count} / {MachineRules.QueueMax}", 12, Styles.Dust));
+            top.AddChild(FrontierPanel.Label($"queue {State.jobs.Count} / {MachineRules.QueueMax}", 17, Styles.Dust));
             body.AddChild(top);
-            var (bar, fill) = Styles.Bar(stall != "" ? Styles.Danger : Styles.Amber, 22);
-            bar.CustomMinimumSize = new Vector2(0, 22);
+            var (bar, fill) = Styles.Bar(new Color(stall != "" ? "853c38" : "14617f"), 30);
+            bar.CustomMinimumSize = new Vector2(0, 30);
             _barFill = fill;
-            _barText = Styles.Display_("", 13, Styles.Cream);
+            _barText = FrontierPanel.Label("", 17, Styles.Cream);
             _barText.HorizontalAlignment = HorizontalAlignment.Center;
             _barText.VerticalAlignment = VerticalAlignment.Center;
             _barText.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -342,6 +342,7 @@ namespace SpaceAdventure.Game.UI
 
             // Bag, input, output.
             var grids = Styles.Row(22);
+            grids.Alignment = BoxContainer.AlignmentMode.Center;
             grids.AddChild(Grid("BAG", $"{_character.UsedSlots} / {Character.InventorySlots}", "bag", GradeRules.BagShown(_character), Character.InventorySlots, "in,out",
                 "right-click: into the input", (st) => Move(true, st, "in"),
                 (item, n, uid, grade, from) => Move(false, Dropped(item, n, uid, grade), from == "out" ? "out" : "in")));
@@ -358,12 +359,14 @@ namespace SpaceAdventure.Game.UI
 
             // Queue and picker.
             var lower = Styles.Row(16);
-            lower.AddChild(QueueColumn());
-            lower.AddChild(PickerColumn(defs));
+            var jobs = WorkshopUI.Card(lower,12);
+            jobs.GetParent<Control>().SizeFlagsHorizontal = Control.SizeFlags.Fill;
+            jobs.AddChild(QueueColumn());
+            WorkshopUI.Card(lower,12).AddChild(PickerColumn(defs));
             body.AddChild(lower);
             body.AddChild(Styles.Gap(4));
-            if (!string.IsNullOrEmpty(Status)) Line(body, Status, Styles.Amber, 12);
-            Line(body, "jobs run while you are away  ·  XP is paid when you next open the machine  ·  F or walking away closes", Styles.Dust, 11);
+            if (!string.IsNullOrEmpty(Status)) WorkshopUI.Text(body,Status,WorkshopUI.Gold);
+            WorkshopUI.Text(body,"Right-click to move stacks. Counts show input storage / job cost before linked supplies. Jobs continue while away. Reopen to receive XP.",WorkshopUI.Soft,17,true);
         }
 
         private ItemStack Dropped(string item, int n, long uid, int grade) => uid != 0
@@ -375,15 +378,16 @@ namespace SpaceAdventure.Game.UI
         {
             var col = Styles.Column(4);
             var head = Styles.Row(8);
-            head.AddChild(Styles.Grow(Styles.Display_(title, 14, Styles.Cream)));
-            head.AddChild(Styles.Display_(count, 12, Styles.Dust));
+            head.AddChild(Styles.Grow(FrontierPanel.Label(title, 19, Styles.Cream)));
+            head.AddChild(FrontierPanel.Label(count, 17, Styles.Dust));
             col.AddChild(head);
             var grid = new GridContainer { Columns = 5 };
             grid.AddThemeConstantOverride("h_separation", 6);
             grid.AddThemeConstantOverride("v_separation", 6);
             for (int i = 0; i < slots; i++)
             {
-                var cell = new ItemSlot { Defs = _character.Defs, Icons = _icons, Pool = pool, Accepts = accepts, Hint = hint };
+                var cell = new ItemSlot { Defs = _character.Defs, Icons = _icons, Pool = pool, Accepts = accepts, Hint = hint,
+                    CellSize=68,Locker=true };
                 ItemStack st = i < stacks.Count ? stacks[i] : null;
                 if (st != null) cell.Set(st);
                 cell.OnAlt = () => alt(st);
@@ -397,14 +401,14 @@ namespace SpaceAdventure.Game.UI
         private Control LinkRow(string side, uint linked)
         {
             var row = Styles.Row(8);
-            var lab = Styles.Display_(side == "in" ? "INPUT FROM" : "OUTPUT TO", 12, Styles.Dust);
-            lab.CustomMinimumSize = new Vector2(96, 0);
+            var lab = FrontierPanel.Label(side == "in" ? "INPUT FROM" : "OUTPUT TO", 17, Styles.Dust);
+            lab.CustomMinimumSize = new Vector2(130, 0);
             row.AddChild(lab);
             string what = linked == 0 ? "nothing linked" : Describe?.Invoke(linked) ?? "a container";
-            row.AddChild(Styles.Grow(Styles.Display_(what, 13, linked == 0 ? Styles.Dust : Styles.Good)));
-            row.AddChild(Styles.Button("LINK NEAREST CHEST", false, () => LinkNearest(side, false)));
-            row.AddChild(Styles.Button("LINK MY VEHICLE", false, () => LinkNearest(side, true)));
-            var un = Styles.Button("UNLINK", true, () => Link(side, 0));
+            row.AddChild(Styles.Grow(FrontierPanel.Label(what, 17, linked == 0 ? Styles.Dust : Styles.Good)));
+            row.AddChild(FrontierPanel.Button("LINK NEAREST CHEST", false, () => LinkNearest(side, false)));
+            row.AddChild(FrontierPanel.Button("LINK MY VEHICLE", false, () => LinkNearest(side, true)));
+            var un = FrontierPanel.Button("UNLINK", true, () => Link(side, 0));
             un.Disabled = linked == 0;
             row.AddChild(un);
             return row;
@@ -427,25 +431,25 @@ namespace SpaceAdventure.Game.UI
         private Control QueueColumn()
         {
             var col = Styles.Column(4);
-            col.CustomMinimumSize = new Vector2(430, 0);
-            col.AddChild(Styles.Display_("QUEUE", 14, Styles.Cream));
-            var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(430, 250), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            col.CustomMinimumSize = new Vector2(484, 0);
+            col.AddChild(FrontierPanel.Label("QUEUE", 19, Styles.Cream));
+            var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(484, 250), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             var list = Styles.Column(3);
             list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             scroll.AddChild(list);
-            if (State.jobs.Count == 0) list.AddChild(Styles.Display_("empty", 12, Styles.Dust));
+            if (State.jobs.Count == 0) list.AddChild(FrontierPanel.Label("Choose a recipe to start a job.", 17, Styles.Dust));
             for (int i = 0; i < State.jobs.Count; i++)
             {
                 MachineJob j = State.jobs[i];
                 int index = i;
                 var row = Styles.Row(8);
-                row.AddChild(Styles.Display_($"{i + 1}.", 13, i == 0 ? Styles.Amber : Styles.Dust));
-                var name = Styles.Display_(RecipeName(j.recipe), 13, i == 0 ? Styles.Cream : new Color(Styles.Cream, 0.85f));
+                row.AddChild(FrontierPanel.Label($"{i + 1}.", 17, i == 0 ? Styles.Amber : Styles.Dust));
+                var name = FrontierPanel.Label(RecipeName(j.recipe), 17, i == 0 ? Styles.Cream : new Color(Styles.Cream, 0.85f));
                 name.ClipText = true;
                 row.AddChild(Styles.Grow(name));
-                row.AddChild(Styles.Display_($"{j.done}/{j.qty}", 13, Styles.Amber));
-                row.AddChild(Styles.Display_($"{j.maker} {j.level}" + (j.pick == "high" ? "  ·  high" : ""), 11, Styles.Dust));
-                row.AddChild(Styles.Button("CANCEL", true, () => Cancel(index)));
+                row.AddChild(FrontierPanel.Label($"{j.done}/{j.qty}", 17, Styles.Amber));
+                row.AddChild(FrontierPanel.Label($"{j.maker} {j.level}" + (j.pick == "high" ? "  ·  high" : ""), 16, Styles.Dust));
+                row.AddChild(FrontierPanel.Button("Cancel", false, () => Cancel(index)));
                 list.AddChild(row);
             }
             col.AddChild(scroll);
@@ -457,17 +461,17 @@ namespace SpaceAdventure.Game.UI
             var col = Styles.Column(4);
             col.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             var head = Styles.Row(6);
-            head.AddChild(Styles.Grow(Styles.Display_("MAKE HERE", 14, Styles.Cream)));
-            head.AddChild(Styles.Display_("QTY", 12, Styles.Dust));
-            head.AddChild(Styles.Button("−", false, () => { Qty = Math.Max(1, Qty - (Qty > 10 ? 10 : 1)); Rebuild(); }));
-            var q = Styles.Display_(Qty.ToString(), 14, Styles.Amber);
+            head.AddChild(Styles.Grow(FrontierPanel.Label("MAKE HERE", 19, Styles.Cream)));
+            head.AddChild(FrontierPanel.Label("QTY", 17, Styles.Dust));
+            head.AddChild(FrontierPanel.Button("−", false, () => { Qty = Math.Max(1, Qty - (Qty > 10 ? 10 : 1)); Rebuild(); }));
+            var q = FrontierPanel.Label(Qty.ToString(), 19, Styles.Amber);
             q.CustomMinimumSize = new Vector2(30, 0);
             q.HorizontalAlignment = HorizontalAlignment.Center;
             head.AddChild(q);
-            head.AddChild(Styles.Button("+", false, () => { Qty = Math.Min(MachineRules.QtyMax, Qty + (Qty >= 10 ? 10 : 1)); Rebuild(); }));
-            head.AddChild(Styles.Display_("GRADES", 12, Styles.Dust));
-            head.AddChild(Styles.Button("LOW", Pick != "high", () => { Pick = "low"; Rebuild(); }));
-            head.AddChild(Styles.Button("HIGH", Pick == "high", () => { Pick = "high"; Rebuild(); }));
+            head.AddChild(FrontierPanel.Button("+", false, () => { Qty = Math.Min(MachineRules.QtyMax, Qty + (Qty >= 10 ? 10 : 1)); Rebuild(); }));
+            head.AddChild(FrontierPanel.Label("GRADES", 17, Styles.Dust));
+            head.AddChild(FrontierPanel.Button("LOW", Pick != "high", () => { Pick = "low"; Rebuild(); }));
+            head.AddChild(FrontierPanel.Button("HIGH", Pick == "high", () => { Pick = "high"; Rebuild(); }));
             col.AddChild(head);
             var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 222), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             VScrollBar vb = scroll.GetVScrollBar();
@@ -479,24 +483,22 @@ namespace SpaceAdventure.Game.UI
             list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             scroll.AddChild(list);
             List<RecipeDef> served = MachineRules.Served(defs, Item);
-            if (served.Count == 0) list.AddChild(Styles.Display_("this machine makes nothing", 12, Styles.Dust));
+            if (served.Count == 0) list.AddChild(FrontierPanel.Label("this machine makes nothing", 17, Styles.Dust));
             foreach (RecipeDef r in served)
             {
                 string id = r.Id;
                 bool locked = _skills != null && !CraftRules.Qualified(r,_skills.Level);
                 var row = Styles.Row(8);
-                var slot = new ItemSlot { Defs = defs, Icons = _icons, Static = true, Item = Defs.DisplayId(r.Output?.Item ?? "", r.Output?.Skin), Qty = r.Output?.Qty ?? 1 };
-                slot.Scale = new Vector2(0.6f, 0.6f);
-                var holder = new Control { CustomMinimumSize = new Vector2(ItemSlot.Cell * 0.6f, ItemSlot.Cell * 0.6f) };
-                holder.AddChild(slot);
-                row.AddChild(holder);
-                var text = Styles.Column(0);
-                text.AddChild(Styles.Display_(r.Name, 13, locked ? Styles.Dust : Styles.Cream));
-                text.AddChild(Styles.Display_($"{CraftRules.TierOf(r)}  ·  {CraftRules.Seconds(r.Seconds)}  ·  {InputsText(defs, r)}", 10, Styles.Dust));
+                row.AddChild(new ItemSlot { Defs=defs,Icons=_icons,Static=true,Locker=true,CellSize=50,
+                    Item=Proficiency.Product(r),Qty=Qty*r.Output.Qty });
+                var text = Styles.Column(3);
+                WorkshopUI.Text(text,$"{r.Name}   /   {CraftRules.Seconds(r.Seconds*Qty)} base",WorkshopUI.Paper,18,true);
+                bool enough = r.Inputs.TrueForAll(i=>GradeRules.Held(State.In,i.Item)>=i.Qty*Qty);
+                WorkshopUI.Text(text,InputsText(defs,r),enough ? WorkshopUI.Good : WorkshopUI.Short,17,true);
                 row.AddChild(Styles.Grow(text));
-                row.AddChild(Styles.Display_(CraftRules.Requirements(defs,r), 11, locked ? Styles.Danger : Styles.Amber));
-                if (OnTree != null) row.AddChild(Styles.Button("TREE", false, () => OnTree(r)));
-                var qb = Styles.Button("QUEUE", false, () => Queue(id, Qty));
+                row.AddChild(FrontierPanel.Label(CraftRules.Requirements(defs,r), 16, locked ? Styles.Danger : Styles.Amber));
+                if (OnTree != null) row.AddChild(FrontierPanel.Button("Tree", false, () => OnTree(r)));
+                var qb = FrontierPanel.Button("Queue", true, () => Queue(id, Qty));
                 qb.Disabled = locked || State.jobs.Count >= MachineRules.QueueMax;
                 row.AddChild(qb);
                 list.AddChild(row);
@@ -505,10 +507,10 @@ namespace SpaceAdventure.Game.UI
             return col;
         }
 
-        private static string InputsText(Defs defs, RecipeDef r)
+        private string InputsText(Defs defs, RecipeDef r)
         {
             var parts = new List<string>();
-            if (r.Inputs != null) foreach (ItemQtyDef i in r.Inputs) parts.Add($"{i.Qty} {defs.ItemName(i.Item)}");
+            if (r.Inputs != null) foreach (ItemQtyDef i in r.Inputs) parts.Add($"{defs.ItemName(i.Item)} {GradeRules.Held(State.In,i.Item)}/{i.Qty*Qty}");
             return string.Join(", ", parts);
         }
     }

@@ -157,6 +157,8 @@
     }
   </style>
   <nav>
+    <a href="#warfare">Warfare</a>
+    <a href="#people">People and life</a>
     <a href="#wilderness">Wilderness</a> <a href="#starter">Starter areas</a>
     <a href="#neutral">Settlements</a> <a href="#training">Training</a>
     <a href="#station">Station</a> <a href="#freehold">Freehold</a>
@@ -181,11 +183,14 @@
       and a different way to keep the colony supplied.
     </p>
     <p>
+      <a href="#warfare"><small>Compare the battlefronts ↓</small></a> &nbsp;
       <a href="#port"><small>Explore Haven Port • 10 stops ↓</small></a> &nbsp;
       <a href="#starter"><small>First excursions ↓</small></a> &nbsp;
       <a href="#bases"><small>Visit the three bases ↓</small></a> &nbsp;
       <a href="#neutral"><small>Visit the neutral settlements ↓</small></a>
-      &nbsp; <a href="#wilderness"><small>Explore eight habitats ↓</small></a>
+      &nbsp;
+      <a href="#people"><small>Meet the people of Haven ↓</small></a> &nbsp;
+      <a href="#wilderness"><small>Explore eight habitats ↓</small></a>
     </p>
     <div class="fronts">
       <a href="#sluice"
@@ -1304,6 +1309,942 @@
     </article>
   </section>
   <main></main>
+  <section id="warfare">
+    <small>Haven / Persistent warfare and logistics</small>
+    <h2>Three fronts, two supply lines</h2>
+    <p>
+      Follow a shipment from either side. Compare the same crossing during a
+      raid, through recovery and after the first convoy returns. These are
+      proposed battle states for Haven.
+    </p>
+    <nav aria-label="Warfare and logistics">
+      <a href="#war-narrows">The Narrows</a><a href="#war-iron">Iron Pass</a
+      ><a href="#war-sluice">Sluice Nine</a
+      ><a href="warfare/README.md">Dispatch notes</a
+      ><a href="wilderness/Routes.html">Test a closure ↗</a>
+    </nav>
+    <article>
+      <a href="warfare/dispatch.webp"
+        ><img
+          loading="lazy"
+          src="warfare/dispatch.webp"
+          alt="Three loads at dawn"
+      /></a>
+      <div>
+        <small>Haven Port</small>
+        <h3>Three loads at dawn</h3>
+        <p>
+          A dispatcher separates medical cases, steel and filter cartridges.
+          Follow the cargo to a base before choosing a job. An independent pilot
+          can take a shift with any crew.
+        </p>
+      </div>
+    </article>
+    <div class="pair">
+      <figure>
+        <a href="warfare/alliance-lines.webp"
+          ><img
+            loading="lazy"
+            src="warfare/alliance-lines.webp"
+            alt="01 / Alliance dispatch"
+        /></a>
+        <figcaption>01 / Alliance dispatch</figcaption>
+      </figure>
+      <figure>
+        <a href="warfare/freehold-lines.webp"
+          ><img
+            loading="lazy"
+            src="warfare/freehold-lines.webp"
+            alt="02 / Freehold freight"
+        /></a>
+        <figcaption>02 / Freehold freight</figcaption>
+      </figure>
+    </div>
+    <article>
+      <a href="warfare/spill.webp"
+        ><img
+          loading="lazy"
+          src="warfare/spill.webp"
+          alt="A tanker leaves Spillway"
+      /></a>
+      <div>
+        <small>Freehold supply</small>
+        <h3>A tanker leaves Spillway</h3>
+        <p>
+          The Keel assigns a load. Switchyard fits the freight pod and the depot
+          releases a local vehicle. Look for a missing tanker under the canopy
+          before it appears above the dam.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="warfare/ambush.webp"
+        ><img
+          loading="lazy"
+          src="warfare/ambush.webp"
+          alt="When the escort stops"
+      /></a>
+      <div>
+        <small>Freehold raid</small>
+        <h3>When the escort stops</h3>
+        <p>
+          A rebel patrol interrupts the steel run. The escort can protect the
+          load while a driver reports the delay. Keep the stranded truck and its
+          cargo in the world until someone recovers them.
+        </p>
+      </div>
+    </article>
+    <p class="status">
+      A crew can hold the controls while the road remains closed. A missed
+      dispatch draws down local reserves. At zero, fall back to a supplied post.
+      The port, starter roads and all three recruiters stay accessible.
+    </p>
+  </section>
+  <style>
+    .watch {
+      border: 0;
+      padding: 0;
+      margin: 2em 0;
+      min-inline-size: 0;
+    }
+    .watch legend {
+      color: #ffcb83;
+      margin-bottom: 12px;
+    }
+    .watch input {
+      accent-color: #ffcb83;
+    }
+    .watch label {
+      display: inline-block;
+      cursor: pointer;
+      padding: 6px 10px;
+      margin: 0 12px 12px 0;
+      border-bottom: 3px solid transparent;
+    }
+    .watch input:checked + label {
+      color: #ffcb83;
+      border-color: currentColor;
+      background: #19333d;
+    }
+    .watch figure {
+      display: none;
+    }
+    .watch input[value="raid"]:checked ~ .raid,
+    .watch input[value="repair"]:checked ~ .repair,
+    .watch input[value="open"]:checked ~ .open {
+      display: block;
+    }
+    .watch figure img {
+      aspect-ratio: 16/9;
+      object-fit: contain;
+    }
+    .watch figcaption {
+      margin: 20px 0 0;
+      font: 32px Georgia;
+    }
+    .watch figure p {
+      max-width: 90ch;
+    }
+  </style>
+  <section id="war-narrows">
+    <small>Front 01 / Cold cases and rescue crews</small>
+    <h2>The Narrows</h2>
+    <nav aria-label="The Narrows dispatch">
+      <a href="wilderness/Routes.html?from=1&amp;to=16">Breakwater run ↗</a
+      ><a href="wilderness/Routes.html?from=19&amp;to=16">Breaker run ↗</a
+      ><a href="#narrows">Crossing survey</a><a href="#warfare">All fronts ↑</a>
+    </nav>
+    <fieldset class="watch">
+      <legend>Compare The Narrows across three dispatches</legend>
+      <input
+        type="radio"
+        id="narrows-raid"
+        name="phase-narrows"
+        value="raid"
+        checked
+      /><label for="narrows-raid">Raid</label
+      ><input
+        type="radio"
+        id="narrows-repair"
+        name="phase-narrows"
+        value="repair"
+      /><label for="narrows-repair">Recovery</label
+      ><input
+        type="radio"
+        id="narrows-open"
+        name="phase-narrows"
+        value="open"
+      /><label for="narrows-open">Reopened</label>
+      <figure class="raid">
+        <a href="warfare/narrows-raid.webp"
+          ><img
+            loading="lazy"
+            src="warfare/narrows-raid.webp"
+            alt="A red flare over the channel"
+        /></a>
+        <figcaption>A red flare over the channel</figcaption>
+        <p>
+          Skiffs from Breaker cut across the buoy line. Fog Bell reports the
+          wakes. Both road gates close and Lifeline starts moving patients along
+          the shore.
+        </p>
+      </figure>
+      <figure class="repair">
+        <a href="warfare/narrows-repair.webp"
+          ><img
+            loading="lazy"
+            src="warfare/narrows-repair.webp"
+            alt="A launch under the lift"
+        /></a>
+        <figcaption>A launch under the lift</figcaption>
+        <p>
+          A Compact crew holds the signal hut. With the road clear, the centre
+          span can rise 18 m. The ambulance waits for the launch to clear both
+          portals.
+        </p>
+      </figure>
+      <figure class="open">
+        <a href="warfare/narrows-open.webp"
+          ><img
+            loading="lazy"
+            src="warfare/narrows-open.webp"
+            alt="First ambulance across"
+        /></a>
+        <figcaption>First ambulance across</figcaption>
+        <p>
+          The span rests on its locks. Release the ambulance, then the civilian
+          queue. Empty insulated cases go back to Net End on the bus.
+        </p>
+      </figure>
+    </fieldset>
+    <div class="pair">
+      <figure>
+        <a href="warfare/narrows-lines.webp"
+          ><img
+            loading="lazy"
+            src="warfare/narrows-lines.webp"
+            alt="03 / Local supply routes"
+        /></a>
+        <figcaption>03 / Local supply routes</figcaption>
+      </figure>
+      <figure>
+        <a href="warfare/narrows-states.webp"
+          ><img
+            loading="lazy"
+            src="warfare/narrows-states.webp"
+            alt="06 / Deck and queue states"
+        /></a>
+        <figcaption>06 / Deck and queue states</figcaption>
+      </figure>
+    </div>
+    <article>
+      <a href="warfare/relief.webp"
+        ><img
+          loading="lazy"
+          src="warfare/relief.webp"
+          alt="Reinforcements at Lifeline"
+      /></a>
+      <div>
+        <small>Breakwater reinforcements</small>
+        <h3>Reinforcements at Lifeline</h3>
+        <p>
+          Put the crew ashore beside the twin wards. Move a sealed case to
+          triage while another player checks the west buoy. If Fog Bell goes
+          quiet, a lookout can still report a wake.
+        </p>
+      </div>
+    </article>
+    <details>
+      <summary>What persists between visits?</summary>
+      <p>
+        Signal authority, gate positions, lift phase and height, occupancy, lock
+        checks, launch and ambulance queue order.
+      </p>
+      <p>
+        During a lift, resume with both gates shut. Recheck occupants and locks
+        before releasing a vehicle. A missed fuel load at Breaker reduces the
+        next skiff group.
+      </p>
+    </details>
+  </section>
+  <section id="war-iron">
+    <small>Front 02 / Tow crews and replacement steel</small>
+    <h2>Iron Pass</h2>
+    <nav aria-label="Iron Pass dispatch">
+      <a href="wilderness/Routes.html?from=2&amp;to=17">Kiln run ↗</a
+      ><a href="wilderness/Routes.html?from=20&amp;to=17">Ash Camp run ↗</a
+      ><a href="#iron">Crossing survey</a><a href="#warfare">All fronts ↑</a>
+    </nav>
+    <fieldset class="watch">
+      <legend>Compare Iron Pass across three dispatches</legend>
+      <input
+        type="radio"
+        id="iron-raid"
+        name="phase-iron"
+        value="raid"
+        checked
+      /><label for="iron-raid">Raid</label
+      ><input
+        type="radio"
+        id="iron-repair"
+        name="phase-iron"
+        value="repair"
+      /><label for="iron-repair">Recovery</label
+      ><input
+        type="radio"
+        id="iron-open"
+        name="phase-iron"
+        value="open"
+      /><label for="iron-open">Reopened</label>
+      <figure class="raid">
+        <a href="warfare/iron-raid.webp"
+          ><img
+            loading="lazy"
+            src="warfare/iron-raid.webp"
+            alt="Freight across the lane"
+        /></a>
+        <figcaption>Freight across the lane</figcaption>
+        <p>
+          A wreck seals the middle section. Clay Camp stacks liners beside the
+          firing road. The lower inspection walk still reaches the west stair
+          from the east side.
+        </p>
+      </figure>
+      <figure class="repair">
+        <a href="warfare/iron-repair.webp"
+          ><img
+            loading="lazy"
+            src="warfare/iron-repair.webp"
+            alt="Tow to the east"
+        /></a>
+        <figcaption>Tow to the east</figcaption>
+        <p>
+          Hold the switch house. Axle brings the rig while Red Cut releases one
+          section. Keep the replacement back until the wreck clears the tow bay
+          entrance.
+        </p>
+      </figure>
+      <figure class="open">
+        <a href="warfare/iron-open.webp"
+          ><img
+            loading="lazy"
+            src="warfare/iron-open.webp"
+            alt="The first heavy load"
+        /></a>
+        <figcaption>The first heavy load</figcaption>
+        <p>
+          Fresh red steel marks the replacement. Check the joints before
+          releasing the first loaded truck. One rack stays empty at Red Cut
+          until the next section is ready.
+        </p>
+      </figure>
+    </fieldset>
+    <div class="pair">
+      <figure>
+        <a href="warfare/iron-lines.webp"
+          ><img
+            loading="lazy"
+            src="warfare/iron-lines.webp"
+            alt="04 / Local supply routes"
+        /></a>
+        <figcaption>04 / Local supply routes</figcaption>
+      </figure>
+      <figure>
+        <a href="warfare/iron-states.webp"
+          ><img
+            loading="lazy"
+            src="warfare/iron-states.webp"
+            alt="07 / Deck and queue states"
+        /></a>
+        <figcaption>07 / Deck and queue states</figcaption>
+      </figure>
+    </div>
+    <article>
+      <a href="warfare/rig.webp"
+        ><img
+          loading="lazy"
+          src="warfare/rig.webp"
+          alt="One rack left at Red Cut"
+      /></a>
+      <div>
+        <small>Kiln reinforcements</small>
+        <h3>One rack left at Red Cut</h3>
+        <p>
+          A player can escort the transporter, bring the tow rig or cross below
+          the deck. If Axle falls, dispatch a rig from Kiln and keep the bypass
+          clear for local traffic.
+        </p>
+      </div>
+    </article>
+    <details>
+      <summary>What persists between visits?</summary>
+      <p>
+        Switch house control, wreck position, tow attachment, section serial,
+        rack vacancy, crane and flatbed assignments.
+      </p>
+      <p>
+        Rejoin mid-tow with one attached wreck. An installed section cannot
+        reappear on a rack. An interrupted Ash Camp load delays the next patrol.
+      </p>
+    </details>
+  </section>
+  <section id="war-sluice">
+    <small>Front 03 / Filters and the pump crew</small>
+    <h2>Sluice Nine</h2>
+    <nav aria-label="Sluice Nine dispatch">
+      <a href="wilderness/Routes.html?from=3&amp;to=18">Canopy run ↗</a
+      ><a href="wilderness/Routes.html?from=21&amp;to=18">Spillway run ↗</a
+      ><a href="#sluice">Crossing survey</a><a href="#warfare">All fronts ↑</a>
+    </nav>
+    <fieldset class="watch">
+      <legend>Compare Sluice Nine across three dispatches</legend>
+      <input
+        type="radio"
+        id="sluice-raid"
+        name="phase-sluice"
+        value="raid"
+        checked
+      /><label for="sluice-raid">Raid</label
+      ><input
+        type="radio"
+        id="sluice-repair"
+        name="phase-sluice"
+        value="repair"
+      /><label for="sluice-repair">Recovery</label
+      ><input
+        type="radio"
+        id="sluice-open"
+        name="phase-sluice"
+        value="open"
+      /><label for="sluice-open">Reopened</label>
+      <figure class="raid">
+        <a href="warfare/sluice-raid.webp"
+          ><img
+            loading="lazy"
+            src="warfare/sluice-raid.webp"
+            alt="A tanker at the tower"
+        /></a>
+        <figcaption>A tanker at the tower</figcaption>
+        <p>
+          A Freehold flag flies above a dry spillway. Hold the yellow door truck
+          at the turnout 110 m west. High Leaf watches the bend while Spore
+          prepares the next filter.
+        </p>
+      </figure>
+      <figure class="repair">
+        <a href="warfare/sluice-repair.webp"
+          ><img
+            loading="lazy"
+            src="warfare/sluice-repair.webp"
+            alt="Control without water"
+        /></a>
+        <figcaption>Control without water</figcaption>
+        <p>
+          The guard has changed. Cross the inspection walk, bring the coupling
+          to the separate pump house and start the repair. Keep the filters
+          staged until the test passes.
+        </p>
+      </figure>
+      <figure class="open">
+        <a href="warfare/sluice-open.webp"
+          ><img
+            loading="lazy"
+            src="warfare/sluice-open.webp"
+            alt="Three jets beneath the walk"
+        /></a>
+        <figcaption>Three jets beneath the walk</figcaption>
+        <p>
+          Three jets confirm pump service. Release the filters and look for the
+          empty return truck, a restocked market and a working clinic on the
+          next visit.
+        </p>
+      </figure>
+    </fieldset>
+    <div class="pair">
+      <figure>
+        <a href="warfare/sluice-lines.webp"
+          ><img
+            loading="lazy"
+            src="warfare/sluice-lines.webp"
+            alt="05 / Local supply routes"
+        /></a>
+        <figcaption>05 / Local supply routes</figcaption>
+      </figure>
+      <figure>
+        <a href="warfare/sluice-states.webp"
+          ><img
+            loading="lazy"
+            src="warfare/sluice-states.webp"
+            alt="08 / Deck and queue states"
+        /></a>
+        <figcaption>08 / Deck and queue states</figcaption>
+      </figure>
+    </div>
+    <article>
+      <a href="warfare/column.webp"
+        ><img loading="lazy" src="warfare/column.webp" alt="The filter convoy"
+      /></a>
+      <div>
+        <small>Canopy reinforcements</small>
+        <h3>The filter convoy</h3>
+        <p>
+          One driver leaves Reedmarket through High Leaf. A second carries
+          filters from Canopy through Spore. Meet at the turnout. A player on
+          the crown trail can report the approaching tanker.
+        </p>
+      </div>
+    </article>
+    <details>
+      <summary>What persists between visits?</summary>
+      <p>
+        Guard, pump condition, coupling custody, filter reserves, truck location
+        and the next tanker departure.
+      </p>
+      <p>
+        Resume after the guard changes but before installation. The gates stay
+        dry and the coupling stays with its carrier. Disrupting Spillway delays
+        one tanker.
+      </p>
+    </details>
+  </section>
+  <section id="people">
+    <small>Haven / 15 studies</small>
+    <h2>People and Life on Haven</h2>
+    <p>
+      Take the first bus out of the port. Follow a cold case to a rescue crew,
+      share lunch at the mine or stay up for the last lift at Switchyard. These
+      paintings propose clothing, vehicles and routines for the colony.
+    </p>
+    <nav aria-label="People and Life">
+      <a href="#life-bus">First light</a>
+      <a href="#life-compact">Faction crews</a>
+      <a href="#life-mine">Midday</a>
+      <a href="#life-ferry">Freehold</a>
+      <a href="#life-square">After hours</a>
+      <a href="people/README.md">Field notes ↗</a>
+    </nav>
+    <article id="life-bus">
+      <a href="people/bus.webp"
+        ><img
+          loading="lazy"
+          src="people/bus.webp"
+          alt="Commuters at the cream and yellow colony bus"
+      /></a>
+      <div>
+        <small>01 / First light / Haven Port</small>
+        <h3>First bus out</h3>
+        <p>
+          At the proposed roadside stop beyond the square, the driver waits for
+          a last tray of seedlings. Leave a space in the queue for the arriving
+          pilot to step down and see which way the workers go.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            The bus needs a low step, broad glazing and a separate luggage bay.
+            Let the driver kneel the suspension before opening the doors.
+          </p>
+        </details>
+        <nav aria-label="First bus out">
+          <a href="#hp-arrival">Visit Haven Port ↗</a
+          ><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+    <article id="life-quay">
+      <a href="people/quay.webp"
+        ><img
+          loading="lazy"
+          src="people/quay.webp"
+          alt="Fishing crew packing a blue case beside the launch"
+      /></a>
+      <div>
+        <small>02 / First light / Net End</small>
+        <h3>Catch the coast bus</h3>
+        <p>
+          The first boat beats the bus by minutes. A porter lays ice under the
+          catch while the deckhand sorts the next haul. Look for the same boxes
+          in the luggage bay on the way back.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            Keep the deckhand’s heavy bib and the porter’s short waterproof
+            distinct. Hang the nets high to dry when the boat comes home.
+          </p>
+        </details>
+        <nav aria-label="Catch the coast bus">
+          <a href="#nc-net">Visit Net End ↗</a><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+    <article id="life-yard">
+      <a href="people/yard.webp"
+        ><img
+          loading="lazy"
+          src="people/yard.webp"
+          alt="An apprentice and mentor at a dismantled engine"
+      /></a>
+      <div>
+        <small>03 / First light / East Salvage Yard</small>
+        <h3>The first good coil</h3>
+        <p>
+          An apprentice lifts a coil by its housing. Her mentor points out the
+          seat it came from. A clean trolley and a bin of cracked casings show a
+          newcomer where each part goes.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            Give the apprentice clean patches at the knees and the mentor a
+            polished tool grip. Dust should gather in the seams of the loader.
+          </p>
+        </details>
+        <nav aria-label="The first good coil">
+          <a href="#st-yard">Visit East Salvage Yard ↗</a
+          ><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+    <article id="life-compact">
+      <a href="people/compact.webp"
+        ><img
+          loading="lazy"
+          src="people/compact.webp"
+          alt="A rescue crew transferring a case by a cobalt rover"
+      /></a>
+      <div>
+        <small>04 / Faction crews / Breakwater Compact</small>
+        <h3>Cold case on the quay</h3>
+        <p>
+          An insulated case crosses the quay from cold storage. The medic checks
+          the seal before the driver locks it into the rescue cab. An empty rack
+          means a crew is still out.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            Read the flotation collar against a square cab. Reserve yellow for
+            gloved grips and rope. The blue case also fits a civilian rack.
+          </p>
+        </details>
+        <nav aria-label="Cold case on the quay">
+          <a href="#compact">Visit Breakwater Compact ↗</a
+          ><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+    <article id="life-league">
+      <a href="people/league.webp"
+        ><img
+          loading="lazy"
+          src="people/league.webp"
+          alt="A fitter and convoy scout checking a trussed cargo buggy"
+      /></a>
+      <div>
+        <small>05 / Faction crews / Kiln League</small>
+        <h3>Before the gate opens</h3>
+        <p>
+          The fitter carries the tools for the far end of the trip. The scout
+          checks the straps here. Once the load settles, the two trade a glance
+          across the cage and the buggy rolls out.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            Match the rake of the shoulder plate to the exposed brace. Wear
+            through the vermilion where the straps rub. Leave the twin slashes
+            clear.
+          </p>
+        </details>
+        <nav aria-label="Before the gate opens">
+          <a href="#league">Visit Kiln League ↗</a
+          ><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+    <article id="life-assembly">
+      <a href="people/assembly.webp"
+        ><img
+          loading="lazy"
+          src="people/assembly.webp"
+          alt="Two surveyors exchanging a sample beside their jade rover"
+      /></a>
+      <div>
+        <small>06 / Faction crews / Canopy Assembly</small>
+        <h3>Water under glass</h3>
+        <p>
+          The field surveyor brings sealed pods up from the stream. A
+          hydrologist holds one against the sky before it goes into the rover. A
+          short row of empty slots tracks the remaining work.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            Echo the shoulder sensor in the mast ring. Ceramic pods stay pale
+            against the jade bodywork so the handoff reads through the spray.
+          </p>
+        </details>
+        <nav aria-label="Water under glass">
+          <a href="#assembly">Visit Canopy Assembly ↗</a
+          ><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+    <article id="life-mine">
+      <a href="people/mine.webp"
+        ><img
+          loading="lazy"
+          src="people/mine.webp"
+          alt="Miners on a meal break beside the ore cart"
+      /></a>
+      <div>
+        <small>07 / Midday / West mine</small>
+        <h3>Half a loaf</h3>
+        <p>
+          The crew share bread and compare a bright chip of ore with the last
+          face they cut. Someone has saved a seat at the end of the cart for the
+          tug operator.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            Leave a clean band where each mask rests. Use the same chipped
+            enamel cups in the mine and the port apartments.
+          </p>
+        </details>
+        <nav aria-label="Half a loaf">
+          <a href="#st-mine">Visit West mine ↗</a><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+    <article id="life-herd">
+      <a href="people/herd.webp"
+        ><img
+          loading="lazy"
+          src="people/herd.webp"
+          alt="A carer feeding a calf near the mobile nursery"
+      /></a>
+      <div>
+        <small>08 / Midday / Herd Rest</small>
+        <h3>Last calf to the ford</h3>
+        <p>
+          The nursery stays open after the adults move to the ford. A carer
+          feeds the smallest calf while another worker starts folding the fence.
+          The water trailer leaves last.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            A quilted vest doubles as a pad against the calf’s brow. The high
+            windsock should still lead a returning drover home above the grass.
+          </p>
+        </details>
+        <nav aria-label="Last calf to the ford">
+          <a href="#nc-herd-care">Visit Herd Rest ↗</a
+          ><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+    <article id="life-pump">
+      <a href="people/pump.webp"
+        ><img
+          loading="lazy"
+          src="people/pump.webp"
+          alt="A pump crew loading a filter in the rain"
+      /></a>
+      <div>
+        <small>09 / Midday / Reedmarket</small>
+        <h3>The yellow door</h3>
+        <p>
+          The driver backs up to the dry edge of the shop. A technician brings
+          out a fresh filter for High Leaf. Put the dripping return on the lower
+          tray, clear of the new seals.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            Carry the yellow door through the Sluice Nine studies. Give the
+            driver a short rain shell that clears the seat and the technician a
+            longer coat.
+          </p>
+        </details>
+        <nav aria-label="The yellow door">
+          <a href="#nc-reed-pump">Visit Reedmarket ↗</a
+          ><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+    <article id="life-ferry">
+      <a href="people/ferry.webp"
+        ><img
+          loading="lazy"
+          src="people/ferry.webp"
+          alt="A passenger ferry tying up in the salt basin"
+      /></a>
+      <div>
+        <small>10 / Freehold / Skerry Light</small>
+        <h3>Room for one more</h3>
+        <p>
+          The deck crew take a line before passengers bring their goods down the
+          jetty. A traveler from Hollow Mile can follow the jars from the road
+          to the island.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            Salt collects along the waterline and the hems of trousers. Keep the
+            landing strip on deck clear of jars and bicycles.
+          </p>
+        </details>
+        <nav aria-label="Room for one more">
+          <a href="#fh-beacon">Visit Skerry Light ↗</a
+          ><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+    <article id="life-watch">
+      <a href="people/watch.webp"
+        ><img
+          loading="lazy"
+          src="people/watch.webp"
+          alt="A Freehold patrol with a stripped trail bike"
+      /></a>
+      <div>
+        <small>11 / Freehold / Freehold patrol</small>
+        <h3>Above the freight road</h3>
+        <p>
+          At the approach to Ash Camp the watch lead takes the radio, a scout
+          faces the bend and a rider waits with the bike. A passing tanker
+          briefly drowns out the report.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            Use a split mantle for the lead, short plates for the scout and
+            clear knees for the rider. Mustard bands are a proposed duty marker.
+            Civilian clothing alone says nothing about hostility.
+          </p>
+        </details>
+        <nav aria-label="Above the freight road">
+          <a href="#fh-ash">Visit Ash Camp ↗</a><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+    <article id="life-keelfolk">
+      <a href="people/keelfolk.webp"
+        ><img
+          loading="lazy"
+          src="people/keelfolk.webp"
+          alt="A vendor weighing a purchase for a courier beneath ship ribs"
+      /></a>
+      <div>
+        <small>12 / Freehold / The Keel</small>
+        <h3>A parcel from the Arcade</h3>
+        <p>
+          A courier stops at the scales on the way from the freight desk. The
+          vendor wraps supper in scrap paper. When the queue moves, the gap
+          opens a view to the engine ring.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            Keep the civilian foreground in washed plum and flax. Let sun
+            through patched canvas pick out the scale pan and the next customer.
+          </p>
+        </details>
+        <nav aria-label="A parcel from the Arcade">
+          <a href="#fh-keel">Visit The Keel ↗</a><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+    <article id="life-square">
+      <a href="people/square.webp"
+        ><img
+          loading="lazy"
+          src="people/square.webp"
+          alt="Neighbors dancing under the lights of Haven Port"
+      /></a>
+      <div>
+        <small>13 / After hours / Beacon Square</small>
+        <h3>One more turn</h3>
+        <p>
+          A musician starts up as the supper stalls open. A couple turn in the
+          space the delivery carts used this morning. Off-duty crews make room
+          for the next pair.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            Push the crates to the edges. Keep a lane open from the landing
+            field so a new arrival can walk past or stop beside the players.
+          </p>
+        </details>
+        <nav aria-label="One more turn">
+          <a href="#hp-arrival">Visit Beacon Square ↗</a
+          ><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+    <article id="life-home">
+      <a href="people/home.webp"
+        ><img
+          loading="lazy"
+          src="people/home.webp"
+          alt="A family fixing a model spacecraft over supper"
+      /></a>
+      <div>
+        <small>14 / After hours / Port housing</small>
+        <h3>A ship for the table</h3>
+        <p>
+          The last shuttle of the evening passes the window. At the table a
+          grandparent and child try to match the angle of its wings before the
+          food arrives.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            Carry a small offcut from the yard into the toy. Leave work boots at
+            the door and let herbs, curtains and mended clothes distinguish
+            households in identical rooms.
+          </p>
+        </details>
+        <nav aria-label="A ship for the table">
+          <a href="#hp-homes">Visit Port housing ↗</a
+          ><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+    <article id="life-night">
+      <a href="people/night.webp"
+        ><img
+          loading="lazy"
+          src="people/night.webp"
+          alt="A marshal guiding a Freehold freight tractor beneath a suspended pod"
+      /></a>
+      <div>
+        <small>15 / After hours / Switchyard</small>
+        <h3>Under the crane bell</h3>
+        <p>
+          As the port quiets down, the night crew clocks in. The marshal guides
+          a tractor under the crane. The bell sounds, a pod settles onto the bed
+          and the empty slot waits for the dawn shift.
+        </p>
+        <details>
+          <summary>Design notes</summary>
+          <p>
+            Reserve paired orange wands for the marshal. The flat deck should
+            show daylight through its rails when the cargo is gone. A cab light
+            tells the next driver which truck is occupied.
+          </p>
+        </details>
+        <nav aria-label="Under the crane bell">
+          <a href="#fh-yard">Visit Switchyard ↗</a
+          ><a href="#people">Index ↑</a>
+        </nav>
+      </div>
+    </article>
+  </section>
   <section id="wilderness">
     <small>Planetary field guide / Haven</small>
     <h2>Into the wild</h2>

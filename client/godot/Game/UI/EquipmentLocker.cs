@@ -8,13 +8,16 @@ namespace SpaceAdventure.Game.UI;
 
 // Both worlds provide a character snapshot and their own command handlers.
 // The training station never receives a public inventory command sender.
-public sealed class EquipmentLocker
+public sealed partial class EquipmentLocker
 {
     public readonly PanelContainer Root = new();
     public bool Inspecting { get; private set; }
     public Button EquipButton { get; private set; }
     public ItemSlot PistolSlot { get; private set; }
     public System.Action Close, Craft, Stats, Vehicles, Handbook;
+    public System.Action Skills;
+    public bool InSkills => InSection && sectionName == "Skills & unlocks";
+    private bool Hub => !Training && !Paired && Chest == null && Sell == null;
     public Action<ItemStack> Drop;
     public Action<ItemStack> Sell;
     private Action<VBoxContainer> section;
@@ -112,6 +115,7 @@ public sealed class EquipmentLocker
         source = "";
         details = null;
 
+        if (Hub) { HubView(); return; }
         bool wide = section != null || Chest != null;
         int span = wide || Paired ? BackpackLayout.Width : BackpackLayout.Bag;
         BackpackLayout.Place(Root, -span / 2, wide ? span : BackpackLayout.Bag);
@@ -255,10 +259,16 @@ public sealed class EquipmentLocker
             else Activate(st,location);
         };
         cell.GuiInput += e => {
-            if (e is InputEventMouseButton { Pressed:true, ButtonIndex:MouseButton.Left }) Select(cell,st,location);
+            if (e is InputEventMouseButton { Pressed:true, ButtonIndex:MouseButton.Left })
+            {
+                remembered = KeyOf(st);
+                rememberedSlot = location;
+                Select(cell,st,location);
+            }
         };
         if (slot == "" && !storage && Training && st.item == Recipe.Output.Item) PistolSlot = cell;
-        if (selected == null || (source != "" && slot == "" && !storage)) Select(cell,st,location);
+        if (selected == null || (source != "" && slot == "" && !storage && (!Hub || KeyOf(selected) != remembered)) ||
+            (Hub && KeyOf(st) == remembered && location == rememberedSlot)) Select(cell,st,location);
     }
 
     private void Select(ItemSlot cell,ItemStack st,string location)
@@ -300,6 +310,7 @@ public sealed class EquipmentLocker
         meter.AddThemeStyleboxOverride("background",FrontierPanel.Surface("314e61","314e61",0));
         meter.AddThemeStyleboxOverride("fill",FrontierPanel.Surface(Mint,Mint,0));
         Text(header,gear.Cap > 0 ? $"{kg:0.#} / {gear.Cap:0.#} kg" : $"{ch.UsedSlots} / {Character.InventorySlots} slots",18,Dust);
+        if (Hub) { Organize(col,bag); return; }
         var center = Add(col,new CenterContainer());
         var pack = Panel(center,13,false,"061420","324d5f");
         var title = Add(pack,Styles.Row());
@@ -356,12 +367,13 @@ public sealed class EquipmentLocker
     private void Describe()
     {
         if (details == null) return;
+        EquipButton = null;
         foreach (Node node in details.GetChildren()) { details.RemoveChild(node); node.QueueFree(); }
         var st = selected;
         if (st == null) return;
         var def = ch.Defs.Item(st.item);
         var buttons = Add(details,Styles.Row(8));
-        Text(buttons,ch.Defs.ItemName(st.Display),17,Ivory,true);
+        Text(buttons,ch.Defs.ItemName(st.Display),Hub ? 22 : 17,Ivory,true);
         string target = Target(st);
         if (source == "storage") Button(buttons,"Take",() => Chest.Move(false,st),true);
         else if (source != "") { if (!Training) Button(buttons,"Unequip",() => Remove(source)); }
@@ -374,5 +386,6 @@ public sealed class EquipmentLocker
         }
         if (Sell != null && source == "" && ch.Defs.SellPrice(st.item) > 0)
             Button(buttons,"Sell",()=>Sell(st));
+        if (Hub) Compare(st,target);
     }
 }

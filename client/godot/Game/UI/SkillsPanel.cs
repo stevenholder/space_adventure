@@ -51,6 +51,13 @@ namespace SpaceAdventure.Game.UI
         private string tracked;
         private int target;
         internal System.Action OnTrack;
+        internal System.Action RefreshTab;
+        internal void FillTab(VBoxContainer body) => Fill(body);
+        private void RefreshSelection()
+        {
+            if (Open) Rebuild();
+            else RefreshTab?.Invoke();
+        }
 
         internal void Untrack() => tracked = null;
         internal FrontierHud.SurfaceGoal? Goal()
@@ -86,14 +93,14 @@ namespace SpaceAdventure.Game.UI
         {
             selected = id;
             focus = 0;
-            Rebuild();
+            RefreshSelection();
         }
 
         internal void ShowBranch(string id)
         {
             selected = id;
             focus = 0;
-            if (Open) Rebuild();
+            RefreshSelection();
         }
 
         private string Training(SkillDef sk) => sk.Specialization?.Activity switch
@@ -229,7 +236,7 @@ namespace SpaceAdventure.Game.UI
                     CustomMinimumSize = new(46,55), MouseFilter = Control.MouseFilterEnum.Ignore
                 });
                 string text = node.Level == 1 && !node.Unlock ? "Base proficiency" : node.Unlock || node.Level == 99 ? node.Summary : Proficiency.Gain(defs,selected,node.Level);
-                var button = FrontierPanel.Button("  " + text,active,() => { focus = node.Level; Rebuild(); });
+                var button = FrontierPanel.Button("  " + text,active,() => { focus = node.Level; RefreshSelection(); });
                 button.Alignment = HorizontalAlignment.Left;
                 button.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
                 button.CustomMinimumSize = new(384,43);
@@ -284,10 +291,10 @@ namespace SpaceAdventure.Game.UI
                     tracked = selected;
                     target = chosen.Level;
                     OnTrack?.Invoke();
-                    Rebuild();
+                    RefreshSelection();
                 }));
             if (tracked != null)
-                right.AddChild(FrontierPanel.Button($"Unpin   /   {CraftRules.SkillName(defs,tracked)} {target}",false,() => { Untrack(); Rebuild(); }));
+                right.AddChild(FrontierPanel.Button($"Unpin   /   {CraftRules.SkillName(defs,tracked)} {target}",false,() => { Untrack(); RefreshSelection(); }));
             if (spec != null)
             {
                 foreach (var recipe in chosen.Recipes)

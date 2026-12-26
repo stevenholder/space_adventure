@@ -5,6 +5,7 @@
 // the refusal line, and sets them before Show.
 
 using System;
+using System.Linq;
 using Godot;
 
 namespace SpaceAdventure.Game.UI
@@ -175,8 +176,9 @@ namespace SpaceAdventure.Game.UI
             }
             bool strip = Queues && Bench != 0 && Table != null && !(Station == "bench" && RepairTab);
             if (strip) body.AddChild(new QueueStrip { Capacity = Proficiency.WorkshopLimit(_skills.Level("construction")), Table = () => Table(Station), Defs = _character.Defs, Icons = _icons, Take = TakeAll,
-                Changed = () => { if (Status == "") return; Status = ""; Rebuild(); } }); // "the queue is full" is over once it moves
+                Changed = () => { if (Status == "" && !List.Full) return; Status = ""; Rebuild(); } });
             List.Short = strip;
+            List.Full = strip && Table(Station) is { Limit: > 0 } t && t.Working >= t.Limit;
             if (Station == "bench" && RepairTab) FillRepair(body);
             else List.Fill(body, Station, Bench, Rebuild);
             if (!string.IsNullOrEmpty(Status))
@@ -189,38 +191,41 @@ namespace SpaceAdventure.Game.UI
                 : "F closes  ·  moving or a hit stops the work  ·  materials spill on death", Styles.Dust, 11);
         }
     }
-    /// <summary>
-    /// #475: the table's queue over its recipes. The running
-    /// order first with its clock, then what is stored in the table and the
-    /// button that empties it.
-    /// </summary>
-    internal sealed partial class QueueStrip : HBoxContainer
+    // Compact at the station, expanded in the backpack. All clocks use the server's
+    // cumulative deadlines. Crossing a deadline never grants inventory locally.
+    internal sealed partial class QueueStrip : VBoxContainer
     {
-        private const int Cell = 54, StoredShown = 5;
-        public int Capacity = 5;
+        public int Capacity;
         public Func<BenchOrder> Table;
         public Net.Defs Defs;
         public Icons Icons;
         public Action Take, Changed;
-        private BenchOrder _shown, _running;
-        private int _stored = -1;
-        private ColorRect _fill;
-        private Label _clock;
+        public string Station;
+        private BenchOrder shown;
+        private int stored = -1;
+        private readonly System.Collections.Generic.List<(BenchOrder order,Label clock,ColorRect bar)> timers = new();
+        private bool Full => Take == null;
 
         public override void _Ready()
         {
-            AddThemeConstantOverride("separation", 16);
+            AddThemeConstantOverride("separation", 6);
             Draw();
         }
 
         public override void _Process(double delta)
         {
             var table = Table();
-            if (table != _shown || (table?.Stored ?? 0) != _stored) { Draw(); Changed?.Invoke(); }
-            if (_running == null) return;
-            Styles.SetFill(_fill, _running.Progress);
-            string left = Time(_running.Left);
-            if (_clock.Text != left) _clock.Text = left;
+            if (table != shown || (table?.Stored ?? 0) != stored)
+            {
+                Draw();
+                Changed?.Invoke();
+            }
+            foreach (var (order,clock,bar) in timers)
+            {
+                Styles.SetFill(bar,order.Progress);
+                string left = Time(order.Left);
+                if (clock.Text != left) clock.Text = left;
+            }
         }
 
         internal static string Time(double left)
@@ -229,69 +234,67 @@ namespace SpaceAdventure.Game.UI
             return $"{s / 60}:{s % 60:00}";
         }
 
-        private ItemSlot Slot(string recipe, int units)
-        {
-            var made = Defs.Recipes?.Find(r => r.Id == recipe)?.Output;
-            return new ItemSlot { Defs = Defs, Icons = Icons, Static = true, Locker = true, CellSize = Cell,
-                Item = made == null ? "" : Net.Defs.DisplayId(made.Item, made.Skin), Qty = (made?.Qty ?? 0) * units };
-        }
-
         private new void Draw()
         {
             foreach (Node child in GetChildren()) { RemoveChild(child); child.QueueFree(); }
-            _shown = Table();
-            _running = null;
-            var all = _shown?.All() ?? new();
-            var ready = all.FindAll(o => o.Ready);
-            var work = all.FindAll(o => !o.Ready);
-            _stored = ready.Count;
-            int limit = Math.Max(_shown?.Limit ?? Capacity, work.Count);
-
-            var queue = Styles.Column(5);
-            AddChild(queue);
-            queue.AddChild(FrontierPanel.Heading($"Queue   /   {work.Count} of {limit}"));
-            var cells = Styles.Row(6);
-            queue.AddChild(cells);
-            for (int i = 0; i < Math.Min(5, limit); i++)
+            timers.Clear();
+            shown = Table();
+            var all = shown?.All() ?? new();
+            stored = all.FindAll(o => o.Ready).Count;
+            int working = all.Count-stored;
+            int limit = shown?.Limit > 0 ? shown.Limit : Capacity;
+            var top = Styles.Row(10);
+            AddChild(top);
+            string title = Full ? Station : "Queue";
+            Styles.Grow(WorkshopUI.Text(top,$"{title}    {working} / {limit}",WorkshopUI.Paper,Full ? 23 : 19));
+            WorkshopUI.Text(top,$"{stored} ready to take",stored>0 ? WorkshopUI.Good : WorkshopUI.Soft);
+            if (!Full)
             {
-                var col = Styles.Column(3);
-                cells.AddChild(col);
-                var order = i < work.Count ? work[i] : null;
-                col.AddChild(order == null ? new ItemSlot { Defs = Defs, Icons = Icons, Static = true, Locker = true, CellSize = Cell } : Slot(order.Recipe, order.Units));
-                var (bar, fill) = Styles.Bar(Styles.Amber, 7);
-                Styles.SetFill(fill, 0);
-                col.AddChild(bar);
-                var note = FrontierPanel.Label(order == null ? " " : i == 0 ? Time(order.Left) : "next", 13, i == 0 ? Styles.Amber : Styles.Dust);
-                if (order != null && i > 0) note.Text = $"+{Time(order.Duration)}";
-                note.HorizontalAlignment = HorizontalAlignment.Center;
-                col.AddChild(note);
-                if (order != null && i == 0) (_running, _fill, _clock) = (order, fill, note);
+                var take = FrontierPanel.Button("Take all",stored>0,Take);
+                take.Disabled = stored==0;
+                top.AddChild(take);
             }
-
-            if (work.Count > 5) queue.AddChild(FrontierPanel.Label($"+{work.Count - 5} more in queue", 15, Styles.Dust));
-            var store = Styles.Column(5);
-            AddChild(Styles.Grow(store));
-            store.AddChild(FrontierPanel.Heading("Stored in the table"));
-            var row = Styles.Row(6);
-            store.AddChild(row);
-            // The same thing made twice is one stack here.
-            var kinds = new System.Collections.Generic.List<(string Recipe, int Units)>();
-            foreach (var o in ready)
+            if (all.Count == 0)
             {
-                int at = kinds.FindIndex(k => k.Recipe == o.Recipe);
-                if (at < 0) kinds.Add((o.Recipe, o.Units));
-                else kinds[at] = (o.Recipe, kinds[at].Units + o.Units);
+                WorkshopUI.Text(this,Full ? $"Visit a {Station} to start an order." : "Queue a recipe below. Finished items wait here.",WorkshopUI.Soft,17);
+                return;
             }
-            int fits = kinds.Count > StoredShown ? StoredShown - 1 : kinds.Count;
-            for (int i = 0; i < fits; i++) row.AddChild(Slot(kinds[i].Recipe, kinds[i].Units));
-            if (kinds.Count > fits) row.AddChild(FrontierPanel.Label($"+{kinds.Count - fits}", 16, Styles.Cream));
-            if (kinds.Count == 0) row.AddChild(FrontierPanel.Label("Finished items wait here", 15, Styles.Dust));
-            row.AddChild(Styles.Grow(new Control { CustomMinimumSize = new(0, Cell) }));
-            var take = FrontierPanel.Button("Take all", ready.Count > 0, () => Take());
-            take.Disabled = ready.Count == 0;
-            take.CustomMinimumSize = new(104, 44);
-            take.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            row.AddChild(take);
+            var scroll = new ScrollContainer {
+                HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+                CustomMinimumSize=new(0,Full ? 438 : Math.Min(2,all.Count)*54)
+            };
+            AddChild(scroll);
+            var list = Styles.Column(6);
+            scroll.AddChild(Styles.Grow(list));
+            // Keep the running job and the first pickup visible in compact mode.
+            var runningOrders = all.Where(o=>!o.Ready).ToList();
+            var readyOrders = all.Where(o=>o.Ready).ToList();
+            foreach (var order in runningOrders.Take(1).Concat(readyOrders).Concat(runningOrders.Skip(1)))
+            {
+                var recipe = Defs.Recipes.Find(r=>r.Id==order.Recipe);
+                var row = Styles.Row(10);
+                list.AddChild(row);
+                int count = (recipe?.Output.Qty ?? 1)*order.Units;
+                row.AddChild(new ItemSlot { Defs=Defs,Icons=Icons,Static=true,Locker=true,CellSize=46,
+                    Item=recipe == null ? "" : Net.Defs.DisplayId(recipe.Output.Item,recipe.Output.Skin),Qty=count });
+                var info = Styles.Column(4);
+                row.AddChild(Styles.Grow(info));
+                var name = WorkshopUI.Text(info,recipe?.Name ?? order.Recipe);
+                name.ClipText = true;
+                name.TooltipText = name.Text;
+                WorkshopUI.Text(row,$"× {count}",WorkshopUI.Paper);
+                if (order.Ready) WorkshopUI.Text(row,"Ready",WorkshopUI.Good);
+                else
+                {
+                    bool running = timers.Count == 0;
+                    WorkshopUI.Text(row,running ? "Running" : $"Waiting  {timers.Count}",running ? WorkshopUI.Gold : WorkshopUI.Soft,17);
+                    var clock = WorkshopUI.Text(row,Time(order.Left),WorkshopUI.Ice);
+                    clock.CustomMinimumSize = new(66,0);
+                    var (bar,fill) = Styles.Bar(Styles.Amber,6);
+                    info.AddChild(bar);
+                    timers.Add((order,clock,fill));
+                }
+            }
         }
     }
 }

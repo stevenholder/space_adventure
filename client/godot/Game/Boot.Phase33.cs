@@ -78,6 +78,7 @@ namespace SpaceAdventure.Game
                     _bagsView.Craft.SetQty(recipe.Id,runs);
                     _locker?.Craft?.Invoke();
                 }, () => _missionLog.State.TryGetValue("mission.first_scrap", out var job) && job.active);
+            _handbook.Icons = _icons;
             _skillsView.OnTrack = _handbook.Untrack;
             _handbook.OnTrack = () => { _skillsView.Untrack(); _nextWorkshopUpdate = 0; };
             _treeView = new RecipeTreeView(_ui.Root, _character, _skills);
@@ -481,6 +482,34 @@ namespace SpaceAdventure.Game
                 var search = page.GetChild<HBoxContainer>(0).GetChild<LineEdit>(0);
                 search.EmitSignal(LineEdit.SignalName.TextChanged, "pulse rifle");
                 Check("handbook: search finds the rifle",Tap("Pulse Rifle"));
+                Check("handbook: return from an ingredient guide with the original batch target",
+                    Tap("Start") && Tap("+") && Tap("Guide") && Tap("← Back") && Tap("Pin to HUD") &&
+                    book.Goal().Title == "Field Workbench" && book.Goal().Total == 2);
+                Check("workshop: source distinguishes raw and manufactured ingredients",
+                    WorkshopUI.Source(real,"mat.scrap").Contains("Salvage Yard") &&
+                    WorkshopUI.Source(real,"mat.powder").Contains("Kiln"));
+                var owner = new Character { Defs=real };
+                owner.OnWallet("""{"inventory":[{"item":"mat.scrap","qty":12}]}""");
+                var kit = new CraftList(owner,new SkillSheet(),null,()=>1,_=>{});
+                var bench = RecipeTree.RecipeFor(real,"structure.fieldbench");
+                kit.SetQty(bench.Id,2);
+                Check("workshop: ready to craft two benches",WorkshopUI.Status(kit.Verdict(bench))=="Ready");
+                kit.SetQty(bench.Id,3);
+                Check("workshop: shortage counts units across batches",WorkshopUI.Status(kit.Verdict(bench))=="Missing 6");
+                var counter = new VBoxContainer();
+                kit.Fill(counter,"bench",1,()=>{});
+                var find = counter.GetChild<HBoxContainer>(0).GetChild<LineEdit>(1);
+                bool HasPulser()
+                {
+                    foreach (var button in AssetRegistry.Descendants<Button>(counter))
+                        if (button.Text=="Pocket Pulser") return true;
+                    return false;
+                }
+                find.EmitSignal(LineEdit.SignalName.TextChanged,"receiver");
+                Check("workshop: search by direct component",HasPulser());
+                find.EmitSignal(LineEdit.SignalName.TextChanged,"no such recipe");
+                Check("workshop: empty search hides stale craft actions",!HasPulser());
+                counter.Free();
                 page.Free();
             }
             RecipeDef pulse = real.Recipes.Find(x => x.Id == "recipe.weapon.pulse");
@@ -583,6 +612,9 @@ namespace SpaceAdventure.Game
                     if (io is Newtonsoft.Json.Linq.JArray ia) foreach (var t in ia) { var it = t.ToObject<ItemDef>(); d.Items[it.Id] = it; }
                     else if (io is Newtonsoft.Json.Linq.JObject iob) foreach (var kv in iob) { var it = kv.Value.ToObject<ItemDef>(); it.Id = kv.Key; d.Items[kv.Key] = it; }
                     d.Recipes = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText(recipes))["recipes"].ToObject<List<RecipeDef>>();
+                    var nodes = System.IO.Path.Combine(dir,"nodes.json");
+                    if (System.IO.File.Exists(nodes))
+                        d.Nodes = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText(nodes))["nodes"].ToObject<List<NodeDef>>();
                     from = "server/data";
                     return d;
                 }
