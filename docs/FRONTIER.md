@@ -150,6 +150,11 @@ East and north are measured at the node's height, not at the sea's, for the grou
 A small place (`research-01` and the like, `sites` in world.json) has a file of the same form. It has no
 height of its own: its middle must lie on a `level` pad of height 0, and heights are over that.
 
+The bridges of the roads (`bridges` of the plan) are pieces of the field kit too, but in no file: the server
+stands them when it opens the world, spans end to end with an end on each bank and piers to the bed
+(`server/internal/defs/bridges.go`), and writes them into the world file with everything else. A
+site with a file of its own brings its own bridges, as pieces with `bridge` or `viaduct` in the id.
+
 ### What a place may cost
 
 *Defaults.* Everything but a capital is open ground: no safe zone. The design sheets
