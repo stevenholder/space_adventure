@@ -152,8 +152,10 @@ func (s *Server) tellNeighbours(tick uint32) {
 }
 
 func (s *Server) neighbourShip(e *sim.Ent, v *sim.ShipState, to *defs.Place) neighbourShip {
-	out := neighbourShip{ID: e.ID, was: s.mesh.twins[e.ID], Pos: sim.Vec(e.Pos).Add(shift(s.mesh.here, to)), Vel: sim.Vec(e.Vel),
-		Quat: e.Quat, Health: e.Health, Flags: e.Flags, Data: string(spawnData(e))}
+	by := sim.NewCrossing(s.mesh.here, to, s.unix())
+	pos := by.Pos(sim.Vec(e.Pos))
+	out := neighbourShip{ID: e.ID, was: s.mesh.twins[e.ID], Pos: pos, Vel: by.Vel(sim.Vec(e.Vel), pos),
+		Quat: by.Quat(e.Quat), Health: e.Health, Flags: e.Flags, Data: string(spawnData(e))}
 	for seat, who := range v.Seats {
 		c := s.clients[who]
 		if who == 0 || c == nil {

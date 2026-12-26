@@ -1,6 +1,7 @@
 package defs
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,6 +29,8 @@ type Place struct {
 	// ClosedYet or ClosedHot. No host has such a place. It is there to be
 	// seen and flown up to, and a ship stops at its border.
 	Closed string `json:"closed,omitempty"`
+	// Day is how it turns; without one it stands still, as open space always does.
+	Day *Day `json:"day,omitempty"`
 	// Stations are those that the place's own host simulates.
 	Stations []*Station `json:"stations,omitempty"`
 }
@@ -235,6 +238,11 @@ func loadSystem(fsys fs.FS) ([]Place, []Ferry, []Port, error) {
 			return nil, nil, nil, fmt.Errorf("defs: system.json: place %q is unnamed or there twice", p.ID)
 		}
 		seen[p.ID] = true
+		if p.Day != nil {
+			if err := p.Day.check(); err != nil || p.Space() {
+				return nil, nil, nil, fmt.Errorf("defs: system.json: %s has no such day: %w", p.ID, cmp.Or(err, errors.New("it is space")))
+			}
+		}
 		if p.Space() {
 			spaces++
 			if p.Closed != "" {

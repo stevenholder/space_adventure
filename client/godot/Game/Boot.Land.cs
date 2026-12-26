@@ -60,7 +60,7 @@ public partial class Boot
     private void LandFrame()
     {
         if (_file == null || !_worldBuilt || _fileFresh) return;
-        Vec3 eye = Frame.Where(_camera.GlobalPosition) - (InSpace ? MiddleOf(_drawn) : Vec3.Zero);
+        Vec3 eye = Frame.Native(Frame.Where(_camera.GlobalPosition));
         _land?.Look(eye);
         if (InSpace) return;
         Vec3 body = _seat != 0 && Piloting ? _ship.State.Pos : _predictor.State.Pos;

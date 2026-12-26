@@ -209,6 +209,7 @@ const (
 	EventDrag            uint16 = 0x001D // u32 target (0: let go), broadcast and to who joins: entity_id drags it (docs/MOVES.md)
 	EventLift            uint16 = 0x001E // JSON {port,pad,dir,tick}, broadcast and to who joins: a port's lift moves entity_id (docs/HANGARS.md)
 	EventPort            uint16 = 0x001F // JSON {port,line,position,vehicle,reason}: the line of a port's lifts (docs/HANGARS.md)
+	EventClock           uint16 = 0x0021 // JSON {at}: the servers' Unix seconds, on join, on arrival and every minute (docs/SOLAR-SYSTEM.md)
 	EventStanding        uint16 = 0x0020 // unicast on join and on every change: JSON {faction,rank,standing,left} (docs/FRONTIER-WAR.md)
 	EventDeployed        uint16 = 0x0017 // unicast at public spawn for a deployed colonist, no payload
 	EventChannelEnd      uint16 = 0x0016 // Phase 31: {target,kind,reason}, unicast to the channelling player

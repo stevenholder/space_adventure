@@ -321,10 +321,11 @@ namespace SpaceAdventure.Game
             if (feed.Ours != _lit) { _lit = feed.Ours; _row?.Light(_lit); _glass?.Light(_lit); _next = 0; }
             if (!_lit || Clock.Now < _next) return;
             _next = Clock.Now + Refresh;
-            Vec3 nose = Frame.ToSim(lies.Basis.Z.Normalized()), top = Frame.ToSim(lies.Basis.Y.Normalized());
-            FlightReading read = FlightDeckRules.Read(pos, _vel, nose, top, double.NaN, null, 0);
+            // As the planet counts that is drawn: at its border no needle leaps.
+            Vec3 here = Frame.Native(pos), nose = Frame.ToSim(lies.Basis.Z.Normalized()), top = Frame.ToSim(lies.Basis.Y.Normalized());
+            FlightReading read = FlightDeckRules.Read(here, Quat.Rotate(Frame.Turn, _vel), nose, top, double.NaN, null, 0);
             (read.Ground, read.Climb, read.Altitude) = (feed.Ground, climb, pos.Length - feed.Datum);
-            if (feed.Mark is { } mark) FlightDeckRules.Toward(ref read, pos, nose, mark);
+            if (feed.Mark is { } mark) FlightDeckRules.Toward(ref read, here, nose, Frame.Native(mark));
             foreach (FlightDisplay d in new[] { _row, _glass })
             {
                 if (d == null) continue;

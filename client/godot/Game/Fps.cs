@@ -171,12 +171,12 @@ namespace SpaceAdventure.Game
         /// </summary>
         public LocalInput Sample(Vec3 simUp, Vec3 simFacing)
         {
-            Vector3 up = _cabin.HasValue ? Vector3.Up : Frame.ToGodot(simUp).Normalized();
+            Vector3 up = _cabin.HasValue ? Vector3.Up : Frame.Way(simUp).Normalized();
             if (!_headingSet)
             {
                 // First frame only: adopt the body's facing so the view starts
                 // where the server says the body is pointing.
-                _heading = Tangent((_cabin ?? Basis.Identity).Inverse() * Frame.ToGodot(simFacing), up);
+                _heading = Tangent((_cabin ?? Basis.Identity).Inverse() * Frame.Way(simFacing), up);
                 _headingSet = true;
             }
 
@@ -185,7 +185,7 @@ namespace SpaceAdventure.Game
             LookDelta = delta;
 
             var result = new LocalInput();
-            result.Look = Frame.ToSim(Look(up, delta));
+            result.Look = Frame.Sense(Look(up, delta));
 
             if (_input.Held(UI.Binds.Of("left"))) result.MoveX -= 1;
             if (_input.Held(UI.Binds.Of("right"))) result.MoveX += 1;
@@ -277,7 +277,7 @@ namespace SpaceAdventure.Game
         {
             if (_camera == null) return;
             Vector3 pos = Frame.Draw(simPos);
-            Vector3 up = Frame.ToGodot(simPos.Normalized());
+            Vector3 up = Frame.Way(simPos.Normalized());
             Vector3 eye = pos + up * (EyeHeight - EyeDrop);
             // Looking down, the camera leans out over the body (Phase 19,
             // GDD "First-person body, in the world"): from DipStartDeg it

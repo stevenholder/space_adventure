@@ -142,10 +142,12 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>The same flight in the coordinates of another place (docs/SERVER-MESH.md "A crossing").</summary>
-        public void Shift(Vec3 by)
+        public void Cross(Crossing by)
         {
-            _state.Pos += by;
-            Smooth.Shift(by);
+            _state.Pos = by.Pos(_state.Pos);
+            _state.Vel = by.Vel(_state.Vel, _state.Pos);
+            _state.Quat = by.Turn * _state.Quat;
+            Smooth.Cross(by);
         }
 
         public void Reset()
