@@ -1,7 +1,9 @@
 package defs
 
 import (
+	"cmp"
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -31,6 +33,11 @@ func TestPorts(t *testing.T) {
 			if main := p.ID == "haven.port" || p.ID == "space.haven-station"; p.Main != main {
 				t.Errorf("%s: %s: main is %v", world, p.ID, p.Main)
 			}
+			for _, k := range p.Kiosks {
+				if !kioskStands(reg, p, k) {
+					t.Errorf("%s: %s: nothing solid at the kiosk at %v, or no prop", world, p.ID, k.At)
+				}
+			}
 			for i, a := range p.Pads {
 				for _, b := range p.Pads[:i] {
 					if math.Abs(a.At[0]-b.At[0]) < 2*LiftHalfX && math.Abs(a.At[1]-b.At[1]) < 2*LiftHalfZ {
@@ -51,6 +58,28 @@ func TestPorts(t *testing.T) {
 			}
 		}
 	}
+}
+
+// kioskStands: one can walk against the kiosk, and on the ground the zone draws
+// it, there and turned that way. A station's is drawn from the port itself.
+func kioskStands(reg *Registry, p Port, k PortSpot) bool {
+	if p.Station {
+		return slices.ContainsFunc(reg.System, func(o Place) bool {
+			return slices.ContainsFunc(o.Stations, func(st *Station) bool {
+				return st.ID == p.ID && slices.Contains(st.Solids, [6]float64{k.At[0], 1.35, k.At[1], 1, 1.35, .4})
+			})
+		})
+	}
+	z, ok := reg.Zones[cmp.Or(p.Zone, "relay")]
+	if !ok {
+		return true // another world's ground
+	}
+	drawn := slices.ContainsFunc(z.Props, func(o ZoneProp) bool {
+		return o.Asset == "haven.field.kiosk" && o.Pos == [3]float64{k.At[0], k.Height, k.At[1]} && o.Yaw == k.Yaw
+	})
+	return drawn && slices.ContainsFunc(z.Colliders, func(c ZoneCollider) bool {
+		return c.Pos == [3]float64{k.At[0], k.Height + 1.35, k.At[1]}
+	})
 }
 
 func TestPortsChecked(t *testing.T) {
