@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>Haven • Crossing atlas</title>
+  /><title>Haven • World atlas</title>
   <style>
     * {
       box-sizing: border-box;
@@ -144,25 +144,47 @@
       }
     }
   </style>
+  <style>
+    @media (min-width: 900px) {
+      .fronts {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+    .status {
+      border-left: 3px solid #ffcb83;
+      padding: 1em;
+      background: #19333d;
+    }
+  </style>
   <nav>
+    <a href="#haven">Haven</a><a href="#sluice">Sluice Nine</a>
     <a href="#world">Globe</a><a href="#map">Planet map</a
     ><a href="#iron">Iron Pass</a><a href="#narrows">The Narrows</a
     ><a href="README.md">Field notes</a>
   </nav>
   <header>
-    <small>Haven / Colonial survey • 02 – 03</small>
-    <h1>Two ways home</h1>
+    <small>Colonial survey / Three fronts</small>
+    <h1>Haven</h1>
+    <a href="port.webp"
+      ><img
+        loading="lazy"
+        src="port.webp"
+        alt="Haven Port viewed from the landing field"
+    /></a>
     <p>
-      In the west, one stalled hauler can stop an entire shift. In the north,
-      opening the road means closing the channel. Follow each crew from its
-      village to the far side of the crossing.
+      From Pad 01, walk between the market and the forge. Beyond the beacon
+      arch, three roads lead out of the city. Each takes you to a different crew
+      and a different way to keep the colony supplied.
     </p>
-    <div>
-      <a href="#iron"
-        ><img src="iron.webp" alt="Red trestle over the western rift" />
+    <div class="fronts">
+      <a href="#sluice"
+        ><img src="sluice.webp" alt="Sluice Nine" />
+        <h3>Sluice Nine ↘</h3></a
+      ><a href="#iron"
+        ><img src="iron.webp" alt="Iron Pass" />
         <h3>Iron Pass ↘</h3></a
       ><a href="#narrows"
-        ><img src="narrows.webp" alt="Rescue launch approaching the lift" />
+        ><img src="narrows.webp" alt="The Narrows" />
         <h3>The Narrows ↘</h3></a
       >
     </div>
@@ -206,12 +228,167 @@
       illustrative.
     </p>
   </section>
+  <div class="pair">
+    <figure>
+      <a href="basin.webp"
+        ><img loading="lazy" src="basin.webp" alt="Haven equal-area map"
+      /></a>
+      <figcaption>Original basin plan</figcaption>
+    </figure>
+    <figure>
+      <a href="sluice-survey.webp"
+        ><img
+          loading="lazy"
+          src="sluice-survey.webp"
+          alt="Earlier planetary survey"
+      /></a>
+      <figcaption>First survey · Sluice Nine era</figcaption>
+    </figure>
+  </div>
+  <p>
+    Use the current map above for road alignments. The two early studies
+    preserve the original territory rings and routes before the western and
+    northern passes were detailed.
+  </p>
+  <section id="haven">
+    <small>Original studies / Arrival to the far side</small>
+    <h2>Life around Haven Port</h2>
+    <article>
+      <a href="orbit.webp"
+        ><img loading="lazy" src="orbit.webp" alt="Haven Station"
+      /></a>
+      <div>
+        <h3>Haven Station</h3>
+        <p>
+          Follow the amber lights through the double comb. The transfer lounge
+          looks out over the estuary. Listen for the same place names on the
+          departure board and at the bus stop below.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="quay.webp"
+        ><img loading="lazy" src="quay.webp" alt="Breakwater Compact"
+      /></a>
+      <div>
+        <h3>Breakwater Compact</h3>
+        <p>
+          1,200 m north. Walk through the blue lintel and follow a cold case
+          from the crane to triage. The road continues to Fog Bell and Lifeline.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="kiln.webp"
+        ><img loading="lazy" src="kiln.webp" alt="Kiln League"
+      /></a>
+      <div>
+        <h3>Kiln League</h3>
+        <p>
+          1,500 m southwest. Follow a load of ore over the ramparts and forge a
+          coupling. Ride with the mechanic heading for Axle.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="canopy.webp"
+        ><img loading="lazy" src="canopy.webp" alt="Canopy Assembly"
+      /></a>
+      <div>
+        <h3>Canopy Assembly</h3>
+        <p>
+          1,400 m southeast. Sample the water beneath the teak boardwalk and
+          trace the sediment to the falls. Start a survey before deciding
+          whether to enlist.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="commons.webp"
+        ><img loading="lazy" src="commons.webp" alt="Reedmarket at low tide"
+      /></a>
+      <div>
+        <h3>Reedmarket at low tide</h3>
+        <p>
+          Flatboats bring food to market at dawn and take used filters back to
+          the growers at noon. Across the basin, Herd Rest moves its tents with
+          the grazing animals.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="front.webp"
+        ><img loading="lazy" src="front.webp" alt="The first fight"
+      /></a>
+      <div>
+        <h3>The first fight</h3>
+        <p>
+          At the gorge, Breakwater wants the driver out, Kiln wants the truck
+          back and Canopy needs the water flowing. Independent pilots can help
+          all three crews.
+        </p>
+      </div>
+    </article>
+    <article>
+      <a href="far.webp"
+        ><img loading="lazy" src="far.webp" alt="The Keel"
+      /></a>
+      <div>
+        <h3>The Keel</h3>
+        <p>
+          The Freehold built its town in a fallen freighter. Track a fuel truck
+          through Switchyard to see where the next patrol will form.
+        </p>
+      </div>
+    </article>
+  </section>
   <main></main>
   <script src="locations.js"></script>
   <script src="surface.js"></script>
   <script src="globe.js"></script>
   <script>
     const chapters = [
+      [
+        "sluice",
+        "Sluice Nine",
+        "Canopy Assembly / Eastern watershed",
+        "Bring the pump back online",
+        "Take the market road through High Leaf or bring filters from Spore. Both convoys reach the west turnout. Across the gorge a tanker leaves Spillway.",
+        [
+          [
+            "reedmarket",
+            "Reedmarket",
+            "Cross the boardwalk from the upturned hull to the pump shop. The yellow-door truck takes a rebuilt pump uphill and brings spent filters back for cleaning.",
+          ],
+          [
+            "highleaf",
+            "High Leaf",
+            "From the petal antenna, watch for a tanker on the east bend. If the post falls, a scout on the crown trail can still radio a sighting.",
+          ],
+          [
+            "spore",
+            "Spore",
+            "Twin red filter beds feed the packing shed. Each missed delivery leaves fewer blue cartridges at the field clinic.",
+          ],
+          [
+            "sluice",
+            "Sluice Nine",
+            "A single jet below the road signals trouble. The switch crew needs the coupling and a clear apron to bring all three gates back into service.",
+          ],
+          [
+            "spillway",
+            "Spillway",
+            "Look for three striped tanks above the workshop. Empty trucks take the upper gate. Loaded tankers leave through the lower one.",
+          ],
+        ],
+        "sluiceair",
+        "The 108 m deck runs east to west. Follow the west switchbacks down to a 2.5 m inspection walk on the downstream face. Its east stair comes up behind control, across the road from the pump house.",
+        [
+          "The Freehold holds the east end. Walk the crown trail to evacuate the driver while the truck waits at the west turnout.",
+          "Hold the apron while Kiln installs the coupling. Keep the ambulance lane open and watch for the next tanker.",
+          "Three jets appear below the bridge. Spore restocks the clinic. The yellow-door truck returns to the market.",
+        ],
+      ],
       [
         "iron",
         "Iron Pass",

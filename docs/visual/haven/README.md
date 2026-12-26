@@ -1,10 +1,54 @@
-# Haven • Iron Pass and the Narrows
+# Haven • World and crossing atlas
 
 [Explore the offline atlas](Explore.html) · [Planet](Planet.webp) · [Haven as built](../../HAVEN.md)
 
-Design proposal for [#193](https://github.com/stevenholder/space_adventure/issues/193). The owner requested these two studies as companions to Sluice Nine. Use the paintings for materials, sightlines and silhouettes. Use the plans for proposed dimensions. Keep the generated references outside runtime imports and the CC0 manifest.
+Design proposal for [#193](https://github.com/stevenholder/space_adventure/issues/193). The atlas brings together 26 paintings and 12 maps and plans. Use the paintings for materials, sightlines and silhouettes. Use the plans for proposed dimensions. Keep the generated references outside runtime imports and the CC0 manifest.
 
 All three approaches protect the starter roads and leave recruitment optional. The host keeps the crossing owner, work order, stock, queued vehicles and the next dispatch between sessions. A supplied neighbor can send an NPC recovery crew even on an empty server. Players can move more freight or complete a job early. Loss of a post affects services on its route. Keep starter housing, trade and the three recruiters available.
+
+## Original Haven studies
+
+[Haven Port](port.webp) · [Equal-area map](basin.webp) · [First survey](sluice-survey.webp) · [Current routes](Planet.webp)
+
+- [Haven Station](orbit.webp) — Follow the amber lights through the double comb. The transfer lounge looks out over the estuary. Listen for the same place names on the departure board and at the bus stop below.
+- [Breakwater Compact](quay.webp) — 1,200 m north. Walk through the blue lintel and follow a cold case from the crane to triage. The road continues to Fog Bell and Lifeline.
+- [Kiln League](kiln.webp) — 1,500 m southwest. Follow a load of ore over the ramparts and forge a coupling. Ride with the mechanic heading for Axle.
+- [Canopy Assembly](canopy.webp) — 1,400 m southeast. Sample the water beneath the teak boardwalk and trace the sediment to the falls. Start a survey before deciding whether to enlist.
+- [Reedmarket at low tide](commons.webp) — Flatboats bring food to market at dawn and take used filters back to the growers at noon. Across the basin, Herd Rest moves its tents with the grazing animals.
+- [The first fight](front.webp) — At the gorge, Breakwater wants the driver out, Kiln wants the truck back and Canopy needs the water flowing. Independent pilots can help all three crews.
+- [The Keel](far.webp) — The Freehold built its town in a fallen freighter. Track a fuel truck through Switchyard to see where the next patrol will form.
+
+## Sluice Nine
+
+[District](sluice-district.webp) · [Yards](sluice-sites.webp) · [Deck and elevation](sluice-works.webp) · [Placement file](sluice.json)
+
+![Sluice Nine](sluice.webp)
+
+[Reedmarket](reedmarket.webp) · [High Leaf](highleaf.webp) · [Spore](spore.webp) · [Overhead](sluiceair.webp) · [Spillway](spillway.webp)
+
+### A first session
+
+Start at Reedmarket. Load the yellow-door truck at the pump shop while a friend rides the bus to Canopy. Take the market road to High Leaf, learn whether the tanker has left and choose to escort the truck or descend the crown trail. The friend picks up filters at Spore and joins the convoy at the west turnout. A solo player can let NPCs take the other jobs.
+
+The market road covers about 1.83 km to the west abutment through High Leaf. The filter run covers 1.28 km from Canopy through Spore to the turnout. Spillway sends a tanker about 1.06 km to the east abutment. These lengths follow the diagram and exclude grades and yard turns. The globe reports direct surface distances instead.
+
+### First battle test
+
+- Hold the truck at E −110 until a scout checks the road. The last switchbacks break the view from the post. Keep the tanker visible on the high bend above the eastern apron.
+- If the deck is blocked, dismount at the west turnout. Descend the west stairs and cross the 2.5 m inspection walk. The east stair returns behind the ochre control tower. Place the control interaction inside, away from the road sightline. Keep the pump interaction in the separate building north of the road.
+- A change of guard secures control. Reopening freight also requires the coupling and a repair crew. The normal three jets are a visible payoff. Leave the walk above the spray in both states.
+- Save control, pump condition, filter reserves, next dispatch and in-transit loads. At each missed dispatch consume one reserve. At zero withdraw to the last supplied post. Let NPCs attempt recovery from an adjacent supplied position. An unattended server should retain a protected route to every recruiter.
+- On the next visit, check for a working clinic, empty truck heading home and restocked market. Preserve PvE protection. Treat depot disruption as temporary. It should delay the next tanker while leaving the larger Freehold territory intact.
+
+### Drawing key
+
+[Planet](sluice-survey.svg) uses 30° graticules and a 150° W seam. Haven Port defines 0°, 0°. The 24 original Haven atlas positions are inverted from its equal-area disc. A radius of 560 drawing units spans the full sphere. Ring radii 274.4 and 336 enclose 24.01% and 36% of the globe. The first ring protects the inner roads. The second marks the limit of the shifting front. Coastlines, relief and route smoothing are illustrative. Blue western road spans represent raised causeways.
+
+[District](sluice-district.svg) uses a 200 m grid about Sluice Nine. For each east/north pair in metres, use the bridge normal U and local unit east and north vectors E and N. For d = hypot(e,n), map onto the unit sphere with U cos(d/1500) + (e E + n N) sin(d/1500) / d. At zero use U. Sample radial terrain height separately. North is geographic north at the bridge. The Sluice Nine district replaces the strategic road sketches for local placement.
+
+[Sites](sluice-sites.svg) uses a 10 m grid. In [sluice.json](sluice.json), sites contain atlas x,y, geo longitude and latitude, and en offsets from the bridge. Each details row contains site index, name, color, footprints and service lane centrelines. Footprints list name, local east, local north, width and depth around each compound origin. Round beds use diameter. Rotate onto each site's local tangent plane and blend approaches into lane ends. Cluster symbols represent multiple props.
+
+[Crossing](sluice-works.svg) uses the bridge origin. Deck and walk triples give length, width and height above tailwater. The walk runs at north −11. Gate numbers are east offsets. Keep the 108 m deck level across the gorge and check both joins with the terrain. The elevation doubles vertical scale. Test the stair geometry, low railings, sightlines and loaded turning circles in engine.
 
 ## Iron Pass
 
@@ -46,10 +90,10 @@ The 168 × 12 m causeway runs north from the Compact shore. Fixed 60 m approache
 
 The proposed planet keeps the 1,500 m radius. The 24 points in anchors.json use the original Haven equal-area disc, centred on (600,600) with radius 560. Haven Port defines longitude and latitude zero. Geographic pairs are longitude then latitude in degrees. The flat sheet stretches the poles. Use the globe to see which routes meet. Terrain is illustrative. The 24%, 12% and 64% shares refer to the protected basin, shifting front and Freehold reach respectively, including water.
 
-Each JSON file gives east and north in metres about the bridge midpoint. Nodes 1–5 match the plates. H is the allied base. Road rows contain a type, label and ordered centreline points. Route lengths sum the projected segments. The district grid is 200 m. Fit the roads to terrain before timing trips. Treat the planetary drawing as a route index and the district plans as the more detailed alignment.
+The Iron Pass and Narrows JSON files give east and north in metres about the bridge midpoint. Nodes 1–5 match the plates. H is the allied base. Road rows contain a type, label and ordered centreline points. Route lengths sum the projected segments. The district grid is 200 m. Fit the roads to terrain before timing trips. Treat the planetary drawing as a route index and the district plans as the more detailed alignment.
 
 Compound entries refer to sites 1, 2, 3 and 5 in that order. Each contains footprints and service lanes in a separate local frame at the site. A footprint gives label, centre east, centre north, full width and depth. Lane arrays hold centreline points. Leave four metres on either side, blend the entrances into district roads and test turning space in engine. Crossing buildings use the bridge frame. Support offsets follow the deck axis. The grid on both detailed sheets is 10 m.
 
 Use local unit east E, north N and outward normal U at the anchor. For offset (e,n) and d = hypot(e,n), the new surface direction is U cos(d/R) + (e E + n N) sin(d/R) / d. Use U at zero. Sample terrain radius separately. Apply the game compass convention from [Haven](../../HAVEN.md) when converting to world axes.
 
-With Node and Sharp 0.34.5 available, run node draw.cjs then node verify.cjs here. The generator writes the district JSON, six editable SVGs, seven WebP maps and the offline globe data. surface.js embeds a WebP texture for local browser loading. The checks sample service lanes against rectangular building bounds and verify image formats. They do not test collisions, traffic rules or vehicle handling.
+With Node and Sharp 0.34.5 available, run node draw.cjs then node verify.cjs here. The generator writes the Iron Pass and Narrows JSON, six editable SVGs, seven WebP maps and the offline globe data. The five earlier maps are preserved as original SVGs and WebP exports. Sluice Nine retains its original placement schema. surface.js embeds a WebP texture for local browser loading. The checks sample service lanes against rectangular building bounds and verify image formats. They do not test collisions, traffic rules or vehicle handling.
