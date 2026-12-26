@@ -75,7 +75,7 @@ internal sealed class HangarLift
 
     private void Lamp(List<Light3D> to, Vector3 at, string color, float energy, float reach)
     {
-        var lamp = new OmniLight3D { Position = at, LightColor = new Color(color), LightEnergy = energy, OmniRange = reach, LightCullMask = 1, ShadowEnabled = false, Visible = false };
+        var lamp = new OmniLight3D { Position = at, LightColor = new Color(color), LightEnergy = energy, OmniRange = reach, ShadowEnabled = false, Visible = false };
         Root.AddChild(lamp);
         to.Add(lamp);
     }
