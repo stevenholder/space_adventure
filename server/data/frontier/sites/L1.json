@@ -165,7 +165,7 @@
  {"id":"struct.league.path","east":70,"north":-63.2,"yaw":0,"height":0},
  {"id":"struct.league.path","east":74,"north":-63.2,"yaw":0,"height":0},
  {"id":"struct.league.path","east":78,"north":-63.2,"yaw":0,"height":0},
- {"id":"struct.league.banner_long","east":-5.38,"north":15,"yaw":90,"height":8.6},
+ {"id":"struct.league.banner_long","east":-5.38,"north":19.5,"yaw":90,"height":8.6},
  {"id":"struct.league.banner","east":-119,"north":58,"yaw":330,"height":0},
  {"id":"struct.league.banner","east":-133,"north":40,"yaw":270,"height":0},
  {"id":"struct.league.banner","east":-107.4,"north":-34,"yaw":200,"height":0},
