@@ -71,7 +71,7 @@ func (w *War) Stand(p int, here map[string]int, dt float64) bool {
 		w.Change(p, one)
 		return true
 	}
-	if one != "" && !w.CanTake(p, one) {
+	if one != "" && one != a.Owner && !w.CanTake(p, one) { // its owner's people win it back
 		return false
 	}
 	if a.Owner != "" && a.By == a.Owner && w.Now >= w.quiet[p] {
