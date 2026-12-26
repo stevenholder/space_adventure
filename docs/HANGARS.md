@@ -1,7 +1,7 @@
 # Hangars: storing vehicles at a port
 
 **Contract for [#518](https://github.com/stevenholder/space_adventure/issues/518).
-Built so far: H1 to H4, at Haven Port and Haven Station. The other ports (H5) and the load
+Built so far: H1 to H4, at Haven Port and the seven stations. The other ports (H5) and the load
 test (H6) are open.** It builds on
 [VEHICLES](VEHICLES.md), whose rules hold wherever this says nothing.
 
