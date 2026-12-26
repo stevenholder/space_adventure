@@ -153,7 +153,6 @@
  {"id":"struct.league.pipes","east":12.89,"north":-55.51,"yaw":0,"height":0},
  {"id":"struct.league.pipesend","east":21.4,"north":-56,"yaw":0,"height":0},
  {"id":"struct.league.trailer","east":-63.01,"north":9.61,"yaw":90,"height":0},
- {"id":"struct.league.crates","east":-46,"north":34,"yaw":0,"height":0},
  {"id":"struct.league.freight","east":-58,"north":50,"yaw":0,"height":0},
  {"id":"struct.league.skip","east":-45.9,"north":12,"yaw":0,"height":0},
  {"id":"struct.league.shelter","east":-50,"north":-11,"yaw":0,"height":0},
@@ -314,7 +313,9 @@
  {"id":"struct.league.patchsmall","east":-37.75,"north":44.25,"yaw":290,"height":0},
  {"id":"struct.league.rim","east":-62,"north":-32,"yaw":180,"height":0},
  {"id":"struct.league.rimhalf","east":-53,"north":-32,"yaw":180,"height":0},
- {"id":"struct.league.rimhalf","east":-41,"north":58,"yaw":0,"height":0}
+ {"id":"struct.common.stillage_supply","east":-50.8,"north":28.6,"yaw":180,"height":0.08},
+ {"id":"struct.common.stillage_supply","east":-49.2,"north":28.6,"yaw":180,"height":0.08},
+ {"id":"struct.common.stillage_supply_3","east":-46,"north":33.8,"yaw":0,"height":0}
 ],
 "join": [
  ["screen","screen"]
@@ -344,10 +345,10 @@
  {"def":"npc.league.guard","east":6,"north":-43,"height":-4,"yaw":90},
  {"def":"npc.league.guard","east":14,"north":50,"height":0.04,"yaw":180},
  {"def":"npc.league.guard","east":-9,"north":-17,"height":0.08,"yaw":0},
- {"def":"npc.haven.smelter","east":-1.1,"north":21.2,"height":0,"yaw":0,"route":[[-2.6,18.6,0]],"jobs":[{"stop":0,"action":"service","face":[-2.5999999999999996,17.200000000000003,0]}]},
- {"def":"npc.haven.millwright","east":0.5,"north":22.2,"height":0,"yaw":0,"route":[[2,24.8,0]],"jobs":[{"stop":0,"action":"service","face":[1.9999999999999996,26.2,0]}]},
+ {"def":"npc.haven.smelter","east":-1.1,"north":21.2,"height":0,"yaw":0,"route":[[-2.6,18.6,0]],"jobs":[{"stop":0,"action":"service","face":[-2.5999999999999996,17.200000000000003,0],"when":"work"}]},
+ {"def":"npc.haven.millwright","east":0.5,"north":22.2,"height":0,"yaw":0,"route":[[2,24.8,0]],"jobs":[{"stop":0,"action":"service","face":[1.9999999999999996,26.2,0],"when":"work"}]},
  {"def":"npc.haven.analyst","east":34.6,"north":32.9,"height":0,"yaw":0,"route":[[37.2,31.4,0]],"jobs":[{"stop":0,"action":"service","face":[38.6,31.4,0]}]},
- {"def":"npc.haven.stevedore","east":-46,"north":7.6,"height":0,"yaw":0,"route":[[-54,7.4,0],[-62,7.6,0]],"jobs":[{"stop":0,"action":"load","face":[-46,7.6,-0.004730296786874533]},{"stop":1,"action":"deliver","face":[-61.3,8.799999999999999,-0.004730296786874533]}]}
+ {"def":"npc.haven.stevedore","east":-46,"north":7.6,"height":0,"yaw":0,"route":[[-54,7.4,0],[-62,7.6,0]],"jobs":[{"stop":0,"action":"load","face":[-46,7.6,-0.004730296786874533],"when":"supply"},{"stop":1,"action":"deliver","face":[-61.3,8.799999999999999,-0.004730296786874533]}]}
 ],
 "nodes": [
  {"def":"node.sulfur","east":64,"north":-56,"grade":2}

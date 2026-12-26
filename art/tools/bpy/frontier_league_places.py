@@ -967,7 +967,7 @@ def haulgarage():
     for x in (1.2, 2.):                                          # gas bottles
         lathe(x, 8.9, [(.24, .08), (.24, 1.3), (.1, 1.55), (.1, 1.7)], (ochre, red)[x > 1.5], 10, True)
     solid(1.6, 8.9, .8, 1.3, .5, 1.6)
-    place(lathebed, -10.6, -2.6, .08, 0)
+    place(lambda: lathebed(False), -10.6, -2.6, .08, 0)
     place(drill, -12.8, -6, .08, 90)
     bench_(-10.6, 8.4, .08, 4, 0, 83)
     shelf(-13, 1.8, .08, 3.2, 90, 2.6, seed=84)
@@ -1127,18 +1127,24 @@ def saw(x, y, z, seed=1, wet=True):
     box(x+1.2, y-1.6, z+3.7, 1.2, 1., 1.3, leafy)
     c = Vector((x-.3, y-.8, z+2.9))
     e = Vector((1, 0, 0))
-    fk.sk.tube([c-e*.05, c+e*.05], 1.9, tread, 28)
-    fk.sk.tube([c-e*.16, c+e*.16], .5, dark, 14)
+    with fk.moving('turn', 'x', *c, 260, work=True):             # it cuts while the place has stone and room
+        fk.sk.tube([c-e*.05, c+e*.05], 1.9, tread, 28)
+        fk.sk.tube([c-e*.16, c+e*.16], .5, dark, 14)
+        for i in range(3):
+            for s in sides:
+                box(c.x+s*.06, c.y, c.z, .03, .24, 3.3, iron, tilt=i*60)
+        with fine():
+            for i in range(22):
+                t = math.tau*i/22
+                box(c.x, c.y+1.93*math.cos(t), c.z+1.93*math.sin(t), .13, .2, .2, ink, tilt=math.degrees(t))
     with fine():
-        for i in range(22):
-            t = math.tau*i/22
-            box(c.x, c.y+1.93*math.cos(t), c.z+1.93*math.sin(t), .13, .2, .2, ink, tilt=math.degrees(t))
         fk.sk.tube([c+e*.2, Vector((x+.8, c.y, c.z))], .16, iron, 8)
         pipe([(x+1.9, y-1.2, z+4.4), (x+.2, y-1.2, z+5.3), (x-.3, y+.1, z+5.1)], .09, dark, 7)
     if wet:
         for i, (a, w) in enumerate(((-.5, .5), (0, .8), (.45, .4))):
             q = Vector((x-.3+a, y+.35, z+4.9))
-            face([q-e*w/2, q+e*w/2, q+e*w*.8+Vector((0, .5, -2.4)), q-e*w*.8+Vector((0, .5, -2.4))], foam, (0, 1, 0))
+            with fk.stocked('work', 1):
+                face([q-e*w/2, q+e*w/2, q+e*w*.8+Vector((0, .5, -2.4)), q-e*w*.8+Vector((0, .5, -2.4))], foam, (0, 1, 0))
         box(x, y+5.1, z+.01, 4, 1.4, .03, water)
 
 
@@ -1489,6 +1495,9 @@ def coolant():
     for y in (-4.4, .4):
         unit(5.2, y, h+.3, 4, 3.4, 1.7)
         lathe(5.2, y, [(1.4, h+2), (1.4, h+2.4), (0, h+2.45)], dark, 16, False)
+        with fk.moving('turn', 'z', 5.2, y, 0, 130, work=True):
+            for i in range(3):
+                box(5.2, y, h+2.52, 2.5, .32, .06, ochre, i*60)
     for i, (y, z) in enumerate(((7., 3.3), (6.1, 3.1), (7.9, 3.2))):
         pipe([(-1.4, y-1, z+.6), (1, y, z), (9.8, y, z)], (.42, .3, .3)[i], (dark, ochre, cream)[i], 10)
         solid(4.6, y, z, 10.2, .7, .7)
@@ -1499,6 +1508,10 @@ def coolant():
         block(5.6, y, .08, 1., 2.6, 1.4, conc)
         fk.sk.tube([(4.6, y, 1.5), (6.4, y, 1.5)], .6, leafy, 14)
         fk.sk.tube([(6.4, y, 1.5), (7, y, 1.5)], .36, dark, 10)
+        with fk.moving('turn', 'x', 0, y, 1.5, 240, work=True):
+            fk.sk.tube([(4.4, y, 1.5), (4.52, y, 1.5)], .56, rust, 14)
+            for i in range(2):
+                box(4.38, y, 1.5, .05, .14, 1., ochre, tilt=i*90)
         solid(5.6, y, 1.4, 2.6, 1.2, 1.4)
     glow(h-.1, (5.2, -1.6), drop=.4)
     lantern(5, 3.9, 3.2)
@@ -1663,7 +1676,7 @@ def forgehall():
     lathe(2.9, -2., [(.6, .1), (1.05, .5), (1.15, 1.6), (.95, 1.65), (.9, 1.4), (0, 1.35)], scorch, 16, True, hard=True)
     kit.hammering(-8.6, -1, .08, 0, 42)
     kit.hammering(-12, -1, .08, 20, 34)
-    place(lathebed, 12.4, 3, .08, 90)
+    place(lambda: lathebed(False), 12.4, 3, .08, 90)
     place(drill, 14.6, -2, .08, 90)
     bench_(-12.6, 9.4, .08, 4, 0, 151)
     shelf(-15, 3, .08, 4, 90, 2.8, seed=152)
@@ -1734,7 +1747,9 @@ def sinterhall():
             box(cx+(r*.8+.3)*math.cos(a), (r*.8+.3)*math.sin(a), 9.4, .2, .2, .3, lamp)
     for i in range(6):                                           # it breathes at its foot
         a = math.radians(-60+i*24)+math.pi
-        box(cx+r*.985*math.cos(a), r*.985*math.sin(a), 2.4, 1.6, .16, 1.1, ember, 90-math.degrees(a))
+        box(cx+r*.985*math.cos(a), r*.985*math.sin(a), 2.4, 1.6, .16, 1.1, ink, 90-math.degrees(a))
+        with fk.stocked('work', 1):
+            box(cx+r*.99*math.cos(a), r*.99*math.sin(a), 2.4, 1.6, .17, 1.1, ember, 90-math.degrees(a))
     pipe([(cx+4, 3, 8.4), (cx+7, 3, 9.6), (w0+6, 3, 9.6), (w0+6, 3, top)], .8, dark, 12)
     pipe([(cx+4, -3, 8.4), (cx+7, -3, 9.2), (w0+3, -3, 9.2), (w0+3, -3, top)], .6, rust, 12)
     solid(w0+4.4, 3, 8.6, 3.6, 1.6, 2.6)
@@ -1749,7 +1764,12 @@ def sinterhall():
     panels(12, 3, top, 4, 1.6, 2.8, 16)
     # Indoors: the sinter bed, moulds, stock.
     block(1, -3.4, .08, 1.3, 14, 2.6, soot)
-    box(1, -3.4, 1.34, 13.4, 1.9, .1, ember)
+    with fk.stocked('work', 1):                                  # it glows while there is ore, and its grate goes on under it
+        box(1, -3.4, 1.34, 13.4, 1.9, .1, ember)
+    with fk.moving('step', 'x', 1.1, 0, 0, 14, work=True):
+        for i in range(12):
+            box(-5.6+i*1.1, -3.4, 1.37, .16, 2.1, .1, dark)
+            box(-5.1+i*1.1, -3.4, 1.38, .34, .9, .08, slag, 20)
     for x in (-4, 1, 6):
         for q in sides:
             block(x, -3.4+q*1.5, .08, 3.2, .4, .4, iron, hard=False)
@@ -1987,6 +2007,10 @@ def crusher():
     tier(-15.6, -6, 2.2, 6, 1.6, 2.4, 5, 7.6, rust)              # what does not pass falls into a skip
     block(-15.6, -6, 0, 1.3, 3, 4.2, ochre)
     heap(-15.6, -6, 1.1, 1.4, 1., copper, 81, 8)
+    for i, (down, speed) in enumerate(((1.5, 190), (1.7, 240), (1.6, 215))):         # at rest it lies in the skip
+        with fk.moving('step', 'z', down, 0, 0, -speed, work=True):
+            for j in range(3):
+                box(-15.6+(i-1)*.42, -6.5+j*.5, .5+j*.3, .24, .2, .18, (copper, earth)[j % 2], i*50+j*30, 20)
     # Silos, pipes, the belt that leaves for the bins.
     for i, x in enumerate((-12.4, -6.6, -.8)):
         k = 15.6+i*1.2
@@ -2002,7 +2026,10 @@ def crusher():
     tier(-9.6, 11.4, 1.1, 3.4, 3.4, 2.6, 4, 3, dark)
     tier(-9.6, 11.4, 3.4, 5.4, 2, 2, 4.6, 4, ochre, hard=False)
     for s_ in sides:
-        fk.sk.tube([(-9.6+s_*2.1, 11.4, 2.2), (-9.6+s_*2.6, 11.4, 2.2)], 1.3, rust, 18)
+        with fk.moving('turn', 'x', -9.6, 11.4, 2.2, 150, work=True):
+            fk.sk.tube([(-9.6+s_*2.1, 11.4, 2.2), (-9.6+s_*2.6, 11.4, 2.2)], 1.3, rust, 18)
+            for i in range(3):
+                box(-9.6+s_*2.62, 11.4, 2.2, .06, .3, 2.4, ochre, tilt=i*60)
     heap(-9.6, 15, .08, 1.2, .7, copper, 82, 8)
     shelf(8.4, 3.2, .08, 3.4, 0, 2.8, seed=171)
     shelf(14, 14.4, .08, 4, 90, 2.8, seed=172)
@@ -2050,6 +2077,11 @@ def orebays():
         box(x, -5.7, 5.2, 1.4, 1.8, .2, rust, tilt=-28)
         box(x, -5.94, 4.4, 2.4, .1, 1.3, cream)
         letters(str(i+1), x, -5.86, 4.4, 1.2, 0, rust)
+        for k, (down, speed) in enumerate(((3.4, 330), (3.7, 415), (3.55, 370))):    # what comes off the belt; at rest it lies in the heap
+            with fk.moving('step', 'z', down, 0, 0, -speed-7*i, work=True):
+                for j in range(3):
+                    q = (3*k+j)*2.4+i
+                    box(x+.45*math.cos(q), -4.7+.2*math.sin(q), .5+j*.45, .26, .22, .22, c, j*40, 20)
         for k in range(3):
             face([(x-3.4+k*3, 7.6, .03), (x-2.6+k*3, 7.6, .03), (x-2.+k*3, 9, .03), (x-2.8+k*3, 9, .03)], ochre, (0, 0, 1))
     place(lambda: kit._belt(-20.2, 20.2, 6.2, 6.2), 0, -9, small=False)
@@ -2211,10 +2243,14 @@ def sorthall():
         for i in range(8):
             x = -17+i*4.4
             block(x, y, .08, .5, .4, 1.4, iron, hard=False)
-            heap(x+1.4, y, .98, .62, .34, (copper, ore, earth)[i % 3], 100+i, 7)
             with fine():
                 box(x+2.6, y+1.1, .7, 1.1, .5, 1.1, (ochre, rust, leafy)[i % 3])
+        with fk.moving('step', 'x', 4.4, 0, 0, 45, work=True):   # out of the one mouth, into the other
+            for i in range(8):
+                heap(-20.4+4.4*i, y, .98, .62, .34, (copper, ore)[y > -3], 100, 7)
+                heap(-18.2+4.4*i, y+.1, .98, .44, .22, earth, 101, 7)
         tier(-19.6, y, 1., 3.4, 1.4, 1.6, 2.8, 2.8, rust)
+        tier(14.2, y, 1., 2.3, 1.6, 1.6, 2., 1.8, rust)
     f = 3.4
     slab(-12, -12.6, 14, -9.4, f, tread, .2, dark, iron)
     rail([(-11.9, -9.5), (13.9, -9.5), (13.9, -12.4)], f, ochre)
@@ -2609,7 +2645,12 @@ def repairbay():
     bench_(9.4, 9.4, .08, 3.4, -90, 205)
     engine(-1.2, -3.4, 1., 90, .7)
     block(-1.2, -3.4, .08, .7, 1.6, 1.6, ochre)
-    wheel(-9.6, -4.4, 1.1, 1., .7, 12, lug=False)
+    p = Vector((-9.6, -4.4, 1.1))
+    with fk.moving('turn', 'x', *p, 70, work=True):              # a wheel on the bench that tries it
+        wheel(*p, 1., .7, 0, lug=False)
+        for i in range(2):
+            for s_ in sides:
+                box(p.x+s_*.39, p.y, p.z, .05, .2, 1.5, bone, tilt=i*90)
     solid(-9.6, -4.4, 1, 1, 2, 2)
     girder((-5, -14, h-.4), (-5, 14, h-.4), .8, 10, .24, ochre)
     box(-5, 5, h-1.6, 1.1, 1., .8, ochre)
@@ -2778,6 +2819,13 @@ def pumphall():
         block(x, -2.6, .08, .9, 5, 4.2, conc)
         lathe(x, -2.6, [(1.7, .9), (1.8, 1.6), (1.5, 2.2), (.9, 2.6), (.9, 4.4), (.4, 4.8)], (leafy, ochre, leafy)[i], 16, True)
         fk.disc_solid(x, -2.6, 1.7, .9, 4.6, 6)
+        with fk.moving('turn', 'z', x, -2.6, 0, (150, -120, 135)[i], work=True):
+            lathe(x, -2.6, [(.92, 3.7), (1.12, 3.7), (1.12, 3.95), (.92, 3.95)], rust, 16, False)
+            for j in range(4):                                   # its flywheel, high enough to be seen from the gallery
+                a = j*90
+                box(x+1.*math.cos(math.radians(a)), -2.6+1.*math.sin(math.radians(a)), 3.84, .34, .3, .34, bone, a)
+            box(x, -2.6, 4.84, 1.1, .2, .1, bone)
+            box(x, -2.6, 4.84, .2, 1.1, .1, bone)
         pipe([(x, -1, 1.5), (x, 2.6, 1.5), (x, 2.6, .1)], .42, ochre, 12)
         solid(x, 1.6, .9, 1, 2.4, 1.8)
     f = 3.9
@@ -3397,17 +3445,22 @@ def stonesaw():
     solid(0, -1.4, 8.3, 11, 3.8, 2.2)
     box(0, .75, 7.7, 11, .4, .5, iron)
     r, z = 3.3, 3.9                                              # the blade
-    fk.sk.tube([(0, -.55, z), (0, -.4, z)], r, sawn, 40)
     solid(0, -.5, z, 5.4, .2, 5.4)
-    for a in range(28):
-        t = math.tau*a/28
-        with fine():
-            box(r*1.01*math.cos(t), -.475, z+r*1.01*math.sin(t), .3, .19, .2, dark, 0, 0, -math.degrees(t))
-    for y0, y1, q, c in ((-1.2, .2, .8, red), (-.6, .3, .45, dark)):
-        fk.sk.tube([(0, y0, z), (0, y1, z)], q, c, 18)
+    with fk.moving('turn', 'y', 0, 0, z, 110, work=True):        # it cuts while there is stone and room for more
+        fk.sk.tube([(0, -.55, z), (0, -.4, z)], r, sawn, 40)
+        for a in range(28):
+            t = math.tau*a/28
+            with fine():
+                box(r*1.01*math.cos(t), -.475, z+r*1.01*math.sin(t), .3, .19, .2, dark, 0, 0, -math.degrees(t))
+        for y0, y1, q, c in ((-1.2, .2, .8, red), (-.6, .3, .45, dark)):
+            fk.sk.tube([(0, y0, z), (0, y1, z)], q, c, 18)
+        for a in range(4):                                       # rust along its spokes
+            box(0, -.39, z, .36, .04, 5.7, rust, roll=a*45)
+            box(0, -.56, z, .36, .04, 5.7, rust, roll=a*45)
     block(0, -3, 0, 5.4, 3., 1.6, dark)
     for i in range(5):
-        cloth([(-1.6+.6*i, .1, 7.2), (-1.2+.6*i, .1, 7.2), (-1.1+.6*i, .2, 1.8), (-1.6+.6*i, .2, 1.8)], foam, (0, 1, 0))
+        with fk.stocked('work', 1):
+            cloth([(-1.6+.6*i, .1, 7.2), (-1.2+.6*i, .1, 7.2), (-1.1+.6*i, .2, 1.8), (-1.6+.6*i, .2, 1.8)], foam, (0, 1, 0))
     slab_stone(0, 2.4, .5, 2.2, 6.6, 1.5, 0, 0)                  # the block under it, its rails and wagon
     for q in sides:
         box(q*.8, 2., .1, .16, 12, .16, dark)
