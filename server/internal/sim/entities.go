@@ -12,6 +12,8 @@
 package sim
 
 import (
+	"slices"
+
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/terrain"
@@ -118,6 +120,7 @@ func stepDefault(e *Ent, dt float64, ctx StepCtx) {}
 type World struct {
 	Ents  map[uint32]*Ent
 	order []uint32
+	list  []*Ent // the same, in that order: a round looks at all of them
 	turn  uint64
 }
 
@@ -138,6 +141,9 @@ func (w *World) Add(e *Ent) {
 	w.turn++
 	if _, exists := w.Ents[e.ID]; !exists {
 		w.order = append(w.order, e.ID)
+		w.list = append(w.list, e)
+	} else {
+		w.list[slices.Index(w.order, e.ID)] = e
 	}
 	w.Ents[e.ID] = e
 }
@@ -154,6 +160,7 @@ func (w *World) Remove(id uint32) {
 	for i, oid := range w.order {
 		if oid == id {
 			w.order = append(w.order[:i], w.order[i+1:]...)
+			w.list = slices.Delete(w.list, i, i+1)
 			break
 		}
 	}

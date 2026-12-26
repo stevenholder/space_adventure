@@ -46,6 +46,10 @@ type Body struct {
 	Headshots bool
 }
 
+// HitboxMost is how far the hull of anything reaches from its place at most, in
+// metres: a round asks no more about who is farther off than that.
+const HitboxMost = 10
+
 // LifeTicksForRange derives LifeTicks from a weapon's max_range and
 // projectile_speed, in whole ticks (GDD "LifeTicks is derived from
 // range/speed in TICKS, not accumulated seconds" — summing dt instead
@@ -111,12 +115,12 @@ func StepProjectile(e *Ent, dt float64, ctx StepCtx) {
 		}
 		var bestID uint32
 		found := false
-		for _, id := range ctx.World.order {
-			if id == e.ID || id == state.Owner {
+		for _, victim := range ctx.World.list {
+			id, reach := victim.ID, segLen+HitboxMost
+			if d := Vec(victim.Pos).Sub(prev); d.Dot(d) > reach*reach || id == e.ID || id == state.Owner {
 				continue
 			}
-			victim := ctx.World.Ents[id]
-			if victim == nil || victim.Health <= 0 || victim.Flags&protocol.FlagDead != 0 {
+			if victim.Health <= 0 || victim.Flags&protocol.FlagDead != 0 {
 				continue
 			}
 			def := ctx.DefOf(victim)

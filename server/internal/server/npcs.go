@@ -215,9 +215,9 @@ func (s *Server) stepNPCs(tick uint32) {
 		// Against everything solid -- structures, rocks, props, players,
 		// rovers, ships, other NPCs -- not just the shipped walls.
 		case (state == ai.StateAggro || state == ai.StateAttack) && haveTarget:
-			n.stepSteer(target, s.terrain, s.collidersNear(n.ent.ID, sim.Vec(n.ent.Pos)))
+			n.stepSteer(s, target)
 		case state == ai.StateLeash:
-			n.stepSteer(n.brain.Post, s.terrain, s.collidersNear(n.ent.ID, sim.Vec(n.ent.Pos)))
+			n.stepSteer(s, n.brain.Post)
 		case state == ai.StatePatrol && n.wander > 0:
 			n.stepWander(s)
 		}
@@ -358,7 +358,7 @@ func (n *npcAI) stepWander(s *Server) {
 		n.legPoint, n.hasPoint, n.legTicks = p, true, 0
 	}
 	n.steer.Speed = n.arch.MoveSpeed * wanderSpeed
-	n.stepSteer(n.legPoint, s.terrain, s.collidersNear(n.ent.ID, sim.Vec(n.ent.Pos)))
+	n.stepSteer(s, n.legPoint)
 	n.legTicks++
 	if vecDist(n.ent.Pos, n.legPoint) <= wanderArrive || n.legTicks >= ticksOf(wanderLeg) {
 		n.hasPoint = false
@@ -391,12 +391,29 @@ func (s *Server) pickWanderPoint(post [3]float64, r float64) ([3]float64, bool) 
 }
 
 // stepSteer moves the NPC one tick and writes the result back onto the entity.
-func (n *npcAI) stepSteer(target [3]float64, t *terrain.Field, cs []protocol.Collider) {
+func (n *npcAI) stepSteer(s *Server, target [3]float64) {
 	n.steer.Pos = n.ent.Pos
-	ai.Step(&n.steer, target, sim.DT, t, cs)
+	s.walk(&n.steer, n.ent.ID, target)
 	n.ent.Pos = n.steer.Pos
 	n.ent.Vel = n.steer.Vel
 	n.ent.Quat = quatFromForward(n.steer.Facing, n.ent.Pos)
+}
+
+const (
+	walkReach  = 6.0 // m: what is solid farther from a walker than this
+	walkPushed = 3.0 // cannot have touched it if it has come no farther than this
+)
+
+// walk is ai.Step for the body id, at st.Pos: among the houses of a town only a
+// few of what collidersNear finds are near enough for somebody on foot. Who was
+// pushed far walks that step again against all of it, so nothing comes out otherwise.
+func (s *Server) walk(st *ai.Steerer, id uint32, goal [3]float64) {
+	was := *st
+	ai.Step(st, goal, sim.DT, s.terrain, s.collidersWithin(id, sim.Vec(was.Pos), walkReach))
+	if !(vecDist(st.Pos, was.Pos) < walkPushed) {
+		*st = was
+		ai.Step(st, goal, sim.DT, s.terrain, s.collidersNear(id, sim.Vec(was.Pos)))
+	}
 }
 
 // eyeOf raises a body's feet to its eye, h metres along its up.
