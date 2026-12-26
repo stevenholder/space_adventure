@@ -20,6 +20,8 @@ Explore [Spanline Industries](Spanline-Industries-v1/README.md) for rigging equi
 
 Explore [Rivet Works](Rivet-Works-v1/README.md) for fabrication tools, crew armor, yard defenses, mobile workshops, foundries and the fate of a discontinued hinge.
 
+Explore [Lumen Instruments](Lumen-Instruments-v1/README.md) for survey equipment, crew armor, optical weapons, ships, vehicles, chart libraries and the mystery of a missing ferry route.
+
 Follow the production guides in `docs/visual` on main. These studies extend the art bible’s Stylized Frontier Realism. Use the silhouettes, materials and physical cues for visual review. Keep generated references and HTML prototypes outside game imports and the CC0 manifest.
 
 - **World and scale.** “Contested Frontier” is a working label for the unnamed contested world in WORLD_BIBLE.md. The mountain vistas illustrate a larger planet. Preserve the short horizon on the starter sphere. Leave the origin of the three suspended objects open.
