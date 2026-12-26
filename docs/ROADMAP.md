@@ -5,6 +5,12 @@ two alternate team palettes and shape recognition against bright terrain
 and dark interiors. Compare the sight preview with the practice range.
 Test reduced motion and muted alerts with identical PvP loadouts.
 
+**Haven H1 (defaults chosen, open to review).** [Placement and checklist](visual/haven/IMPLEMENTATION.md).
+Follow existing live origins. The two approaches share a west turnout and a
+12 m deck. Keep the inspection walk 7 m below the deck. Give Reedmarket
+six roaming workers and use the Port shop stock for Nera. Begin H2 with
+the sample desk and an explicit choice about joining.
+
 **Accessibility and HUD (defaults chosen, open to review).** Expanded
 preserves the familiar readouts. Compare Compact in combat, test the
 left-hand objective with chat open and check text at maximum size in
