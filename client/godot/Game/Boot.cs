@@ -1110,7 +1110,7 @@ namespace SpaceAdventure.Game
             // The rig fixes its own window (--resolution, headless shots), so
             // the saved display mode is for a player's session only.
             if (!Rigged) ApplySettings();
-            else GetTree().Root.ContentScaleFactor = _settings.UiScale;
+            else ApplyInterface();
 
             // -dumpNodes <asset id>: print the imported node tree and clips,
             // then quit. Pins the node-name and animation import rules.
@@ -2911,9 +2911,20 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>Window mode, canvas scale, volumes and look speed from the settings.</summary>
+        private void ApplyInterface()
+        {
+            var window=GetTree().Root;
+            if (!Mathf.IsEqualApprox(window.ContentScaleFactor,_settings.UiScale))
+                window.ContentScaleFactor=_settings.UiScale;
+            GameUI.ApplyText(_ui.Root,_settings.TextScale);
+            _hudView.SetLayout(_settings);
+            _hotbarView.SetLift(_settings.HudLift);
+        }
+
         private void ApplySettings()
         {
             if (!Rigged) _settings.Apply(GetTree().Root);
+            ApplyInterface();
             _settings.ApplyVolume();
             _fps.Sensitivity = FpsController.BaseSensitivity * _settings.MouseSensitivity;
             if (privateStation != null) privateStation.MouseSensitivity = _settings.MouseSensitivity;
@@ -4027,6 +4038,17 @@ namespace SpaceAdventure.Game
         private static void BindChecks(Action<string, bool> Check)
         {
             Binds.Reset();
+            Check("accessibility: large panels fit small canvases and never upscale on wide displays",
+                GameUI.Fit(new(1280,720),new(1870,776))*1870 <=1248.01f &&
+                GameUI.Fit(new(1920,720),new(1080,900))*900 <=688.01f &&
+                GameUI.Fit(new(2560,1440),new(1330,886))==1);
+            var layoutTest=new Settings { UiScale=1.5f,TextScale=1.2f,Compact=true,ObjectiveLeft=true,
+                EdgeInset=.35f,HudLift=1,Master=.4f,MouseSensitivity=2,DisplayMode=2 };
+            layoutTest.ResetInterface();
+            Check("accessibility: resetting layout preserves controls, sound and display mode",
+                layoutTest.UiScale==1 && layoutTest.TextScale==1 && !layoutTest.Compact && !layoutTest.ObjectiveLeft &&
+                layoutTest.EdgeInset==0 && layoutTest.HudLift==0 && layoutTest.Master==.4f &&
+                layoutTest.MouseSensitivity==2 && layoutTest.DisplayMode==2);
             Check("shop: item, type and slot search ignores case and outer spaces",
                 ShopView.Matches("Pulse Rifle","weapon","primary"," PULSE ") &&
                 ShopView.Matches("Pulse Rifle","weapon","primary","Weapon") &&

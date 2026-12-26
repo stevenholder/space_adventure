@@ -16,6 +16,10 @@ public partial class FrontierHud
     internal string Flight;
     /// <summary>At the controls of a ship with its own instruments: no crosshair and no weapon over them.</summary>
     internal bool Instruments;
+    internal Settings LayoutOptions;
+    internal static float BottomMargin(float lift) => 38+Mathf.Round(110*lift);
+    private float SideInset => 40+Mathf.Round((LayoutOptions?.EdgeInset ?? 0)*Mathf.Min(180,Size.X*.1f));
+    private bool Compact => LayoutOptions?.Compact == true;
     internal bool PanelOpen;
     internal bool Driver, Pilot, EnginesOff;
     internal readonly record struct SurfaceGoal(string Title, string Action, string Detail, int Count = 0, int Total = 0, string Category = "H A V E N");
@@ -69,6 +73,7 @@ public partial class FrontierHud
     private void DrawSurface()
     {
         font=GetThemeDefaultFont();
+        if (PanelOpen && Size.Y<1100 && !Notice.priority) return;
         var center=Size/2;
         if (!PanelOpen)
         {
@@ -77,31 +82,38 @@ public partial class FrontierHud
             DrawWar(center.X);
             if (!Instruments) Reticle(center);
         }
-        float bottom=Size.Y-38;
-        float heightVitals=PanelOpen ? 66 : 108;
+        float edge=PanelOpen ? 40 : SideInset;
+        float bottom=Size.Y-BottomMargin(PanelOpen ? 0 : LayoutOptions?.HudLift ?? 0);
+        // On a narrow canvas move above the quick slots instead of covering their keys.
+        if (!PanelOpen && !Pilot && Size.X/2-310 < edge+(Driver ? 438 : 351)) bottom-=72;
+        float heightVitals=PanelOpen || Compact ? 66 : 108;
         float y=bottom-heightVitals;
-        Plate(40,y,351,heightVitals);
+        Plate(edge,y,351,heightVitals);
         bool critical = Health.max>0 && Health.value < .30 * Health.max;
         var color = critical ? new Color(GameUI.Short) : Cyan;
         string hp = $"{Health.value} / {Health.max}";
-        Text(62,y+32,critical ? "LOW HEALTH" : "HEALTH",19,critical ? color : White);
-        Text(370-Width(hp,22),y+32,hp,22,color);
-        Bar(62,y+46,310,20,(int)Math.Ceiling(20.0*Health.value/Math.Max(1,Health.max)),
+        Text(edge+22,y+32,critical ? "LOW HEALTH" : "HEALTH",19,critical ? color : White,300-Width(hp,22));
+        Text(edge+330-Width(hp,22),y+32,hp,22,color);
+        Bar(edge+22,y+46,310,20,(int)Math.Ceiling(20.0*Health.value/Math.Max(1,Health.max)),
             color);
         float topRight = Size.X < 1570 ? 190 : 116;
-        float left = Size.X - 478;
+        float left = LayoutOptions?.ObjectiveLeft == true ? edge : Size.X - 438 - edge;
+        if (left < center.X+230 && left+438 > center.X-230) topRight=190;
         if (PanelOpen)
         {
             if (Notice.priority) Message(Notice.text, Gold);
             return;
         }
-        Text(62,y+88,Credits<0 ? "— CR" : $"{Credits:N0} CR",20,Gold,144);
-        string mass=$"{Carry.kg:0.#} / {Carry.cap:0.#} kg";
-        Text(370-Width(mass,19),y+88,mass,19,Carry.load==0?Muted:Gold);
+        if (!Compact)
+        {
+            Text(edge+22,y+88,Credits<0 ? "— CR" : $"{Credits:N0} CR",20,Gold,144);
+            string mass=$"{Carry.kg:0.#} / {Carry.cap:0.#} kg";
+            Text(edge+330-Mathf.Min(156,Width(mass,19)),y+88,mass,19,Carry.load==0?Muted:Gold,156);
+        }
         if (Carry.load>0)
         {
-            Plate(40,y-54,351,44,true);
-            Text(62,y-26,Carry.load==1?"OVERLOADED   /   No sprint":"PINNED   /   Drop or store gear",18,Gold);
+            Plate(edge,y-54,351,44,true);
+            Text(edge+22,y-26,Carry.load==1?"OVERLOADED   /   No sprint":"PINNED   /   Drop or store gear",18,Gold,310);
         }
 
         if (Driver || Pilot) DrawControls(bottom);
@@ -111,8 +123,9 @@ public partial class FrontierHud
         if (!string.IsNullOrEmpty(goal.Title))
         {
             var lines = Wrap(goal.Action, 20);
-            var hints = Wrap(goal.Detail ?? "",18);
-            float height = 116 + lines.Count * 27 + hints.Count * 24;
+            var hints = Wrap(Compact ? "" : goal.Detail ?? "",18);
+            int actionStep=GameUI.Pixels(27),hintStep=GameUI.Pixels(24);
+            float height = 116 + lines.Count * actionStep + hints.Count * hintStep;
             Plate(left, topRight, 438, height, true);
             float x = left + 24;
             Text(x, topRight + 32, goal.Category, 17, Gold,212);
@@ -122,8 +135,8 @@ public partial class FrontierHud
             if (goal.Total > 0) Bar(x, topRight + 88, 394, goal.Total, goal.Count, Gold);
             else DrawLine(new(x, topRight + 88), new(x + 390, topRight + 88), Rail, 2);
             float lineY = topRight + 121;
-            foreach (string line in lines) { Text(x, lineY, line, 20, White, 390); lineY += 27; }
-            foreach (string line in hints) { Text(x, lineY, line, 18, Cyan, 390); lineY += 24; }
+            foreach (string line in lines) { Text(x, lineY, line, 20, White, 390); lineY += actionStep; }
+            foreach (string line in hints) { Text(x, lineY, line, 18, Cyan, 390); lineY += hintStep; }
             topRight += height + 8;
         }
 
@@ -131,9 +144,10 @@ public partial class FrontierHud
         {
             if (string.IsNullOrEmpty(text)) return;
             var lines = Wrap(text, 18);
-            float h = 22 + lines.Count * 24;
+            int step=GameUI.Pixels(24);
+            float h = 22 + lines.Count * step;
             Plate(left, topRight, 438, h, true);
-            for (int i = 0; i < lines.Count; i++) Text(left + 24, topRight + 29 + 24*i, lines[i], 18, tint, 390);
+            for (int i = 0; i < lines.Count; i++) Text(left + 24, topRight + 29 + step*i, lines[i], 18, tint, 390);
             topRight += h + 8;
         }
         if (!Pilot && !Driver) Message(Flight, Cyan);
@@ -142,7 +156,7 @@ public partial class FrontierHud
 
     private void DrawControls(float bottom)
     {
-        float x=Size.X-478, y=bottom-(Pilot ? 184 : 132);
+        float x=Size.X-438-SideInset, y=bottom-(Compact ? 46 : Pilot ? 184 : 132);
         Plate(x,y,438,bottom-y,true);
         string title = Pilot ? "PILOT" : "DRIVER";
         string info = Pilot && EnginesOff ? "ENGINES OFF" :
@@ -150,6 +164,7 @@ public partial class FrontierHud
             Flight;
         Text(x+20,y+30,title,18,Gold);
         Text(x+120,y+30,info,19,Pilot && EnginesOff ? Gold : Cyan,302);
+        if (Compact) return;
         DrawLine(new(x+20,y+43),new(x+418,y+43),Rail,2);
         void Hint(int col,int line,string label,string id,string other=null)
         {
@@ -181,8 +196,8 @@ public partial class FrontierHud
 
     private void DrawWeapon(float y)
     {
-        float right=Size.X-391;
-        Plate(right,y,351,108);
+        float right=Size.X-351-SideInset;
+        Plate(right,y,351,Compact ? 66 : 108);
         string count=$"{Ammo.mag}  /  {Ammo.reserve}";
         Text(right+20,y+32,Ammo.item??"",22,White,Ammo.armed ? 299-Width(count,23) : 308);
         if (Ammo.armed)
@@ -193,10 +208,13 @@ public partial class FrontierHud
             Bar(right+20,y+46,312,ticks,(int)Math.Ceiling((double)ticks*Ammo.mag/capacity),Gold);
         }
         else DrawLine(new(right+20,y+50),new(right+330,y+50),Rail,2);
-        float x1=right+20;
         bool reload = Ammo.armed && Ammo.mag==0 && Ammo.reserve>0;
+        if (Compact && !reload) return;
+        if (Compact) { y-=108; Plate(right,y+60,210,44,true); }
+        float x1=right+20;
         x1+=Keycap(x1,y+65,Binds.Name(Binds.Of(reload ? "reload" : "bags")),reload)+9;
         Text(x1,y+87,reload ? "Reload" : "Backpack",18,White);
+        if (Compact) return;
         x1=right+187;
         x1+=Keycap(x1,y+65,Binds.Name(Binds.Of("journal")),false)+9;
         Text(x1,y+87,"Journal",17,White);

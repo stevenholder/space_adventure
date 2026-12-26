@@ -82,7 +82,7 @@ namespace SpaceAdventure.Game.UI
                 var name = Styles.Display_("", 16, Styles.Amber);
                 var text = new Label { MouseFilter = Control.MouseFilterEnum.Ignore, AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 text.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-                text.AddThemeFontSizeOverride("font_size", 15);
+                GameUI.FontSize(text,15);
                 text.AddThemeColorOverride("font_color", Styles.Cream);
                 row.AddChild(name);
                 row.AddChild(text);
@@ -99,7 +99,7 @@ namespace SpaceAdventure.Game.UI
             _input.AddThemeColorOverride("font_color", Styles.Cream);
             _input.AddThemeColorOverride("font_placeholder_color", Styles.Dust);
             _input.AddThemeColorOverride("caret_color", Styles.Amber);
-            _input.AddThemeFontSizeOverride("font_size", 15);
+            GameUI.FontSize(_input,15);
             _input.TextSubmitted += OnSubmitted;
             _input.GuiInput += OnGuiInput;
             body.AddChild(_input);

@@ -128,7 +128,7 @@ namespace SpaceAdventure.Game.UI
         public static void Clamp(Control target, Control bounds)
         {
             if (target == null || bounds == null) return;
-            Vector2 size = target.Size;
+            Vector2 size = target.Size * target.Scale;
             Vector2 max = bounds.Size - size;
             Vector2 p = target.GlobalPosition;
             target.GlobalPosition = new Vector2(Mathf.Clamp(p.X, 0f, Mathf.Max(0f, max.X)), Mathf.Clamp(p.Y, 0f, Mathf.Max(0f, max.Y)));
@@ -188,6 +188,11 @@ namespace SpaceAdventure.Game.UI
             panel.OffsetRight = left + width;
             panel.OffsetTop = -388;
             panel.OffsetBottom = 388;
+            if (width==Companion || width==Bag && left==-Width/2)
+            {
+                panel.SetMeta("backpack_pair",true);
+                if (panel.GetParentControl() is Control parent) GameUI.FitPair(parent);
+            }
         }
     }
 
@@ -228,7 +233,7 @@ namespace SpaceAdventure.Game.UI
             _title = header.GetChild<Label>(0);
             if (category != null)
             {
-                _title.AddThemeFontSizeOverride("font_size", 27);
+                GameUI.FontSize(_title,27);
                 _title.AddThemeColorOverride("font_color", new Color(FrontierPanel.White));
             }
             stack.AddChild(header);
@@ -241,6 +246,7 @@ namespace SpaceAdventure.Game.UI
             _body = Styles.Column(category != null ? 8 : 2);
             stack.AddChild(_body);
             root.AddChild(Box);
+            GameUI.FitPanel(Box,()=>_paired,this is MenuPage);
         }
 
         public virtual bool Open => Box.Visible;
@@ -598,7 +604,7 @@ namespace SpaceAdventure.Game.UI
             {
                 var button = FrontierPanel.Button(text, primary, action);
                 button.CustomMinimumSize = new(0, 54);
-                button.AddThemeFontSizeOverride("font_size", 19);
+                GameUI.FontSize(button,19);
                 body.AddChild(button);
                 return button;
             }
