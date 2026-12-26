@@ -30,6 +30,7 @@ export const MSG = {
   PLACE_DATA: 0x0017,
   QUEUE: 0x0018,
   SNAPSHOT_DELTA: 0x0019, // instead of SNAPSHOT, with ?delta=1
+  WAR: 0x001b, // JSON, with ?war=1 (docs/FRONTIER-WAR.md)
 }
 
 // seat_result codes (docs/PROTOCOL.md "Constants").
@@ -236,7 +237,7 @@ export function decodeSpawn(p) {
 }
 
 // event (0x0007): u32 entity_id | u16 event_id | u32 data_len | bytes data.
-export const EVENT = { SHOT_FIRED: 0x0002, HIT: 0x0003, DEATH: 0x0004, EQUIPPED: 0x0006, SKILL_XP: 0x000d, GATHER_END: 0x000e, WORN: 0x000f, CHAT: 0x0011, CRAFT_END: 0x0012, PICK_UP_END: 0x0013, GEAR: 0x0014, DOWNED: 0x0015, CHANNEL_END: 0x0016, VEHICLES: 0x0018, VEHICLE_TAKEN: 0x0019, VEHICLE_ALARM: 0x001a, FERRY: 0x001b, ACT: 0x001c, DRAG: 0x001d }
+export const EVENT = { SHOT_FIRED: 0x0002, HIT: 0x0003, DEATH: 0x0004, EQUIPPED: 0x0006, SKILL_XP: 0x000d, GATHER_END: 0x000e, WORN: 0x000f, CHAT: 0x0011, CRAFT_END: 0x0012, PICK_UP_END: 0x0013, GEAR: 0x0014, DOWNED: 0x0015, CHANNEL_END: 0x0016, VEHICLES: 0x0018, VEHICLE_TAKEN: 0x0019, VEHICLE_ALARM: 0x001a, FERRY: 0x001b, ACT: 0x001c, DRAG: 0x001d, STANDING: 0x0020 }
 export function decodeEvent(p) {
   if (p.length < 10) throw new Error(`event: bad size ${p.length}`)
   const entityId = p.readUInt32LE(0)
@@ -367,6 +368,7 @@ export const OP = {
   // Phase 29: shop verbs by name, and `drop` (bag -> loot 2 m ahead).
   VEHICLE_LOCK: 0x0024, VEHICLE_BREACH: 0x0025,
   SHOP_BUY: 0x0002, SHOP_SELL: 0x000f, SHOP_BUYBACK: 0x0014, DROP: 0x001c, LOOT: 0x0026, GRAB: 0x0027, LET_GO: 0x0028, EMOTE: 0x0029,
+  PLEDGE: 0x0030, FREIGHT: 0x0031, DRAW: 0x0032, RESPAWN_AT: 0x0033, FACTION_STORE: 0x0034,
   // Phase 30: `repair` at a bench {uid, station}.
   REPAIR: 0x001d,
   // Phase 31: soft death.

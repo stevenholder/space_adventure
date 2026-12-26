@@ -135,7 +135,7 @@ public partial class Boot
         _stationWork = Work().GetEnumerator();
     }
 
-    private string TravelUrl(string url) => url + (url.Contains('?') ? "&" : "?") + "mesh=1&delta=1&queue=1&pack=1";
+    private string TravelUrl(string url) => url + (url.Contains('?') ? "&" : "?") + "mesh=1&delta=1&queue=1&pack=1&war=1";
 
     /// <summary>Looks at a frame before the game does. True: it was for here.</summary>
     private bool TravelFrame(Net.Frame frame)

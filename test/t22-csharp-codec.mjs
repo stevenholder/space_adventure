@@ -93,6 +93,10 @@ check('S->C queue (a place)', decoded[12], 'queue for=place place=haven position
 check('S->C queue (the game)', decoded[13], 'queue_game for=game place=- position=1 of=2 seconds=0')
 check('S->C place_data (props)', decoded[14], 'place_data type=19 asset=prop.dish')
 check('S->C pack', decoded[15], 'pack place=frontier sha=0a0a0a bytes=21743394')
+check('S->C war', decoded[16],
+  'war full=True pays=1.8 base=12,7 draw=vehicle.rover X1=/40.5/league/61/False here=compact:2,:1 capture=1.5,-2,5003.25' +
+  ' truck=7/compact/C10>X1/412.5/20/supply/168496141/driving gone=6 news=taken/X1/compact/league')
+check('S->C standing', decoded[17], 'standing faction=league rank=Trooper compact=-12 league=31 left=1766600000')
 // #486: the same three frames through both readers, C#'s and the harness's.
 const OWN = '7:0.1,0.2,0.3/0,0,0,1/0,0,0/300,1,88,0,0'
 const SNAPS = [
@@ -105,7 +109,7 @@ const F = (v) => String(+(v + 0).toFixed(3)).replace(/^-0$/, '0')
 const frames = Object.fromEntries(readFileSync(goHex, 'utf8').trim().split('\n').map((l) => l.trim().split(' ')))
 SNAPS.forEach((want, i) => {
   const name = want.split(' ')[0]
-  check(`S->C ${name} (C#)`, decoded[16 + i], want)
+  check(`S->C ${name} (C#)`, decoded[18 + i], want)
   const s = table.apply(Buffer.from(frames[name], 'hex').subarray(2))
   const rows = s.entities && [s.entities[0], ...s.entities.slice(1).sort((a, b) => a.id - b.id)]
   check(`S->C ${name} (harness)`, rows ? `${name} tick=${s.tick} ack=${s.ackSeq} ` + rows.map((e) =>
@@ -129,6 +133,12 @@ if (parsed.length) {
   check('C->S board', parsed[2], 'board vehicle=168496141 seat=2')
   check('C->S disembark', parsed[3], 'disembark')
   check('C->S transfer_ready', parsed[4], 'transfer_ready id=t-1')
+  check('C->S pledge', parsed[5], 'cmd seq=9 opcode=48 data={"npc":7,"join":true}')
+  check('C->S freight', parsed[6], 'cmd seq=10 opcode=49 data={"place":"X1","good":"raw","qty":-3}')
+  check('C->S freight (a hold)', parsed[7], 'cmd seq=11 opcode=49 data={"place":"C10","good":"supply","qty":20,"vehicle":168496141}')
+  check('C->S draw', parsed[8], 'cmd seq=12 opcode=50 data={"place":"C6","vehicle":"vehicle.rover"}')
+  check('C->S respawn_at', parsed[9], 'cmd seq=13 opcode=51 data={"place":"C10"}')
+  check('C->S faction_store', parsed[10], 'cmd seq=14 opcode=52 data={"npc":7,"item":"ammo.cell","qty":100}')
 }
 
 console.log(fails.length ? `OVERALL: FAIL (${fails.join(', ')})` : `OVERALL: PASS (${decoded.length + parsed.length} checks)`)

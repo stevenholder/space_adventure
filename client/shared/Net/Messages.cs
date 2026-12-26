@@ -52,6 +52,8 @@ namespace SpaceAdventure.Net
         public const ushort SnapshotDelta = 0x0019;
         /// <summary>Only on a connection opened with ?pack=1, before `terrain`: which world file (docs/FRONTIER.md).</summary>
         public const ushort Pack = 0x001A;
+        /// <summary>The supply war of this place (docs/FRONTIER-WAR.md): JSON through the end of the frame, with ?war=1.</summary>
+        public const ushort War = 0x001B;
     }
 
     /// <summary>WebSocket close codes the server sends (PROTOCOL.md "Close codes").</summary>
@@ -180,6 +182,12 @@ namespace SpaceAdventure.Net
         public const ushort Grab = 0x0027;      // {target}: take hold of a downed player (docs/MOVES.md)
         public const ushort LetGo = 0x0028;     // {}
         public const ushort Emote = 0x0029;     // {id} -> {}, and an `act` of kind Emote for everybody
+        // The supply war (docs/FRONTIER-WAR.md "On the wire"); bodies and answers in War.cs.
+        public const ushort Pledge = 0x0030;
+        public const ushort Freight = 0x0031;
+        public const ushort Draw = 0x0032;
+        public const ushort RespawnAt = 0x0033;
+        public const ushort FactionStore = 0x0034;
         public const ushort Ammo = 0x0023;      // Phase 32: {weapon,type} -> {inventory,equipped,weapon,stats}
     }
 
@@ -227,6 +235,7 @@ namespace SpaceAdventure.Net
         public const ushort ChannelEnd = 0x0016; // Phase 31: unicast to the channeller, {target,kind,reason}
         public const ushort Act = 0x001C; // a player does something others see: ActEvent (docs/MOVES.md)
         public const ushort Drag = 0x001D; // u32 target, 0: let go. entity_id drags it (docs/MOVES.md)
+        public const ushort Standing = 0x0020; // to one player: {faction,rank,standing,left} (docs/FRONTIER-WAR.md)
     }
 
     /// <summary>`act`: u8 kind, u16 ticks (0: the motion's own length), then what it is about, UTF-8 (docs/MOVES.md "Shown actions").</summary>
