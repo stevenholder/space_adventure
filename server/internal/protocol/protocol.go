@@ -205,6 +205,7 @@ const (
 	EventDrag            uint16 = 0x001D // u32 target (0: let go), broadcast and to who joins: entity_id drags it (docs/MOVES.md)
 	EventDeployed        uint16 = 0x0017 // unicast at public spawn for a deployed colonist, no payload
 	EventChannelEnd      uint16 = 0x0016 // Phase 31: {target,kind,reason}, unicast to the channelling player
+	EventStanding        uint16 = 0x0020 // unicast: JSON {faction,rank,standing,left} (docs/FRONTIER-WAR.md)
 )
 
 // collider kinds (PROTOCOL.md `colliders`).
