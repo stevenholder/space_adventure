@@ -4343,6 +4343,8 @@ terrain resolution and the end of the tick:
   #     feet crossed in a fall: pos onto it, no radial velocity, grounded. For a
   #     box the height counts from before step 7 drew the feet to the terrain, and
   #     a slope adds what it rises in a tick, |vel|·dt·sinθ: a ramp is walked both ways.
+  #     It carries nobody who rises faster than 0.1 m/s from the ground and from the box:
+  #     far out on a station's deck the two are not the same way.
   (pos, vel, grounded) ← seatTops(pos_old, pos, vel, mode, colliders)
 ```
 

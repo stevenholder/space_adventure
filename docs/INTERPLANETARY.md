@@ -122,6 +122,15 @@ Ilex, −140 at Cinderbank; "out" is the side that looks away from the station.
 | Part | Pivot, in the station's frame | Travel |
 |---|---|---|
 | `gate.lift.1` `.2` (Z −45.9), `gate.carrier.1` `.2` (Z −128.1) | on the floor, in the middle of the way | shut at rest; open 8.1 m along the leaf's own +X, into the wall |
+| `collar.1`, `collar.2` | (X, 0, −133), on the floor of the way | in at rest; `.1` 2.5 m and `.2` 5 m along −Z: then `.2` ends at the ship, Z −138 |
+| `clamp.1`, `clamp.2` | (X ± 24, 2.4, −134.1) | in at rest; 3.2 m along −Z, to the ship's side |
+| `crane` | (X + 19.1 out, 0, −86) | ± 29 m along Z, over the three banks |
+| `crane.trolley`, `crane.hook` | the same; they go with the bridge | ± 6.5 m along X; the hook also 6.5 m down |
+
+`struct.home.cradle` stands nowhere: whoever draws a heavy piece puts it under it (origin on the floor in its middle, 11.6 × 23.6 m along
+Z, what it carries stands at Y 0.75), in the lane and at rest in the heavy bay, (X − 20 in, 0, −109). A lot's place in a bank is at 14, 18,
+22 and 26 m out, Z of the bank (−58 `armor`, −86 `ammo`, −114 `weapon`) + 5 for 1 to 4 and − 5 for 5 to 8, 2.8 × 5.7 m, on the floor. No place holds
+anything until the server says so.
 
 A gate that is drawn open is still shut for bodies: its solids stay on the server, so nobody walks out through it.
 
@@ -178,8 +187,9 @@ solid only where it is at rest.
 | `quay_leaf`, 16 × 12 m, the outer half of the bridge | `part.bridge` | (0, 4, 24), under its fixed root (V 18 to 30) | 12 along +V: V 30 to 42 | only with the lift down and its stern door open |
 
 Fixed, for the lots: ready beds 1, 2, 3 at (13.3, 0.33, V 8, 1, -6), the inspection's bed at (-14, 0.33, 0.8), the red cage round
-(-14.5, 0.08, 7.4). The racks at the walls, A1 to A5 on the IN side and B1 to B5 on the OUT side, are empty in the file: lots in them are the
-game's to draw. The lift stands at (0, 6, 64). Its envelope, the way straight up from it and the way in from the sea are free
+(-14.5, 0.08, 7.4). The racks at the walls are empty in the file: lots in them are the game's to draw. A1 to A5 are at U -34.7, B1 to B5 at U 34.7, both at V -15.05, -11.95, -8.85,
+-5.75, -2.65. Each has two decks, at 0.30 and 2.46; free on each are 2.98 along V, 1.2 along U and 2.0 (upper: 1.8) up. A pallet lies with its
+long side along V and is taken from the lane, towards U 0. The lift stands at (0, 6, 64). Its envelope, the way straight up from it and the way in from the sea are free
 (`TestOuterQuayFree`); lamps and rails keep 16 m from its sides.
 
 ## Checks

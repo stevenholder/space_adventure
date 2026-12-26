@@ -111,6 +111,7 @@ const TESTS = [
   { name: 't65', file: 't65-shown-actions.mjs', mode: 'bare', start: STD + ',mat.scrap=30', min: 4 },
   { name: 't70', file: 't70-factions.mjs', mode: 'self', min: 6 },
   { name: 't72', file: 't72-frontier-war.mjs', mode: 'self', min: 10 },
+  { name: 't73', file: 't73-first-evening.mjs', mode: 'self', min: 30 },
   { name: 't74', file: 't74-freight.mjs', mode: 'self', min: 8 },
   { name: 't75', file: 't75-first-cells.mjs', mode: 'self', min: 6 },
   { name: 't68', file: 't68-moves.mjs', mode: 'bare', start: 'ammo.cell=120,weapon.pulse=1', min: 15, world: TEST },

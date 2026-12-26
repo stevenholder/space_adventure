@@ -948,20 +948,21 @@ the same way: `--maker default|switchback|rivet|lumen`, `--draft`, `--fast`. It 
 paints of the frontier's kits, so on the shared sheets in `art/tex` and not on a bake: the ships are up to 176 m long.
 
 ```sh
-LD_LIBRARY_PATH=/usr/lib/wsl/lib blender -b --python-exit-code 1 --python art/tools/bpy/freighters.py -- lift_rivet
+LD_LIBRARY_PATH=/usr/lib/wsl/lib blender -b --python-exit-code 1 --python art/tools/bpy/freighters.py -- lift_rivet carrier_rivet
 ```
 
 It writes `ships/<name>.glb`, `ships/<name>.lod1.glb` (the same nodes, about a quarter of the triangles) and both manifest
-rows (`ship.lift.rivet`, `ship.lift.rivet.lod1`). `--look <folder>` also renders quick pictures. Every moving part is a
+rows (`ship.lift.rivet`, `ship.lift.rivet.lod1`, and so for `ship.carrier.rivet`, the Sounding). `--look <folder>` also renders quick pictures. Every moving part is a
 node `part.<name>` with an empty `part.<name>.end` beside it: move the node from the one transform to the other in a
 straight line. Nothing touches on the way. `engine.<n>` blow along their own +Z, as the shuttles'. `lamp.hold.<n>` are where
 lights for the hold belong; the review scene puts an `OmniLight3D` of range 15 and energy 1.1 at each.
 
 `tools/freighters.mjs` (in `npm test`; `-v` prints the measures) holds the files against the contract: the envelope, the
 way in, the hold and every position with its load, with the parts at rest and at their ends, and that the solids in
-`server/data/vehicles.json` stand where the walls, the floor and the bulkheads are.
+`server/data/vehicles.json` stand where the walls, the floor and the bulkheads are. It also looks at the hull with some
+thousand rays, out of the hold and in from 300 m: none may meet the back of a face, for there one sees through the ship.
 
-Judge it in the client: `-shuttleCapture /absolute/folder -shuttle ship.lift.rivet`.
+Judge it in the client: `-shuttleCapture /absolute/folder -shuttle ship.lift.rivet` (or `ship.carrier.rivet`).
 
 ## The freight truck
 

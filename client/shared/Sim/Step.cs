@@ -235,7 +235,7 @@ namespace SpaceAdventure.Sim
             {
                 if (c.Kind == ColliderKind.Box)
                 {
-                    if (!Collide.TopFace(c, s.Pos, up, out Vec3 face, out Vec3 top) || Vec3.Dot(face, up) < Math.Cos(TerrainField.MaxSlope) || Vec3.Dot(s.Vel, up) > .1) continue;
+                    if (!Collide.TopFace(c, s.Pos, up, out Vec3 face, out Vec3 top) || Vec3.Dot(face, up) < Math.Cos(TerrainField.MaxSlope) || Math.Min(Vec3.Dot(s.Vel, up), Vec3.Dot(s.Vel, face)) > .1) continue;
                     double h = Vec3.Dot(top - s.Pos, face);
                     if (h <= best) continue;
                     if (walked)
