@@ -439,44 +439,90 @@ for i, p, name, (e, h, n), yaw in site.points('bay', 'door'):
 green = Grid()
 
 
-def grow(id, e, n, r, near=.6):
+def grow(id, e, n, r, near=.6, yaw=None):
     """Plants one, if there is room."""
     if math.hypot(e, n) < 108 or in_river(e, n, 5) or e > edge(max(-333, min(333, n)))+4 or not clear(e, n, near) or next(green.hits(upright(e, n, -1, 1, 2*r, 2*r), 0), None):
         return False
     q = upright(e, n, -50, 80, 1, 1)
     if next(yards.hits(q, 0), None):
         return False
-    add(id, e, n, rng.uniform(0, 360))
+    add(id, e, n, rng.uniform(0, 360) if yaw is None else yaw)
     green.add(upright(e, n, -1, 1, 2*r, 2*r), 0)
     return True
 
 
+def level_at(e, n, r):
+    h = [site.ground(e+r*x, n+r*z) for x, z in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]
+    return max(h)-min(h) < .2*r
+
+
 R = 345
-for _ in range(5600):
-    e, n = rng.uniform(-R-60, R), rng.uniform(-R, R)
-    if math.hypot(max(e, e*.86), n) > R:
+# Beds, benches and planters along the walls of the houses; what is behind a door or a bay stays free.
+HOUSES = dict(home_a=8.6, home_b=10.4, home_c=6.8, home_d=6, home_e=7, archive=13, nursery=11, pumphall=12, glasshouse=6, observatory_s=12)
+for p in list(put):
+    r = HOUSES.get(p['id'][len(A):] if p['id'].startswith(A) else '')
+    if not r or math.hypot(p['east'], p['north']) < 125:
         continue
-    inner = pads(e, n)
-    kind = rng.random()
-    big = kind < .5 and inner < 3
-    grow('fir_a' if big else 'fir_b' if kind < .8 else 'fir_c', e, n, 2.7 if big else 2.1 if kind < .8 else 1.6, 2.8 if big else 2)
-for _ in range(2600):
-    e, n = rng.uniform(-240, R), rng.uniform(-R, R)
-    if math.hypot(e, n) > R:
+    k = rng.randrange(5)
+    for b in range(0, 360, 24):
+        for out in (0, 2, 4, 6, 8, 10, 12):              # outward until it is free of the wall
+            s_, c_ = math.sin(math.radians(b)), math.cos(math.radians(b))
+            e, n = p['east']+(r+out)*s_, p['north']+(r+out)*c_
+            id = ('bed', 'lupin', 'bed', 'shrub', 'bench', 'bed', 'fern', 'planter')[(b//24+k) % 8]
+            if id in ('bed', 'bench', 'planter') and not level_at(e, n, 2):
+                id = 'shrub'
+            if grow(id, e, n, dict(bed=2.6, bench=2.2, planter=3).get(id, 1.3), dict(bed=1.9, bench=1.7, planter=2.6).get(id, .7), b if id in ('bed', 'bench') else None):
+                break
+# Maples in line along the streets, at one hand's distance from the kerb: one looks down the street between them.
+for r in roads:
+    if r['kind'] not in ('road', 'lane'):
         continue
-    d = way(e, n)
-    if d < 7 or pads(e, n):
-        k = rng.random()
-        grow('shrub' if k < .4 else 'fern' if k < .7 else 'lupin' if k < .93 else 'rock_a', e, n, 1.2 if k < .93 else 2.4, .5 if k < .93 else 2)
-for _ in range(500):
+    for i, (e, n, h, yaw, _) in enumerate(spans(r['points'], 19)):
+        s_ = math.radians(yaw)
+        for k in (1, -1):
+            x, z = e+(r['width']/2+4.6)*k*math.cos(s_), n-(r['width']/2+4.6)*k*math.sin(s_)
+            if i % 4 != 3:
+                grow('maple', x, z, 4, 1.6)
+# Groves: two or three kinds together, clearings between them; closer to each other at the edge of the town.
+GROVES = ((('firs', 'fir_a', 'maple'), 'thicket'), (('maple', 'maple', 'fir_c'), 'lupin'), (('firs', 'fir_b', 'fir_c'), 'fern'), (('maple', 'fir_b', 'maple'), 'thicket'))
+groves = []
+for _ in range(9000):
+    e, n = rng.uniform(-R-40, R), rng.uniform(-R, R)
+    far = math.hypot(max(e, e*.86), n)
+    if far > R or far < 150 or way(e, n) < 15 or pads(e, n) > 8 or not clear(e, n, 7):
+        continue
+    if any(math.hypot(e-x, n-z) < (29 if far > 275 else 33) for x, z in groves):
+        continue
+    groves.append((e, n))
+    trees, low = rng.choice(GROVES)
+    size = rng.uniform(8, 13) if far > 275 else rng.uniform(6.5, 10)
+    for i in range(16 if far > 275 else 10):
+        a, q = rng.uniform(0, math.tau), size*math.sqrt(rng.random())
+        x, z, id = e+q*math.cos(a), n+q*math.sin(a), trees[0] if i == 0 else rng.choice(trees[1:] if trees[0] == 'firs' else trees)
+        if id == 'firs':
+            x, z = e, n
+            if not level_at(x, z, 5):
+                id = 'fir_a'
+        grow(id, x, z, dict(firs=4.6, fir_a=2.8, fir_b=2.3, maple=3).get(id, 1.8), 5.4 if id == 'firs' else 2.6)
+    for i in range(7):
+        a = rng.uniform(0, math.tau)
+        q = size+rng.uniform(.5, 3.5)
+        grow(low if i % 3 else 'shrub', e+q*math.cos(a), n+q*math.sin(a), 3.2 if low == 'thicket' and i % 3 else 1.3, 3 if low == 'thicket' and i % 3 else .8)
+    if rng.random() < .5:
+        a = rng.uniform(0, math.tau)
+        grow(rng.choice(('rock_a', 'rock_b')), e+(size+2)*math.cos(a), n+(size+2)*math.sin(a), 3.4, 3)
+# Drifts of flowers and ferns in the clearings.
+for _ in range(110):
     e, n = rng.uniform(-240, R), rng.uniform(-R, R)
-    if way(e, n) > 4 and math.hypot(e, n) < R:
-        grow('rock_b' if rng.random() < .4 else 'rock_a', e, n, 3.4, 3)
-for b in range(0, 360, 4):           # the inside of the loop: a belt of green behind the arcades
-    for r0 in (112, 117.5):
-        e, n = ring(r0+rng.uniform(-1, 1), b+rng.uniform(-1.2, 1.2))
-        k = rng.random()
-        grow('maple' if k < .3 else 'fir_b' if k < .6 else 'fir_c' if k < .75 else 'shrub', e, n, 2, 1.2)
+    if math.hypot(e, n) > R or way(e, n) > 30:
+        continue
+    id = rng.choice(('lupin', 'lupin', 'fern', 'shrub'))
+    for i in range(rng.randint(3, 6)):
+        grow(id, e+rng.gauss(0, 3), n+rng.gauss(0, 3), 1.2, .6)
+for b in range(0, 360, 8):           # the inside of the loop, behind the arcades: maples in pairs, low green between
+    k = b//8 % 5
+    e, n = ring(115+rng.uniform(-1, 1), b+rng.uniform(-1, 1))
+    grow(('maple', 'maple', 'shrub', 'fir_b', 'lupin')[k], e, n, 2, 1.2)
 
 # ---- the people --------------------------------------------------------------------------------------
 JOB = dict(station='surveyor', tunnel='grower', archive='analyst', nursery='botanist', pumphall='tech', observatory='planner', terminal='steward',
@@ -488,7 +534,7 @@ for x in zone_file['entities']:                     # what the live landing has,
     row = dict(east=x['pos'][0], north=x['pos'][2])
     if x['type'] == 'node':
         nodes.append(dict({'def': x['def']}, **row, grade=x['grade']))
-    else:
+    elif x['def'] not in ('npc.assembly.recruiter', 'npc.assembly.quartermaster'):    # those two come to the marks `recruit` and `store`
         people.append(dict({'def': x['def']}, **row, height=.06, yaw=x['yaw'], **({'route': [[q[0], q[2], .06] for q in x['route']]} if 'route' in x else {})))
 GUARD, GUN = 'npc.assembly.guard', 'npc.assembly.gunner'      # the garrison (docs/FRONTIER-WAR.md): no rounds, no jobs
 for p in people:
