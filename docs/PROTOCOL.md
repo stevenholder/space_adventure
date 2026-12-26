@@ -996,7 +996,9 @@ as `[x, y, z, half x, half y, half z]` from the middle of the floor. The floor l
 line from the place's middle through `pos`; x is to its east and z to its north. In open space the client
 takes its colliders from here, and the `colliders` frame that lists the
 same boxes may be ignored. A station over a planet has its boxes in that planet's
-`colliders` alone, and no `solids` here.
+`colliders` alone, and no `solids` here. It may also have `floors: [[x, z, half x, half z], …]` (more floors at the height of the
+deck, which both simulations have to know), `pieces: [{name, asset, at, yaw}, …]` and `lights: [[x, y, z, range, strength], …]`
+(what the client draws; `docs/WORLDS.md` "Stations").
 
 Phase 11.7 adds, additively: `equip_slots` (the ordered slot set the character panel draws and `equip` validates against), `inv_slots`, and per item `desc`, `armor:{value}`, `weapon:{damage,fire_interval,magazine,max_range,…}` for tooltips and the stats block.
 

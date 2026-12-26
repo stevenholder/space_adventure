@@ -104,8 +104,8 @@ internal static partial class Program
     private static string Wet(double under) => under > 0 ? ",\"water\":" + F(under) : "";
 
     /// <summary>The deck both dump tools put over their planet (server/cmd/server/flightdump.go testDeck).</summary>
-    private static Deck SideDeck => new Deck(new Vec3(3464.1016151, -2000, 0), 30, 24, 14);
-    private static Deck TestDeck => new Deck(new Vec3(0, 4000, 0), 30, 24, 14);
+    private static Deck SideDeck => new Deck(new Vec3(3464.1016151, -2000, 0), 30, 24, 14, new double[] { -20, 41, 4, 20 });
+    private static Deck TestDeck => new Deck(new Vec3(0, 4000, 0), 30, 24, 14, new double[] { -20, 41, 4, 20 });
 
     private static string Arg(string[] args, string name)
     {

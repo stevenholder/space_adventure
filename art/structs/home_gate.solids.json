@@ -1,0 +1,7 @@
+{
+ "id": "struct.home.gate",
+ "solids": [
+  {"kind": "box", "center": [4.05, 5.0, 0.0], "half": [4.05, 5.0, 0.18], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

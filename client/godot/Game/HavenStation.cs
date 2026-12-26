@@ -92,6 +92,8 @@ internal static class HavenStation
                 });
         yield return 1;
 
+        foreach (int step in Annexes(def, root, assets)) yield return step;
+
         foreach (int step in Place("lanes")) yield return step;
         for (int i = 0; i < def.Pads.Length; i++)
         {
@@ -130,6 +132,51 @@ internal static class HavenStation
         Sign("ARRIVALS", new(0,6,-z+.86f), 1.6f);
         Sign(def.Name.ToUpperInvariant(), new(0,10,-z+.6f), Mathf.Min(1.22f, 15.2f / def.Name.Length));
         yield return 1;
+    }
+
+    private const float Far = 420; // from here a piece is its lod1, and its lamps are out
+
+    /// <summary>What stands beside the hangar: the pieces of the station's row in system.json, each at rest, and its lamps.</summary>
+    private static IEnumerable<int> Annexes(StationDef def, Node3D root, AssetRegistry assets)
+    {
+        foreach (StationPiece piece in def.Pieces)
+        {
+            bool two = assets.Has(piece.Asset + ".lod1");
+            foreach (string id in two ? new[] { piece.Asset, piece.Asset + ".lod1" } : new[] { piece.Asset })
+            {
+                foreach (bool _ in assets.PrepareModel(id)) yield return -1;
+                assets.Attach(id, root, node =>
+                {
+                    node.Position = new((float)piece.At[0], (float)piece.At[1], (float)piece.At[2]);
+                    node.RotationDegrees = new(0, (float)piece.Yaw, 0);
+                    node.SetMeta(PartName, piece.Name);
+                    foreach (var mesh in AssetRegistry.Descendants<MeshInstance3D>(node))
+                    {
+                        if (id != piece.Asset) mesh.VisibilityRangeBegin = Far;
+                        else if (two) mesh.VisibilityRangeEnd = Far;
+                        // Haven's local marine fog otherwise erases it from below, as the hull.
+                        for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                            if (mesh.GetActiveMaterial(i) is BaseMaterial3D mat) mat.DisableFog = true;
+                    }
+                });
+                yield return 1;
+            }
+        }
+        foreach (double[] l in def.Lights)
+            root.AddChild(new OmniLight3D {
+                Position = new((float)l[0], (float)l[1], (float)l[2]), OmniRange = (float)l[3], LightEnergy = (float)l[4],
+                LightColor = new Color("ffeccf"), OmniAttenuation = .8f, ShadowEnabled = false,
+                DistanceFadeEnabled = true, DistanceFadeBegin = 250, DistanceFadeLength = 80,
+            });
+    }
+
+    private const string PartName = "part";
+
+    /// <summary>What is drawn of the pieces with that name in a built station, near and far, each standing at rest.</summary>
+    public static IEnumerable<Node3D> Part(Node station, string name)
+    {
+        foreach (Node child in station.GetChildren())
+            if (child is Node3D part && part.HasMeta(PartName) && (string)part.GetMeta(PartName) == name) yield return part;
     }
 
     private const string FieldCode = """

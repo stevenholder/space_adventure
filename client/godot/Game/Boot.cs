@@ -1402,6 +1402,9 @@ namespace SpaceAdventure.Game
             else if (SeatKind == EntityType.Ship && _views.TryGet(_seatVehicle, out EntityView cabin) && cabin.Root != null)
                 _fps.Ride(cabin.Root.GlobalBasis, Frame.ToGodot(upPos.Normalized()));
             _fps.RecoilEnabled = _seat == 0;
+            // On a station's deck the view is level with its floor and walls: at the far end
+            // of a pier (docs/WORLDS.md "Stations") the planet's own up leans 4 degrees from theirs.
+            _fps.Level = _seat == 0 && _terrain.At(upPos).Deck is { } under ? Frame.ToGodot(under.Up) : null;
             LocalInput li = _fps.Sample(upPos.Normalized(), state.Facing);
             RigInput(ref li);
             MovesInput(ref li);

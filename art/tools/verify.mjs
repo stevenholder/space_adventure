@@ -89,6 +89,9 @@ const BUDGETS = [
   [/^veg\./, 160],
   [/^struct\.haven\./, 25000], // Haven Port as shipped (#282, #329): the market 24,756, the apron 14,712
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k
+  [/^struct\.home\..*\.lod1$/, 7500],     // a home station's pier and annex: one of each at a station
+  [/^struct\.home\.\w+_(pier|annex)$/, 60000],
+  [/^struct\.home\./, 14000],
   [/^struct\./, 1500],
   [/^prop\.dock$/, 3000], // the 6 m dock pad + gantry (Phase 24), composed of MegaKit pieces
   // Phase 25 wave 2, decided per id (the camp props from the kits): the
