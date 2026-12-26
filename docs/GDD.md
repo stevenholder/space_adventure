@@ -4488,7 +4488,8 @@ number: [FRONTIER-WAR](FRONTIER-WAR.md); the numbers live in `server/data/war.js
   never a capital. +5 standing and 100 CR for everybody of the winners within 60 m. NPCs alone take only
   crossings and outposts.
 - **Dead on the frontier**, a member of a faction may choose any supplied place of it to come back
-  at, for up to 10 s longer than usual; everybody else comes back at the nearest safe place.
+  at, for up to 10 s longer than usual; without a choice, in the capital of their
+  faction. Everybody else comes back at the nearest safe place.
 - **Loans**: a supplied place with bays lends a member one vehicle at a time.
 - **The faction's store**, at the quartermaster in the capital, sells members what the shipments
   home became, by rank.

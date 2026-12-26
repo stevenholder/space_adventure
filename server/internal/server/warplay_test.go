@@ -497,6 +497,45 @@ func TestTakeAndUse(t *testing.T) {
 	}
 }
 
+// C303: a member who does not choose comes back in its own capital, wherever it fell,
+// and a guest at the nearest safe ground.
+func TestBackInOnesOwnCapital(t *testing.T) {
+	f := newFront(t)
+	for _, c := range []struct{ side, fell, home string }{
+		{"league", "C0", "L0"}, {"assembly", "L0", "A0"}, {"compact", "A0", "C0"}, {"", "L0", "L0"},
+	} {
+		f.side(c.side)
+		f.at = sim.Vec{}
+		f.mu.Lock()
+		f.c.entity.State.Pos = f.war.middle(f.war.Find(c.fell))
+		sim.Kill(&f.c.vitals)
+		f.mu.Unlock()
+		for i := 0; f.c.vitals.Dead(); i++ {
+			if f.step(); i > 60*sim.TickHz {
+				t.Fatal("still dead")
+			}
+		}
+		d := f.c.entity.State.Pos.Sub(f.war.middle(f.war.Find(c.home))).Len()
+		if !f.safeAt([3]float64(f.c.entity.State.Pos)) || d > 600 {
+			t.Errorf("%q fell at %s and came back %.0f m from %s", c.side, c.fell, d, c.home)
+		}
+	}
+}
+
+// C303: and so when it joins.
+func TestJoinsInOnesOwnCapital(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.PutPlayer(context.Background(), &store.Player{Token: "tok-ana", Name: "Ana", Planet: "frontier", Allegiance: store.Allegiance{Faction: "league"}}); err != nil {
+		t.Fatal(err)
+	}
+	f := frontOn(t, st, "tok-ana")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if d := f.c.entity.State.Pos.Sub(f.war.middle(f.war.Find("L0"))).Len(); d > 600 || !f.safeAt([3]float64(f.c.entity.State.Pos)) {
+		t.Errorf("joined %.0f m from its capital", d)
+	}
+}
+
 func markAt(id string, pos, fwd sim.Vec) defs.Mark {
 	return defs.Mark{ID: id, Pos: [3]float64(pos), Forward: [3]float64(fwd)}
 }

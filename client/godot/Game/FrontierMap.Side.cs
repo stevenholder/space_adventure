@@ -17,7 +17,7 @@ internal sealed partial class FrontierMap
 
     /// <summary>Dead: seconds until one is back, below 0 for alive.</summary>
     internal double Back = -1;
-    /// <summary>The place chosen, "" for the nearest safe one, null while one still looks.</summary>
+    /// <summary>The place chosen, "" for one's own capital, null while one still looks.</summary>
     internal string RespawnAt;
     /// <summary>Why the last place asked for would not do, while dead.</summary>
     internal string Refused = "";
@@ -263,7 +263,7 @@ internal sealed partial class FrontierMap
             TypeRight(Left + Wide - 18, row.Position.Y + 36, far >= 1000 ? $"{far / 1000:0.0} km" : $"{far:0} m", 17, Cyan);
             DrawRect(new Rect2(Left + 66, row.Position.Y + 55, 10, 10), StateInk(p));
         }
-        Choice(ref y, 0, "Nearest safe place", "", Dust, "As without a faction: costs no supply", false);
+        Choice(ref y, 0, "Your capital", "", Dust, "Costs no supply", false);
         Type(Left, y + 20, all.Count > 0 ? "Press its number, or click it here or on the map" : "Press 0 to go on at once", 16, Dust);
         if (Refused != "") Type(Left, y + 46, Refused, 18, Gold, false, Wide);
     }
