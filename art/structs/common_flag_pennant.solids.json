@@ -1,0 +1,8 @@
+{
+ "id": "struct.common.flag_pennant",
+ "solids": [
+  {"kind": "box", "center": [0.0, -0.1, 0.0], "half": [0.25, 0.3, 0.25], "quat": [0.0, 0.0, 0.0, 1.0]},
+  {"kind": "box", "center": [0.0, 3.0, 0.0], "half": [0.08, 3.0, 0.08], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

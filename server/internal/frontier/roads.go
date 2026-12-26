@@ -127,7 +127,7 @@ func (g *gen) makeWays() {
 			d := at(lerp(t0, t1, t)).Add(da.Scale(1 - smooth(0, 1, t))).Add(db.Scale(smooth(0, 1, t)))
 			d = unit(d)
 			// a road that winds a little: nobody builds a kilometre with a ruler
-			f := FrameAt(d)
+			f := FrameAt(d, 0)
 			k := 16 * smooth(0, .15, t) * smooth(1, .85, t)
 			middle = append(middle, Point{Dir: f.At(k*noise(d, 260, 21), k*noise(d, 260, 22))})
 		}
@@ -163,7 +163,7 @@ func (g *gen) makeWays() {
 			t := float64(i) / float64(n)
 			d := unit(near.Dir.Scale(1 - t).Add(at.Scale(t)))
 			k := math.Min(38, best*.12) * math.Sin(math.Pi*t)
-			middle = append(middle, Point{Dir: FrameAt(d).At(k*noise(d, 190, 23)*1.6, k*noise(d, 190, 24)*1.6)})
+			middle = append(middle, Point{Dir: FrameAt(d, 0).At(k*noise(d, 190, 23)*1.6, k*noise(d, 190, 24)*1.6)})
 		}
 		g.around(middle)
 		w := lay(l.ID, l.Access, widths[l.Access], []Point{near}, middle, []Point{{Dir: at}})
@@ -175,7 +175,7 @@ func (g *gen) makeWays() {
 func (g *gen) around(pts []Point) {
 	const shore = 55.0
 	for k, l := range lakes {
-		mid := FrameAt(fromMap(1000+7*l.x, 1000+7*l.y))
+		mid := FrameAt(fromMap(1000+7*l.x, 1000+7*l.y), 0)
 		off := func(d Vec) float64 { x, y := mapPoint(d); return atlas(x, y, 0).lake[k] }
 		var in []int
 		for i, p := range pts {

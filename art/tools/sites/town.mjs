@@ -46,7 +46,7 @@ export function bend(pts, times = 2) {
 export class Town {
   /** floor: ids (without the faction) that are ground to walk and drive on. r: half the size of the map. */
   constructor(id, kit, { r = 400, floor = [], seed = 7 } = {}) {
-    Object.assign(this, { id, kit, r, n: Math.round(2 * r / CELL), floor: new Set(floor), level: [], cut: [], roads: [], put: [], people: [], nodes: [], marks: [], join: [], keep: [], lines: [], seed, planted: [] });
+    Object.assign(this, { id, kit, r, n: Math.round(2 * r / CELL), floor: new Set(floor), level: [], cut: [], roads: [], put: [], people: [], nodes: [], marks: [], join: [], gates: [], keep: [], lines: [], seed, planted: [] });
   }
   rnd() { return (this.seed = (this.seed * 16807) % 2147483647) / 2147483647; }
   pick(l) { return l[Math.floor(this.rnd() * l.length)]; }
@@ -242,6 +242,7 @@ export class Town {
       this.lines.push({ width, points: pts.map((p) => [...p, 0]), main: width > 5, to });
       const edge = [pts[0], pts.at(-1)].sort((a, b) => Math.hypot(...b) - Math.hypot(...a))[0];
       all.push({ to, type, east: edge[0], north: edge[1] });
+      if (width > 5) this.gates.push([...edge.map((v) => r2(v * 0.97)), r2(Math.atan2(edge[0], edge[1]) / RAD)]);   // for layout.py: where trucks come in
     }
     return all;
   }
@@ -268,14 +269,14 @@ export class Town {
    * It stays off floors, roads, doors and what is too steep.
    */
   green(rows, { reach = 120, where = () => true, edge = 0 } = {}) {
-    const floors = this.put.filter((p) => this.isFloor(p)).map((p) => [p, { yard: 8, paving: 8, paving_small: 4, pad: 13, quay: 6 }[p.id.split(".").at(-1)] ?? 6]);
+    const floors = this.put.filter((p) => this.isFloor(p)).map((p) => [p, { yard: 8, yard_half: 8, paving: 8, paving_small: 4, pad: 13, quay: 6, boardwalk: 4, boardwalk_bend: 3, boardwalk_tee: 3 }[p.id.split(".").at(-1)] ?? 6]);
     const flat = (e, n, by) => { const h = [[0, 0], [by, 0], [-by, 0], [0, by], [0, -by]].map(([a, b]) => this.ground(e + a, n + b)); return Math.max(...h) - Math.min(...h) < by * 0.9; };
     for (const [ids, room, most] of rows) for (let i = 0, k = 0; i < most * 60 && k < most; i++) {
       const r = reach * Math.sqrt(edge + (1 - edge) * this.rnd()), a = 2 * Math.PI * this.rnd(), e = r * Math.sin(a), n = r * Math.cos(a);
       if (!where(e, n) || this.toRoad(e, n) < room || !flat(e, n, room + 1) || floors.some(([p, q]) => Math.abs(p.east - e) < q + room && Math.abs(p.north - n) < q + room)) continue;
       if (this.planted.some((q) => Math.hypot(q[0] - e, q[1] - n) < q[2] + room) || this.keep.some((q) => q.r && Math.hypot(e - q.e, n - q.n) < room + q.r)) continue;
-      const h = r2(this.ground(e, n) - 0.05), near = { id: this.full("planter_tree"), yaw: 0, height: h };
-      if (!(room > 3 ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]] : [[0, 0]]).every(([a, b]) => this.fits({ ...near, east: e + a * room * 0.75, north: n + b * room * 0.75 }, 0.3, 0.6))) continue;
+      const h = r2(this.ground(e, n) - 0.05), near = { id: this.full(this.probe ?? "planter_tree"), yaw: 0, height: h };
+      if (!(room > 3 ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] : [[0, 0]]).every(([a, b]) => this.fits({ ...near, east: e + a * room * 0.75, north: n + b * room * 0.75 }, 0.3, 0.6))) continue;
       this.add(this.pick(ids), e, n, Math.floor(this.rnd() * 360), h);
       this.planted.push([e, n, room]);
       k++;
@@ -316,7 +317,7 @@ export class Town {
 
   /** Checks, says what there is, and writes it when all is well. */
   finish(notes, start, force) {
-    const bad = [...(this.missed ?? []).map((q) => `no room for ${q}`), ...this.check(this.ground, start)], kinds = {};
+    const bad = [...(this.missed ?? []).map((q) => `no room for ${q}`), ...this.check(this.ground, start).filter((b) => !(this.allow ?? []).some((q) => q.test(b)))], kinds = {};   // allow: a booth in the middle of a road and the like
     for (const e of ["capture", "counter"]) if (!this.marks.some((q) => q.id === e)) bad.push(`no mark ${e}`);
     bad.slice(0, 80).forEach((b) => console.error("FAIL", b));
     for (const p of this.put) kinds[p.id.split(".").at(-1)] = (kinds[p.id.split(".").at(-1)] ?? 0) + 1;
@@ -331,7 +332,7 @@ export class Town {
     const line = (v) => " " + JSON.stringify(v), list = (k) => `"${k}": [\n${this[k].map(line).join(",\n")}\n]`;
     const put = this.put.map(({ with: _, ...p }) => p);
     fs.mkdirSync(out, { recursive: true });
-    fs.writeFileSync(path.join(out, `${this.id}.json`), `{\n"id": "${this.id}",\n"made_by": "${notes}",\n${["level", "cut", "roads"].map(list).join(",\n")},\n"put": [\n${put.map(line).join(",\n")}\n],\n${[...["join", "marks"].filter((k) => this[k].length), "people", "nodes"].map(list).join(",\n")}\n}\n`);
+    fs.writeFileSync(path.join(out, `${this.id}.json`), `{\n"id": "${this.id}",\n"made_by": "${notes}",\n${["level", "cut", "roads"].map(list).join(",\n")},\n"put": [\n${put.map(line).join(",\n")}\n],\n${[...["join", "gates", "marks"].filter((k) => this[k].length), "people", "nodes"].map(list).join(",\n")}\n}\n`);
     return put.length;
   }
 }

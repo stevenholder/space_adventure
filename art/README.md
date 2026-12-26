@@ -598,6 +598,11 @@ eye is 40 cm away.
   `round_rect`, `crescent`, `along`), and on it `wall` with openings, `skirt` for bands, `floor` with holes
   and its boxes (`lay`), `vault`. What is drawn and what stops a body are the same planes. `card` places a
   cut-out sprig of `tex/frontier_sprigs.png` (`tools/bpy/frontier_sprigs.py`; a finish with `card=True`).
+- `tools/bpy/frontier_common.py [-- piece ...]` is the field kit too: the bridges of the roads (`bridge12`,
+  `truss12`, `pier12`, `shaft12`, `end12` and the same for 7 and 5 m, `walk` and `ropewalk` for people),
+  Stillwater's own bridge, relay and Sail Blades, field works, ruins, tents, machines, signs and wrecks.
+  A road bridge lies along Y with its deck at 0. `struct.common.flag`, `flag_pennant` and `flag_wall` are plain
+  cloths in the node `mark.flag`: the client gives them the colour of whoever holds the place.
 - Town greenery: `tree`, `shrub` and `crown` in `frontier_kit.py`, tufts of `tex/frontier_foliage.png`.
 - A tread is at most 3.8 m long: the server looks for treads 3 m around a body. `stairs()` cuts them.
 - `node tools/solids.mjs [id ...]` (part of `npm test`) walks every model on a 25 cm grid.
