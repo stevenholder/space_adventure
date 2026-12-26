@@ -20,6 +20,8 @@ Visit [three ancient worlds](Ancient-Worlds-v1/README.md) for reconstructions of
 
 Explore the [wildlife atlas](World-Wildlife-v1/README.md) for twenty illustrated species across the five existing worlds, field signs, resource ideas and verified herd drops.
 
+Visit the [flora atlas](World-Flora-v1/README.md) for 21 botanical plates, habitat notes, proposed gathering uses and the current Resin Scrub harvest.
+
 Explore the [Scientists](Scientists-v1/README.md) for field instruments, expedition armor, weapons, ships, vehicles, observatories and a mystery in the convoy logs.
 
 Explore the [Salvagers](Salvagers-v1/README.md) for recovery tools, wreck suits, weapons, ships, vehicles, reclaimed buildings and a liner that became a neighborhood.
