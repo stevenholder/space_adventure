@@ -2,9 +2,15 @@
 
 [Explore the offline atlas](Explore.html) · [Planet](Planet.webp) · [Haven as built](../../HAVEN.md)
 
-Design proposal for [#193](https://github.com/stevenholder/space_adventure/issues/193). The atlas brings together 138 paintings and 71 maps and plans. Use the paintings for materials, sightlines and silhouettes. Use the plans for proposed dimensions. Keep the generated references outside runtime imports and the CC0 manifest.
+Design proposal for [#193](https://github.com/stevenholder/space_adventure/issues/193). The atlas brings together 153 paintings and 71 maps and plans. Use the paintings for materials, sightlines and silhouettes. Use the plans for proposed dimensions. Keep the generated references outside runtime imports and the CC0 manifest.
 
 All three approaches protect the starter roads and leave recruitment optional. The host keeps the crossing owner, work order, stock, queued vehicles and the next dispatch between sessions. A supplied neighbor can send an NPC recovery crew even on an empty server. Players can move more freight or complete a job early. Loss of a post affects services on its route. Keep starter housing, trade and the three recruiters available.
+
+## People and Life on Haven
+
+[Follow a day on Haven](Explore.html#people) · [Faction crews](Explore.html#life-compact) · [Freehold](Explore.html#life-ferry) · [After hours](Explore.html#life-square) · [Occupations and vehicle notes](people/README.md)
+
+![The first bus out of Haven Port](people/bus.webp)
 
 ## Orbital training station
 

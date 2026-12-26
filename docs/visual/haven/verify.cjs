@@ -31,6 +31,20 @@ async function check() {
   await require("./training/verify.cjs")();
   await require("./port/verify.cjs")();
   await require("./bases/verify.cjs")();
+  const gallery = fs.readFileSync("Explore.html", "utf8");
+  const guide = fs.readFileSync("people/README.md", "utf8");
+  const paintings = fs.readdirSync("people").filter((f) => f.endsWith(".webp"));
+  assert.equal(paintings.length, 15);
+  for (const file of paintings) {
+    const src = "people/" + file;
+    const meta = await sharp(src).metadata();
+    assert.equal(meta.format, "webp");
+    assert(meta.width >= 1500 && meta.height >= 850, src);
+    assert(gallery.includes('src="' + src + '"'), src);
+    assert(gallery.includes('href="' + src + '"'), src);
+    assert(guide.includes("](" + file + ")"), file);
+  }
+  console.log("15 People and Life studies verified");
   const photos = [
     "Planet",
     "port",
