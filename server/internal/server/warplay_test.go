@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -579,4 +582,65 @@ func (f *front) addNPC2(def string, pos sim.Vec) uint32 {
 	e := &sim.Ent{ID: f.nextWorldID(), Kind: sim.EntityKind(protocol.EntityTypeNPC), Pos: [3]float64(pos), Quat: [4]float64{0, 0, 0, 1}, Def: def}
 	f.world.Add(e)
 	return e.ID
+}
+
+// C309: a tick with 18 trucks on the road, each with somebody near, and 40 players. It
+// measures only when asked to, on a machine that does nothing else: SA_TICK=1.
+func TestWarTick(t *testing.T) {
+	if os.Getenv("SA_TICK") == "" {
+		t.Skip("SA_TICK=1 measures it")
+	}
+	f := newFront(t)
+	w := f.war
+	f.job(false, "C0", f.next("C0"))
+	w.Jobs = nil
+	for i, l := range w.Links {
+		if a, b := w.Places[l.A], w.Places[l.B]; l.Trucks() && a.Owner != "" && a.Owner == b.Owner && len(w.Jobs) < 18 {
+			w.Jobs = append(w.Jobs, &war.Job{ID: int64(1000 + i), Faction: a.Owner, Way: []int{l.A, l.B}, At: l.Length * .2, Cases: 20})
+		}
+	}
+	ts := httptest.NewServer(http.HandlerFunc(f.HandleWS))
+	defer ts.Close()
+	for i := range 39 {
+		ws := dialFrom(t, "ws"+strings.TrimPrefix(ts.URL, "http")+"?pack=1&war=1&delta=1", fmt.Sprintf("10.0.0.%d", i+1))
+		ws.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Name: "P"}))
+		go func() {
+			for {
+				if _, _, err := ws.conn.ReadMessage(); err != nil {
+					return
+				}
+			}
+		}()
+	}
+	eventually(t, "all in", func() bool { f.mu.Lock(); defer f.mu.Unlock(); return len(f.clients) == 40 })
+	jobs := slices.Clone(w.Jobs)
+	var took []time.Duration
+	for i := range 60 * sim.TickHz {
+		f.mu.Lock()
+		all := slices.SortedFunc(maps.Values(f.clients), func(a, b *client) int { return int(a.id) - int(b.id) })
+		if len(all) != 40 {
+			t.Fatalf("tick %d: %d players are left", i, len(all))
+		}
+		for k, c := range all {
+			j := jobs[k%len(jobs)]
+			c.entity.State.Pos, c.entity.State.Vel, c.vitals.Health = f.beside(j, j.At+30, 25+float64(k)), sim.Vec{}, 100
+		}
+		f.mu.Unlock()
+		for _, c := range all { // they have read what they were sent
+			for l := c.link.Load(); l != nil && len(l.out) > 0; {
+				time.Sleep(100 * time.Microsecond)
+			}
+		}
+		from := time.Now()
+		f.tick()
+		if i > 5*sim.TickHz {
+			took = append(took, time.Since(from))
+		}
+	}
+	slices.Sort(took)
+	n := len(took)
+	t.Logf("%d convoys, %d of the world's things; a tick: median %v, 99 of 100 under %v, longest %v", len(w.convoys), len(f.worldEnts), took[n/2], took[n*99/100], took[n-1])
+	if took[n/2] > 5*time.Millisecond {
+		t.Error("a tick takes more than 5 ms")
+	}
 }
