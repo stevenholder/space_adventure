@@ -3,9 +3,10 @@ package server
 import (
 	"math"
 	"slices"
+	"testing"
+
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
-	"testing"
 )
 
 func TestSoutheast(t *testing.T) {
@@ -26,6 +27,26 @@ func TestSoutheast(t *testing.T) {
 	if f.SampleRadius(u) > terrain.HavenSea {
 		t.Fatal("dry riverbed under gates")
 	}
+	t.Run("Parked freight", func(t *testing.T) {
+		v := s.reg.Vehicles["vehicle.truck.neutral"]
+		at := point(0, 0, 0)
+		q := sim.QuatFromBasis(z, u, x.Scale(-1))
+		body := sim.VehicleCollider(v, at, q)
+		p := sim.DisembarkState(v, s.terrain, at, q, s.collidersNear(0, at))
+		if math.Abs(p.Pos.Len()-1514) > .1 {
+			t.Fatal("dismounted below deck")
+		}
+		for _, end := range []float64{-20, 20} {
+			goal := point(end, 3.6, 0)
+			for i := 0; goal.Sub(p.Pos).Len() > .5; i++ {
+				if i > 400 {
+					t.Fatal("pedestrian blocked beside stopped truck")
+				}
+				cs := append(s.collidersNear(0, p.Pos), body)
+				sim.Step(&p, sim.Input{MoveY: 1, Look: goal.Sub(p.Pos), Colliders: cs}, p.Facing, s.terrain, sim.DT)
+			}
+		}
+	})
 	t.Run("Inspection", func(t *testing.T) {
 		p := sim.State{Pos: point(-85, 0, 0), Grounded: true, Facing: z}
 		for _, q := range [][3]float64{{-74, 0, 0}, {-74, -11, 0}, {-53, -11, -7}, {53, -11, -7}, {74, -11, 0}, {74, -28, 0}, {62, -28, 0}, {62, -20, 0}, {62, -28, 0}, {74, -28, 0}, {74, 0, 0}, {85, 0, 0}, {85, 29, 0}} {

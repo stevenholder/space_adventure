@@ -31,6 +31,12 @@ func addSoutheast(reg *Registry) {
 				face := p.Route[0]
 				face[2] += 2
 				e.Jobs = []ResidentJob{{Stop: 0, Action: action, Face: face}}
+				if action == "load" {
+					end := p.Pos
+					end[0] += 1
+					e.Route = append(e.Route, end)
+					e.Jobs = append(e.Jobs, ResidentJob{Stop: 1, Action: "deliver", Face: p.Pos})
+				}
 			}
 			z.Entities = append(z.Entities, e)
 		}

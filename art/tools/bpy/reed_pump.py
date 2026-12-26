@@ -6,9 +6,9 @@ import frontier_kit as fk
 
 fk.kit("reed")
 fk.SOURCE = "reed_pump.py"
-green = fk.paint("Pump enamel", "237569", tex="shell")
+green = fk.paint("Pump enamel", "164939", tex="shell")
 metal = fk.paint("Pump frame", "46505b", tex="steel")
-yellow = fk.paint("Motor", "e39227", tex="plate")
+yellow = fk.paint("Motor", "a56726", tex="plate")
 white = fk.paint("Filter cap", "e9e5ce", tex="shell")
 copper = fk.paint("Return", "b76133", tex="steel")
 fk.box(0, 0, .16, 2.4, 1.35, .21, metal)

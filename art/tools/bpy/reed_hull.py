@@ -9,7 +9,7 @@ import frontier_kit as fk
 
 fk.kit('reed')
 fk.SOURCE = 'reed_hull.py'
-shell = fk.paint('Chalk enamel', 'efdfb7', tex='plate')
+shell = fk.paint('Chalk enamel', 'ab987c', tex='plate')
 stripe = fk.paint('Ferry red', 'bd4925', tex='plate')
 rib = fk.paint('Salvaged iron', '514439', tex='steel')
 wood = fk.paint('Keel timber', 'ae793c', tex='timber')

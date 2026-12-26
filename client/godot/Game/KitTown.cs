@@ -58,7 +58,7 @@ internal sealed class KitTown
         """;
 
     private const float Cell = 64;
-    private static readonly string[] Kits = { "struct.compact.", "struct.league.", "struct.assembly.", "struct.common.", "struct.wild.", "struct.reed." };
+    private static readonly string[] Kits = { "struct.compact.", "struct.league.", "struct.assembly.", "struct.common.", "struct.wild." };
     internal static bool Has(string asset) => Kits.Any(asset.StartsWith);
 
     private sealed class Model

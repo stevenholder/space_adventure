@@ -183,7 +183,15 @@ namespace SpaceAdventure.Game
                 }
                 if (preload)
                     foreach (bool _ in _assets.PrepareModel(p.Asset)) yield return -1;
-                _assets.Attach(p.Asset, node, null);
+                if(p.Asset.StartsWith("struct.reed.") || p.Asset.StartsWith("struct.sluice.") || p.Asset.StartsWith("struct.lantern."))
+                {
+                    float reach=p.Asset.StartsWith("struct.reed.") ? 510 : 95;
+                    _assets.Attach(p.Asset,node,model => {
+                        foreach(var child in model.FindChildren("*","GeometryInstance3D",true,false))
+                            if(child is GeometryInstance3D geometry) geometry.VisibilityRangeEnd=reach;
+                    });
+                }
+                else _assets.Attach(p.Asset, node, null);
 
                 if (p.Asset.StartsWith("struct.mast."))
                     Masts.Add((node.Position, p.Asset.EndsWith(".scrap")));

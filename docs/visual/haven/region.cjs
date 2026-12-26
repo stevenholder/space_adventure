@@ -31,13 +31,14 @@ const stone='696f69', jade='208678', chalk='e4dec2', iron='344648', amber='ebac3
 function model(asset,e,n,y=0,scale=1,yaw=0){
   site.models.push({asset,p:[-e,y,n],scale,yaw})
 }
-function filter(e,n){
-  model('struct.reed.pump',e,n)
+function filter(e,n,service=false){
+  model(service?'struct.sluice.service':'struct.reed.pump',e,n)
   part(e,n,.8,2.35,1.6,1.35,iron,'box','collision')
 }
 function sign(e,n,text,y=2.5){
   site.signs.push({p:[-e,y,n],text})
   part(e,n,y/2,.16,y,.16,iron)
+  trim(e,n,-1.5,.18,3,.18,iron)
   trim(e,n,y,5.2,1.2,.2,iron)
   trim(e,n,y-.6,5.2,.09,.22,amber)
 }
@@ -55,22 +56,16 @@ function floor(e,n,y,w,d,color,thick=.24){
   for(let i=0;i<a;i++)for(let j=0;j<b;j++)
     part(e+w*((i+.5)/a-.5),n+d*((j+.5)/b-.5),y-thick/2,w/a+.025,thick,d/b+.025,color,'tread')
 }
-// Open threshold on south wall. Clerestory, lintel, service band and vent.
-function hall(e,n,w,d,h,color,door=amber){
-  for(const s of [-1,1]){
-    part(e+s*w/2,n,h/2,.32,h,d,chalk)
-    part(e+s*(w+4)/4,n-d/2,h/2,(w-4)/2,h,.32,color)
-    trim(e+s*2.15,n-d/2-.19,1.7,.3,3.4,.2,door)
-    trim(e+s*(w/4+1),n-d/2-.18,2.3,w/2-2.6,1.15,.08,glass)
-    for(let j=-1;j<=1;j++)trim(e+s*(w/2+.2),n+j*d*.38,h*.5,.45,h,.4,iron)
-  }
-  part(e,n+d/2,h/2,w,h,.32,chalk)
-  part(e,n-d/2,(h+3.4)/2,4,h-3.4,.35,door)
-  part(e,n,h,w+1,.45,d+1,color)
-  trim(e,n,h+.31,w+.35,.18,d+.35,chalk)
-  trim(e+w*.23,n,h+.68,3,.7,2,iron)
-  part(e-2,n+d/2-1,.54,4,1.08,1.3,iron)
-  trim(e-2,n+d/2-1,1.5,2,.8,.28,glass)
+// The Blender kit exports collision in game axes. Only quarter turns here.
+function hall(e,n,key){
+ const piece=require('../../../art/structs/reed_'+key+'.solids.json')
+ model(piece.id,e,n)
+ for(const {kind,center:[x,y,z],half,quat:[a,b,c,w]} of piece.solids){
+   if(a||c||Math.abs(2*b*w-Math.round(2*b*w))>.00001)throw Error('non-cardinal solid '+key)
+   const [width,height,depth]=half.map(v=>v*2)
+   const swap=Math.abs(b*w)>.25
+   part(e-x,n+z,y,swap?depth:width,height,swap?width:depth,iron,kind,'collision')
+ }
 }
 function cargo(e,n){
  for(const s of [-1,1]){
@@ -100,6 +95,7 @@ for(const side of [-1,1]){
  }
 }
 sign(-106,-9,'SLUICE 09')
+floor(-77,-14,0,4,3,stone)
 sign(-77,-14,'INSPECTION')
 sign(113,10,'SPILLWAY')
 sign(78,14,'PUMP HOUSE')
@@ -114,7 +110,7 @@ for(const s of [-1,1]){
   for(let i=0;i<28;i++) floor(s*(54.32+i*.64),-11,-7+(i+1)*.25,.66,3,stone,.42)
   floor(s*74,-8,0,4,10,stone)
   for(let i=0;i<9;i++)trim(s*(3+i*6),0,.04,3,.06,.18,chalk)
-  for(let i=0;i<4;i++)cargo(s*(91+i*6),-19)
+  for(let i=0;i<4;i++)cargo(s<0?-92+i*5:100+i*6,-19)
 }
 for(const e of [-45,-15,15,45]){
  part(e,0,-9.5,5,17,15,stone)
@@ -149,10 +145,10 @@ for(const e of [-45,-15,15,45]){
   // Supports below the walk stop short of the pedestrian channel.
   trim(e,-9,-7.5,1.3,.6,7,iron)
 }
-hall(62,-20,12,12,10,'ba792e')
-hall(85,29,28,18,6,stone)
+hall(62,-20,'control')
+hall(85,29,'waterworks')
 mast(115,33,21)
-filter(80,24)
+filter(80,24,true)
 for(const e of [74,96]){
  drum(e,27,2,3.5,4,jade,true)
  for(const y of [.4,2.4,3.8])drum(e,27,y,3.7,.2,chalk)
@@ -179,7 +175,7 @@ sign(22,4,'PUMP SHOP')
 model('struct.reed.hull',-22,7)
 for(const [i,[e,n]] of [[48,-15],[49,-16],[46,-16],[53,-25],[51,-26],[54,-27],[44,-31],[45,-32]].entries())
   model('struct.lantern.lily',-e,n,-1.38,1.15+.24*(i%3),i*137)
-filter(20,13)
+filter(20,13,true)
 filter(20,16)
 // Timber pilings and quay cleats on the water side.
 for(let e=-57;e<=-9;e+=6)for(const n of [-10.8,-5.2]){
@@ -206,12 +202,12 @@ for(const e of [-31,-25,-19,-13])for(const n of [2,12]){
  for(let j=-3;j<=3;j++)drum(e+j*.5,n,1.9,.48,.4,[amber,rust,'88a041'][Math.abs(j)%3])
 }
 floor(3,-9,.24,10,5,cedar)
-hall(27,15,20,16,5,jade)
+hall(27,15,'repair')
 floor(-39,22,.24,4,17,cedar)
-hall(-38,34,23,12,5,cedar)
+hall(-38,34,'stilts')
 for(const e of [42,49]){drum(e,18,3,5,6,chalk,true);drum(e,18,5,5.2,.7,jade)}
-part(-32,-28,.22,14,.65,4,iron)
-for(const s of [-1,1])part(-32,-28+s*1.9,.72,14,.46,.22,cedar)
+part(-32,-28,-.82,14,1.18,4,iron)
+for(const s of [-1,1])part(-32,-28+s*1.9,-.04,14,.46,.22,cedar)
 for(const n of [-1,1])for(const e of [-36,-28])part(e,-22+n*3,-1.85,.44,4,.44,cedar)
 cargo(-32,-28)
 cargo(28,-21)
@@ -241,8 +237,8 @@ begin('High Leaf',24,'Mistwood')
 sign(-50,8,'HIGH LEAF')
 sign(-68,-14,'CROWN TRAIL')
 sign(-22,-9,'SUPPLY')
-hall(-24,23,22,12,5,jade)
-hall(24,-24,12,8,5,jade)
+hall(-24,23,'bunks')
+hall(24,-24,'watch')
 for(const e of [17,27])for(const n of [8,16])part(e,n,7,.9,14,.9,iron)
 for(let i=0;i<56;i++)floor(9+i*.32,5,.25*(i+1),.35,2.8,cedar)
 floor(22,12,14,14,12,chalk)
@@ -258,13 +254,13 @@ begin('Spore',6,'Mistwood')
 sign(44,51,'SPORE')
 sign(29,7,'LOAD BAY')
 sign(-8,10,'SAMPLES')
-hall(-13,26,42,13,6,glass)
+hall(-13,26,'glasshouse')
 for(let j=0;j<10;j++){
   const e=-32+j*4.2
   for(const n of [21,24,27,30])trim(e,n,7.7-.09*(n-25.5)**2,4.15,.45,3.2,glass)
   trim(e,26,7.9,.22,.25,5,chalk)
 }
-hall(30,23,21,17,5,jade)
+hall(30,23,'packing')
 for(const e of [-31,-7]){
  const n=e===-31?-14:-24
  drum(e,n,.9,19,1.8,jade,true)
@@ -272,7 +268,7 @@ for(const e of [-31,-7]){
  for(let k=0;k<4;k++)drum(e,n,2+k*.06,14-k*3,.12,k%2?rust:chalk)
 }
 cargo(24,-8)
-filter(37,21)
+filter(37,21,true)
 filter(37,24)
 filter(19,-8)
 person('workbench',30,27)
@@ -282,9 +278,9 @@ sign(-11,-5,'CANOPY')
 sign(-33,24,'REEDMARKET')
 sign(10,-14,'SPORE')
 sign(19,11,'SURVEY')
-hall(0,28,15,10,5,jade)
+hall(0,28,'survey')
 cargo(12,18)
-filter(5,25)
+filter(5,25,true)
 for(const e of [-21,7]){
   part(e,10,3,.55,6,.55,jade)
   drum(e,10,6,3,.6,chalk)
