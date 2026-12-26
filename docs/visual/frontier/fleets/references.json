@@ -1,0 +1,344 @@
+[
+  {
+    "key": "C-buggy",
+    "reference": "vehicle.buggy.rivet",
+    "asset": "vehicles/buggy.rivet.v2.glb",
+    "scale": 156,
+    "width": 2.5,
+    "height": 1.55,
+    "length": 3,
+    "upper": 1.65,
+    "seats": 1,
+    "crew": 0,
+    "cargo": 150,
+    "clear": 8,
+    "exit": [
+      2.2,
+      0,
+      0
+    ]
+  },
+  {
+    "key": "C-utility",
+    "reference": "vehicle.utility.rivet",
+    "asset": "vehicles/utility.rivet.v2.glb",
+    "scale": 132,
+    "width": 2.4,
+    "height": 2.95,
+    "length": 4.24,
+    "upper": 2.65,
+    "seats": 2,
+    "crew": 0,
+    "cargo": 400,
+    "clear": 8,
+    "exit": [
+      2.2,
+      0,
+      0
+    ]
+  },
+  {
+    "key": "C-patrol",
+    "reference": "vehicle.truck.neutral",
+    "asset": "vehicles/truck.neutral.v1.glb",
+    "scale": 104,
+    "width": 2.8,
+    "height": 3.76,
+    "length": 8,
+    "upper": 3.2,
+    "seats": 2,
+    "crew": 0,
+    "cargo": 2500,
+    "clear": 12,
+    "exit": [
+      2.4,
+      0,
+      2.6
+    ]
+  },
+  {
+    "key": "C-truck",
+    "reference": "vehicle.truck.neutral",
+    "asset": "vehicles/truck.neutral.v1.glb",
+    "scale": 104,
+    "width": 2.8,
+    "height": 3.76,
+    "length": 8,
+    "upper": 3.2,
+    "seats": 2,
+    "crew": 0,
+    "cargo": 2500,
+    "clear": 12,
+    "exit": [
+      2.4,
+      0,
+      2.6
+    ]
+  },
+  {
+    "key": "C-scout",
+    "reference": "ship.scout.rivet",
+    "asset": "ships/scout_rivet.glb",
+    "scale": 90,
+    "width": 7.6,
+    "height": 2.5,
+    "length": 8.9,
+    "upper": 2.5,
+    "seats": 1,
+    "crew": 0,
+    "cargo": 400,
+    "clear": 10,
+    "exit": [
+      2.4,
+      0,
+      0.9
+    ]
+  },
+  {
+    "key": "C-shuttle",
+    "reference": "ship.shuttle.rivet",
+    "asset": "ships/shuttle_rivet.glb",
+    "scale": 35,
+    "width": 5.6,
+    "height": 6.08,
+    "length": 19.9,
+    "upper": 5.1,
+    "seats": 8,
+    "crew": 2,
+    "cargo": 0,
+    "clear": 12,
+    "exit": [
+      0,
+      1.4,
+      -3
+    ]
+  },
+  {
+    "key": "L-buggy",
+    "reference": "vehicle.buggy.switchback",
+    "asset": "vehicles/buggy.switchback.v2.glb",
+    "scale": 156,
+    "width": 2.54,
+    "height": 1.55,
+    "length": 3,
+    "upper": 1.65,
+    "seats": 1,
+    "crew": 0,
+    "cargo": 150,
+    "clear": 8,
+    "exit": [
+      2.2,
+      0,
+      0
+    ]
+  },
+  {
+    "key": "L-utility",
+    "reference": "vehicle.utility.switchback",
+    "asset": "vehicles/utility.switchback.v2.glb",
+    "scale": 132,
+    "width": 2.32,
+    "height": 3.15,
+    "length": 4.46,
+    "upper": 2.65,
+    "seats": 2,
+    "crew": 0,
+    "cargo": 400,
+    "clear": 8,
+    "exit": [
+      2.2,
+      0,
+      0
+    ]
+  },
+  {
+    "key": "L-patrol",
+    "reference": "vehicle.truck.neutral",
+    "asset": "vehicles/truck.neutral.v1.glb",
+    "scale": 104,
+    "width": 2.8,
+    "height": 3.76,
+    "length": 8,
+    "upper": 3.2,
+    "seats": 2,
+    "crew": 0,
+    "cargo": 2500,
+    "clear": 12,
+    "exit": [
+      2.4,
+      0,
+      2.6
+    ]
+  },
+  {
+    "key": "L-truck",
+    "reference": "vehicle.truck.neutral",
+    "asset": "vehicles/truck.neutral.v1.glb",
+    "scale": 104,
+    "width": 2.8,
+    "height": 3.76,
+    "length": 8,
+    "upper": 3.2,
+    "seats": 2,
+    "crew": 0,
+    "cargo": 2500,
+    "clear": 12,
+    "exit": [
+      2.4,
+      0,
+      2.6
+    ]
+  },
+  {
+    "key": "L-scout",
+    "reference": "ship.scout.switchback",
+    "asset": "ships/scout_switchback.glb",
+    "scale": 90,
+    "width": 7.6,
+    "height": 2.5,
+    "length": 8.9,
+    "upper": 2.5,
+    "seats": 1,
+    "crew": 0,
+    "cargo": 400,
+    "clear": 10,
+    "exit": [
+      2.4,
+      0,
+      0.9
+    ]
+  },
+  {
+    "key": "L-shuttle",
+    "reference": "ship.shuttle.switchback",
+    "asset": "ships/shuttle_switchback.glb",
+    "scale": 35,
+    "width": 5.6,
+    "height": 6.08,
+    "length": 19.9,
+    "upper": 5.1,
+    "seats": 8,
+    "crew": 2,
+    "cargo": 0,
+    "clear": 12,
+    "exit": [
+      0,
+      1.4,
+      -3
+    ]
+  },
+  {
+    "key": "A-buggy",
+    "reference": "vehicle.buggy.lumen",
+    "asset": "vehicles/buggy.lumen.v2.glb",
+    "scale": 156,
+    "width": 2.54,
+    "height": 1.55,
+    "length": 3.04,
+    "upper": 1.65,
+    "seats": 1,
+    "crew": 0,
+    "cargo": 150,
+    "clear": 8,
+    "exit": [
+      2.2,
+      0,
+      0
+    ]
+  },
+  {
+    "key": "A-utility",
+    "reference": "vehicle.utility.lumen",
+    "asset": "vehicles/utility.lumen.v2.glb",
+    "scale": 133,
+    "width": 2.32,
+    "height": 3,
+    "length": 4.4,
+    "upper": 2.65,
+    "seats": 2,
+    "crew": 0,
+    "cargo": 400,
+    "clear": 8,
+    "exit": [
+      2.2,
+      0,
+      0
+    ]
+  },
+  {
+    "key": "A-patrol",
+    "reference": "vehicle.truck.neutral",
+    "asset": "vehicles/truck.neutral.v1.glb",
+    "scale": 104,
+    "width": 2.8,
+    "height": 3.76,
+    "length": 8,
+    "upper": 3.2,
+    "seats": 2,
+    "crew": 0,
+    "cargo": 2500,
+    "clear": 12,
+    "exit": [
+      2.4,
+      0,
+      2.6
+    ]
+  },
+  {
+    "key": "A-truck",
+    "reference": "vehicle.truck.neutral",
+    "asset": "vehicles/truck.neutral.v1.glb",
+    "scale": 104,
+    "width": 2.8,
+    "height": 3.76,
+    "length": 8,
+    "upper": 3.2,
+    "seats": 2,
+    "crew": 0,
+    "cargo": 2500,
+    "clear": 12,
+    "exit": [
+      2.4,
+      0,
+      2.6
+    ]
+  },
+  {
+    "key": "A-scout",
+    "reference": "ship.scout.lumen",
+    "asset": "ships/scout_lumen.glb",
+    "scale": 90,
+    "width": 7.6,
+    "height": 2.5,
+    "length": 8.9,
+    "upper": 2.5,
+    "seats": 1,
+    "crew": 0,
+    "cargo": 400,
+    "clear": 10,
+    "exit": [
+      2.4,
+      0,
+      0.9
+    ]
+  },
+  {
+    "key": "A-shuttle",
+    "reference": "ship.shuttle.lumen",
+    "asset": "ships/shuttle_lumen.glb",
+    "scale": 35,
+    "width": 5.6,
+    "height": 6.08,
+    "length": 19.9,
+    "upper": 5.1,
+    "seats": 8,
+    "crew": 2,
+    "cargo": 0,
+    "clear": 12,
+    "exit": [
+      0,
+      1.4,
+      -3
+    ]
+  }
+]

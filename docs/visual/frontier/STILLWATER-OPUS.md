@@ -2,6 +2,8 @@
 
 We are continuing development of Sunward Divide.
 
+Before staging the first vehicles, read the [fleet handoff](fleets/README.md) and compare the [neutral freight reference](fleets/plans/C-truck.webp) with the [Compact medical proposal](fleets/body-C-truck.webp). Preserve the live vehicle row and seat, exit, lock and hold semantics. Use the [fleet register](fleets/index.html) for role comparisons.
+
 For the first supply run, follow the [civilian and patrol handoff](routines/README.md). Open the [operations atlas](routines/index.html) and replay delivery, diversion and loss from Beacon. Check the [Stillwater activity map](routines/maps/X1.webp) against actual doors and lanes. Preserve the NPC capture and supply limits in the build contract.
 
 When working on the sky and lighting, read the [atmosphere handoff](weather/README.md) and [Stillwater comparison](weather/sky-lake.webp). The renderer currently holds the surface sun above the horizon. Prototype the proposed Frontier clock separately and check bridge readability across dawn, noon, dusk and night before layering in lake fog.
