@@ -340,6 +340,151 @@ const PLACES = {
     t.nodes.push({ def: "node.ore.iron", east: -60, north: 88, grade: 3 }, { def: "node.ore.iron", east: 112, north: 78, grade: 2 }, { def: "node.ore.copper", east: 60, north: 92, grade: 3 }, { def: "node.ore.copper", east: -108, north: 82, grade: 2 }, { def: "node.carbon", east: 112, north: -96, grade: 2 }, { def: "node.sulfur", east: -110, north: -98, grade: 2 });
     return t;
   },
+
+  // ---- Tongs: two halls trucks drive through, a wheel hung over the road between them -----------------------
+  L3() {
+    const t = new Place("L3", 3);
+    t.pad(-124, -98, 142, 88, 0);
+    t.road(7, [[-63, 62, 0], [58, 62, 0]], 1);                                               // behind the halls: in at the front, out at the back
+    t.road(7, [[0, 0, 0], [0, 62, 0]], 1);
+    t.road(7, [[-88, 0, 0], [-80, -41, 0], [58, -41, 0], [58, 0, 0]], 1);                    // the street of the row houses
+    t.road(2.5, [[-60, -69, 0], [42, -69, 0]], 0);
+    t.road(2.5, [[-56, 54, 0], [-14, 54, 0]], 0);
+    t.add("repairbay", -31, 30, 0, 0); t.add("repairbay", 31, 30, 180, 0);
+    t.add("overwalk", 0, 35, 0, 0); t.add("wheelgate", -15, 0, 0, 0);
+    t.add("store", -93, 34, 180, 0); t.add("shop", 82, 32, 180, 0);
+    t.add("scalehouse", 34, -20, 0, 0); t.add("mess", -36, -21, 0, 0); t.add("arcade", -4, -17, 0, 0); t.add("fuelstand", 86, -17, 0, 0);
+    t.add("pad", 126, 32, 0, 0); t.add("commast", -114, 56, 0, 0); t.add("silo", 108, 62, 0, 0);
+    for (const [e, y] of [[-58, 2], [-34, -2], [-10, 3], [14, -1]]) t.add("rowhouse", e, -56, y, 0);
+    for (const [e, y] of [[-46, 2], [-22, -2], [2, 1], [26, -1]]) t.add("rowhouse", e, -82, y, 0);
+    t.keepDoors();
+    // the yard where wheels end: a crawler with its engine out, heaps, stacks
+    t.add("crawler", 84, -62, 40, 0); t.add("jib", 98, -46, 200, 0);
+    for (const [e, n, y] of [[-60, 82, 330], [-52, 78, 330], [-90, 76, 330], [-110, -8, 250], [-108, -34, 250], [-92, 8.6, 270], [78, 78, 20], [48, 74, 20], [72, 52, 20], [122, -22, 110], [104, -34, 110], [100, 8, 90], [-6, 9, 90], [10, 9, 90], [-46, 10, 180], [46, 10, 180], [-64, -34, 0], [47, -48, 0]]) t.set("banner", e, n, y);
+    for (const [id, e, n, y] of [["tyres", -46.6, 40, 90], ["tyres", -46.6, 24, 80], ["tyres", -46.6, 34, 100], ["tyres", 46.6, 22, 90], ["tyres", 46.6, 38, 90], ["enginestand", 46.6, 30, 90], ["crates", -47, 18, 0], ["lathebed", -14.6, 24, 90], ["enginestand", -13, 16, 30], ["tyres", 13.4, 14.6, 0], ["crates", 13, 22, 0], ["skip", 12.4, 50, 90], ["seat", -9, 10, 90], ["planter", 10, 14, 0],
+      ["tyres", 66, -52, 10], ["tyres", 72, -48, 60], ["tyres", 68, -60, 90], ["tyres", 66, -70, 0], ["tyres", 74, -76, 30], ["scrap", 78, -82, 0], ["scrap", 96, -76, 30], ["scrap", 102, -62, 0], ["skip", 90, -84, 0], ["skip", 110, -70, 90], ["enginestand", 72, -66, 0], ["enginestand", 90, -52, 60], ["hulk", 108, -86, 170], ["guard", 62, -46, 0], ["guard", 60, -60, 90], ["guard", 60, -72, 90], ["cart", 80, -48, 90], ["orepile", 84, -100, 0], ["crates", 84, -76, 0],
+      ["trailer", -106, 14, 90], ["trailer", -106, 20, 90], ["freight", -112, 34, 0], ["freight", -112, 42, 0], ["crates", -78, 40, 90], ["crates", -76, 48, 0], ["skip", -96, 50, 0], ["drumrack", -86, 58, 0], ["block3", -76, 14, 0], ["block3", -100, 10, 0], ["guard", -84, 9, 180], ["tank", -112, 26, 90], ["tank", -120, 20, 0],
+      ["block3", -52, 9.6, 0], ["block3", -20, 8.6, 0], ["guard", -40, 9, 180], ["block3", 44, 9, 0], ["guard", 20, 8.6, 180], ["crates", 60, 12, 90], ["block3", 68, 9.4, 0], ["guard", 92, 9.4, 180], ["crates", 97, 24, 90], ["skip", 97, 36, 90], ["coils", 66, 40, 90], ["beams", 88, 52, 0], ["scrap", 100, 50, 0], ["enginestand", 66, 28, 90], ["stalltools", 64, 20, 90],
+      ["seat", -46, -10, 180], ["planter", -52, -11, 0], ["seat", -26, -10, 180], ["planter", -21, -12, 0], ["stall", -16, -12, 180], ["stalltools", 8, -12, 180], ["seat", 2, -12, 180], ["planter", 14, -11, 0], ["tree", -20, -26, 0], ["tree", 12, -28, 0], ["seat", -12, -29, 0], ["seat", 4, -30, 0], ["planter", -4, -30, 0], ["shelter", -58, -14, 180], ["block3", -64, -10, 0], ["crates", -60, -28, 0],
+      ["crates", 50, -28, 0], ["freight", 68, -32, 0], ["tank", 98, -20, 0], ["block3", 74, -10, 0], ["guard", 98, -9.6, 0], ["shelter", 70, -14, 180], ["skip", 76, -30, 0], ["trailer", 92, -33, 90], ["battery", 112, 50, 90], ["crates", 110, 20, 90], ["freight", 110, 34, 0], ["shelter", 126, 54, 180], ["block3", 112, 12, 90], ["tank", 118, 64, 90],
+      ["trailer", -40, 72, 90], ["trailer", -28, 73, 90], ["freight", -10, 71, 90], ["freight", 6, 73, 90], ["crates", 18, 70, 0], ["skip", 28, 72, 0], ["orepile", 40, 78, 0], ["scrap", -52, 70, 40], ["cart", -20, 79, 90], ["tyres", -12, 78, 0], ["tyres", 20, 79, 60], ["block3", -48, 54, 0], ["block3", 44, 54, 0], ["crates", -46, 50, 0], ["crates", 46, 50, 0],
+      ["planter", -48, -66, 0], ["planter", -24, -67, 0], ["planter", 0, -66, 0], ["seat", -36, -66, 0], ["seat", -12, -72, 180], ["seat", 12, -66, 0], ["tree", 26, -66, 0], ["planter", 26, -70.6, 0], ["shed", 40, -56, 180], ["shed", -68, -84, 0], ["tree", -66, -66, 0], ["tank", 42, -84, 90], ["tree", 14, -94, 0], ["tree", -34, -94, 0], ["battery", 44, -74, 0], ["planter", -70, -52, 0], ["tree", -74, -56, 0], ["stall", 38, -46.6, 0], ["seat", 28, -47, 0], ["seat", -72, -36, 180]]) t.set(id, e, n, y, { road: 0.2 });
+    for (const [e, n] of [[-58, 48], [-14, 60], [14, 8], [52, 8], [104, 14], [-70, 10], [-100, 60], [62, -34], [76, -56], [104, -78], [-12, -34], [-70, -46], [38, -66], [112, 44], [-26, 66]]) t.set("flood", e, n, 0);
+    t.floors([-122, 6, -66, 66], [-56, 6, 52, 84], [64, 6, 104, 58], [104, 10, 140, 70], [-70, -36, 52, -6], [62, -94, 118, -6], [-74, -52, 50, -46]);
+    t.lamps(28);
+    for (const [e, n, y] of [[-126, -30, 60], [-128, 70, 90], [146, 0, 90], [146, 60, 95], [122, -70, 90], [-90, -90, 90], [-20, -102, 0], [30, -103, 0], [10, 92, 0], [96, 88, 0]]) t.set("verge", e, n, y, { must: false });
+    t.wild([[["boulders", "crag", "boulders"], 5, 22], [["cragtall"], 8, 6], [["tree", "tree", "brush"], 1.8, 36], [["brush"], 1.6, 44]], { reach: 175, edge: 0.4, where: (e, n) => !t.onAnyPad(e, n, -2) });
+    t.map(t.ground);
+    t.marks.push({ id: "capture", ...spot(t.the("repairbay", "capture")) });
+    t.mark("counter", t.the("store", "stock.0"));
+    t.garrison([["guard", -64, 74, 330], ["guard", -98, -16, 250], ["guard", 66, 72, 20], ["guard", 106, -24, 110], ["gunner", ...post(t, "repairbay", "post.0", 0, 0)], ["gunner", ...post(t, "repairbay", "post.1", 1, 0)], ["guard", -33, 27, 90, 0.08], ["guard", 33, 32, 270, 0.08], ["guard", -6, 48, 180], ["gunner", ...post(t, "store", "post.1", 0, 180)]]);
+    t.staff({ repairbay: ["fitter", "millwright", "fitter", "tech"], shop: ["caster", "millwright"], store: ["porter", "sorter"], scalehouse: ["planner"], mess: ["steward", "medic"], rowhouse: ["botanist", "steward", "trader"], arcade: ["trader"] }, H, 15);
+    t.walks([["fitter", [[-14, 40], [-14, 30], [-14.6, 28]]], ["stevedore", [[-74, 24], [-74, 34], [-76, 44]]], ["breaker", [[74, -58], [78, -70], [88, -72]]], ["courier", [[-54, -68], [-20, -69], [20, -69]]], ["runner", [[-40, 54], [-28, 54], [-16, 54]]], ["trader", [[-46, -10], [-30, -9], [-16, -9]]], ["medic", [[-26, -34], [0, -35], [30, -34]]],
+      ["rigger", [[104, 24], [106, 34], [106, 44]]], ["handler", [[62, 34], [64, 44], [74, 52]]], ["loader", [[-34, 67], [-22, 67.5], [0, 67]]], ["custodian", [[-8, -46.6], [4, -46.6], [22, -46.6]]], ["bosun", [[70, 14], [84, 14], [94, 14]]], ["courier", [[-6, 14], [-6, 24], [-6, 46]]], ["sampler", [[-92, 16], [-84, 14], [-72, 16]]], ["steward", [[-52, -30], [-40, -34], [-24, -32]]]], H);
+    t.nodes.push({ def: "node.wreck", east: 96, north: -100, grade: 2 }, { def: "node.wreck", east: 124, north: -84, grade: 3 }, { def: "node.ore.iron", east: -100, north: -70, grade: 2 }, { def: "node.ore.iron", east: -122, north: 84, grade: 2 }, { def: "node.carbon", east: 20, north: 104, grade: 2 }, { def: "node.ore.copper", east: 140, north: 84, grade: 3 });
+    return t;
+  },
+
+  // ---- Rust Basin: the pump hall over its ponds, green in the west, red in the east -------------------------
+  L4() {
+    const t = new Place("L4", 4);
+    t.pad(-122, -102, 142, 102, 0);
+    t.road(7, [[-46, 55, 0], [55, 55, 0]], 1);
+    t.road(2.5, [[8, -4, 0], [8, -98, 0], [-24, -98, 0], [-24, -36, 0], [-114, -36, 0], [-114, -6, 0]], 0);     // round the west ponds
+    t.road(2.5, [[8, -36, 0], [106, -36, 0], [106, -6, 0]], 0);
+    t.road(2.5, [[-34, 81.5, 0], [30, 81.5, 0]], 0);
+    t.add("pumphall", 5, 30, 180, 0); t.add("headertank", 86, 32, 180, 0); t.add("saltshed", -80, 26, 180, 0);
+    [-49, -66.2, -83.4].forEach((n, i) => [-101, -75.6, -50.2].forEach((e, k) => { t.add((i + k) % 4 === 3 ? "pond2" : "pond", e, n, 0, 0).with = "ponds"; }));
+    [-49, -66.2, -83.4].forEach((n, i) => [34, 59.4, 84.8].forEach((e, k) => { t.add((i + k) % 3 === 1 ? "pond" : "pond2", e, n, 0, 0).with = "ponds"; }));
+    t.join.push(["pond", "pond2"], ["pond", "pond"], ["pond2", "pond2"], ["mainpipe", "mainpipe"], ["pumphall", "mainpipe"]);
+    // banks between the yard and the ponds, with gaps to run through
+    for (const [e, n, y] of [[-96, -28, 2], [-76, -29, -3], [-41, -29, 4], [28, -29, -2], [48, -28, 3], [86, -32, -2], [16, -58, 90], [16, -80, 92], [-14, -62, 90], [-14, -84, 88], [108, -58, 90]]) t.add("berm", e, n, y, 0);
+    for (const [e, n, y] of [[-34, -56, 90], [-34, -78, 90]]) t.add("mainpipe", e, n, y, 0);
+    t.add("scalehouse", -20, -18, 0, 0); t.add("store", 72, -18, 0, 0); t.add("mess", -62, -17, 0, 0); t.add("fuelstand", -92, -16, 0, 0); t.add("arcade", 32, -14, 0, 0);
+    for (const [e, y] of [[-26, 178], [-2, 182], [22, 179]]) t.add("rowhouse", e, 72, y, 0);
+    for (const [e, y] of [[-32, 181], [-8, 178], [16, 182]]) t.add("rowhouse", e, 91, y, 0);
+    t.add("pad", 122, 40, 0, 0); t.add("commast", -112, 24, 0, 0); t.add("silo", 84, 58, 0, 0); t.add("glasshouse", 45, 78, 0, 0); t.add("beds", 46.5, 93, 0, 0);
+    t.keepDoors();
+    for (const [e, n, y] of [[-84, 82, 330], [-60, 66, 330], [-62, 90, 330], [70, 88, 20], [48, 66, 20], [76, 74, 20], [-118, 10, 270], [-104, 9, 270], [-116, -14, 270], [118, 10, 100], [106, 12, 90], [118, -18, 100], [-30, 9.6, 180], [38, 9.6, 180], [-9, 9.6, 180], [20, 9.6, 180], [-44, -26, 200]]) t.set("banner", e, n, y);
+    for (const [id, e, n, y] of [["skip", -58, 26, 90], ["loader", -60, 40, 200], ["orepile", -98, 44, 0], ["orepile", -86, 46, 30], ["orepile", -74, 45, 0], ["cart", -62, 14, 90], ["crates", -100, 24, 0], ["trailer", -70, 58, 0], ["trailer", -82, 58, 0], ["block3", -90, 9.6, 0], ["guard", -66, 9, 180], ["crates", -56, 50, 0], ["drumrack", -94, 60, 0], ["tank", -110, 44, 90], ["tank", -110, 50, 90], ["spoil", -116, 60, 0],
+      ["block3", -36, 14, 0], ["crates", -36, 40, 90], ["enginestand", -34, 24, 90], ["block3", -36, 32, 90], ["crates", 0, 9.4, 0], ["guard", -20, 9, 180], ["guard", 30, 9, 180], ["block3", 10, 9.4, 0], ["crates", 44, 20, 0], ["freight", 46, 36, 0], ["enginestand", 46, 44, 0], ["coils", 24, 48, 90], ["beams", -20, 48, 90],
+      ["tank", 104, 26, 0], ["tank", 104, 40, 0], ["crates", 68, 26, 0], ["enginestand", 70, 42, 30], ["block3", 66, 10, 0], ["guard", 84, 10, 180], ["skip", 98, 14, 0], ["shelter", 122, 60, 180], ["crates", 106, 54, 0], ["freight", 102, 62, 90], ["block3", 104, 20, 90], ["scrap", 70, 70, 0],
+      ["planter", -44, -10, 0], ["seat", -52, -8.6, 180], ["seat", -72, -8.6, 180], ["planter", -78, -10, 0], ["stall", 16, -11, 180], ["stalltools", 46, -11, 180], ["seat", 24, -9, 180], ["planter", 40, -9.4, 0], ["seat", 32, -21, 0], ["planter", 22, -20, 0], ["tree", 44, -20, 0], ["tree", 18, -22, 0], ["crates", 54, -14, 90], ["trailer", 92, -18, 0], ["freight", 98, -20, 0], ["crates", 88, -8.8, 0], ["shelter", 112, -14, 270], ["block3", 58, -9.4, 0], ["skip", 86, -24, 0],
+      ["block3", -36, -9, 0], ["block3", -2, -9, 0], ["crates", -4, -20, 0], ["skip", -40, -20, 90], ["guard", -8, -30, 0], ["guard", -20, -30, 0], ["crates", -100, -8.6, 0], ["block3", -108, -20, 90], ["tank", -78, -22, 90],
+      ["tank", 15, -48, 0], ["crates", 14, -68, 0], ["enginestand", -6, -44, 20], ["skip", -4, -56, 90], ["shed", -8, -74, 90], ["crates", -12, -52, 0], ["cart", 0, -88, 90], ["block3", -2, -66, 0], ["block3", 12, -92, 0], ["pipes", 0, -103, 0], ["enginestand", 104, -46, 0], ["crates", 110, -44, 0], ["skip", 112, -76, 90],
+      ["planter", -36, 82, 0], ["seat", -4, 79.6, 0], ["seat", 14, 83.4, 180], ["seat", -26, 83.6, 180], ["tree", 34, 80, 0], ["tree", -44, 84, 0], ["shed", 36, 96, 180], ["tank", -48, 92, 90], ["seat", -38, 62, 0], ["planter", -14, 62, 0], ["planter", 10, 62, 0], ["seat", 36, 61, 0], ["stall", 38, 68, 270], ["tree", 8, 101, 0], ["tree", -20, 101, 0], ["battery", 66, 96, 0]]) t.set(id, e, n, y, { road: 0.2 });
+    for (const [e, n] of [[-58, 12], [-100, 34], [-30, 50], [34, 50], [44, 12], [72, 46], [100, 48], [-104, -24], [-56, -30], [14, -30], [60, -30], [102, -26], [-20, -66], [22, -74], [-2, 62]]) t.set("flood", e, n, 0);
+    t.floors([-120, 6, -52, 68], [-40, 6, 50, 50], [62, 6, 108, 74], [106, 26, 140, 66], [-104, -32, 100, -6], [-20, -100, 20, -40], [-46, 60, 64, 66]);
+    t.lamps(28);
+    for (const [e, n, y] of [[-126, 40, 90], [-128, -50, 90], [146, 30, 90], [120, -60, 90], [-60, -100, 0], [60, -100, 0], [-80, 106, 0], [90, 100, 0], [116, 88, 40]]) t.set("verge", e, n, y, { must: false });
+    t.wild([[["boulders", "crag", "boulders"], 5, 20], [["cragtall"], 8, 5], [["brush", "tree", "brush"], 1.8, 30], [["brush"], 1.6, 44]], { reach: 175, edge: 0.4, where: (e, n) => !t.onAnyPad(e, n, -2) });
+    t.map(t.ground);
+    t.marks.push({ id: "capture", ...spot(t.the("pumphall", "capture")) });
+    t.mark("counter", t.the("store", "stock.0"));
+    t.garrison([["guard", -72, 74, 330], ["guard", 64, 80, 20], ["guard", -112, 8, 270], ["guard", 112, 8, 100], ["gunner", ...post(t, "pumphall", "post.0", 0, 180)], ["gunner", ...post(t, "pumphall", "post.1", 0, 180)], ["guard", 14, 27, 90, 0.08], ["guard", -16, 24, 270, 0.08], ["guard", 6, 13, 180, 0.08], ["gunner", ...post(t, "store", "post.1", 0, 0)]]);
+    t.staff({ pumphall: ["millwright", "analyst", "fitter"], saltshed: ["loader"], headertank: ["tech"], store: ["porter", "sorter"], scalehouse: ["planner"], mess: ["steward", "medic"], rowhouse: ["steward", "trader", "botanist"], glasshouse: ["botanist"], arcade: ["trader"], fuelstand: ["fitter"] }, H, 15);
+    t.walks([["sampler", [[-24, -40], [-24, -58], [-24, -78]]], ["botanist", [[-104, -36], [-84, -36], [-60, -36]]], ["millwright", [[8, -42], [8, -58], [8, -76]]], ["tech", [[24, -36], [52, -36], [84, -36]]], ["courier", [[-30, 81.5], [-10, 81.5], [20, 81.5]]], ["loader", [[-62, 20], [-64, 32], [-62, 46]]], ["stevedore", [[57, -22], [58, -31], [66, -32]]],
+      ["fitter", [[-24, 52.5], [-10, 50], [10, 50]]], ["trader", [[-44, -8], [-30, -8], [-6, -8]]], ["medic", [[14, -8.4], [28, -8.4], [44, -8.4]]], ["rigger", [[74, 22], [86, 20], [97, 20]]], ["runner", [[-34, 59.8], [-20, 60], [-6, 59.8]]], ["handler", [[110, 30], [110, 40], [110, 48]]], ["custodian", [[106, -30], [106, -20], [106, -10]]], ["steward", [[-72, -26], [-64, -26], [-56, -27]]]], H);
+    t.nodes.push({ def: "node.sulfur", east: 122, north: -86, grade: 2 }, { def: "node.sulfur", east: -124, north: -78, grade: 3 }, { def: "node.silica", east: -100, north: 88, grade: 2 }, { def: "node.silica", east: 132, north: 84, grade: 2 }, { def: "node.ore.copper", east: -20, north: 116, grade: 3 }, { def: "node.crystal", east: 40, north: -112, grade: 3 });
+    return t;
+  },
+
+  // ---- Scoria: a camp among black fins, where a crew changes a wheel under a periscope ----------------------
+  L7() {
+    const t = new Place("L7", 7);
+    t.pad(-38, -30, 42, 32, 0);
+    t.road(2.5, [[-30, 0, 0], [-30, 21, 0], [-4, 23, 0], [15, 22, 0], [17, 0, 0]], 0);       // the trail to the periscope, clear of the jacks
+    t.road(2.5, [[-4, 0, 0], [-4, -23, 0], [32, -23, 0], [33, 0, 0]], 0);                    // round behind the tent
+    t.add("repairtent", 6, -13, 90, 0); t.add("periscope", -19, 14, 180, 0); t.add("jackrig", -15, -15.5, 90, 0); t.add("truckstand", 21, -11, 0, 0);
+    t.add("bunktent", 7, 13, 80, 0); t.add("bunktent", -11, 13.6, 10, 0); t.add("workcanopy", -27, -14, 90, 0); t.add("battery", 28, 9, 200, 0); t.add("campfire", 9, 6.8, 0, 0);
+    // the fins: one row hides the jacks from the road, the rest stand round the camp
+    for (const [id, e, n, y] of [["basalt1", -15, -8.6, 4], ["basalt1", -21, 27.5, 185], ["basalt2", -14, 32, 172], ["basalt1", 6, 29.4, 184], ["basalt2", 24, 22, 220], ["basalt1", 32, 18, 236], ["basalt2", -36, 12, 270], ["basalt1", -37, -14, 275], ["basalt2", -22, -25, 350], ["basalt1", -9, -29, 4], ["basalt2", 14, -29, 8], ["basalt1", 38, -16, 85], ["basalt2", 41, -27, 60], ["basalt1", 20, 32, 178],
+      ["basalt1", -52, 28, 230], ["basalt2", -60, -14, 270], ["basalt1", 54, 36, 210], ["basalt2", 62, -6, 90], ["basalt1", 30, -46, 20], ["basalt2", -30, -48, 340], ["basalt1", -20, 52, 190]]) { t.add(id, e, n, y, t.ground(e, n) - 0.15).with = "fins"; }
+    t.join.push(["basalt1", "basalt2"]);
+    t.keepDoors();
+    for (const [e, n, y] of [[-40, 7, 270], [-40, -6, 270], [-27, 5, 270], [38, 12, 60], [44, 4, 60], [36, -4, 90], [-10.6, 36, 0], [-0.6, 35, 0], [-7.4, 20, 0]]) t.set("banner", e, n, y);
+    for (const [id, e, n, y] of [["tyres", -22.6, -17.6, 20], ["tyres", -8.6, -20, 90], ["crates", -8.4, -15, 0], ["enginestand", -13, -20, 10], ["crates", 13, -18.6, 0], ["crates", 26, -19.4, 0], ["block3", 12, -5, 0], ["block3", 0.6, -5.4, 0], ["skip", -23, 7.4, 0], ["block3", -13, 5, 0], ["crates", -25, 11, 0], ["crates", -14, 18, 0],
+      ["seat", 2, 7.6, 90], ["crates", 13.4, 10, 0], ["crates", -2, 17.6, 0], ["crates", 27.6, 5.4, 0], ["block3", 24, 14, 60], ["coils", -34, -5.4, 0], ["scrap", -31, -23, 0], ["block3", -26, -5.6, 0], ["lathebed", 11, -20, 90]]) t.set(id, e, n, y, { road: 0.2 });
+    for (const [e, n] of [[-6, 6], [-20, -20], [14, 16], [27, -4.8]]) t.set("flood", e, n, 0);
+    for (const [e, n, y] of [[-48, 14, 90], [50, 24, 60], [50, -22, 90], [-44, -26, 90], [14, 42, 0]]) t.set("verge", e, n, y, { must: false });
+    t.wild([[["boulders"], 3.4, 34], [["brush", "brush", "tree"], 1.6, 40], [["brush"], 1.2, 40]], { reach: 85, where: (e, n) => true });
+    t.map(t.ground);
+    t.marks.push({ id: "capture", ...spot(t.the("repairtent", "capture")) });
+    t.mark("counter", t.the("truckstand", "stock.0"));
+    t.garrison([["guard", -34, 5, 270], ["guard", 36, 6, 60], ["guard", -2, 26, 0], ["guard", 1.4, -8, 270], ["gunner", -22, -11.4, 270], ["gunner", 26, 18, 30]]);
+    t.staff({ repairtent: ["fitter"], jackrig: ["millwright"], periscope: ["surveyor"], workcanopy: ["tech"], campfire: ["medic"], bunktent: ["steward"] }, H, 6);
+    t.walks([["handler", [[15.6, -5.4], [15.4, -13], [15.4, -20]]], ["surveyor", [[-30, 6], [-30, 17], [-24, 20]]], ["runner", [[-4, -8], [-4, -18], [4, -23]]], ["trader", [[17, 6], [16.4, 14], [10, 21]]]], H);
+    t.nodes.push({ def: "node.sulfur", east: -56, north: -30, grade: 2 }, { def: "node.sulfur", east: 50, north: -40, grade: 2 }, { def: "node.crystal", east: 40, north: 48, grade: 3 }, { def: "node.ore.iron", east: -44, north: 44, grade: 2 });
+    return t;
+  },
+
+  // ---- Cuttings: a stone saw on the mountain, a lookout over it, the cut blocks as walls --------------------
+  L8() {
+    const t = new Place("L8", 18);
+    t.pad(-44, -30, 48, 32, 0);
+    t.road(2.5, [[-32, 0, 0], [-34, 26, 0], [29, 26, 0], [28, 0, 0]], 0);                     // behind the saw
+    t.road(2.5, [[-32, 0, 0], [-31, -22, 0], [-3, -22, 0], [27, -23, 0]], 0);                  // behind the slabs, from the Auger trail to the Anvil track
+    t.add("stonesaw", -12.4, 13, 180, 0); t.add("lookout", 13.4, 16.6, 90, 0); t.add("repairtent", 9, -12.4, 90, 0); t.add("truckstand", 39, 13, 180, 0);
+    t.add("bunktent", -27.6, 14, 0, 0); t.add("bunktent", -38, 13, 350, 0); t.add("workcanopy", 38, -12.4, 0, 0); t.add("battery", -26, 29.6, 180, 0); t.add("campfire", -38, 4.6, 20, 0);
+    for (const [e, n] of [[-20, 8], [-8, 8]]) t.add("flintfloor", e, n, 0, 0);
+    t.keepDoors();
+    for (const [e, n, y] of [[-42, -18, 235], [-46, -2, 250], [-28, -5.4, 235], [48, 4, 90], [47, -10, 90], [23, 5, 90], [-14, -31, 180], [-22, -26, 180], [-7.4, -17, 180], [33, -20, 150], [38, -25, 150], [47, -28, 150]]) t.set("banner", e, n, y);
+    for (const [id, e, n, y] of [["slabstack", -11.6, -12, 0], ["slabstack", -23.6, -11, 0], ["slabblocks", -17.4, -18.4, 0], ["slabblocks", -17.4, -5.6, 0], ["slabblocks", -2, 6, 90], ["slabblocks", -24, 5.6, 0], ["slabblocks", 3, 6, 0], ["slabblocks", 21, -7, 90], ["slabblocks", 20, -17, 0], ["slabblocks", 2, -25.6, 0], ["slabblocks", 14, -26.4, 4], ["slabblocks", -20, -25.6, 0], ["slabblocks", 22, 9.6, 90], ["slabblocks", 10, 29, 0], ["slabblocks", -6, 29.4, 0], ["slabblocks", -38, -12, 50],
+      ["crates", 0, -7, 0], ["enginestand", 13.6, -19, 0], ["crates", 4, -19, 0], ["tyres", 33, -16, 0], ["tyres", 44, -12, 90], ["crates", 42.6, -7, 0], ["tank", 48, 18, 0], ["crates", 40, 22, 0], ["skip", 8, 8, 0], ["block3", 16, 5.2, 0], ["block3", 10, -5.4, 0], ["block3", 0.4, -16, 90], ["seat", -42, 1.6, 40], ["crates", -30, 21.6, 0], ["crates", -22.6, 20, 0], ["cart", -4, 19.6, 0], ["skip", -4, 23, 0], ["digger", 38, 28, 250], ["pipes", -8, 32, 0], ["coils", 20, 29, 0], ["block3", -34, -8, 40]]) t.set(id, e, n, y, { road: 0.2 });
+    for (const [e, n] of [[-1, 10], [-27.6, -18], [21, 21], [31, -8]]) t.set("flood", e, n, 0);
+    for (const [e, n, y] of [[-10, 46, 182], [14, 47, 176], [38, 44, 192], [-36, 42, 168]]) { t.add("bluff", e, n, y, t.ground(e, n) - 0.4).with = "bluff"; }
+    for (const [e, n, y] of [[-52, 10, 90], [56, 10, 90], [58, -22, 90], [10, -38, 0]]) t.set("verge", e, n, y, { must: false });
+    t.join.push(["bluff", "bluff"]);
+    t.wild([[["boulders", "crag"], 4.4, 22], [["tree", "brush", "tree"], 1.8, 40], [["brush"], 1.2, 44]], { reach: 85, where: (e, n) => !t.onAnyPad(e, n, -1) || Math.abs(n) > 26 });
+    t.map(t.ground);
+    t.marks.push({ id: "capture", ...spot(t.the("repairtent", "capture")) });
+    t.mark("counter", t.the("truckstand", "stock.0"));
+    t.garrison([["guard", -38, -8, 235], ["guard", 42, 3, 90], ["guard", -7, -26, 190], ["guard", 1, -10, 270], ["gunner", ...post(t, "lookout", "post.0", 0, 90)], ["gunner", 34, -18, 150]]);
+    t.staff({ stonesaw: ["quarryman", "breaker"], repairtent: ["fitter"], lookout: ["surveyor"], workcanopy: ["tech"], campfire: ["medic"] }, H, 6);
+    t.walks([["quarryman", [[-10, -6], [-4.8, -8], [-4.8, -18]]], ["handler", [[32, 5], [30.4, 13], [30.4, 21]]], ["breaker", [[-10, 26], [6, 26], [20, 26]]], ["steward", [[-31, -8], [-31, -16], [-26, -22]]]], H);
+    t.nodes.push({ def: "node.silica", east: -50, north: 34, grade: 3 }, { def: "node.silica", east: 56, north: 34, grade: 2 }, { def: "node.crystal", east: 30, north: -46, grade: 3 }, { def: "node.ore.copper", east: -44, north: -42, grade: 2 });
+    return t;
+  },
 };
 const spot = (q) => ({ east: r2(q.east), north: r2(q.north), height: r2(q.height) }), r2 = (v) => Math.round(v * 100) / 100 + 0;
 /** Where a piece has a post: the i-th of its kind. */

@@ -31225,6 +31225,33 @@
         "tex/frontier_steel_n.jpg",
         "tex/frontier_steel_r.jpg"
       ]
+    },
+    {
+      "id": "struct.league.truckstand",
+      "file": "structs/league_truckstand.glb",
+      "tris": 852,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Truck stand of a camp: steel mats, a stop block, a lamp on a pole, what waits to be loaded beside it",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
     }
   ],
   "palettes": {

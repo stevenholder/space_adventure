@@ -3230,5 +3230,27 @@ def workcanopy():
     point('work.0', -1.8, -.4, 0, 180)
 
 
+@piece('Truck stand of a camp: steel mats, a stop block, a lamp on a pole, what waits to be loaded beside it')
+def truckstand():
+    for i in range(5):
+        for x in (-1.45, 1.45):
+            box(x, -4.4+2.2*i, .03, 2.8, 2.1, .06, tread if (i+(x > 0)) % 3 else iron)
+    block(0, -5.9, -.2, .5, 3.6, .5, ochre)
+    solid(0, 0, -.1, 5.8, 11, .24)
+    for y in (-5.4, 5.2):
+        for s_ in sides:
+            block(s_*3.2, y, -.3, 1., .3, .3, (red, ochre)[y > 0])
+    beam((-3.6, -5.6, 0), (-3.6, -5.6, 5.2), .16, .16, red, hard=True)
+    beam((-3.6, -5.6, 5.1), (-1.6, -5., 5.1), .1, .1, red)
+    box(-1.7, -5., 4.98, .5, .3, .12, lamp)
+    slab(-7.4, -4.4, -4.6, 2.4, .16, pale, .16, dark)            # the boards of the goods
+    place(kit.crates, -6., -2.8, .16, 90)
+    place(kit.crates, -6.2, .8, .16, 10)
+    point('bay', 0, 0, .06)
+    point('door', -3.7, 4.2, 0, 270)
+    point('door', 4.4, 0, 0, 90)
+    point('stock.0', -4.1, -1.6, 0, 270)
+
+
 if __name__ == '__main__':
     kit.main('tools/bpy/frontier_league_places.py')
