@@ -1562,15 +1562,17 @@ listed here adds it here first.
 
 | token | hex | used for |
 |---|---|---|
-| `ink` | `#10131A` | outlines, text on light, the notch cut |
-| `slate` | `#1B2029` | panel background (at 92% opacity over the world) |
-| `steel` | `#2A3140` | raised elements, input fields, bar troughs |
-| `cream` | `#E8E2D0` | primary text |
-| `dust` | `#9AA08E` | secondary text, disabled |
-| `amber` | `#FFAE19` | THE accent: credits, highlights, active edges, crits |
-| `danger` | `#FF4A3D` | health, damage numbers, destructive buttons |
-| `shield` | `#3FC1FF` | shield/energy, info |
-| `good` | `#7FD18A` | confirmations, gains |
+| `ink` | `#091422` | base panel and text on light backgrounds |
+| `slate` | `#122537` | raised cards and fields |
+| `steel` | `#30465D` | bar troughs and keycaps |
+| `edge` | `#3D5871` | dividers and outlines |
+| `cream` | `#F4F8FF` | primary text |
+| `dust` | `#C1CEDE` | supporting text |
+| `amber` | `#FFCA78` | credits, selections, primary actions and crits |
+| `danger` | `#FF4A3D` | damage and hazards |
+| `short` | `#FFAC94` | low health and missing resources |
+| `shield` | `#80DCFF` | information and progress |
+| `good` | `#94EDC4` | confirmations and gains |
 
 Rarity ramp (border band on item cards, name tint in lists):
 `common #B8B8A8` → `uncommon #4FD15C` → `rare #3FA9FF` →
@@ -1578,21 +1580,19 @@ Rarity ramp (border band on item cards, name tint in lists):
 
 ### Panel construction
 
-- Background `slate` @ 92%, border **3 px `ink`**, and when the panel is
-  active/focused an inner **1 px `amber`** edge.
+- Place raised cards on dark ink panels. Use a thin edge and an amber
+  rail on selected rows. Pair the color with a label or a pointer.
 - One corner (top-right by default) carries a **12 px notch cut** — the
   silhouette that says "this game" at a glance.
-- Panels tilt TOWARD their screen edge (the comic lean): **−2° on the
-  left side, +2° on the right, 0° for centered elements** like the
-  compass strip. Text inside stays unskewed past ±4° reading sizes.
-- Section headers: ALL CAPS, +8% letterspacing, `dust`, over a 2 px
-  `ink` rule.
+- Keep text level and align related values in columns. Use short cyan
+  section headings with a divider above dense groups of controls.
 
 ### Typography
 
 Display face: one vendored OFL font (condensed, chunky — headers, big
-numbers, damage popups). Body: the engine default sans. Sizes: body 14,
-header 16, HUD numerals 22, damage numbers 18 (crit 26).
+numbers, damage popups). Use the engine sans for reading. Target 18 px
+body copy, 16 px captions, 22–28 px headings and HUD numerals, and
+18 px damage numbers (26 px for critical hits).
 
 ### Combat feedback
 
@@ -2555,6 +2555,16 @@ Vehicles are then **crafted at the dock** and leave the shop.
   slot frees. The world's one Phase 4 rover stays, unowned.
 - **Not in 24.** Walls, plots, territory, more buildings; a second dock;
   anyone else's vehicles on your pad.
+
+### Field interface
+
+While browsing panels, keep a compact health readout and clear the
+objective and weapon plates. In play, show the tracked goal and the next
+step. Drivers and pilots see their mapped controls. The Vehicles tab
+groups location, access, cargo and seats above the control reference.
+Shop stock supports search by name, type or slot and sorting by price.
+The journal pairs remaining work with rewards. Skills show current
+proficiency separately from the selected unlock and its training options.
 
 ### Backpack and equipment
 

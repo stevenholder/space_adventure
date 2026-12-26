@@ -1317,7 +1317,7 @@ namespace SpaceAdventure.Game
             }
             LeavingFrame(); // Boot.Leaving.cs
             _input.Muted |= _marketView.Open || _gameMenu.Open || _settingsView.Open || _controlsView.Open || _leaveView.Open
-                || (_locker != null && GetViewport().GuiGetFocusOwner() is LineEdit);
+                || _shopView.Editing || (_locker != null && GetViewport().GuiGetFocusOwner() is LineEdit);
             if (_input.Pressed(Key.F3)) _hud.DebugOpen = !_hud.DebugOpen;
             if (_input.Pressed(Binds.Of("map"))) _map.Toggle();
             // R reloads when a gun is worn; the server would refuse otherwise,
@@ -2449,6 +2449,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         private void UpdateHudView()
         {
+            _hudView.SetPanelOpen(ModalOpen || _map.Open);
             _hudView.SetVitals(_hud.Health, 100);
             _hudView.SetDeath(_hud.Dead && !Returning ? _hud.RespawnIn : -1);
             WarFrame();
@@ -2471,7 +2472,7 @@ namespace SpaceAdventure.Game
             }
             else _hudView.SetCrosshair(0f, 1f, (float)Clock.Dt);
             bool instruments = Piloting && _views.TryGet(_seatVehicle, out EntityView flown) && ScoutBody.Showing(flown);
-            _hudView.SetInstruments(instruments);
+            _hudView.SetInstruments(instruments,SeatKind == EntityType.Vehicle && _seat == 1,Piloting,_enginesOff);
             _hotbarView.Hidden = Piloting;
             _hotbarView.Refresh(Clock.Now);
             if (_channelEnd > 0)
@@ -2727,7 +2728,7 @@ namespace SpaceAdventure.Game
                 if (_views.TryGet(_seatVehicle, out EntityView car) && car.Cockpit?.Showing == true) { _hudView.SetFlight(null); return; }
                 // The rover's line: speed from the predicted rover we steer.
                 bool driver = _seat == 1 && _rover.Ready;
-                _hudView.SetFlight(driver ? $"{_rover.State.Vel.Length * 3.6,5:F0} km/h   DRIVER" : "PASSENGER");
+                _hudView.SetFlight(driver ? $"{_rover.State.Vel.Length * 3.6:F0} km/h" : _seat == 1 ? null : "PASSENGER");
                 return;
             }
             if (SeatKind != EntityType.Ship) { _hudView.SetFlight(null); return; }
@@ -2755,7 +2756,7 @@ namespace SpaceAdventure.Game
             double alt = p.Length - ground.SampleRadius(p.Normalized());
             string air = ground.Deck != null ? "DECK " : space ? "SPACE" : "ATMO ";
             _hudView.SetFlight(pilot
-                ? $"{v.Length,6:F1} m/s   alt {System.Math.Round(alt) + 0.0,5:F0} m   {air}   PILOT"
+                ? $"{v.Length:F1} m/s   alt {System.Math.Round(alt) + 0.0:F0} m   {air}"
                 : $"alt {System.Math.Round(alt) + 0.0,5:F0} m   {air}   PASSENGER");
         }
 
@@ -3425,20 +3426,20 @@ namespace SpaceAdventure.Game
                 Close = CloseLocker,
                 Queues = () => {
                     _locker.ShowSection("Production queues",body => {
-                        WorkshopUI.Text(body,"Orders continue while you are away. Each timer shows time until pickup.",WorkshopUI.Ice,20);
+                        GameUI.Text(body,"Orders continue while you are away. Each timer shows time until pickup.",GameUI.Ice,20);
                         var tables = Styles.Row(16);
                         body.AddChild(tables);
                         foreach (string station in new[] { "bench","forge" })
                         {
-                            var card = WorkshopUI.Card(tables,16);
+                            var card = GameUI.Card(tables,16);
                             card.AddChild(new QueueStrip {
                                 Station = station=="bench" ? "Workbench" : "Forge",
                                 Table = () => _views.OrderAt(station), Defs=_character.Defs, Icons=_icons,
                                 Capacity=Proficiency.WorkshopLimit(_skills.Level("construction"))
                             });
                         }
-                        WorkshopUI.Text(body,"Use Take all at a matching station to collect. Public stations are in Haven Port’s Foundry.",WorkshopUI.Paper,19,true);
-                        WorkshopUI.Text(body,"Open each automated machine to manage its own jobs, inputs and output storage.",WorkshopUI.Soft,18,true);
+                        GameUI.Text(body,"Use Take all at a matching station to collect. Public stations are in Haven Port’s Foundry.",GameUI.Paper,19,true);
+                        GameUI.Text(body,"Open each automated machine to manage its own jobs, inputs and output storage.",GameUI.Soft,18,true);
                     });
                     _net.Send(Character.RefreshCmd(NextCmdSeq()));
                     _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
@@ -4009,6 +4010,12 @@ namespace SpaceAdventure.Game
         private static void BindChecks(Action<string, bool> Check)
         {
             Binds.Reset();
+            Check("shop: item, type and slot search ignores case and outer spaces",
+                ShopView.Matches("Pulse Rifle","weapon","primary"," PULSE ") &&
+                ShopView.Matches("Pulse Rifle","weapon","primary","Weapon") &&
+                ShopView.Matches("Pulse Rifle","weapon","primary","PRIMARY") &&
+                ShopView.Matches("Pulse Rifle","weapon","primary","") &&
+                !ShopView.Matches("Pulse Rifle","weapon","primary","helmet"));
             Check("binds: defaults are WASD, F interacts, 1 is hotbar 1", Binds.Of("forward") == Key.W && Binds.Of("left") == Key.A
                 && Binds.Of("interact") == Key.F && UI.Hotbar.Keys[0] == Key.Key1 && UI.Hotbar.SlotFor(Key.Q, false) == 5);
             Binds.Set("interact", Key.E);

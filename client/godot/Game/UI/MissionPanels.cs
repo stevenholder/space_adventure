@@ -19,7 +19,7 @@ namespace SpaceAdventure.Game.UI
 
         public JournalView(Control root, MissionLog log, PartyState party,
             Func<ushort> nextSeq, Action<byte[]> send)
-            : base(root, "Journal", 970, 0.13f, category: "F I E L D    /    MISSIONS")
+            : base(root, "Journal", 1190, 0.12f, category: "F I E L D    /    MISSIONS")
         {
             _log = log;
             _party = party;
@@ -77,11 +77,6 @@ namespace SpaceAdventure.Game.UI
             return line;
         }
 
-        private static Color TypeColor(string type) => type switch
-        {
-            "kill" => Styles.Danger, "bounty" => Styles.Amber, "scout" => Styles.Shield, "fetch" => Styles.Good, _ => Styles.Dust,
-        };
-
         private string selected;
         private int listOffset;
 
@@ -102,7 +97,7 @@ namespace SpaceAdventure.Game.UI
 
             var split = Styles.Row(18);
             panel.AddChild(split);
-            var scroll = new ScrollContainer { CustomMinimumSize = new(272,520), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            var scroll = new ScrollContainer { CustomMinimumSize = new(374,596), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             split.AddChild(scroll);
             var list = Styles.Column(8);
             scroll.AddChild(Styles.Grow(list));
@@ -113,12 +108,12 @@ namespace SpaceAdventure.Game.UI
                 {
                     var mission = _log.Offers.Find(o => o.id == id);
                     var name = id == priority ? "Priority bounty" : mission?.name ?? id;
-                    var button = FrontierPanel.Button((_log.Tracked == id ? "◆  " : "") + name,
-                        id == selected, () => { selected = id; Rebuild(); });
-                    button.Alignment = HorizontalAlignment.Left;
-                    button.CustomMinimumSize = new(0,46);
-                    button.ClipText = true;
                     _log.State.TryGetValue(id,out var history);
+                    string badge = history?.active == true && mission?.count > 0 ?
+                        $"{Progress(mission,history.count,Carried)} / {mission.count}" :
+                        mission == null ? "Bounty" : $"{mission.reward:N0} CR";
+                    var button = GameUI.Entry((_log.Tracked == id ? "◆  " : "") + name,badge,
+                        id == selected, () => { selected = id; Rebuild(); });
                     button.TooltipText = mission == null ? name : name + "\n" + BoardSub(mission,history);
                     list.AddChild(button);
                 }
@@ -147,14 +142,11 @@ namespace SpaceAdventure.Game.UI
             scroll.GetVScrollBar().ValueChanged += v => listOffset = (int)v;
             if (offset > 0) scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical,offset);
 
-            var pane = new PanelContainer();
-            pane.AddThemeStyleboxOverride("panel",FrontierPanel.Surface("102938","35566a",20));
-            split.AddChild(Styles.Grow(pane));
-            var body = Styles.Column(14);
-            pane.AddChild(body);
+            var body = GameUI.Card(split,18);
+            body.AddThemeConstantOverride("separation",12);
             void Paragraph(string text,Color color)
             {
-                var label = FrontierPanel.Label(text,18,color);
+                var label = FrontierPanel.Label(text,19,color);
                 label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                 body.AddChild(label);
             }
@@ -171,20 +163,21 @@ namespace SpaceAdventure.Game.UI
             bool bounty = mid == priority && !current;
             _log.State.TryGetValue(mid,out var state);
             var offer = _log.Offers.Find(o => o.id == mid);
-            string type = bounty ? "bounty" : offer?.type ?? "";
-            var header = Styles.Row(10);
+            string type = bounty ? "bounty" : offer?.type ?? "mission";
             string status = current ? _log.Tracked == mid ? "TRACKED" : "ACTIVE" : "AVAILABLE";
-            header.AddChild(Styles.Grow(FrontierPanel.Label($"{status}    /    {type.ToUpperInvariant()}",16,TypeColor(type))));
-            if (offer != null) header.AddChild(FrontierPanel.Label($"{offer.reward:N0} CR",21,Styles.Amber));
-            body.AddChild(header);
-            body.AddChild(FrontierPanel.Label(bounty ? "Priority bounty" : offer?.name ?? mid,28,Styles.Cream));
+            GameUI.Text(body,bounty ? "Priority bounty" : offer?.name ?? mid,GameUI.Paper,28,true);
+            var facts = Styles.Row(10);
+            body.AddChild(facts);
+            GameUI.Tile(facts,"Status",status,GameUI.Ice);
+            GameUI.Tile(facts,"Objective",type switch { "fetch"=>"Deliver", "kill"=>"Hunt", "scout"=>"Explore", _=>type },GameUI.Paper);
+            if (offer != null) GameUI.Tile(facts,"Reward",$"{offer.reward:N0} CR",GameUI.Gold);
             body.AddChild(FrontierPanel.Heading("Objective"));
             if (bounty) Paragraph($"A warlord was sighted at {_log.PriorityPoi}. The first party to claim the bounty gets the job.",Styles.Cream);
             else if (!string.IsNullOrEmpty(offer?.text)) Paragraph(offer.text,Styles.Cream);
             if (current && mid == "mission.cull.wild" && offer != null && HuntAction != null)
                 Paragraph(HuntSub(offer,state.count,HuntAction()),Styles.Dust);
             else if (type is "kill" or "scout") Paragraph("Payment is automatic when you finish the objective.",Styles.Dust);
-            else if (type == "fetch") Paragraph("Bring the materials to Vex or Oru to collect your reward.",Styles.Dust);
+            else if (type == "fetch" && !current) Paragraph("Bring the materials to Vex or Oru to collect your reward.",Styles.Dust);
             if (state != null && state.done > 0) Paragraph($"Completed and paid ×{state.done}",Styles.Good);
             int wait = current || state == null ? 0 : state.WaitMinutes(offer,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             if (wait > 0) Paragraph($"You can take this again in {wait} min.",Styles.Dust);
@@ -195,6 +188,14 @@ namespace SpaceAdventure.Game.UI
                 var (rail, fill) = Styles.Bar(new Color(FrontierPanel.Cyan),8);
                 Styles.SetFill(fill,Mathf.Clamp((float)have / offer.count,0f,1f));
                 body.AddChild(rail);
+                if (type=="fetch")
+                {
+                    int need=Math.Max(0,offer.count-have);
+                    string advice = need==0 ? board!=0 ? "Ready to turn in here." : "Return to Vex or Oru to turn in." :
+                        $"Collect {need} more" + (mid=="mission.scout.outpost" ? " Scrap at the old scrapyard." :
+                        offer.item=="mat.scrap" ? " Scrap at the Salvage Yard." : " for delivery.");
+                    GameUI.Text(body,advice,need==0 ? GameUI.Good : GameUI.Gold,19,true);
+                }
             }
             body.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
             var actions = Styles.Row(8);
@@ -206,9 +207,13 @@ namespace SpaceAdventure.Game.UI
                 if (_party.InParty && (offer == null || offer.type != "bounty"))
                     actions.AddChild(FrontierPanel.Button("Share", false, () => { _send(Cmd(Op.MissionShare, $"{{\"id\":\"{mid}\"}}")); Rebuild(); }));
                 if (board != 0 && offer != null && offer.type == "fetch")
-                    actions.AddChild(FrontierPanel.Button("Turn in", true, () => { _send(Cmd(Op.MissionTurnin, $"{{\"npc\":{board},\"id\":\"{mid}\"}}")); Rebuild(); }));
+                {
+                    var deliver = FrontierPanel.Button("Turn in", true, () => { _send(Cmd(Op.MissionTurnin, $"{{\"npc\":{board},\"id\":\"{mid}\"}}")); Rebuild(); });
+                    deliver.Disabled = Carried != null && Progress(offer,state.count,Carried)<offer.count;
+                    actions.AddChild(deliver);
+                }
                 bool tracked = _log.Tracked == mid;
-                actions.AddChild(FrontierPanel.Button(tracked ? "Untrack" : "Track", tracked, () =>
+                actions.AddChild(FrontierPanel.Button(tracked ? "Untrack" : "Track on HUD", !tracked, () =>
                 {
                     _log.ToggleTracking(mid);
                     Rebuild();
@@ -225,17 +230,18 @@ namespace SpaceAdventure.Game.UI
                     };
                     if (place != null) actions.AddChild(PinButton(place));
                 }
-                actions.AddChild(FrontierPanel.Button("Abandon", false, () =>
+                var abandon = FrontierPanel.Button("Abandon", false, () =>
                 {
                     _send(Cmd(Op.MissionAbandon, $"{{\"id\":\"{mid}\"}}"));
                     if (_log.State.TryGetValue(mid, out var st)) { st.active = false; st.count = 0; }
                     Rebuild();
-                }));
-
+                });
+                abandon.AddThemeColorOverride("font_color",new Color(GameUI.Short));
+                actions.AddChild(abandon);
             }
             else
             {
-                actions.AddChild(FrontierPanel.Button(bounty ? "Claim" : "Accept mission",true,() =>
+                var accept = FrontierPanel.Button(bounty ? "Claim" : "Accept mission",true,() =>
                 {
                     _log.OnAcceptSent(mid);
                     _send(Cmd(Op.MissionAccept, Newtonsoft.Json.JsonConvert.SerializeObject(new { id = mid })));
@@ -245,7 +251,9 @@ namespace SpaceAdventure.Game.UI
                         else _log.State[mid] = new MissionStateRow { active = true };
                     }
                     Rebuild();
-                }));
+                });
+                accept.Disabled=wait>0;
+                actions.AddChild(accept);
             }
         }
     }
