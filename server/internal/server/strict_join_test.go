@@ -212,6 +212,11 @@ func wantOldKeyDead(t *testing.T, st *store.Store, s *Server, url, kade string, 
 	s.EndSessions(ctx, []string{kade})
 	wantClosedCode(t, a.ws, websocket.ClosePolicyViolation)
 	eventually(t, "the body is gone", func() bool { return !inWorld(s, a.id) })
+	eventually(t, "it is saved, and the seat is free", func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.seats[kade] == nil
+	})
 	wantClosedCode(t, hello(t, url, kade, "Kade"), websocket.ClosePolicyViolation)
 
 	keys, err := st.LoginKeys(ctx, row.AccountID)
