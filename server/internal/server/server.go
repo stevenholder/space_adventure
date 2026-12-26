@@ -1853,6 +1853,8 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		protocol.OpMissionAbandon, protocol.OpMissionTurnin,
 		protocol.OpMissionShare:
 		return s.missionCmd(c, req)
+	case protocol.OpMarket:
+		return s.marketCmd(c, req)
 	case protocol.OpSkills:
 		return s.skillsCmd(c, req)
 	case protocol.OpWield:

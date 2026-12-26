@@ -46,6 +46,19 @@ namespace SpaceAdventure.Game.UI
                 var img = new Image();
                 if (img.LoadPngFromBuffer(File.ReadAllBytes(file)) == Error.Ok) tex = ImageTexture.CreateFromImage(img);
             }
+            // Specialist builds share their base models until they have dedicated icons.
+            if (tex == null)
+            {
+                string shared = itemId switch {
+                    "weapon.pulse.field" => "weapon.pulse", "weapon.smg.field" => "weapon.smg",
+                    "comp.rack" => "comp.panel", "comp.suspension" => "comp.wheels",
+                    "comp.bay" => "comp.hull", "comp.controller" => "comp.avionics",
+                    "vehicle.hauler" or "vehicle.heavy" => "vehicle.rover",
+                    "ship.hauler" or "ship.heavy" => "ship.v1",
+                    _ => null
+                };
+                if (shared != null) tex = Get(shared);
+            }
             _cache[itemId] = tex;
             return tex;
         }

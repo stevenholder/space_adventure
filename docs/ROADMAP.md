@@ -1,5 +1,11 @@
 # Roadmap
 
+**Player market.** Local shopkeepers support persistent whole-lot offers,
+offline sales, cancellations and proceeds collection. Compare asking
+prices by quality and unit cost. Playtest listing volume, price dispersion
+and shipping between markets before considering fees or order matching.
+See [Player marketplace](GDD.md#player-marketplace).
+
 **Specialist manufacturing.** Gunsmiths, vehicle builders and shipbuilders
 unlock recipes at levels 3 and 10. Anyone can use transferred gear or
 assemble the four freight models from purchased modules. Playtest the

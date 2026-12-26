@@ -136,6 +136,7 @@ namespace SpaceAdventure.Net
     /// <summary>cmd opcodes.</summary>
     public static class Op
     {
+        public const ushort Market = 0x0035;
         public const ushort ShopList = 0x0001;
         public const ushort ShopBuy = 0x0002;
         public const ushort Equip = 0x0003;

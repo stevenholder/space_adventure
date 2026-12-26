@@ -3027,6 +3027,30 @@ points to allocate — what you did is what you are. Levels both scale
 numbers (efficacy) and open doors (unlocks), some skills feed each
 other (declared synergies), and the whole sheet is the character.
 
+### Player marketplace
+
+Open a shopkeeper's counter and choose **Player market**. Persistent
+characters trade within their current place and instance. Each listing
+stays available while the seller is offline. There is no expiry or fee.
+All prices use whole credits, from 1 to 1,000,000,000 per unit. The whole
+lot and the wallet after collection must each fit 2,147,483,647 credits.
+
+- **Browse** searches for the item, seller, maker or fitted attachment.
+  Filter by category or affordability and sort by unit price, total,
+  quality or recency. Compare this item shows the same base item across
+  grades and skins. Select an offer to inspect wear, maker, attachments
+  and total cost. Confirm to buy the whole lot.
+- **Sell** lists unequipped inventory and empty owned vehicles stored
+  at a port. Choose the quantity from a single stack and set a price per
+  unit. Up to three current low asks help price the listing. Confirming
+  moves the goods into escrow. Issued undersuits, body bags, faction
+  freight, loans and deployed assets cannot be listed.
+- **My sales** shows payments first. Collect each sale once or cancel an
+  open offer to reclaim the goods. Inventory and fleet limits apply.
+  A purchased vehicle stays at its storage port and is locked to the new
+  owner. Equipment retains its identity, attachments, grade, quality and
+  wear. Manufacturer skills never gate purchase or use.
+
 ### Skills and unlocks
 
 The Skills key (K by default) opens a tree for each skill. Recipe and

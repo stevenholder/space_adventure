@@ -205,10 +205,11 @@ const abandonVehicles = `UPDATE vehicle SET owner = NULL, owner_name = '', rev =
 
 // Move is what one move of items changed.
 type Move struct {
-	Put  []Structure // storage rows
-	Del  []string    // the ones gone
-	Bag  *Player     // see SaveMove; nil for none
-	Make []Vehicle   // vehicles made
+	Market *MarketChange
+	Put    []Structure // storage rows
+	Del    []string    // the ones gone
+	Bag    *Player     // see SaveMove; nil for none
+	Make   []Vehicle   // vehicles made
 	// Vehicles are the ones changed, Drop the ones gone.
 	Vehicles, Drop []Vehicle
 	Notes          []Note

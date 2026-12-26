@@ -397,6 +397,9 @@ namespace SpaceAdventure.Game
                 && GradeRules.Of(defs, new ItemStack { item = "mat.ore.iron", qty = 1, grade = 3 }) == 3
                 && GradeRules.Of(defs, new ItemStack { item = "ammo.cell", qty = 9, grade = 2 }) == 0
                 && GradeRules.Badge(3) == "G3" && GradeRules.Badge(0) == "");
+            var lot = Newtonsoft.Json.JsonConvert.DeserializeObject<MarketView.Lot>(
+                "{\"price\":100000,\"stack\":{\"item\":\"mat.ore.iron\",\"qty\":32,\"grade\":4}}");
+            Check("market: price is per unit and grade survives",lot.Total == 3200000 && lot.stack.grade == 4);
             Check("grade: wallet JSON carries grade", Newtonsoft.Json.JsonConvert.DeserializeObject<WalletResult>(
                 "{\"inventory\":[{\"item\":\"mat.ore.iron\",\"qty\":5,\"grade\":3},{\"item\":\"mat.ore.iron\",\"qty\":10}]}").inventory is ItemStack[] inv
                 && inv.Length == 2 && inv[0].grade == 3 && inv[1].grade == 0);

@@ -280,6 +280,7 @@ type CharacterSave struct {
 
 // Save is one write by a host in one place: everything in it, or nothing.
 type Save struct {
+	Market     *store.MarketChange
 	Place      Place
 	Characters []CharacterSave
 	Put        []store.Structure // buildings; Planet is ignored, they stand in Place
@@ -336,6 +337,9 @@ func (h *Host) Save(ctx context.Context, s Save) error {
 			if err := w.do(); err != nil {
 				return err
 			}
+		}
+		if err := s.Market.Apply(t.ctx, t.Tx); err != nil {
+			return err
 		}
 		if err := t.putVehicles(&s); err != nil { // after every structure
 			return err

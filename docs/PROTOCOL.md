@@ -36,6 +36,25 @@ to the end of the message.
 Messages may be up to 64 KiB client → server and 256 KiB server → client. A
 message that exceeds its direction's cap closes the connection (code 1009).
 
+## Player marketplace
+
+`0x0035` market is a command at a shop NPC. All requests supply `npc`
+and `action`. The server determines the character and place instance.
+
+- `browse` accepts optional `search`, `product` (exact base ID), `kind`,
+  `sort` (unit, total, quality or latest), `mine`, `affordable` and zero-based
+  `page`. The response contains up to eight `lots`, `more` and the seller's
+  eligible `fleet`. Public fields are `id, seller, price, stack, mine, sold`
+  and optional `port`. Vehicle rows use a display stack with hull health.
+- `list` takes `item, uid, grade, qty, price` or `vehicle, qty:1, price`.
+  The server takes the actual inventory stack or stored vehicle into
+  escrow. Price is per unit. The whole listing trades together.
+- `buy`, `cancel` and `claim` take the immutable listing `id` and quoted
+  unit `price`. A successful mutation returns `credits, inventory`.
+  Refresh after mutations. A lost race or stale price returns
+  `lot_unavailable`. The buyer receives the goods and the seller collects
+  from a sold row. Each transition shares the wallet and vehicle transaction.
+
 ## Message types
 
 | id | name | dir | payload |
