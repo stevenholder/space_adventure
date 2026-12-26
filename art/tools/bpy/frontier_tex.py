@@ -356,7 +356,24 @@ def bark():
     return rgb, .2+.6*plate+.08*(grain-.5)-.2*crack, .93+0*c, 0*c, .45+.55*plate, 5
 
 
-SHEETS = [concrete, plate, steel, ribs, tarmac, slabs, tread, cloth, timber, leaves, shell, rooms, plaster, foliage, rock, bark]
+def granite():
+    """Weathered granite for boulders, 5 m, no up or down: grain, soft stains, a few cracks, round crusts of pale lichen."""
+    big, mid, soft = noise(161, 3), noise(162, 11), noise(163, 30)
+    fine, mica = noise(164, 330, .6), noise(165, 200, .7)
+    lines = noise(166, 3, 2.1, (1, .4))
+    crack = .6*step(.004, .001, np.abs(lines-.5))*step(.5, .8, noise(167, 5))
+    rng, crust = np.random.default_rng(168), np.zeros_like(U)
+    for _ in range(46):                                     # each crust a ragged disc, lighter towards its rim
+        x, y, r = rng.random(), rng.random(), .012+.05*rng.random()**2
+        d = np.hypot(gap(U-x, 1.), gap(V-y, 1.))/r+.5*(soft-.5)+.35*(noise(162, 11)-.5)
+        crust = np.maximum(crust, step(1.05, .95, d)*(.45+.55*step(.3, 1., d)))
+    c = .76+.16*(big-.5)+.14*(mid-.5)+.08*(soft-.5)+.16*(fine-.5)-.24*step(.86, .95, mica)+.12*step(.1, .03, mica)
+    rgb = tone(c*(1-.55*crack), .3*step(.6, .95, big), (.6, .55, .47))
+    rgb = lay(rgb, .55*crust*(.75+.25*fine), (.9, .92, .84))
+    return rgb, .5+.22*(mid-.5)+.12*(soft-.5)+.1*(fine-.5)-.6*crack+.05*crust, .93+0*c, 0*c, 1-.5*crack, 5
+
+
+SHEETS = [concrete, plate, steel, ribs, tarmac, slabs, tread, cloth, timber, leaves, shell, rooms, plaster, foliage, rock, bark, granite]
 if __name__ == '__main__':
     want = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     for sheet in SHEETS:

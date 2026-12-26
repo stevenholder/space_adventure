@@ -605,7 +605,7 @@ eye is 40 cm away.
   ids or kinds; `-m` lists what found no room), then `--check` looks at all on the finished ground: nothing buried,
   floating or in the water, a way in from the road and to every door, people on floors, budgets.
   The checker is not part of `npm test`, as it needs Go and two minutes.
-- `tools/bpy/frontier_tex.py` draws the fourteen tiling sheets (`art/tex/frontier_*.jpg`) that all of them
+- `tools/bpy/frontier_tex.py` draws the tiling sheets (`art/tex/frontier_*.jpg`) that all of them
   share by uri; a finish tints one (`paint('Harbour concrete', 'cfc6b4', tex='concrete')`). UVs are in
   metres, and a wall sheet is one storey high. The client draws these models as imported (`pbr`).
 - `tools/bpy/frontier_curve.py` is for round buildings: an outline of short straight sides (`arc`,

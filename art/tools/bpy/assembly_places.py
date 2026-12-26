@@ -3,8 +3,8 @@
 silt = fk.paint('Wet silt', '6d5c47', .55)
 hullred = fk.paint('Hull red', '8f4231', tex='plate')
 citrus = fk.paint('Citrus', 'f2ab22', .55, light=.08)
-granite_ = fk.paint('Granite', 'a3a6a8', .95, tex='tarmac', span=7)
-lichen = fk.paint('Lichen', 'c9bd3a', .95, tex='leaves')
+granite_ = fk.paint('Granite', 'b4b6b6', tex='granite', span=5)
+lichen = fk.paint('Lichen', 'd8c24a', tex='granite', span=2.5)
 netting = fk.paint('Green netting', '5f7a48', .9, tex='cloth')
 oldbark = fk.paint('Old bark', '8d7a66', tex='bark')
 
@@ -968,8 +968,8 @@ def bogpump():
     spot('work.0', -.2, 1.2, .37, 180)
 
 
-def graniteform(x, y, z, w, d, h, seed_=0, cuts=3, yellow=.26, turn=0.):
-    """A granite boulder: like a mossy one, grey, with lichen in rings on what looks up."""
+def graniteform(x, y, z, w, d, h, seed_=0, cuts=3, turn=0.):
+    """A granite boulder: like a mossy one, grey, with yellow lichen in round crusts."""
     import bmesh
     from mathutils import noise
     bm = bmesh.new()
@@ -982,11 +982,17 @@ def graniteform(x, y, z, w, d, h, seed_=0, cuts=3, yellow=.26, turn=0.):
         p = p.lerp(p/m, .66)
         p *= 1+noise.noise(p*1.1+o)*.24+noise.noise(p*2.9+o)*.09
         v.co = r @ Vector((p.x*w/2, p.y*d/2, p.z*h/2))+Vector((x, y, z))
-    bm.normal_update()
-    for f in bm.faces:
-        c = f.calc_center_median()
-        spot_ = noise.noise(c*.75+o)
-        face([v.co for v in f.verts], lichen if f.normal.z > .15 and spot_ > yellow else green if f.normal.z > .5 and spot_ < -.42 else granite_, f.normal)
+    bm.verts.ensure_lookup_table()
+    dice = random.Random(seed_*31+7)
+    round_spots = []                                                        # it grows in discs, more than one in a place
+    for _ in range(max(3, int(w*h/9))):
+        c = dice.choice(bm.verts[:]).co.copy()
+        for _ in range(3):
+            round_spots.append((c+Vector([dice.uniform(-.09, .09)*w for _ in range(3)]), dice.uniform(.16, .5)*min(1.6, (w*h)**.5/5)))
+
+    def yellow_(q, n):
+        return min(max(r_-(q-c).length for c, r_ in round_spots)+.16*noise.noise(q*3.1+o), (n.z+.25)*2)
+    crusted(bm, granite_, [(lichen, yellow_), (green, lambda q, n: min(n.z-.55, -.36-noise.noise(q*.75+o)+.12*noise.noise(q*2.7+o)))])
     bm.free()
 
 
