@@ -14,6 +14,19 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Game/player.sculpt.gz" LogicalName="Colonist.player" />
+    <EmbeddedResource Include="Game/player_f.sculpt.gz" LogicalName="Colonist.player_f" />
+    <EmbeddedResource Include="Game/player.uv.gz" LogicalName="Colonist.player.uv" />
+    <EmbeddedResource Include="Game/player_f.uv.gz" LogicalName="Colonist.player_f.uv" />
+    <EmbeddedResource Include="../CharacterSkin/colonist_b_base.png" LogicalName="Colonist.skin.B" />
+    <EmbeddedResource Include="../CharacterSkin/colonist_c_base.png" LogicalName="Colonist.skin.C" />
+    <EmbeddedResource Include="../CharacterSkin/colonist_d_base.png" LogicalName="Colonist.skin.D" />
+    <EmbeddedResource Include="../CharacterSkin/colonist_b_eye.png" LogicalName="Colonist.eye.B" />
+    <EmbeddedResource Include="../CharacterSkin/colonist_c_eye.png" LogicalName="Colonist.eye.C" />
+    <EmbeddedResource Include="../CharacterSkin/colonist_d_eye.png" LogicalName="Colonist.eye.D" />
+    <EmbeddedResource Include="../CharacterSkin/colonist_b_brow.png" LogicalName="Colonist.brow.B" />
+    <EmbeddedResource Include="../CharacterSkin/colonist_c_brow.png" LogicalName="Colonist.brow.C" />
+    <EmbeddedResource Include="../CharacterSkin/colonist_d_brow.png" LogicalName="Colonist.brow.D" />
     <EmbeddedResource Include="../Observatory.png" LogicalName="Sunward.Observatory.png" />
     <ProjectReference Include="../shared/Sim/Sim.csproj" />
     <ProjectReference Include="../shared/Net/Net.csproj" />

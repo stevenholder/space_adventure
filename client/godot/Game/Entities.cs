@@ -687,8 +687,11 @@ namespace SpaceAdventure.Game
                 Node3D piece = assets.AttachSkinned(id, skeleton);
                 if (piece == null) continue;
                 if (kv.Key == "under") assets.Clothe(piece, cloth);
-                if (model.HasMeta("build") && kv.Key is "chest" or "legs" or "back" or "feet" or "under")
-                    BodyBuild.Parse((string)model.GetMeta("build")).Fit(piece, model);
+                if (kv.Key == "hair" && model.HasMeta("build"))
+                    CrownFit.FitHair(piece, BodyBuild.Parse((string)model.GetMeta("build")).Frame);
+                bool scout = cloth is "armor.suit.scout" or "armor.legs.scout" or "armor.helmet.scout";
+                if (model.HasMeta("build") && (kv.Key is "chest" or "legs" or "back" or "feet" or "under" || scout && kv.Key == "head"))
+                    BodyBuild.Parse((string)model.GetMeta("build")).Fit(piece, model, scout);
                 nodes[kv.Key] = piece;
                 // The local body (GDD "First-person body, in the world")
                 // draws what is worn on the chest, back, legs and feet

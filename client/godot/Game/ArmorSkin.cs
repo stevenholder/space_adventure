@@ -31,14 +31,15 @@ namespace SpaceAdventure.Game
 
         private readonly Dictionary<Vector3I, List<Sample>> cells = new();
         private readonly Skin skin;
+        private readonly int[] spines = { -1, -1, -1 };
         private readonly char[] leg = Array.Empty<char>();   // 'l' or 'r' for a leg's bone, else 0
 
-        public ArmorSkin(Node3D wearer)
+        public ArmorSkin(Node3D wearer, bool includeArms = false)
         {
             Skeleton3D skeleton = null;
             foreach (var mi in AssetRegistry.Descendants<MeshInstance3D>(wearer))
             {
-                if (mi.Skin == null || mi.Name.ToString() is not ("legs" or "torso" or "chest")) continue;
+                if (mi.Skin == null || (mi.Name.ToString() is not ("legs" or "torso" or "chest") && !(includeArms && mi.Name == "arms"))) continue;
                 skin ??= mi.Skin;
                 skeleton ??= mi.GetNodeOrNull<Skeleton3D>(mi.Skeleton);
                 for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
@@ -65,6 +66,7 @@ namespace SpaceAdventure.Game
             {
                 int bone = skin.GetBindBone(i);   // glTF skins bind by index and carry no names
                 string n = bone >= 0 && skeleton != null ? skeleton.GetBoneName(bone) : skin.GetBindName(i).ToString();
+                if (n is "spine_01" or "spine_02" or "spine_03") spines[n[^1] - '1'] = i;
                 if (n.StartsWith("thigh_", StringComparison.Ordinal) || n.StartsWith("calf_", StringComparison.Ordinal))
                     leg[i] = n[n.IndexOf('_') + 1];
             }
@@ -249,7 +251,86 @@ namespace SpaceAdventure.Game
             for (int i = 4; i < joints.Length; i++) { joints[i] = joints[i % 4]; weights[i] = weights[i % 4]; }
         }
 
-        private void Influence(Vector3 p, int[] joints, float[] weights, int at, float own, char side)
+        // A narrow triangle across a seam must take the same bend as the
+        // points around it. Keep duplicate normals and UV seams coincident.
+        // Run once on the morphed body, before binding equipment. Use the same
+        // bind-space field on both sides of a mesh seam. Narrow triangles at the
+        // waist and collar can flip if their endpoints follow unrelated bones.
+        public void SmoothSeams(Node3D model, bool female)
+        {
+            if (skin == null || Array.Exists(spines, index => index < 0)) return;
+            foreach (var mi in AssetRegistry.Descendants<MeshInstance3D>(model))
+            {
+                // Apply the same collar weights to both halves of the neck seam.
+                if (mi.Mesh is not ArrayMesh src || mi.Name.ToString() is not ("legs" or "chest" or "torso" or "arms" or "head")) continue;
+                if (mi.Skin == null || !Compatible(mi.Skin)) continue;
+                bool arm = mi.Name == "arms";
+                var copy = new ArrayMesh();
+                for (int s = 0; s < src.GetSurfaceCount(); s++)
+                {
+                    var a = src.SurfaceGetArrays(s);
+                    var pos = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    var bones = a[(int)Mesh.ArrayType.Bones].AsInt32Array();
+                    var weights = a[(int)Mesh.ArrayType.Weights].AsFloat32Array();
+                    if (bones.Length == pos.Length * 4 && weights.Length == bones.Length)
+                    {
+                        for (int i = 0; i < pos.Length; i++)
+                            if (pos[i].Y < 1.5f) SmoothVertex(pos[i], bones, weights, i * 4, arm, female);
+                        a[(int)Mesh.ArrayType.Bones] = bones;
+                        a[(int)Mesh.ArrayType.Weights] = weights;
+                    }
+                    copy.AddSurfaceFromArrays(src.SurfaceGetPrimitiveType(s), a);
+                    copy.SurfaceSetMaterial(s, src.SurfaceGetMaterial(s));
+                    copy.SurfaceSetName(s, src.SurfaceGetName(s));
+                }
+                mi.Mesh = copy;
+            }
+        }
+
+        private void SmoothVertex(Vector3 p, int[] joints, float[] weights, int at, bool arm, bool female)
+        {
+            float x = Math.Abs(p.X);
+            if (arm && x > .232f)
+            {
+                // Stop at the proximal forearm, well above the glove.
+                float elbow = Mathf.SmoothStep(.34f, .39f, x) * Mathf.SmoothStep(1.127f, 1.151f, p.Y)
+                    * (1 - Mathf.SmoothStep(1.227f, 1.28f, p.Y));
+                if (elbow > 0) Influence(p, joints, weights, at, 1 - elbow, BothLegs, true);
+                return;
+            }
+            float ribs = Mathf.SmoothStep(1.065f, 1.14f, p.Y)
+                * (1 - Mathf.SmoothStep(female ? 1.263f : 1.324f, female ? 1.342f : 1.392f, p.Y))
+                * (1 - Mathf.SmoothStep(.157f, .222f, x));
+            if (ribs > 0)
+            {
+                // Distribute the bend along the three spine bones. Fade back
+                // to the authored shoulder weights at the outside of the ribs.
+                float y = Mathf.Clamp((p.Y - 1.075f) / .21f, 0, 1);
+                float ease = Mathf.SmoothStep(0, 1, y);
+                float t = female ? ease : Mathf.Lerp(y, ease, .32f);
+                float lower = .43f * (1 - t) * (1 - t);
+                float upper = .12f + .83f * t;
+                Span<float> mix = stackalloc float[leg.Length];
+                mix.Clear();
+                for (int k = at; k < at + 4; k++) mix[joints[k]] += weights[k] * (1 - ribs);
+                mix[spines[0]] += lower * ribs;
+                mix[spines[1]] += (1 - lower - upper) * ribs;
+                mix[spines[2]] += upper * ribs;
+                StoreWeights(mix, joints, weights, at);
+                return;
+            }
+            float hip = Mathf.SmoothStep(.84f, .96f, p.Y) * (1 - Mathf.SmoothStep(1.04f, 1.12f, p.Y));
+            float blade = Mathf.SmoothStep(1.34f, 1.41f, p.Y) * (1 - Mathf.SmoothStep(1.46f, 1.5f, p.Y))
+                * Mathf.SmoothStep(0, .05f, p.Z) * (1 - Mathf.SmoothStep(.13f, .155f, x));
+            float chest = Mathf.SmoothStep(1.34f, 1.4f, p.Y) * (1 - Mathf.SmoothStep(1.44f, 1.485f, p.Y))
+                * Mathf.SmoothStep(.05f, .09f, -p.Z) * (1 - Mathf.SmoothStep(.1f, .15f, x));
+            float collar = Mathf.SmoothStep(1.44f, 1.47f, p.Y) * (1 - Mathf.SmoothStep(1.483f, 1.5f, p.Y))
+                * (1 - Mathf.SmoothStep(.10f, .135f, x));
+            float strength = Math.Max(Math.Max(hip, blade), Math.Max(collar, chest));
+            if (strength > 0) Influence(p, joints, weights, at, 1 - strength, BothLegs, true);
+        }
+
+        public void Influence(Vector3 p, int[] joints, float[] weights, int at, float own, char side, bool smooth = false)
         {
             Span<float> sum = stackalloc float[leg.Length];
             sum.Clear();
@@ -263,7 +344,7 @@ namespace SpaceAdventure.Game
                 float d = s.P.DistanceSquaredTo(p);
                 if (d >= WeightReach * WeightReach) continue;
                 float f = 1f / (.00045f + d);
-                f *= f * f;
+                f = smooth ? Mathf.Exp(-d / .00094f) : f * f * f;
                 for (int j = s.At; j < s.At + 4; j++) sum[s.Bones[j]] += f * s.Weights[j];
                 }
             }
@@ -272,6 +353,11 @@ namespace SpaceAdventure.Game
             if (all <= 0) return;   // no skin near: the part keeps its own bone
             for (int k = 0; k < sum.Length; k++) sum[k] *= (1 - own) / all;
             for (int j = at; j < at + 4; j++) sum[joints[j]] += own * weights[j];
+            StoreWeights(sum, joints, weights, at);
+        }
+
+        private static void StoreWeights(Span<float> sum, int[] joints, float[] weights, int at)
+        {
             Span<int> best = stackalloc int[4];
             Span<float> took = stackalloc float[4];
             float total = 0;

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Colonist • Face & hand sculpts</title>
+<style>
+*{box-sizing:border-box}body{background:#101922;color:#f6f1e9;font:16px/1.45 "Segoe UI",system-ui,sans-serif;margin:0}
+main{max-width:1550px;margin:auto;padding:0 3vw 5vw}
+h1{font-size:clamp(24px,3.5vw,46px);font-weight:530;letter-spacing:-.045em;line-height:1;margin:.4em 0}
+small{font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#8fd6d2;font-size:12px}
+header,nav,.transport,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding-top:1.7vw}p,footer{color:#b3c3cc;margin:6px 0 16px}
+button,select,a{font:inherit;color:inherit;background:#1e2c39;border:1px solid #384b5b;border-radius:6px;padding:7px 14px;cursor:pointer;text-decoration:none}
+button:hover,a:hover,select:hover{border-color:#a5d7e6}button[aria-pressed=true]{background:#eed2b4;border-color:#eed2b4;color:#1b2933}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #71ccc7}
+.controls{position:sticky;top:0;background:#101922;z-index:2;padding:.8em 0;box-shadow:0px 4px 0px #101922}
+nav{justify-content:flex-start;gap:6px}.controls>nav{padding-bottom:12px;border-bottom:1px solid #334353}
+select{margin-left:auto}.transport{padding-top:.8em}#view{font-variant-numeric:tabular-nums;font-weight:550}
+#angle button{font-size:.94em;background:transparent;padding:5px 12px}
+#angle button[aria-pressed=true]{color:#94d9d3;border-color:#79beb8;background:#183339}
+#panels{display:grid;gap:15px}figure{margin:0;border-radius:8px;background:#1e303f;overflow:hidden}
+img{display:block;width:100%;aspect-ratio:2;object-fit:contain;max-height:72vh;cursor:zoom-in}
+figcaption{display:flex;align-items:center;justify-content:space-between;background:#17242f;padding:8px 16px;color:#c1cfd8}
+a{font-size:.87em;padding:3px 10px}footer{margin-top:20px;font-size:14px}
+@media(max-width:720px){.controls{position:relative}button,select,#angle button{padding:6px 8px;font-size:13px}select{margin-left:0}header{padding-top:20px}p{font-size:14px}}
+</style>
+<main>
+<header><div><small>Character studio &nbsp; / &nbsp; Geometry</small><h1>Face &amp; hand sculpts</h1></div><div id="view"></div></header>
+<p>Current on the left, updated on the right. Both use the same camera and clay lighting. Select a comparison to open it at full resolution.</p>
+<div class="controls">
+<nav aria-label="Anatomy" id="area"><button>Face</button><button>Right hand</button><button>Left hand</button>
+<select aria-label="Preset" id="preset"><option value="BCD">All presets</option><option value="B">Athletic</option><option value="C">Curvy</option><option value="D">Husky</option></select></nav>
+<div class="transport"><nav aria-label="View" id="angle"></nav><nav aria-label="Navigate"><button id="prev" aria-label="Previous view">←</button><button id="next" aria-label="Next view">→</button></nav></div>
+</div>
+<div id="panels"></div>
+<footer><span id="legend"></span><span>Use ← and → to cycle through the 11 angles.</span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),names={B:'Athletic',C:'Curvy',D:'Husky'};
+const views=[['Portrait','Three-quarter',0],['Front','Front',0],['Profile','Profile',0],['Features','Lids, nose & lips',0],['Back','Knuckles',1],['Fingers','Nails & joints',1],['Palm','Palm',1],['Thumb','Thumb',1],['LeftBack','Knuckles',2],['LeftPalm','Palm',2],['LeftThumb','Thumb',2]];
+let i=0;
+function draw(){
+ const [file,label,g]=views[i]
+ Array.from($('area').querySelectorAll('button')).forEach((b,j)=>{b.setAttribute('aria-pressed',g===j);b.onclick=()=>{i=views.findIndex(v=>v[2]===j);draw()}})
+ $('angle').replaceChildren()
+ views.forEach(([id,title,k],j)=>{if(k!==g)return;const b=document.createElement('button');b.textContent=title;b.onclick=()=>{i=j;draw()};b.setAttribute('aria-pressed',j===i);$('angle').appendChild(b)})
+ $('view').textContent=String(i+1).padStart(2,'0')+' / 11'
+ $('panels').replaceChildren()
+ for(const tag of $('preset').value){
+ const f=document.createElement('figure'),src=tag+file+'.png'
+ f.innerHTML='<img alt="'+names[tag]+' — '+label+' comparison" src="'+src+'"><figcaption>'+names[tag]+' &nbsp;·&nbsp; '+label+'<a target="_blank" href="'+src+'">Full size ↗</a></figcaption>'
+ f.firstChild.onclick=()=>f.querySelector('a').click()
+ $('panels').append(f)}
+ $('legend').textContent=g?'Both hands use the existing skeleton and the same open rest pose.':'The feature view uses plain clay eyes. Other portraits use the original iris rings in muted clay tones.'
+}
+function step(n){i=(i+n+views.length)%views.length;draw()}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('preset').onchange=draw
+document.addEventListener('keydown',e=>{if(e.target.tagName!=='SELECT'&&['ArrowLeft','ArrowRight'].includes(e.key))step(e.key==='ArrowRight'?1:-1)})
+draw()
+</script></html>

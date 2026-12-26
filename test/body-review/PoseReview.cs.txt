@@ -42,13 +42,22 @@ public partial class PoseReview : Node3D {
   async System.Threading.Tasks.Task Run(){
     CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
     string outDir=Arg("-out","."); var ids=Arg("-builds","").Split(','); var poses=Poses();
+    // Include the original kneel key, the interpolated poses around it and
+    // both transition endpoints. No equipment or hand IK in this review.
+    bool revive=OS.GetCmdlineUserArgs().Contains("-revive");
+    if(revive){
+      poses.Clear();
+      for(int i=0;i<=120;i++) poses.Add(($"revive@{i}","revive",i/120.0,null));
+    }
     File.WriteAllLines(outDir+"/poses.txt",poses.Select(p=>p.name));
     var reg=new AssetRegistry(new StandardMaterial3D());
     foreach(string id in ids){
       Node3D model=null; ulong t0=Time.GetTicksUsec(); reg.Attach(id,this,m=>model=m); ulong t1=Time.GetTicksUsec();
-      var nodes=new Dictionary<string,Node3D>(); EntityViews.Dress(reg,x=>x,model,Set(Arg("-set","scout")),new(),nodes); ulong t2=Time.GetTicksUsec();
+      var nodes=new Dictionary<string,Node3D>();
+      if(!revive) EntityViews.Dress(reg,x=>x,model,Set(Arg("-set","scout")),new(),nodes);
+      ulong t2=Time.GetTicksUsec();
       GD.Print($"TIME {id} body {(t1-t0)/1000.0:F1} ms dress {(t2-t1)/1000.0:F1} ms");
-      if(nodes.Count!=Set(Arg("-set","scout")).Count) throw new Exception("dress "+nodes.Count);
+      if(!revive && nodes.Count!=Set(Arg("-set","scout")).Count) throw new Exception("dress "+nodes.Count);
       var ap=AssetRegistry.Descendants<AnimationPlayer>(model).First(); CharacterAnim.For(model); ap.CallbackModeProcess=AnimationMixer.AnimationCallbackModeProcess.Manual;
       var body=AssetRegistry.Descendants<Skeleton3D>(model).First(); var parts=new List<Part>();
       foreach(var mi in AssetRegistry.Descendants<MeshInstance3D>(model)){
@@ -58,7 +67,12 @@ public partial class PoseReview : Node3D {
           int g=!gear?(n.StartsWith("head")||n.StartsWith("hair")?8:n.StartsWith("arms")?9:0):n.Contains("__belt")?1:n.Contains("__pouch")?2:n.Contains("__abs")?3:n.Contains("__thigh")?4:n.Contains("__back")?5:n.Contains("__chest")?6:7;
           parts.Add(new Part{Mi=mi,Sk=sk,Surf=k,Src=a[0].AsVector3Array(),B=a[(int)Mesh.ArrayType.Bones].AsInt32Array(),W=a[(int)Mesh.ArrayType.Weights].AsFloat32Array(),Bone=bn,Tri=a[(int)Mesh.ArrayType.Index].AsInt32Array(),Group=g,Name=n}); } }
       var extra=AssetRegistry.Descendants<Node>(model).Where(n=>n is BoneMirror).OrderBy(n=>n.ProcessPriority).ToList();
-      Action rifle=await Grip(reg,model,body,"weapon.pulse",""), pistol=await Grip(reg,model,body,"weapon.sidearm","_pistol"), blade=await Grip(reg,model,body,"melee.greatsword","_melee2h");
+      Action rifle=null,pistol=null,blade=null;
+      if(!revive){
+        rifle=await Grip(reg,model,body,"weapon.pulse","");
+        pistol=await Grip(reg,model,body,"weapon.sidearm","_pistol");
+        blade=await Grip(reg,model,body,"melee.greatsword","_melee2h");
+      } else if(!Mathf.IsEqualApprox(ap.GetAnimation("revive").Length,1f)) throw new Exception("Check revive duration");
       using var f=new BinaryWriter(File.Create(outDir+"/"+id.Replace('~','_')+".fit")); f.Write(parts.Count); f.Write(poses.Count);
       foreach(var p in parts){ f.Write(p.Name); f.Write(p.Group); f.Write(p.Src.Length); f.Write(p.Tri.Length); foreach(int t in p.Tri) f.Write(t); foreach(var v in p.Src){f.Write(v.X);f.Write(v.Y);f.Write(v.Z);} }
       foreach(var ps in poses){

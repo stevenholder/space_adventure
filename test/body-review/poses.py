@@ -25,7 +25,46 @@ def load(path):
     o=0
     for x in parts: x['pose']=V[:,o:o+len(x['src'])]; o+=len(x['src'])
     return parts,nq
+def check_revival(directory, build):
+    parts, count = load(directory + '/' + build + '.fit')
+    assert count == 121, 'Capture with PoseReview -revive'
+    heads = [p for p in parts if p['name'] == 'head']
+    skin = max(heads, key=lambda p: len(p['tri']))
+    # Check both the bind seam and its movement. Counts are distinct rim
+    # points on the two source GLBs, before material splits duplicate them.
+    seam = {}
+    for p in heads:
+        for i in np.flatnonzero(p['src'][:, 1] < 1.53):
+            seam.setdefault(tuple(p['src'][i]), []).append(p['pose'][:, i])
+    shared = set()
+    for p in parts:
+        if p['name'] != 'chest':
+            continue
+        for i, v in enumerate(p['src']):
+            if tuple(v) in seam:
+                shared.add(tuple(v))
+                seam[tuple(v)].append(p['pose'][:, i])
+    assert len(shared) == (22 if build.startswith('char.player.f_') else 28), (build, len(shared))
+    gap = max(np.linalg.norm(np.array(seam[k]) - seam[k][0], axis=2).max() for k in shared)
+    assert gap < 1e-5, (build, 'collar gap in metres', gap)
+    # Include triangles crossing the jawline. Treat UV splits at a single
+    # bind position as neighbours, but keep disjoint faces in the test.
+    tris = skin['tri']
+    tris = tris[(skin['src'][tris, 1] < 1.588).any(axis=1)]
+    ids, inv = np.unique(tris, return_inverse=True)
+    faces = inv.reshape(-1, 3).tolist()
+    keys = [set(map(tuple, t)) for t in skin['src'][tris].round(6)]
+    for j, pose in enumerate(skin['pose']):
+        tree = BVHTree.FromPolygons((pose[ids] * 1000).tolist(), faces, all_triangles=True)
+        assert not any(i < k and keys[i].isdisjoint(keys[k]) for i, k in tree.overlap(tree)), (build, 'neck fold', j / 120)
+    print(f'{build}  {count} poses, no neck intersections, worst seam gap {gap*1000:.4f} mm', flush=True)
+
 a=sys.argv[sys.argv.index('--')+1:]; D=a[0]; names=open(D+'/poses.txt').read().strip().split('\n'); G={1:'belt',2:'pouch',3:'abs',4:'thigh',5:'back',6:'chest',7:'other'}
+if a[1:2] == ['--revive']:
+    assert names == [f'revive@{i}' for i in range(121)]
+    for build in a[2:] or ['char.player_B082008', 'char.player.f_C021049', 'char.player_D032060']:
+        check_revival(D, build)
+    sys.exit(0)
 def stack(ps):
     V=[];F=[];o=0
     for v,f in ps: V.append(v);F.append(f+o);o+=len(v)

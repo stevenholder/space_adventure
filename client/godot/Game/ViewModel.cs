@@ -263,6 +263,7 @@ uniform vec4 albedo : source_color = vec4(1.0);
 uniform float roughness = 0.6;
 uniform float metallic = 0.0;
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform bool skin_uv2 = false;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float normal_scale = 0.0;
 uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
@@ -277,7 +278,7 @@ void vertex() {
     POSITION.z = (1.0 - (1.0 - POSITION.z / POSITION.w) * 0.02) * POSITION.w;
 }
 void fragment() {
-    ALBEDO = albedo.rgb * texture(albedo_tex, UV).rgb;
+    ALBEDO = albedo.rgb * texture(albedo_tex, skin_uv2 ? UV2 : UV).rgb;
     NORMAL_MAP = texture(normal_tex, UV).rgb;
     NORMAL_MAP_DEPTH = normal_scale;
     ROUGHNESS = roughness * dot(texture(rough_tex, UV), rough_ch);
@@ -338,7 +339,7 @@ void fragment() {
                             sm.SetShaderParameter("albedo", albedo);
                             sm.SetShaderParameter("roughness", bm.Roughness);
                             sm.SetShaderParameter("metallic", bm.Metallic);
-                            if (bm.AlbedoTexture != null) sm.SetShaderParameter("albedo_tex", bm.AlbedoTexture);
+                            ColonistSkin.BindAlbedo(sm, bm);
                             if (bm.NormalEnabled && bm.NormalTexture != null)
                             {
                                 sm.SetShaderParameter("normal_tex", bm.NormalTexture);
@@ -419,12 +420,13 @@ uniform vec4 albedo : source_color = vec4(1.0);
 uniform float roughness = 0.6;
 uniform float metallic = 0.0;
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform bool skin_uv2 = false;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float normal_scale = 0.0;
 uniform float alpha_cut = -1.0;
 void fragment() {
     near_cut(VERTEX, FRAGCOORD.xy);
-    vec4 tex = texture(albedo_tex, UV);
+    vec4 tex = texture(albedo_tex, skin_uv2 ? UV2 : UV);
     if (albedo.a * tex.a < alpha_cut) discard;
     ALBEDO = albedo.rgb * tex.rgb;
     NORMAL_MAP = texture(normal_tex, UV).rgb;
@@ -490,7 +492,7 @@ void fragment() {
                 sm.SetShaderParameter("albedo", bm.AlbedoColor);
                 sm.SetShaderParameter("roughness", bm.Roughness);
                 sm.SetShaderParameter("metallic", bm.Metallic);
-                if (bm.AlbedoTexture != null) sm.SetShaderParameter("albedo_tex", bm.AlbedoTexture);
+                ColonistSkin.BindAlbedo(sm, bm);
                 if (bm.NormalEnabled && bm.NormalTexture != null)
                 {
                     sm.SetShaderParameter("normal_tex", bm.NormalTexture);

@@ -289,6 +289,8 @@ namespace SpaceAdventure.Game
                 {
                     holder.SetMeta("build", build.Id);
                     build.Fit(holder);
+                    PortraitSculpt.Apply(holder, build, this);
+                    StandingPose.Apply(holder, build);
                 }
                 if (SharesCopperMaterial(assetId))
                 {

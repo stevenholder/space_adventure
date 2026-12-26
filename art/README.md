@@ -811,6 +811,130 @@ Keep the dense studies in `build/`. To check all 25 hairstyle combinations in th
 blender -b --disable-autoexec build/colonists.blend --python-exit-code 1 -P tools/bpy/check_colonists.py
 ```
 
+### Face and hand detail for the body triangle
+
+After rebuilding either playable Colonist, rebake the close-up geometry
+from the repository root. Use Python with NumPy for the bake and Blender
+4.5 for the optional comparison renders.
+
+```sh
+python art/tools/bpy/colonist_sculpt.py
+dotnet build client/godot/SpaceAdventure.csproj
+blender -b --factory-startup --python-exit-code 1 -P art/tools/bpy/sculpt_review.py
+```
+
+The bake reads the bind pose of each player GLB and writes two compressed
+resources under `client/godot/Game`. Keep both with the game. The patches
+depend on the original vertex order, skin joints and UVs. The client applies
+the patches after body fitting. Athletic and Husky share one male rig and
+one set of arms. The male resource stores the Athletic head, arms, eyes and
+brows followed by the Husky head, eyes and brows. Curvy uses the female
+resource. The preset selects the face, then the Heavy slider blends its two
+soft tissue shapes. The distance LOD uses the original index buffer.
+The source GLBs, embedded textures, rig and motion clips stay unchanged.
+
+Open `art/build/anatomy/Review.html` to compare the three presets. For a
+quick render of just Curvy's profile and fingers, append
+`-- C Profile,Fingers draft` to the Blender command. The gallery needs a
+full render for all its views.
+
+To compare two face revisions, save both previous `*.sculpt.gz` files in
+`art/build/face-review/before/` before rebaking. Run this from the repo root
+after the new bake and open `art/build/face-review/Review.html`.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P art/tools/bpy/sculpt_review.py -- BCD Front,Portrait,Profile,Features,Eyes,Mouth --before art/build/face-review/before
+```
+
+The left side shows the saved sculpt and the right side shows the new one.
+Use **Drag to compare** to line up the silhouettes or **Show refined** in
+that mode to see all three revised faces together. The plain clay view
+removes the iris shading so you can inspect the eyelids in isolation.
+Append `--out art/build/portrait-review` to keep an earlier gallery intact.
+Add `--lineup` for a matching front view of all three faces in `Lineup.png`.
+
+For the extended nose and ear review, save the previous two resources in
+`art/build/nose-ear-review/before/` and use this command after rebaking.
+The gallery includes both ears and separate views of the tip and bridge.
+For a closer look at the nostril edges from below, add `Rim` after `Nose`
+in the view list. Include `Rim` and add `Lips,Corner` for the full set
+with two additional mouth close-ups and the lip comparisons shown first.
+Add `Jaw,Lower,Chin` to that set to open on the lower face from the front,
+slightly below and in profile.
+Use a separate output folder for each comparison so
+the previous renders stay available.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P art/tools/bpy/sculpt_review.py -- BCD Nose,Bridge,Ear,FarEar,Portrait,Front,Profile,Features,Eyes,Mouth --lineup --before art/build/nose-ear-review/before --out art/build/nose-ear-review
+```
+
+#### Revival and neck seam regression
+
+The lower neck is part of the head mesh. Its shared rim must receive the
+same body fit and collar weights as the chest. The player animation library
+shares the forward bend between the neck and head during the kneel.
+To check this, use a disposable copy of the current client with the two
+`test/body-review/PoseReview` files beside `project.godot` (remove the
+`.txt` suffix from the C# file). Build that copy and point `PROJECT` at it.
+From the repository root, use a separate output directory for this capture.
+
+```sh
+mkdir -p art/build/revive-test
+godot --headless --path "$PROJECT" res://PoseReview.tscn -- -artDir "$PWD/art" -out "$PWD/art/build/revive-test" -builds char.player~B082008,char.player.f~C021049,char.player~D032060 -revive
+blender -b --factory-startup --python-exit-code 1 -P test/body-review/poses.py -- art/build/revive-test --revive
+```
+
+This samples the one-second clip at 120 Hz including both endpoints and
+checks the close-up jaw and neck for intersections and the chest seam for
+separation. The regular pose and armor sweep uses its original sample list.
+
+### Paint UVs for the body triangle
+
+After changing a player GLB or baking the portrait sculpt, run
+`python art/tools/bpy/colonist_uv.py` from the repository root and rebuild
+the client. The authoring environment uses CPython 3.11, NumPy 1.26.4,
+SciPy 1.13.1, Shapely 2.0.7 and xatlas 0.0.11. For a faster bake with
+OpenBLAS, set `OPENBLAS_NUM_THREADS=1`.
+
+The script writes `client/godot/Game/player.uv.gz` for Athletic and Husky
+and `player_f.uv.gz` for Curvy. The client embeds these resources. Each
+maps the head, ears, neck, torso, limbs, hands, fitted clothing and footwear
+to one 0–1 tile. The separate eye and brow meshes keep their vertex colours.
+The unwrap reserves more resolution for the head and arms. It checks both
+detail levels for inverted triangles, overlapping faces and enough room
+for at least eight pixels between islands at 2048 resolution.
+
+Use Godot **UV2** for painting. The GLBs and the original UV channel
+still drive clothing and the original NPC materials. `PortraitSculpt` installs the paint
+coordinates after body fitting, preserving the original indices through a
+table of exact vertex copies at cuts. Both detail levels share the same
+island outlines. Check the Godot log for a topology mismatch after a rebake.
+When introducing tangent-space normal maps for UV2, generate the matching
+tangent frame first. The current tangents belong to the original materials.
+
+The playable skull silhouette is fitted in bind space by `CrownFit` in
+the Godot client. `PortraitSculpt` applies it to both head detail levels
+before splitting paint seams. Hair uses the same fit when equipped. To
+review the final silhouette, capture the fitted player in the client.
+The source GLB and the baked sculpt alone show the original crown.
+
+### Playable skin base colour
+
+After the UV bake, run `python art/tools/bpy/colonist_base_colour.py` from
+the repository root with the same Python environment. Rebuild the client
+to embed the three 2048 × 2048 sRGB maps in `client/CharacterSkin/`.
+Athletic and Husky share UVs but have distinct face sculpts and paint.
+The generator samples broad colours in bind space, fills the island
+gutters, and balances bilinear samples across cut edges at full size and
+the first smaller mip level. It leaves the skin geometry and UVs alone.
+
+`ColonistSkin` multiplies the UV2 map by the selected skin swatch using
+the secondary colour layer on the standard material. The first-person
+and near-camera shaders sample that map directly. Bare feet retain their
+`boot` coverage name. Check the neck, shoulders, fingers, ankles and lip
+corners with light and dark swatches after changing a map. Keep the eyes,
+brows, clothes, palette factors and separate NPC materials independent.
+
 ### Playable Colonists and fitted hair (#227)
 
 After the standard body and hair imports, run this final pass from `art/`

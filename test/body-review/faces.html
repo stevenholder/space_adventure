@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-study="portrait"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Colonist • Face comparisons</title>
+<style>
+*{box-sizing:border-box}body{background:#101922;color:#f6f1e9;font:16px/1.45 "Segoe UI",system-ui,sans-serif;margin:0}
+main{max-width:1460px;margin:auto;padding:0 3vw 5vw}
+h1{font-size:clamp(24px,3.5vw,46px);font-weight:530;letter-spacing:-.045em;line-height:1;margin:.4em 0}
+small{font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#8fd6d2;font-size:12px}
+header,nav,.transport,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding-top:1.7vw}p,footer{color:#b3c3cc;margin:6px 0 16px}
+button,select,a{font:inherit;color:inherit;background:#1e2c39;border:1px solid #384b5b;border-radius:6px;padding:7px 14px;cursor:pointer;text-decoration:none}
+button:hover,a:hover,select:hover{border-color:#a5d7e6}button[aria-pressed=true]{background:#eed2b4;border-color:#eed2b4;color:#1b2933}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #71ccc7}
+.controls{position:sticky;top:0;background:#101922;z-index:2;padding:.8em 0;box-shadow:0px 4px 0px #101922}
+nav{justify-content:flex-start;gap:6px}.controls>nav{padding-bottom:12px;border-bottom:1px solid #334353}
+select{margin-left:auto}.transport{padding-top:.8em}#view{font-variant-numeric:tabular-nums;font-weight:550}
+#angle button{font-size:.94em;background:transparent;padding:5px 12px}
+#angle button[aria-pressed=true]{color:#94d9d3;border-color:#79beb8;background:#183339}
+#panels{display:grid;gap:15px}figure{margin:0;border-radius:8px;background:#1e303f;overflow:hidden}
+img{display:block;width:100%;aspect-ratio:2;object-fit:contain;max-height:72vh;cursor:zoom-in}
+figcaption{display:flex;align-items:center;justify-content:space-between;background:#17242f;padding:8px 16px;color:#c1cfd8}
+a{font-size:.87em;padding:3px 10px}footer{margin-top:20px;font-size:14px}
+@media(max-width:720px){.controls{position:relative}button,select,#angle button{padding:6px 8px;font-size:13px}select{margin-left:0}header{padding-top:20px}p{font-size:14px}}
+
+[hidden]{display:none!important}
+#mode{margin-left:auto;display:flex;align-items:center;gap:.5em}
+#mode input{accent-color:#8fd6d2;width:18px;height:18px}
+#drag{justify-content:center;margin:0 auto;max-width:600px;gap:15px;font-size:.9em}
+#slide{width:100%;flex:1;accent-color:#92e3de}
+.wipe #panels{grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr))}
+.wipe figure{max-width:84vh;width:100%;margin:auto}
+.split{width:100%;position:relative;aspect-ratio:1/1;overflow:hidden;cursor:ew-resize;touch-action:pan-y}
+.half{position:absolute;inset:0;background-size:200% 100%;background-repeat:no-repeat}
+.new{background-position:right center;clip-path:inset(0 0 0 var(--left,50%))}
+.rule{display:var(--rule,block);position:absolute;left:var(--left,50%);height:100%;background:#adf3ee;width:2px;top:0;pointer-events:none}
+#area{padding:0;border:0}
+#area button{font-size:15px}
+#info{margin:10px auto 4px}
+</style>
+<main>
+<header><div><small>Character studio &nbsp; / &nbsp; Clay review</small><h1>Cheekbones &amp; eyelids</h1></div><span id="view"></span></header>
+<p id="info">Current on the left, refined on the right. The camera, pose and lighting match across both versions.</p>
+<div class="controls">
+<nav id="area" aria-label="Preset"><button>All three</button><button>Athletic</button><button>Curvy</button><button>Husky</button>
+<label id="mode"><input type="checkbox" id="toggle">Drag to compare</label></nav>
+<div class="transport"><nav aria-label="Angle" id="angle"></nav><nav><button id="prev" aria-label="Previous view">←</button><button id="next" aria-label="Next view">→</button></nav></div>
+<nav id="drag" hidden><button id="current">Show current</button><input type="range" min="0" max="100" value="50" id="slide" aria-label="Position of comparison line"><button id="refined">Show refined</button></nav>
+</div>
+<div id="panels"></div>
+<footer><span id="legend"></span><span>Use ← and → to change views.</span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), names={B:'Athletic',C:'Curvy',D:'Husky'}
+const views=[['Portrait','Three-quarter'],['Front','Front'],['Profile','Profile'],['Features','Plain clay'],['Eyes','Eyes & brows'],['Mouth','Lips & chin']]
+const study=document.documentElement.dataset.study
+if(['detail','rim','lips','jaw'].includes(study)){
+ views.unshift(['Nose','Nose'],['Bridge','Nose profile'],['Ear','Ear'],['FarEar','Opposite ear'])
+ if(study!=='detail')views.splice(1,0,['Rim','Nostril rims'])
+ if(study==='lips'||study==='jaw'){
+  const mouth=views.splice(views.findIndex(([id])=>id==='Mouth'),1)[0]
+  views.unshift(['Lips','Lips'],mouth,['Corner','Mouth corner'])
+ }
+ if(study==='jaw')views.unshift(['Jaw','Jawline'],['Lower','Low three-quarter'],['Chin','Chin profile'])
+}
+let i=0,which=0
+function move(v){
+  $('slide').value=v
+  document.body.style.setProperty('--left',$('slide').value+'%')
+  document.body.style.setProperty('--rule',v<=0||v>=100?'none':'block')
+}
+$('current').onclick=()=>move(100)
+$('refined').onclick=()=>move(0)
+function draw(){
+ const [file,label]=views[i], swipe=$('toggle').checked
+ $('drag').hidden=!swipe
+ document.body.classList.toggle('wipe',swipe)
+ Array.from($('area').querySelectorAll('button')).forEach((b,j)=>{b.setAttribute('aria-pressed',which===j);b.onclick=()=>{which=j;draw()}})
+ $('angle').replaceChildren()
+ views.forEach(([id,title],j)=>{const b=document.createElement('button');b.textContent=title;b.onclick=()=>{i=j;draw()};b.setAttribute('aria-pressed',j===i);$('angle').appendChild(b)})
+ $('view').textContent=String(i+1).padStart(2,'0')+' / '+String(views.length).padStart(2,'0')
+ $('panels').replaceChildren()
+ $('info').textContent=swipe?'Drag across any face to compare all selected presets together. Use Show refined to see the new faces in a lineup.':'Current on the left, refined on the right. The camera, pose and lighting match across both versions.'
+ for(const tag of ['BCD','B','C','D'][which]){
+ const fig=document.createElement('figure'),src=tag+file+'.png'
+ const media=swipe?'<div class="split"><div class="half"></div><div class="half new"></div><div class="rule"></div></div>':'<img alt="'+names[tag]+' — '+label+' comparison" src="'+src+'">'
+ fig.innerHTML=media+'<figcaption>'+names[tag]+' &nbsp;·&nbsp; '+label+'<a target="_blank" href="'+src+'">Full size ↗</a></figcaption>'
+ const el=fig.firstChild
+ if(swipe){
+  el.querySelectorAll('.half').forEach(h=>h.style.backgroundImage='url('+src+')')
+  const update=e=>{const box=el.getBoundingClientRect();move(100*(e.clientX-box.left)/box.width)}
+  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);update(e)}
+  el.onpointermove=e=>{if(el.hasPointerCapture(e.pointerId))update(e)}
+ }else el.onclick=()=>fig.querySelector('a').click()
+ $('panels').append(fig)}
+ const notes={Nose:'Slightly below eye level to show the tip and nostril edges.',Rim:'View from below showing the rim, inner wall and lower sill of each nostril.',Bridge:'Oblique profile showing the bridge and tip.',Ear:'Outer rim, inner fold and lobe from the front of the ear.',FarEar:'The opposite ear from just behind the head.',Features:'Plain clay isolates the facial contours.'}
+ notes.Lips='Straight on, showing the upper lip, lower lip and resting expression.'
+ notes.Mouth='A slight turn to show how the lips meet at both corners.'
+ notes.Corner='Opposite side, showing the transition from the lips into the cheek.'
+ notes.Jaw='Compare the taper from the cheeks to the chin on both sides.'
+ notes.Lower='The low three-quarter view shows the line between the jaw and the neck.'
+ notes.Chin='Follow the profile from the lower lip to the chin and the underside of the jaw.'
+ $('legend').textContent=notes[file]||'Studio clay with muted iris rings. The game textures are unchanged.'
+}
+function step(n){i=(i+n+views.length)%views.length;draw()}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('toggle').onchange=draw
+$('slide').oninput=e=>move(e.target.value)
+document.addEventListener('keydown',e=>{if(e.target.type!=='range'&&['ArrowLeft','ArrowRight'].includes(e.key))step(e.key==='ArrowRight'?1:-1)})
+draw()
+</script></html>
