@@ -22,13 +22,9 @@ type pack struct {
 	solids []protocol.Collider
 }
 
-func newPack(place string, cs []protocol.Collider, ps []protocol.Prop) (*pack, error) {
-	w, err := frontier.Open()
-	if err != nil {
-		return nil, err
-	}
+func newPack(w *frontier.World, place string, cs []protocol.Collider, ps []protocol.Prop) *pack {
 	file, sha := w.Pack(cs, ps)
-	return &pack{path: PackPath + place + "/" + sha, file: file, frame: protocol.EncodePack(protocol.PackName{Place: place, SHA256: sha, Bytes: len(file)}), solids: w.Solids()}, nil
+	return &pack{path: PackPath + place + "/" + sha, file: file, frame: protocol.EncodePack(protocol.PackName{Place: place, SHA256: sha, Bytes: len(file)}), solids: w.Solids()}
 }
 
 // ServePack answers GET /pack/<place>/<sha256>. What has a name never changes.

@@ -578,12 +578,12 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	if empty {
 		// no rocks
 	} else if t.Fine != nil {
-		p, err := newPack(reg.Planet.ID, allColliders, allProps)
+		w, err := reg.Made()
 		if err != nil {
 			return nil, err
 		}
-		s.pack, s.sided = p, true
-		s.solid = append(s.solid, p.solids...)
+		s.pack, s.sided = newPack(w, reg.Planet.ID, allColliders, allProps), true
+		s.solid = append(s.solid, s.pack.solids...)
 	} else if q, err := terrain.Decode(t.Encode()); err == nil {
 		for _, r := range sim.RockScatter(q, uint32(s.seed)) {
 			s.solid = append(s.solid, sim.RockCollider(r))

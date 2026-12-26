@@ -9,6 +9,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"space-adventure/server/internal/frontier"
 	"space-adventure/server/internal/terrain"
@@ -121,6 +122,7 @@ func loadWar(root, world fs.FS, reg *Registry) error {
 		w.Ways = append(w.Ways, e.A+"-"+e.B)
 	}
 	reg.War = w
+	reg.Made = sync.OnceValues(func() (*frontier.World, error) { return frontier.Of(world) })
 	return nil
 }
 

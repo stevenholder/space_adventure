@@ -59,7 +59,7 @@ async function start () {
     env: { ...process.env, SA_WORLD: world, SA_GUESTS: '1', SA_START: 'ammo.cell=120,weapon.pulse=1', DATABASE_URL: db, SA_ORBITAL_TRAINING: '0' }
   })
   for (const s of [server.stdout, server.stderr]) s.on('data', (b) => { log = (log + b).slice(-4000) })
-  for (let i = 0; i < 300 && server.exitCode === null; i++) { await sleep(100); try { if ((await fetch(`http://127.0.0.1:${port}/healthz`)).ok && server.exitCode === null) return } catch {} }
+  for (let i = 0; i < 1500 && server.exitCode === null; i++) { await sleep(100); try { if ((await fetch(`http://127.0.0.1:${port}/healthz`)).ok && server.exitCode === null) return } catch {} }
   throw Error('server did not start')
 }
 const stop = () => new Promise((r) => { if (!server || server.exitCode !== null) return r(); server.once('exit', r); server.kill('SIGTERM') })

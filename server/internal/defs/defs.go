@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"space-adventure/server/data"
+	"space-adventure/server/internal/frontier"
 	"space-adventure/server/internal/terrain"
 )
 
@@ -755,7 +756,8 @@ type lootFile struct {
 // Registry is the indexed, parsed content of server/data, plus the built
 // `defs` message payload.
 type Registry struct {
-	War          *War // nil: nobody fights over this world
+	Made         func() (*frontier.World, error) // the planet of a plan (docs/FRONTIER.md); nil: its ground comes from its seed
+	War          *War                            // nil: nobody fights over this world
 	StartCredits int64
 	StartItems   []StartItem
 	// StartVehicles is what SA_START gives a new character, one id a vehicle.
@@ -885,6 +887,9 @@ func LoadPlanet(id string) (*Registry, error) {
 	reg, err := loadWorld(data.FS, overlay{top, only{base, []string{"system.json", "residents.json"}}})
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", id, err)
+	}
+	if reg.Made != nil {
+		reg.Made = frontier.Open // the same, and one for the whole program
 	}
 	if reg.Planet.ID != id || len(reg.Zones) == 0 {
 		return nil, fmt.Errorf("defs: the world %q is %q, with %d zones", id, reg.Planet.ID, len(reg.Zones))

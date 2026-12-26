@@ -35,14 +35,17 @@ type World struct {
 	base  []byte // the sections made here, gzipped
 }
 
-// Open makes the planet, or reads it from the cache of an earlier start of the
-// same generator (SA_PACK_DIR, else the user's cache folder). Once in a process.
-var Open = sync.OnceValues(func() (*World, error) {
-	p, err := Load(data.Frontier())
+// Open is the planet of this program's own plan. Once in a process.
+var Open = sync.OnceValues(func() (*World, error) { return Of(data.Frontier()) })
+
+// Of makes the planet of a plan, or reads it from the cache of an earlier start of the
+// same generator (SA_PACK_DIR, else the user's cache folder).
+func Of(plan fs.FS) (*World, error) {
+	p, err := Load(plan)
 	if err != nil {
 		return nil, err
 	}
-	name := cacheName()
+	name := cacheName(plan)
 	if name != "" {
 		defer wait(name)()
 		if base, err := os.ReadFile(name); err == nil {
@@ -57,7 +60,7 @@ var Open = sync.OnceValues(func() (*World, error) {
 	g := newGen(p)
 	w := &World{Plan: p, Fine: g.lattice()}
 	w.Flora = g.grow(w.Fine)
-	plan, err := json.Marshal(g.outline())
+	outline, err := json.Marshal(g.outline())
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +69,7 @@ var Open = sync.OnceValues(func() (*World, error) {
 		section{"water", w.Fine.EncodeWater()},
 		section{"cover", g.cover()},
 		section{"flora", encodeFlora(w.Flora)},
-		section{"plan", plan},
+		section{"plan", outline},
 	)...))
 	log.Printf("frontier: made in %.1f s, %d plants, %.1f MB", time.Since(start).Seconds(), len(w.Flora), float64(len(w.base))/1e6)
 	if name != "" {
@@ -75,7 +78,7 @@ var Open = sync.OnceValues(func() (*World, error) {
 		}
 	}
 	return w, nil
-})
+}
 
 // source is this generator: another one makes another planet.
 //
@@ -83,7 +86,7 @@ var Open = sync.OnceValues(func() (*World, error) {
 var source embed.FS
 
 // cacheName is the file for what this generator makes of this plan; "" without a place for it.
-func cacheName() string {
+func cacheName(plan fs.FS) string {
 	dir := os.Getenv("SA_PACK_DIR")
 	if dir == "" {
 		d, err := os.UserCacheDir()
@@ -93,9 +96,9 @@ func cacheName() string {
 		dir = filepath.Join(d, "space-adventure")
 	}
 	h := sha256.New()
-	for _, f := range []fs.FS{source, terrain.FineSource, data.Frontier()} {
+	for i, f := range []fs.FS{source, terrain.FineSource, plan} {
 		err := fs.WalkDir(f, ".", func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || strings.HasSuffix(path, "_test.go") || strings.HasPrefix(path, "solids/") {
+			if err != nil || d.IsDir() || strings.HasSuffix(path, "_test.go") || i == 2 && !planned(path) {
 				return err
 			}
 			b, err := fs.ReadFile(f, path)
@@ -109,6 +112,11 @@ func cacheName() string {
 	}
 	fmt.Fprint(h, runtime.GOARCH) // it may round differently
 	return filepath.Join(dir, "frontier-"+hex.EncodeToString(h.Sum(nil))[:24]+".gz")
+}
+
+// planned is whether Load reads that file of a plan.
+func planned(path string) bool {
+	return path == "world.json" || path == "layouts.json" || path == "flora.json" || strings.HasPrefix(path, "sites/")
 }
 
 // wait lets one program make the planet and the others, such as the tests that go
