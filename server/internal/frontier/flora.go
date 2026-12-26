@@ -75,7 +75,16 @@ func f3(v Vec) [3]float32 { return [3]float32{float32(v[0]), float32(v[1]), floa
 
 // grow plants the planet: woods in patches, thick where nobody builds and drives.
 func (g *gen) grow(f *terrain.Fine) []Plant {
-	const n = 900 // tries along a face: one for each 8 to 9 m
+	const n = 900                          // tries along a face: one for each 8 to 9 m
+	placed, spots := newIndex(60), []Vec{} // what stands at the places: no tree comes up through a tent
+	for id, s := range g.Sites {
+		fr := g.frame(id)
+		for _, p := range s.Put {
+			m := metres(fr.At(p.East, p.North))
+			placed.add(len(spots), m, m, 7)
+			spots = append(spots, m)
+		}
+	}
 	rows := make([][]Plant, terrain.NumFaces*n)
 	parallel(len(rows), func(i int) {
 		face, row := i/n, i%n
@@ -128,6 +137,11 @@ func (g *gen) grow(f *terrain.Fine) []Plant {
 					ok = false
 				}
 			}
+			for _, i := range placed.at(m) {
+				if spots[i].Sub(m).Len() < 7 {
+					ok = false
+				}
+			}
 			for _, b := range g.Bridges {
 				if off, _ := toLine(m, metres(b.A.Dir), metres(b.B.Dir)); ok && off < b.Width/2+5 { // its top would come through the deck
 					ok = false
@@ -171,7 +185,7 @@ func (g *gen) habitat(d Vec, h float64, l land) (kind int, chance float64) {
 		return boulder, stones
 	}
 	pick = (hash(int64(d[0]*1e6), int64(d[1]*1e6), int64(d[2]*1e6), 46) + 1) / 2
-	cold := l.polar < 900 || h > 150
+	cold := l.polar < 900 || h > 150 || g.frost(d) > .4+.5*(pick-.5)
 	switch {
 	case h > 330:
 		return pine, 0

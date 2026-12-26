@@ -72,6 +72,7 @@ type Site struct {
 		ID          string
 		East, North float64
 	} `json:"put"`
+	Frost float64 `json:"frost"` // metres round the node where the ground is snow all year
 }
 
 // Level is a flat pad: height is metres over the node, yaw turns north to east.
@@ -87,6 +88,7 @@ type Cut struct {
 	Width   float64      `json:"width"`
 	Depth   float64      `json:"depth"`
 	Water   *float64     `json:"water"`
+	Wall    float64      `json:"wall"` // metres its sides rise for each metre away from it; 2.5 if left out
 }
 
 type Plan struct {

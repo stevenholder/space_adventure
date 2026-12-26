@@ -615,48 +615,73 @@ def bridge_still_pier():
         letters('X1', c, -y-.36, -3.9, .9, 180, line)
 
 
-@piece('End of the Stillwater bridge: the abutment, its lamps and the landing of the inspection walk')
-def bridge_still_end():
-    """0 is where the last span begins, the land is towards -Y. The landing is on the left, WALK down."""
-    box(0, -2.5, -.22, 12.8, 5, .44, deckc)
-    solid(0, -2.5, -.22, 12.8, 5, .44)
+def still_end(m):
+    """The abutment: 0 is where the last span begins, the land is towards -Y. Under its deck, on the side m
+    (1: +X), the walk comes ashore, WALK down, and leaves to that side."""
+    deep = 10.
+    box(0, -deep/2, -.22, 12.8, deep, .44, deckc)
+    solid(0, -deep/2, -.22, 12.8, deep, .44)
     t = math.degrees(math.atan2(.5, 3))
-    c = Vector((0, -6.5, -.25))-Vector((0, -math.sin(math.radians(t)), math.cos(math.radians(t))))*.2
-    box(*c, 12.6, 3.05, .4, deckc, 0, t, hard=True)
-    fk.block(1.35, -.7, -13, -2.6, 9.9, 1.6, concrete)                  # the seat of the girders
-    fk.block(1.35, -1.2, -2.6, -.44, 9.9, .6, concrete)
-    fk.block(-3.35, -3.8, -8, -.44, .5, 6.4, concrete)                  # the wall beside the landing
-    fk.block(6.15, -3.8, -8, -.44, .5, 6.4, concrete)
-    for q in (-3.7, -.8, 2.1, 5.2):
-        box(q, -.35, -2.42, .8, .7, .3, iron)
-    grating(-7.05, -4.4, -4.45, 0, WALK)
-    slab(-7.3, -9.4, -3.6, -4.4, WALK, old, 1.6)                        # where the path comes in
-    for x in (-6.95, -4.55):
-        for y in (-3.9, -.3):
-            fk.block(x, y, -13, WALK-.14, .24, .24, iron)
-    fk.rail([(-7., 0), (-7., -4.4)], WALK, ochre)
-    fk.rail([(-4.5, 0), (-4.5, -4.2)], WALK, ochre)
+    box(0, -deep-3.2, -.2, 12.6, 6.4, .4, deckc)                        # the road goes on over the dug landing
+    solid(0, -deep-3.2, -.2, 12.6, 6.4, .4)
     for s in sides:
-        fk.tier(s*6.2, -2.5, 0, .62, .4, 5, .28, 5, concrete, dx=s*.03, hard=False)
+        fk.block(s*6.1, -deep-3.2, -8, 0, .44, 6.4, concrete)
+        box(s*6.1, -deep-4.2, .1, .3, 4.4, .2, concrete, hard=True)
+    c = Vector((0, -deep-7.9, -.25))-Vector((0, -math.sin(math.radians(t)), math.cos(math.radians(t))))*.2
+    box(*c, 12.6, 3.05, .4, deckc, 0, t, hard=True)
+    fk.block(-m*1.35, -.7, -13, -2.6, 9.9, 1.6, concrete)               # the seat of the girders
+    fk.block(-m*1.35, -1.2, -2.6, -.44, 9.9, .6, concrete)
+    fk.block(m*3.35, -deep/2-.3, -8, -.44, .5, deep-.6, concrete)       # the walls round the landing
+    fk.block(m*4.9, -deep+.25, -8, -.44, 3.0, .5, concrete)
+    fk.block(-m*6.15, -deep/2-.3, -8, -.44, .5, deep-.6, concrete)
+    for q in (-3.7, -.8, 2.1, 5.2):
+        box(-m*q, -.35, -2.42, .8, .7, .3, iron)
+    x0, x1 = sorted((m*7.05, m*4.45))
+    grating(x0, -4.4, x1, 0, WALK)
+    x0, x1 = sorted((m*7.6, m*3.6))
+    slab(x0, -deep+.5, x1, -4.4, WALK, old, 1.8)                        # where the path comes in
+    x0, x1 = sorted((m*7.6, m*13.6))
+    slab(x0, -12.4, x1, -4.4, WALK, old, 1.8)
+    x0, x1 = sorted((m*6.4, m*7.6))
+    slab(x0, -12.4, x1, -deep+.5, WALK, old, 1.8)
+    fk.rail([(m*7.7, -4.45), (m*13.5, -4.45), (m*13.5, -7.6)], WALK, ochre)
+    for y in (-3.9, -.3):
+        fk.block(m*6.95, y, -13, WALK-.14, .24, .24, iron)
+        fk.block(m*4.55, y, -13, WALK-.14, .24, .24, iron)
+    for y in (-7.2, -deep+.7):                                          # posts that carry the deck's edge
+        fk.block(m*6.2, y, WALK, -.44, .4, .4, concrete)
+    fk.rail([(m*7., 0), (m*7., -4.4)], WALK, ochre)
+    fk.rail([(m*4.5, 0), (m*4.5, -4.2)], WALK, ochre)
+    for s in sides:
+        fk.tier(s*6.2, -deep/2, 0, .62, .4, deep, .28, deep, concrete, dx=s*.03, hard=False)
         for z, h in ((1.08, .14), (.82, .07)):
-            box(s*6.24, -2.3, z, h, 4.6, h, ochre)
-        solid(s*6.2, -2.4, .55, .4, 4.9, 1.2)
+            box(s*6.24, -deep/2, z, h, deep, h, ochre)
+        solid(s*6.2, -deep/2, .55, .4, deep, 1.2)
+        box(s*6.46, -deep/2, -.2, .12, deep, .62, concrete)
+        with fine():
+            for i in range(5):
+                box(s*6.24, -1-2*i, .85, .1, .14, .46, ochre)
+                box(s*6.0, -1-2*i, .3, .04, .34, .12, ochre if i % 2 else red)
         # The gate post of the bridge: a pylon with its lamp, seen from the road.
-        fk.tier(s*6.75, -5.3, -.6, 3.6, 1.0, 1.4, .7, 1.0, concrete, hard=True)
-        box(s*6.75, -5.3, 3.7, .84, 1.14, .2, iron)
-        box(s*6.75, -5.3, 4.0, .4, .5, .42, amber)
-        box(s*6.75, -5.3, 4.27, .6, .7, .1, iron)
+        fk.block(s*6.95, -deep-.8, -8, -1.4, 1.1, 1.5, concrete)
+        fk.tier(s*6.95, -deep-.8, -1.4, 3.6, 1.0, 1.4, .7, 1.0, concrete, hard=True)
+        box(s*6.95, -deep-.8, 3.7, .84, 1.14, .2, iron)
+        box(s*6.95, -deep-.8, 4.0, .4, .5, .42, amber)
+        box(s*6.95, -deep-.8, 4.27, .6, .7, .1, iron)
         with fine():
             for i in range(3):
-                box(s*6.75, -6.0+.03*i, .9+.45*i, .6, .1, .2, (ochre, line, ochre)[i])
-            box(s*6.24, -4.6, .85, .1, .14, .46, ochre)
-    post_lamp(-3.6, -2.6, -.8, 270)
-    post_lamp(-3.6, -6.4, -.8, 270)
+                box(s*6.95, -deep-1.5+.03*i, .9+.45*i, .6, .1, .2, (ochre, line, ochre)[i])
+    for y in (-2.6, -7.2):
+        post_lamp(m*3.62, y, -.8, 90*m)
     with fine():
-        fk.pipe([(-3.75, 0, -1.0), (-3.75, -6.5, -1.0), (-3.75, -6.5, -3.2)], .09, iron, 6)
-        box(-3.7, -5.2, -2.0, .2, .8, 1.1, ochre)
+        fk.pipe([(m*3.75, 0, -1.0), (m*3.75, -8.6, -1.0), (m*3.75, -8.6, -3.2)], .09, iron, 6)
+        box(m*3.7, -5.6, -2.0, .2, .8, 1.1, ochre)
         for x in (-.14, .14):
-            fk.face([(x-.05, -5, .012), (x+.05, -5, .012), (x+.05, 0, .012), (x-.05, 0, .012)], ochre, (0, 0, 1))
+            fk.face([(x-.05, -deep, .012), (x+.05, -deep, .012), (x+.05, 0, .012), (x-.05, 0, .012)], ochre, (0, 0, 1))
+
+
+for name_, m_ in (('west', -1), ('east', 1)):
+    piece(f'The {name_} end of the Stillwater bridge: the abutment, its lamps and the landing of the inspection walk', f'bridge_still_{name_}')(lambda m=m_: still_end(m))
 
 
 def blade(h, w, t, seed):
@@ -898,10 +923,10 @@ def relay_control():
          left=[window(-2.5, 2.), door(3, leaf=metal)],
          right=[dict(at=2.4, w=1.6, lo=3.6, hi=6.2, frame=True, pane=None), window(-2.6, 2)], name='CONTROL')
     # The loft over the back half; its stair comes down along the left wall, a door leads out on the right.
-    slab(-9.6, -5.6, 9.6, -1, 3.6, tread, .2, metal, holes=[(3.1, -5.6, 8.5, -3.8)])
+    slab(-9.7, -5.7, 9.7, -1, 3.6, tread, .2, metal, holes=[(2.6, -5.7, 8., -3.8)])
     fk.rail([(-9.6, -1.05), (9.6, -1.05)], 3.6, yellow)
-    fk.rail([(8.55, -5.6), (8.55, -3.75), (3.1, -3.75)], 3.6, yellow)
-    stairs(8.35, -4.7, fk.FLOOR, 3.6, 270, metal, hand=yellow, rails='r', step=tread)
+    fk.rail([(8.05, -5.6), (8.05, -3.75), (2.6, -3.75)], 3.6, yellow)
+    stairs(7.85, -4.7, fk.FLOOR, 3.6, 270, metal, hand=yellow, rails='r', step=tread)
     for x in (-5, 0, 5):
         block(x, -1.2, 0, 3.4, .24, .24, metal)
     # Outside: a stair up to a landing before the loft's door.
@@ -2166,6 +2191,128 @@ def landing():
 def handrail():
     fk.rail([(-2, 0), (2, 0)], 0, ochre)
 
+
+
+# ==== ground, rock and shore =======================================================================================
+
+granite = paint('Shore granite', 'a5a49c', tex='rock', span=7, bump=1.8)
+granite2 = paint('Shore granite, wet', '6f716d', tex='rock', span=5, bump=1.8)
+stain = paint('Oil on concrete', '5f5b54', tex='slabs')
+
+
+@piece('Concrete apron, 16 by 16 m, its top at 0.06: joints, patches, drains')
+def apron():
+    slab(-8, -8, 8, 8, .06, yard, .4, old)
+    rng = random.Random(12)
+    with fine():
+        for k in (-4, 0, 4):
+            box(k, 0, .062, .06, 16, .008, dark)
+            box(0, k, .062, 16, .06, .008, dark)
+        for i in range(6):
+            x, y, r = rng.uniform(-6.5, 6.5), rng.uniform(-6.5, 6.5), rng.uniform(.4, 1.3)
+            pts = [(x+r*math.cos(a)*rng.uniform(.7, 1.1), y+r*.7*math.sin(a)*rng.uniform(.7, 1.1), .067) for a in (math.tau*j/9 for j in range(9))]
+            face(pts, stain, (0, 0, 1))
+        for x, y, a, b in ((-2, 6, 4, 4), (6, -2, 4, 4)):
+            face([(x-a/2+.1, y-b/2+.1, .066), (x+a/2-.1, y-b/2+.1, .066), (x+a/2-.1, y+b/2-.1, .066), (x-a/2+.1, y+b/2-.1, .066)], old, (0, 0, 1))
+        for i in range(11):
+            box(-7.5+1.5*i, -7.3, .066, 1.3, .34, .012, iron)
+
+
+@piece('Marked loading place on an apron, 4.6 by 11 m')
+def loadmarks():
+    z = .072
+    def strip(x0, y0, x1, y1, c):
+        face([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], c, (0, 0, 1))
+    for s in sides:
+        strip(s*2.2-.08, -5.5, s*2.2+.08, 5.5, ochre)
+    strip(-2.2, -5.58, 2.2, -5.42, ochre)
+    for i in range(7):
+        x = -2+.62*i
+        face([(x, -5.4, z), (x+.3, -5.4, z), (x+.9, -4.6, z), (x+.6, -4.6, z)], ochre if i % 2 else line, (0, 0, 1))
+    solid(0, 0, 0, 4.6, 11, .1)
+
+
+def rock(x, y, z, w, d, h, turn=0., tilt=0., roll=0., seed=1, c=None, hard=True, n=7):
+    """One block of granite: a rough prism with a broken top, sunk a little."""
+    rng = random.Random(seed)
+    r = fk._turned(turn, tilt, roll)
+    m = Vector((x, y, z))
+    low = [Vector((w/2*math.cos(a)*rng.uniform(.82, 1.08), d/2*math.sin(a)*rng.uniform(.82, 1.08), -h*.35)) for a in (math.tau*(i+rng.uniform(-.22, .22))/n for i in range(n))]
+    mid = [Vector((p.x*rng.uniform(.96, 1.1), p.y*rng.uniform(.96, 1.1), h*rng.uniform(.28, .52))) for p in low]
+    top = [Vector((p.x*rng.uniform(.62, .84), p.y*rng.uniform(.62, .84), h*rng.uniform(.82, 1.02))) for p in low]
+    cap = Vector((w*rng.uniform(-.1, .1), d*rng.uniform(-.1, .1), h*1.04))
+    at = lambda p: m+r @ p
+    for a, b in ((low, mid), (mid, top)):
+        for i in range(n):
+            j = (i+1) % n
+            o = r @ Vector((a[i].x+a[j].x, a[i].y+a[j].y, .3))
+            face([at(a[i]), at(a[j]), at(b[j])], c or granite, o)
+            face([at(a[i]), at(b[j]), at(b[i])], c or granite, o)
+    for i in range(n):
+        face([at(top[i]), at(top[(i+1) % n]), at(cap)], c or granite, r @ Vector((0, 0, 1)))
+    if hard:
+        p = m+r @ Vector((0, 0, h*.32))
+        solid(p.x, p.y, p.z, w*.84, d*.84, h*1.3, turn, tilt, roll)
+
+
+@piece('Boulders along a shore, 8 m')
+def riprap():
+    rng = random.Random(21)
+    for i in range(9):
+        x = -3.7+.93*i
+        w = rng.uniform(1.1, 2.)
+        rock(x, rng.uniform(-.5, .5), rng.uniform(-.3, .1), w, w*rng.uniform(.7, 1.), w*rng.uniform(.5, .8), rng.uniform(0, 180), rng.uniform(-14, 14), rng.uniform(-14, 14), 30+i, granite if i % 3 else granite2, hard=False, n=6)
+    for i in range(7):
+        rock(rng.uniform(-3.8, 3.8), rng.choice((-1.5, 1.4))+rng.uniform(-.4, .4), -.25, .8, .7, .55, rng.uniform(0, 180), 0, 0, 60+i, granite2, hard=False, n=5)
+    solid(0, 0, .15, 7.8, 1.5, 1.3)
+
+
+@piece('A granite outcrop, 9 m: slabs that lean, full cover')
+def outcrop():
+    rock(0, 0, .2, 8.4, 3.4, 3.0, 8, 0, 14, 41)
+    rock(-2.6, 2.1, 0, 4.4, 2.2, 1.7, 20, 8, 10, 42)
+    rock(3.4, -1.7, 0, 3.6, 2.4, 1.5, -16, -6, 6, 43)
+    with fine():
+        for i in range(5):
+            a = i*1.9
+            rock(4.6*math.cos(a), 3.2*math.sin(a), -.1, .9, .8, .6, 40*i, 0, 0, 50+i, granite2, hard=False, n=5)
+
+
+@piece('A granite ledge, 6 m, low cover')
+def ledge():
+    rock(-.8, 0, 0, 4.2, 2., 1.15, 4, 0, 4, 71)
+    rock(2., .5, 0, 2.4, 1.7, .95, 30, 4, 0, 72)
+    with fine():
+        rock(-3., .8, -.1, 1., .9, .6, 0, 0, 0, 73, granite2, hard=False, n=5)
+
+
+@piece('A tall granite tooth, 6 m')
+def tooth():
+    rock(0, 0, .4, 3.6, 2.8, 5.8, 0, 5, 7, 81, n=6)
+    rock(1.8, 1.1, 0, 2.4, 1.8, 2.4, 35, 0, -8, 82)
+    rock(-1.8, .6, 0, 1.9, 1.6, 1.4, 70, 0, 0, 83, granite2)
+
+
+@piece('Freight waiting on a yard: strapped cases on pallets under a net, low and full cover')
+def freight():
+    rng = random.Random(9)
+    for x, y, n in ((-2.4, 0, 2), (-.8, .1, 3), (.9, -.05, 2), (2.5, .1, 1)):
+        pallet(x, y, 0, rng.uniform(-3, 3))
+        for k in range(n):
+            case(x, y, .15+.72*k, 1.3, 1.1, .7, rng.choice((olive, pale, drab)), rng.uniform(-3, 3))
+        solid(x, y, .08+.36*n, 1.5, 1.3, .15+.72*n)
+    with fine():
+        for x in (-2.4, .9):
+            for k in sides:
+                box(x+k*.4, .02, 1.62, .06, 1.2, .02, strap)
+
+
+@piece('A low amber lamp beside a road')
+def roadlamp():
+    box(0, 0, .5, .18, .18, 1.3, iron)
+    box(0, 0, 1.22, .2, .2, .18, amber)
+    box(0, 0, 1.34, .28, .28, .06, iron)
+    solid(0, 0, .6, .2, .2, 1.3)
 
 
 names = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
