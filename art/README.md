@@ -591,6 +591,10 @@ eye is 40 cm away.
 - `export()` writes `structs/<kit>_<key>.glb`, `.solids.json` beside it (solids and points, in the game's
   frame) and, over 2,000 triangles, `struct.<kit>.<key>.lod1`, a model and a manifest row of its own.
   What is drawn inside `with fine():` is left out of it. `with mark('flag'):` makes the node `mark.flag`.
+- `tools/bpy/frontier_wild.py [-- piece ...]` is the kit of the small places (`struct.wild.*`, because
+  `struct.field.*` is taken by the old landing field): 130 pieces. Caves are a line of cross-sections
+  (`cave([(x, y, half width, height), ...])`); a cave and a bunker carry their own hill, so they stand on
+  level ground. `@piece(text, (suffix, colours...), ...)` makes one piece in several colours.
 - `tools/bpy/frontier_tex.py` draws the fourteen tiling sheets (`art/tex/frontier_*.jpg`) that all of them
   share by uri; a finish tints one (`paint('Harbour concrete', 'cfc6b4', tex='concrete')`). UVs are in
   metres, and a wall sheet is one storey high. The client draws these models as imported (`pbr`).

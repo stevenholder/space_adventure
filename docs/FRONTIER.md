@@ -109,7 +109,8 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
 | Full cover | 1.9 or more |
 | Window that can be shot through | sill 1.1, at least 0.9 high |
 
-- **Ids:** `struct.<compact|league|assembly>.<piece>`; what all share is `struct.common.<piece>`.
+- **Ids:** `struct.<compact|league|assembly>.<piece>`; what all share is `struct.common.<piece>`,
+  and what the small places need `struct.wild.<piece>`.
 - **Frame:** 1 unit is 1 m; origin on the ground in the middle of the footprint; the front is +Z in the game.
 - **Solids come from the model.** The Blender script marks them as it builds, and the export writes
   `art/structs/<file>.solids.json` beside the model: `solids` (`kind` box or tread, `center`, `half`,
