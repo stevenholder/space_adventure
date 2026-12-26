@@ -5,6 +5,7 @@ masts and dishes, water and shade. (struct.field.* was taken: that is the landin
 Blender 4.5 -b --python art/tools/bpy/frontier_wild.py -- [piece ...]     all of them without a name
 """
 import contextlib
+import json
 import math
 import random
 import sys
@@ -2607,6 +2608,52 @@ def sign(text, c):
         box(0, .125, 1.77, wide-.08, .02, .05, c)
     letters(text, 0, .125, 2.05, .36, 0, c)
     solid(0, .05, 1.2, wide, .3, 2.4)
+
+
+signblue, signgreen, signred = P('Compact sign', '2c4a86'), P('Assembly sign', '2f6b4a'), P('League sign', '9a3527')
+NODES = json.loads((sk.art.parent/'server/data/frontier/world.json').read_text(encoding='utf8'))['nodes']
+
+
+@piece('Finger of a signpost: it points to the front, at the place it names', *[('_'+n['id'].lower(), n['name'].upper(), {'C': signblue, 'L': signred, 'A': signgreen}.get(n['id'][0], dark)) for n in NODES])
+def to(text, c):
+    long = .4+.115*len(text)
+    rise = .17
+    outline = [(.05, -rise), (long, -rise), (long+.2, 0), (long, rise), (.05, rise)]
+    left, right = [Vector((-.025, y, z)) for y, z in outline], [Vector((.025, y, z)) for y, z in outline]
+    face(left, c, (-1, 0, 0))
+    face(right, c, (1, 0, 0))
+    for i in range(5):
+        j = (i+1) % 5
+        m = (left[i]+left[j])/2
+        face([left[i], left[j], right[j], right[i]], bonew, Vector((0, m.y-long/2, m.z*6)))
+    letters(text, .026, .05+long/2, 0, .26, 90, bonew, .006)
+    letters(text, -.026, .05+long/2, 0, .26, -90, bonew, .006)
+    solid(0, .1+long/2, 0, .06, long, .34)
+
+
+@piece('Post of a signpost, 3 m; its fingers hang at 2.8, 2.4 and 2.0')
+def signpost():
+    post(0, 0, 3.05, wood, .11, z0=-.5)
+    with fine():
+        box(0, 0, 3.08, .3, .3, .06, steel)
+
+
+@piece('Marker post at the edge of a road: a stake with a band that shines')
+def marker():
+    post(0, 0, 1.05, white, .11, z0=-.4)
+    box(0, 0, .86, .125, .125, .14, orange)
+
+
+@piece('Head of a drain under a road: a wall, its wings and a grate')
+def drain():
+    block(0, 0, -1.2, .38, 2.6, .3, conc)
+    box(0, .16, -.1, 1.1, .02, .7, dark)
+    with fine():
+        for i in range(5):
+            box(-.44+.22*i, .19, -.1, .04, .03, .74, steel)
+    for s in sides:
+        block(s*1.45, .45, -1.2, .12, .22, 1.2, conc)
+    slab(-1.3, .15, 1.3, 1.4, -.42, conc, .5)
 
 
 def main():

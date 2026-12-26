@@ -1,0 +1,7 @@
+{
+ "id": "struct.wild.to_c10",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.0, 0.53], "half": [0.03, 0.17, 0.43], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

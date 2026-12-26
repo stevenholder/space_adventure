@@ -177,6 +177,25 @@ stands them when it opens the world, spans end to end with an end on each bank a
 (`server/internal/defs/bridges.go`), and writes them into the world file with everything else. A
 site with a file of its own brings its own bridges, as pieces with `bridge` or `viaduct` in the id.
 
+### Along the roads
+
+`server/internal/defs/roadside.go` stands things beside the ways by rule, from the map alone, so every start
+makes the same: no file and nothing on the wire. *Defaults:*
+
+| What | Where |
+|---|---|
+| Signpost with two fingers (`struct.wild.to_<node>`) | on the right of who sets out, where a way leaves the places at its ends |
+| Board with the kind of place, and a lamp in the colours of the nearest holder | where the spur of a small place turns off |
+| Rail | the land falls more than 3.4 m within 9 m of the edge, or 1.8 m outside a bend |
+| Marker posts, a warning before it | the outside of a sharp bend; a warning also before each bridge |
+| Kilometre stone, drain | every 1,000 m; at the low points |
+| Cairn | every 110 m of a trail, 160 m of a path |
+| Scene (`scenes`: burnt truck, rest, shrine, stacked freight, flat tyre, road works, bones, walker …) | about every 620 m of a road, 480 m of a trail; none twice within five; others on the ice |
+
+Nothing stands nearer than 0.5 m to the edge of a way, within 8 m of what a place has built, in a tree, in
+water or on a bridge. `TestRoadsideLeavesTheRoadsClear` looks at every half metre of every way, over its whole
+width and up to 4.5 m. A new node needs its finger: `frontier_wild.py -- to`.
+
 ### What a place may cost
 
 *Defaults.* Everything but a capital is open ground: no safe zone. The design sheets

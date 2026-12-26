@@ -51,6 +51,9 @@ func (p Plant) Dir() Vec {
 
 func (k Kind) scale(p Plant) float64 { return k.Min + (k.Max-k.Min)*float64(p.Size)/255 }
 
+// Reach is how far a plant is solid from its middle.
+func (w *World) Reach(p Plant) float64 { k := w.kinds[p.Kind]; return k.R * k.scale(p) }
+
 // Solid is what a body bumps into.
 func (k Kind) Solid(p Plant, f *terrain.Fine) protocol.Collider {
 	up, s := p.Dir(), k.scale(p)
