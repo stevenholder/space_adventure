@@ -95,6 +95,7 @@ namespace SpaceAdventure.Net
         public const ushort Cruise = 0x0010; // cruise drive (mode 1), a level
         public const ushort EnginesOff = 0x0020; // the pilot has switched them off (mode 1), a level
         public const ushort Crouch = 0x0040; // on foot, a level (docs/MOVES.md)
+        public const ushort Lamp = 0x0100; // our lamp is on (every mode), a level
         public const ushort Roll = 0x0080; // on foot, in one input for each press
     }
 

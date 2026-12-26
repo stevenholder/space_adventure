@@ -75,6 +75,7 @@ const (
 	ActionRoll       uint16 = 0x0080 // on foot, in one input for each press
 	ActionEnginesOff uint16 = 0x0020 // the pilot has switched the engines off (mode 1), a level
 	ActionCruise     uint16 = 0x0010 // cruise drive (mode 1), a level: held while the pilot wants it
+	ActionLamp       uint16 = 0x0100 // in every mode, a level: our lamp is on (docs/SOLAR-SYSTEM.md)
 )
 
 // hit event flags (PROTOCOL.md "event payloads"): the trailing u8 every

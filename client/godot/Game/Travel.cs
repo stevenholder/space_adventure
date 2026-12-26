@@ -278,6 +278,7 @@ public partial class Boot
         Vector3 from = Frame.ToGodot(Frame.Native(Frame.Where(GetViewport().GetCamera3D().GlobalPosition)));
         Daylight.Light(from, _solar.Sunwards, _solar.Pole, (float)_drawn.Radius, _air, _sun, _environment?.Environment);
         float day = Mathf.Lerp(1, Daylight.Day(from.Normalized().Dot(_solar.Sunwards)), _air);
+        _dark = _air > .5f && day < .15f;
         // What we hold has a light of its own, that follows us about.
         _rigLight.LightEnergy = Mathf.Lerp(.8f, 2.5f, day);
         _rigLight.LightColor = new Color("c3d0ff").Lerp(Colors.White, day);

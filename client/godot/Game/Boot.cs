@@ -1322,6 +1322,7 @@ namespace SpaceAdventure.Game
                 || _shopView.Editing || (_locker != null && GetViewport().GuiGetFocusOwner() is LineEdit);
             if (_input.Pressed(Key.F3)) _hud.DebugOpen = !_hud.DebugOpen;
             if (_input.Pressed(Binds.Of("map"))) _map.Toggle();
+            LampKey(); // Lamps.cs
             // R reloads when a gun is worn; the server would refuse otherwise,
             // and a refusal for pressing R with empty hands is noise.
             // Tab swaps the hand between the gun and the melee weapon (when
@@ -1490,6 +1491,7 @@ namespace SpaceAdventure.Game
             _views.PlaceSeated();   // after the vehicle you drive has moved
             _views.TurnWheels();
             ScoutFrame((float)delta); // Scout.cs
+            LampFrame(); // Lamps.cs
             _views.HideNearCamera(_camera.GlobalPosition, _net.EntityId); // no camera inside another body
             Lap("camera");
             if (_thirdView?.Model != null) _thirdView.Model.Visible = true;   // the rig's stand-in stands where our eye is
@@ -1758,7 +1760,7 @@ namespace SpaceAdventure.Game
                 _net.Send(Encode.Input(
                     (float)finp.Thrust, (float)finp.Roll,
                     (float)finp.YawRate, (float)finp.PitchRate, (float)finp.Lift,
-                    (ushort)((finp.Boost ? Net.Action.Boost : 0) | (finp.Cruise ? Net.Action.Cruise : 0) | (finp.Off ? Net.Action.EnginesOff : 0)), _seq, 1));
+                    (ushort)((finp.Boost ? Net.Action.Boost : 0) | (finp.Cruise ? Net.Action.Cruise : 0) | (finp.Off ? Net.Action.EnginesOff : 0) | LampBit), _seq, 1));
                 return;
             }
             if (_seat == 1)
@@ -1770,7 +1772,7 @@ namespace SpaceAdventure.Game
                 _rover.Hull = VehicleOf(_seatVehicle)?.Spheres;
                 _rover.Numbers = VehicleOf(_seatVehicle)?.Drive;
                 _rover.Apply(_seq, throttle, steer);
-                _net.Send(Encode.Input((float)throttle, (float)steer, 0, 0, 0, 0, _seq, 2));
+                _net.Send(Encode.Input((float)throttle, (float)steer, 0, 0, 0, LampBit, _seq, 2));
                 return;
             }
             if (_seat != 0)
@@ -1778,7 +1780,7 @@ namespace SpaceAdventure.Game
                 // Passenger: movement is ignored server-side, but look still
                 // flows for pitch_q. Send it zeroed so nothing depends on the mercy.
                 _net.Send(Encode.Input(0, 0,
-                    (float)li.Look.X, (float)li.Look.Y, (float)li.Look.Z, 0, _seq));
+                    (float)li.Look.X, (float)li.Look.Y, (float)li.Look.Z, LampBit, _seq));
                 return;
             }
 
@@ -1809,7 +1811,7 @@ namespace SpaceAdventure.Game
             _net.Send(Encode.Input(
                 (float)li.MoveX, (float)li.MoveY,
                 (float)li.Look.X, (float)li.Look.Y, (float)li.Look.Z,
-                (ushort)li.ActionMask, _seq));
+                (ushort)(li.ActionMask | LampBit), _seq));
             if (Sim.Move.HandsBusy(_predictor.State))   // no shot or swing in a roll, a climb or the water
             {
                 if (li.FirePressed && _viewModel.Armed && _seat == 0) SwimsInstead(Swung != null ? "swing" : "shoot");
@@ -4352,6 +4354,7 @@ namespace SpaceAdventure.Game
             HavenAtlas.SelfCheck(Check);
             HavenGrove.SelfCheck(Check);
             HangarLift.SelfCheck(Check);
+            LampChecks(Check); // Lamps.cs
             PlaytestChecks(Check); // the 2026-12-20 playtest fixes, Boot.Playtest.cs
             StructureChecks(Check);
             SiteChecks(Check);

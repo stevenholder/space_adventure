@@ -30,6 +30,7 @@ namespace SpaceAdventure.Game.UI
             ("reload", "reload", Key.R),
             ("swap", "swap gun / melee", Key.Tab),
             ("emote", "gestures", Key.H), // #496
+            ("lamp", "flashlight / headlights", Key.Y), // docs/SOLAR-SYSTEM.md
             ("map", "map", Key.M),
             ("bags", "backpack / character", Key.B),
             ("journal", "journal", Key.J),

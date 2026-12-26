@@ -175,6 +175,8 @@ Constants:
   key; at a sprint it slides. `0x0080` roll (mode 0): set in ONE input for each press.
   Both by [MOVES.md](MOVES.md) part 4; a client that sets neither moves as before.
   Other bits ignored.
+  Lamp (#742): `0x0100` (every mode), a level: this player's lamp is on. The server takes a
+  switch at most every 5 ticks and tells everybody by `worn`, slot `lamp`.
   Engines (#467): `0x0020` engines off (mode 1): the pilot has switched them off. A
   level like cruise; while it is set the server ignores the rest of the input and
   the ship falls. A client that never sets it has engines that run.
@@ -1249,6 +1251,9 @@ one. When the owner changes, `despawn` and
   `faction` is `""` for none, `rank` the standing it begins at (0, 25, 50, 75), `left` when
   the last faction was left, Unix seconds. Sent everywhere, not only on the frontier.
 - Event `0x000F` `worn` has a slot `faction` too: `faction=league`, `faction=` for none.
+- And a slot `lamp`: `lamp=on`, `lamp=` for off (#742). It is a flashlight on foot and the headlights
+  of the vehicle in whose control seat its owner sits. Told like the looks: at a switch, to who
+  joins, and across a border. Nothing is stored.
   To everybody when it changes, and after a player's `spawn` with their other looks when
   they have one. It is no piece of clothing, and a client that does not know it hangs nothing.
 - Event `0x0021` `load`: `u16 supply | u16 raw`, the cases of freight in the hold of the vehicle
