@@ -121,7 +121,9 @@ internal static class HavenCoast
             vec2 lot=abs(kiln+vec2(8.,0.))-vec2(25.,17.);
             // Its landing yard lies to the south of the works.
             vec2 landing=abs(kiln-vec2(38.,4.))-vec2(22.,19.);
-            float slag=nearKiln*(1.-smoothstep(-2.,4.,min(max(lot.x,lot.y),max(landing.x,landing.y))+3.*(mottling-.5)));
+            // The annex of the vehicle lift, beside the yard.
+            vec2 annex=abs(kiln-vec2(43.,26.))-vec2(11.,9.);
+            float slag=nearKiln*(1.-smoothstep(-2.,4.,min(max(annex.x,annex.y),min(max(lot.x,lot.y),max(landing.x,landing.y)))+3.*(mottling-.5)));
             float wheels=1.-smoothstep(.09,.3,abs(abs(kiln.x+.16*sin(kiln.y*.34))-1.24));
             vec3 clay=mix(vec3(.24,.114,.067),vec3(.65,.39,.21),mottling);
             c=mix(c,clay*(1.-wheels*.26),slag);
@@ -735,12 +737,16 @@ internal static class HavenCoast
                 pads.Add(new(leaf,up*(1500.108f+j*.002f)));
             }
         }
-        // Nothing grows or lies in Kiln's landing yard and under Canopy's landing. Trees stay
+        // Nothing grows or lies in Kiln's landing yard and its annex, and under Canopy's landing and the
+        // deck of its vehicle lift. Trees stay
         // clear by the width of their crowns, and each goes with its three crowns.
         Vector3 pool=marsh*1500-bank*18-bank.Cross(marsh)*24, side=marsh*1500-bank*18-bank.Cross(marsh)*4.7f;
+        // The lift's deck, (49.78, 5.08) in the base's frame (system.json, haven.canopy).
+        Vector3 deck=marsh*1500-bank*11.4f-bank.Cross(marsh)*48.7f, walk=marsh*1500-bank*14.0f-bank.Cross(marsh)*39.1f;
         bool Landing(Vector3 at,float margin) =>
             at.Dot(ridge)>1400 && at.Dot(across)>19-margin && at.Dot(across)<58+margin && at.Dot(forward)>-12-margin && at.Dot(forward)<20+margin ||
-            at.DistanceTo(pool)<15+margin || at.DistanceTo(side)<9+margin;
+            at.Dot(ridge)>1400 && at.Dot(across)>34-margin && at.Dot(across)<52+margin && at.Dot(forward)>19 && at.Dot(forward)<33+margin ||
+            at.DistanceTo(pool)<15+margin || at.DistanceTo(side)<9+margin || at.DistanceTo(deck)<10+margin || at.DistanceTo(walk)<3+margin;
         for(int i=remote.Count-1;i>=0;i--)
             if(Landing(remote[i].Origin,remote[i].Origin.DistanceTo(pool)<60 ? 7.5f : 4)) { remote.RemoveAt(i); canopy.RemoveRange(3*i,3); }
         basalt.RemoveAll(t => Landing(t.Origin,.5f+t.Basis.X.Length()));

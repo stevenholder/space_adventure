@@ -87,6 +87,8 @@ type Trod struct {
 // Level is a flat pad: height is metres over the node, yaw turns north to east.
 type Level struct {
 	East, North, Width, Depth, Height, Yaw float64
+
+	Slope float64 // how steep the ground runs from its edge; .65 if left out
 }
 
 // Cut is a channel along points, or the inside of a polygon: depth and water are

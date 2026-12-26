@@ -1,5 +1,9 @@
 # What happens between the towns
 
+Open the [operations atlas](routines/index.html) to replay a shipment for each faction, then use the [shift and persistence notes](routines/README.md) to connect work, watch relief and freight to the same authoritative state.
+
+Compare local light at all surface sites with the [solar clock](weather/index.html). Use the [weather sequences](weather/README.md) to test travel and animal activity in changing conditions. Keep freight and capture timing independent of cosmetic weather.
+
 Use the [natural history guide](ecology/index.html) to choose local signs, feeding behavior and escape routes. The [ecology handoff](ecology/README.md) covers the 60 wildlife clearings and six southern sites. Test quiet travel, passing freight and recovery after a firefight.
 
 [Trace the 466 approaches and bearings](routes/index.html) · [Roadside activity, bridges and playtest distances](routes/README.md)

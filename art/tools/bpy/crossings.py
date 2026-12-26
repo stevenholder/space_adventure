@@ -935,4 +935,5 @@ def silos():
     box(0, 0, 7.4, 1., .3, .12, iron)
 
 
-common.build(PIECES)
+if __name__ == '__main__':
+    common.build(PIECES)

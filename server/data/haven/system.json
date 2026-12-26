@@ -2,7 +2,16 @@
   "ports": [
     {"id": "haven.port", "name": "Haven Port", "place": "haven", "main": true,
       "pads": [{"no": 1, "at": [0, 35]}, {"no": 2, "at": [0, 45]}, {"no": 3, "at": [0, 55]}, {"no": 4, "at": [0, 65]}],
-      "kiosks": [{"at": [-3.6, 26.4], "yaw": 180}, {"at": [-7.1, 50], "yaw": 270}]}
+      "kiosks": [{"at": [-3.6, 26.4], "yaw": 180}, {"at": [-7.1, 50], "yaw": 270}]},
+    {"id": "haven.breakwater", "name": "Breakwater", "place": "haven", "zone": "compact",
+      "pads": [{"no": 1, "at": [63.94, -35.08], "height": 2.4, "yaw": 90}],
+      "kiosks": [{"at": [57.94, -31.68], "height": 2.4, "yaw": 270}]},
+    {"id": "haven.kiln", "name": "Kiln", "place": "haven", "zone": "league",
+      "pads": [{"no": 1, "at": [11.061, -48.494], "yaw": 197.325}],
+      "kiosks": [{"at": [7.716, -40.746], "yaw": 287.325}]},
+    {"id": "haven.canopy", "name": "Canopy", "place": "haven", "zone": "assembly",
+      "pads": [{"no": 1, "at": [49.78, 5.077], "height": 2, "yaw": 56.037}],
+      "kiosks": [{"at": [46.604, -0.68], "height": 2, "yaw": 236.037}]}
   ],
   "ferries": [
     { "id": "station", "name": "Haven Station", "vehicle": "ship.shuttle", "flight": 60, "stand": [60, 60], "offset": 0, "port": {"at": [17, 44]}, "far": {"pad": 1} },
