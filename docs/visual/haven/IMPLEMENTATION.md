@@ -42,6 +42,19 @@ These first-person views show the connected client with a test character placed 
 | --- | --- |
 | ![Nera facing away](field/reedmarket-live.webp) | ![Nera behind the scales](field/reedmarket-after.webp) |
 
+### Canopy approach and Lantern shore
+
+The nine field plots follow the long leg of the Port road. In `HavenRegion.PlanFields`, measure from its first bend toward Canopy. The field centres are 30 m either side of that arc. Keep the headlands free of trees. The Blender grass, flower, reed and fern assets use the existing Frontier flora library. These plants are decorative and grant no harvesting rewards.
+
+`InLane` tests the short arc between each pair of road points and includes a margin for the size of the plant. The coast pass removes obstructing stands with their crowns. The inlet pass searches outward from the water until the sampled terrain reaches the shallows. Leave the flatboat landing clear.
+
+These Godot views isolate terrain and vegetation using the client height grid, without settlement props, actors or HUD. The cab view uses a 2.7 m camera.
+
+| Meadow at eye level | From the road |
+| --- | --- |
+| ![Field edge](field/cropeye.webp) | ![Canopy road](field/cropcab.webp) |
+| ![Port road fields](field/cropair.webp) | ![Lantern inlet](field/fenbank.webp) |
+
 ### Regional survey at H1
 
 Static scenery in the Godot client, without HUD or actors. Camera elevations are representative. The cab views use the driver eye height without a vehicle interior.
@@ -76,5 +89,6 @@ and the tower crown still need work before the final art pass.
 - [ ] Check a populated save for structures under changed slopes, new buildings or lanes.
 - [ ] Check passing traffic, high-speed turns and emergency access with human drivers.
 - [ ] Compare tick, bandwidth, memory and GPU frame budgets at zero, one and two observers.
-- [ ] Finish the eight-region biome palette, agricultural transitions, drains, animated water, interactive doors and civilian dressing. Existing Haven weather and light remain in use.
+- [x] Plant the Port road farm belt, sample wetland reeds from the shore and test clearance on both road shoulders.
+- [ ] Finish the eight-region biome palette, drains, animated water, interactive doors and civilian dressing. Existing Haven weather and light remain in use.
 - [ ] H2–H4 trials, dispatch, persistent deliveries, damage and cooperative recovery are separate.
