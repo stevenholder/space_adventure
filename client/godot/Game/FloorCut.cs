@@ -1,6 +1,7 @@
-// The holes that the lifts of one port need in what lies over their shafts (HangarLift.cs). While
-// none is open nothing is touched. While one is, every surface that reaches into a shaft wears a
-// copy of its material whose shader leaves out what is inside the openings, all lifts in one.
+// The holes that the lifts need in what lies over their shafts (HangarLift.cs), one for all the
+// ports on the same ground: they share its surfaces and materials. While none is open nothing is
+// touched. While one is, every surface that reaches into a shaft wears a copy of its material
+// whose shader leaves out what is inside the openings, all lifts in one.
 
 using System;
 using System.Collections.Generic;
@@ -12,7 +13,7 @@ namespace SpaceAdventure.Game;
 
 internal sealed class FloorCut
 {
-    /// <summary>A port has no more pads than that.</summary>
+    /// <summary>A port has no more pads than that, and no more holes are open at a time.</summary>
     internal const int Most = 4;
     private const float HalfX = HangarLift.HalfX, HalfZ = HangarLift.HalfZ, Deep = HangarLift.Deep;
     private static readonly StringName Count = "lifts";
@@ -21,6 +22,8 @@ internal sealed class FloorCut
     private readonly List<(GeometryInstance3D Node, int Surface, Material Own, ShaderMaterial Hole)> _floor = new();
     private readonly Dictionary<Material, ShaderMaterial> _holed = new();
     private readonly Dictionary<Shader, Shader> _shaders = new();
+    private readonly HashSet<(GeometryInstance3D, int)> _known = new();
+    private List<Transform3D> _open = new();
     private bool _worn;
 
     public int Surfaces => _floor.Count;
@@ -38,7 +41,8 @@ internal sealed class FloorCut
             if (!GodotObject.IsInstanceValid(part) || part is Label3D || lifts.IsAncestorOf(part)) continue;
             // Paving is bent onto the planet as it is drawn, up to a metre from where the file has it.
             Transform3D at = part.GlobalTransform;
-            Aabb box = part.GetAabb();
+            // The water's sheets lie where their shader puts them and say so themselves.
+            Aabb box = part.CustomAabb.Size != Vector3.Zero ? part.CustomAabb : part.GetAabb();
             if (!home.Any(h => (h * at * box).Grow(1).Intersects(shaft))) continue;
             if (part.MaterialOverride is { } all) Add(part, -1, all);
             else if (part is MeshInstance3D { Mesh: { } mesh } solid)
@@ -54,39 +58,52 @@ internal sealed class FloorCut
 
     private void Add(GeometryInstance3D node, int surface, Material own)
     {
-        if (Holed(own) is { } hole) _floor.Add((node, surface, own, hole));
+        // Another port may have it already, and may have a lift open just now.
+        if (!_known.Add((node, surface)) || Holed(own) is not { } hole) return;
+        _floor.Add((node, surface, own, hole));
+        if (!_worn) return;
+        Pierce(hole);
+        Put(node, surface, hole);
     }
 
-    /// <summary>Wears the copies without a hole in them: looks the same, and has the graphics card ready.</summary>
-    public void Wear(bool on)
+    private static void Put(GeometryInstance3D node, int surface, Material worn)
+    {
+        if (surface < 0) node.MaterialOverride = worn;
+        else ((MeshInstance3D)node).SetSurfaceOverrideMaterial(surface, worn);
+    }
+
+    private void Pierce(ShaderMaterial hole)
+    {
+        hole.SetShaderParameter(Count, _open.Count);
+        for (int i = 0; i < _open.Count; i++) hole.SetShaderParameter(Inverse[i], new Projection(_open[i].AffineInverse()));
+    }
+
+    /// <summary>Wears the copies before any lift is open: looks the same, and has the graphics card ready.</summary>
+    public void Warm(bool on) => Wear(on || _open.Count > 0);
+
+    private void Wear(bool on)
     {
         if (on == _worn) return;
         _worn = on;
         if (on)
             foreach (var (own, hole) in _holed)
             {
-                hole?.SetShaderParameter(Count, 0);
-                if (own is ShaderMaterial drawn && hole != null) Copy(drawn, hole); // light and weather have moved on
+                if (hole == null) continue;
+                Pierce(hole);
+                if (own is ShaderMaterial drawn) Copy(drawn, hole); // light and weather have moved on
             }
         foreach (var (node, surface, own, hole) in _floor)
-        {
-            if (!GodotObject.IsInstanceValid(node)) continue;
-            if (surface < 0) node.MaterialOverride = on ? hole : own;
-            else ((MeshInstance3D)node).SetSurfaceOverrideMaterial(surface, on ? hole : own);
-        }
+            if (GodotObject.IsInstanceValid(node)) Put(node, surface, on ? hole : own);
     }
 
-    /// <summary>Holes where these lifts stand, by how they lie in the world now.</summary>
-    public void Open(List<Transform3D> lifts)
+    /// <summary>Holes where these lifts stand, by how they lie in the world now; the ones nearest to the eye if there are too many.</summary>
+    public void Open(List<Transform3D> lifts, Vector3 eye)
     {
+        if (lifts.Count > Most) lifts = lifts.OrderBy(l => l.Origin.DistanceSquaredTo(eye)).Take(Most).ToList();
+        if (lifts.SequenceEqual(_open)) return;
+        _open = lifts;
         Wear(lifts.Count > 0);
-        if (!_worn) return;
-        foreach (ShaderMaterial hole in _holed.Values)
-        {
-            if (hole == null) continue;
-            hole.SetShaderParameter(Count, lifts.Count);
-            for (int i = 0; i < lifts.Count; i++) hole.SetShaderParameter(Inverse[i], new Projection(lifts[i].AffineInverse()));
-        }
+        foreach (ShaderMaterial hole in _holed.Values) if (hole != null) Pierce(hole);
     }
 
     private static void Copy(ShaderMaterial from, ShaderMaterial to)

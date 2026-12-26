@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import station_kit as kit
+from mathutils import Vector
 from station_kit import (box, tube, shaft, shape, frame, finish, export, finish_kit, plate, strip, circle, stencil, settle,
                          ivory, rim, steel, ink, safety, brass, warm, mint)
 
@@ -873,4 +874,93 @@ for i in range(4):
     box(x,-2.6,.05,.8,.12,.04,mint)
 stencil('RELIEF FREIGHT',0,-3.5,.7,.05,white_paint)
 emit('bays','Four empty bays for relief freight',96,12)
+
+# ---- The vehicle lift's platform (docs/HANGARS.md): seven of the landing's plates by five,
+# with a link of one plate to it at the -Y end. The origin is the middle of the lift, which
+# stands off the middle towards the sea; +Y is the sea. The parapets are props of their own.
+OFF=2.2                     # how far the lift is out of the platform's middle
+CX,CY=2.5*T,3.5*T           # half its size
+CUT=1.5*T                   # what each corner lacks
+Y0,Y1=-CY-OFF,CY-OFF
+def plated(x0,y0,nx,ny,holds=lambda x,y:True):
+    for i in range(nx):
+        for j in range(ny):
+            # In halves, for the corners go through the middle of a plate.
+            pts=[]
+            for a,b in [(0,0),(.5,0),(1,0),(1,.5),(1,1),(.5,1),(0,1),(0,.5)]:
+                q=(x0+T*(i+a),y0+T*(j+b))
+                if holds(*q): pts.append(q)
+            if len(pts)<3: continue
+            cx,cy=[sum(p[k] for p in pts)/len(pts) for k in (0,1)]
+            plate([(cx+(x-cx)*.988,cy+(y-cy)*.988) for x,y in pts],0,deck if (i+j)%5 else slab)
+            plate(pts,-.03,ink)
+plated(-CX,Y0,5,7,lambda x,y:abs(x)+abs(y+OFF)<=CX+CY-CUT+.01)
+plated(-T,Y0-T,2,1)
+corner=[(-CX+CUT,Y0),(CX-CUT,Y0),(CX,Y0+CUT),(CX,Y1-CUT),(CX-CUT,Y1),(-CX+CUT,Y1),(-CX,Y1-CUT),(-CX,Y0+CUT)]
+def girder(a,b,parts=2):
+    """The cobalt side under an edge; outside is on the right from a to b."""
+    n=Vector((b[1]-a[1],a[0]-b[0],0)).normalized()*.17
+    for t in range(parts):
+        p=[(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u) for u in (t/parts,(t+1)/parts)]
+        q=[(x+n.x,y+n.y) for x,y in p]
+        for lo,hi,c in [(-.32,-.02,rim),(-.95,-.32,blue),(-1.2,-.95,steel)]:
+            shape([(x,y,z) for z in (lo,hi) for x,y in (p[0],p[1],q[1],q[0])],
+                  [(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],c)
+for a,b in zip(corner[1:],corner[2:]+corner[:1]): girder(a,b)
+for s in (-1,1): girder((s*T,Y0-T*(s<0)),(s*T,Y0-T*(s>0)),1)
+for ring8 in (corner,[(-T,Y0-T),(T,Y0-T),(T,Y0),(-T,Y0)]):
+    kit.bm.faces.new([kit.bm.verts.new((x,y,-1.05)) for x,y in reversed(ring8)]).material_index=list(kit.materials).index(ink)
+# Paint: the way in, the place of the lift, and lamps at its corners.
+for s in (-1,1):
+    strip((s*2.2,Y0-T+.2),(s*2.2,-6.9),.12,.014,cobalt_paint)
+    for j in range(4): box(s*2.45,Y0-T+.9+1.7*j,.02,.12,.42,.03,warm)
+    strip((s*5.1,-5.55),(s*5.1,5.55),.16,.014,yellow_paint,1.1,.7)
+    strip((-5.1,s*5.55),(5.1,s*5.55),.16,.014,yellow_paint,1.1,.7)
+    for y in (-5.55,5.55):
+        plate([(s*5.1+.22*a,y+.22*b) for a,b in [(-1,-1),(1,-1),(1,1),(-1,1)]],.018,ink)
+        box(s*5.1,y,.02,.22,.22,.04,glow)
+for j in range(3):
+    y=-14.1+1.5*j
+    plate([(-.55,y),(0,y+.55),(.55,y),(.55,y+.34),(0,y+.89),(-.55,y+.34)],.014,yellow_paint)
+stencil('VEHICLE LIFT',0,-9.3,.72,.014,white_paint)
+stencil('01',-4.1,-6.9,1.5,.014,white_paint)
+settle()
+emit('liftdeck','Platform of the vehicle lift and its link to the landing',114,0)
+
+# What carries it: a caisson round the lift's shaft down to the sea bed, and piles under the rim.
+for z,h,g,c in [(-2.5,2.9,0,grit),(-1.14,.2,.16,steel),(-2.2,.34,.12,rubber)]:
+    box(0,0,z,9.9+2*g,10.9+2*g,h,c,.12 if c==grit else 0)
+for s in (-1,1):
+    for t in (-.5,.5):
+        box(s*5.02,t*5.6,-1.75,.16,1.1,1.1,steel)
+        box(t*5,s*5.52,-1.75,1.1,.16,1.1,steel)
+    box(s*5.06,0,-1.72,.1,2.4,.62,blue)
+    box(0,s*5.56,-1.72,2.4,.1,.62,blue)
+piles=[(s*6.3,y) for s in (-1,1) for y in (-6.2,3.0)]+[(s*2.1,y) for s in (-1,1) for y in (-11.6,-14.7,7.2)]
+for x,y in piles:
+    pole(x,y,-3.9,3,.55,grit,9)
+    pole(x,y,-1.3,.3,.75,steel,8)
+    pole(x,y,-2.24,.3,.66,rubber,9)
+for y in (-11.6,-14.7): bar((-2.1,y,-1.4),(2.1,y,-1.4),.14,steel)
+for s in (-1,1):
+    bar((s*6.3,-6.2,-1.4),(s*2.1,-11.6,-1.4),.14,steel)
+    bar((s*2.1,-14.7,-1.4),(s*2.1,-11.6,-1.4),.12,rim)
+    bar((s*2.1,-14.7,-2.1),(s*2.1,-11.6,-1.4),.1,rim)
+settle()
+emit('liftwell','Caisson round the shaft of the vehicle lift, and its piles',114,34)
+
+# Half a parapet, for the link.
+W=T+.16
+profile_y([(-.16,-.05),(.34,-.05),(.34,.42),(.62,1.1),(.62,1.26),(-.16,1.26)],ivory,W)
+profile_y([(.3,-.3),(.42,-.3),(.42,.4),(.3,.4)],steel,W)
+profile_y([(-.22,1.24),(.68,1.24),(.68,1.33),(-.22,1.33)],blue,W)
+box(0,-.18,.62,W-.5,.06,.7,rim,.02)
+box(0,-.21,.62,W-.7,.04,.56,ivory)
+box(0,-.19,.13,W,.09,.26,steel)
+for x in (-1.4,1.4):
+    box(x,.1,.66,.3,.74,1.42,steel,.03)
+    box(x,.1,1.36,.36,.86,.1,brass)
+bar((-1.4,-.34,1.02),(1.4,-.34,1.02),.045,hand,8)
+box(0,-.235,.3,.62,.05,.09,warm)
+emit('parapet_short','Half a storm parapet, for the link to the vehicle lift',114,60)
 finish_kit()

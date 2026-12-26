@@ -1,8 +1,8 @@
 # Hangars: storing vehicles at a port
 
 **Contract for [#518](https://github.com/stevenholder/space_adventure/issues/518).
-Built so far: H1 to H4, at Haven Port and the seven stations. The other ports (H5) and the load
-test (H6) are open.** It builds on
+Built so far: H1 to H4, at Haven Port and the seven stations, and of H5 Haven's three bases. The
+capitals and outposts (H5) and the load test (H6) are open.** It builds on
 [VEHICLES](VEHICLES.md), whose rules hold wherever this says nothing.
 
 **Decided by the owner (2026-12-25):**
@@ -140,7 +140,14 @@ only seen: nobody is stopped by it, and each client does it by its own clock. A 
 
 The pad of a base lies inside its walls or defences, as its shuttle's does, and looks like
 the base: Breakwater's over the water. *Default:* clear of the shuttle's circle, with a way
-to it on foot that never leaves the base, and a clear way up for a ship.
+to it on foot that never leaves the base, and a clear way up for a ship. The sides are the
+owner's (2026-12-25), the exact places *defaults*, in the frame of the zone:
+
+| Port | Pad 01 (x, z), height, yaw | Kiosk | Where |
+|---|---|---|---|
+| `haven.breakwater` | (63.94, -35.08), 2.4 m, 90 | (57.94, -31.68) | a deck of its own on the open-sea side of the shuttle's platform, so the waterway by the causeway stays free |
+| `haven.kiln` | (11.061, -48.494), ground, 197.325 | (7.716, -40.746) | a yard beside the shuttle's, with the west rampart pushed out round it |
+| `haven.canopy` | (49.78, 5.077), 2 m, 56.037 | (46.604, -0.68) | a round deck north-west of the landing, away from the waterfalls and beside the trail from Haven |
 
 A station's loaner keeps one pad, so it has 3 for players at most times. Until a port has
 its lifts, a vehicle left there follows the 7 days, as everywhere.
@@ -208,7 +215,7 @@ One issue and one pull request each.
 | H2 | ports as data in `defs`, the kiosk's model, the column; no change to play | |
 | H3 | the server's rules, the line, the lift's box in both simulations, harness `t71` | H2 |
 | H4 | the client: the tab, the kiosk's screen, the lift where players see it, sounds, pictures of the ground vehicles | H1, H2 |
-| H5 | the other ports: lifts at the capitals and outposts, a pad at each of Haven's three bases, with a picture of each place first | H3, H4 |
+| H5 | the other ports: lifts at the capitals and outposts (open), a pad at each of Haven's three bases (built), with a picture of each place first | H3, H4 |
 | H6 | the load test of #509 again with stored ships | H3 |
 
 **H3 and H4 go live together.** With H3 alone a player finds no ship at the port and has no
