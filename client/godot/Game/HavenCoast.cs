@@ -121,7 +121,7 @@ internal static class HavenCoast
             vec2 lot=abs(kiln+vec2(8.,0.))-vec2(25.,17.);
             // Its landing yard lies to the south of the works.
             vec2 landing=abs(kiln-vec2(38.,4.))-vec2(22.,19.);
-            // The annex of the vehicle lift, east of the yard.
+            // The annex of the vehicle lift, beside the yard.
             vec2 annex=abs(kiln-vec2(43.,26.))-vec2(11.,9.);
             float slag=nearKiln*(1.-smoothstep(-2.,4.,min(max(annex.x,annex.y),min(max(lot.x,lot.y),max(landing.x,landing.y)))+3.*(mottling-.5)));
             float wheels=1.-smoothstep(.09,.3,abs(abs(kiln.x+.16*sin(kiln.y*.34))-1.24));
