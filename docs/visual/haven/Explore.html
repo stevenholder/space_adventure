@@ -157,10 +157,11 @@
     }
   </style>
   <nav>
-    <a href="#port">Haven Port</a> <a href="#haven">Haven</a
-    ><a href="#sluice">Sluice Nine</a> <a href="#world">Globe</a
-    ><a href="#map">Planet map</a><a href="#iron">Iron Pass</a
-    ><a href="#narrows">The Narrows</a><a href="README.md">Field notes</a>
+    <a href="#bases">Faction bases</a> <a href="#port">Haven Port</a>
+    <a href="#haven">Haven</a><a href="#sluice">Sluice Nine</a>
+    <a href="#world">Globe</a><a href="#map">Planet map</a
+    ><a href="#iron">Iron Pass</a><a href="#narrows">The Narrows</a
+    ><a href="README.md">Field notes</a>
   </nav>
   <header>
     <small>Colonial survey / Three fronts</small>
@@ -177,7 +178,8 @@
       and a different way to keep the colony supplied.
     </p>
     <p>
-      <a href="#port"><small>Explore Haven Port • 10 stops ↓</small></a>
+      <a href="#port"><small>Explore Haven Port • 10 stops ↓</small></a> &nbsp;
+      <a href="#bases"><small>Visit the three bases ↓</small></a>
     </p>
     <div class="fronts">
       <a href="#sluice"
@@ -662,6 +664,63 @@
       </div>
     </article>
   </section>
+  <section id="bases">
+    <small>Haven / Faction bases</small>
+    <h2>Three crews, three first jobs</h2>
+    <p>
+      Take a shuttle from Pad 02 or follow the road from the port. Meet the crew
+      and try a shift before deciding whether to enlist. These studies keep the
+      existing building locations and propose new interiors and jobs.
+    </p>
+    <div class="fronts basecards">
+      <a href="#compact"
+        ><img loading="lazy" src="bases/sound.webp" alt="Rescue causeway" />
+        <h3>Breakwater Compact ↘</h3></a
+      >
+      <a href="#league"
+        ><img loading="lazy" src="bases/ridge.webp" alt="Ore road" />
+        <h3>Kiln League ↘</h3></a
+      >
+      <a href="#assembly"
+        ><img loading="lazy" src="bases/ford.webp" alt="Lagoon ford" />
+        <h3>Canopy Assembly ↘</h3></a
+      >
+    </div>
+  </section>
+  <style>
+    .basecards {
+      display: grid;
+      gap: 18px;
+    }
+    .basecards h3 {
+      font-size: 27px;
+    }
+    .base .cityplan a {
+      width: 2.5%;
+    }
+    .base .portindex {
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    }
+    .base .portindex a,
+    .base small {
+      color: var(--team);
+    }
+    .base .cityplan a:hover,
+    .base .cityplan a:focus-visible {
+      outline-color: var(--team);
+    }
+    .base article {
+      scroll-margin-top: 32px;
+    }
+    @media (max-width: 899px) {
+      .basecards {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <div id="base-tours"></div>
+  <script src="bases/views.js"></script>
+  <script src="bases/tour.js"></script>
   <main></main>
   <script src="locations.js"></script>
   <script src="surface.js"></script>
