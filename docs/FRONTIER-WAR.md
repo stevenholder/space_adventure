@@ -144,8 +144,8 @@ is leaving. All of it follows from the `war` message; nothing in a yard gives or
   onto the bed of the truck.
 - A place shows it if its file has stillages. `art/tools/sites/yards.mjs` puts them down from a row of its table
   `YARDS`: where they stand (free spots, or the pieces' own `stock.N` points), what people wait for, what other cargo
-  goes away. It keeps the ways, marks and doors free. So far C2, C6, C8, C10, L0, L5
-  and L6 have a row.
+  goes away. It keeps the ways, marks and doors free. So far C2, C6, C8, C10 and
+  all places of the League have a row.
 
 ## What is stored
 

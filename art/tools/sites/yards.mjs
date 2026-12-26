@@ -50,6 +50,36 @@ export const YARDS = {
     drop: [["beams", 152, -160], ["beams", 152, -168], ["crates", -191.3, 34.8], ["crates", -173.1, 25.9]],
     when: [["smelter", 171, -158, "work"], ["belttech", 164.6, 90, "work"], ["belttech", 164.4, -90, "work"], ["yardmaster", 194, -43.5, "supply"], ["porter", -240, -7.4, "supply"]],
   },
+  // Flint Row: raw stone lies by its saws, what is sawn goes out of the store and the shop.
+  L1: {
+    raw: [["sawshed", 2], [-20, 64.5, 0], [-13, 64.5, 0], [-42, 64.5, 0]],
+    supply: [["store", 1, 2], ["shop", 2, 3], [-9, -1, 0], [-9, -4, 0], [-9, -7, 0]],
+    when: [...[-71.6, -32.2].flatMap((e) => [48.3, 12.3].flatMap((n) => [["quarryman", e, n, "work"], ["breaker", e + 15.2, n, "work"], ["fitter", e + 16.7, n + 1.3, "work"]])),
+      ["rigger", 25.5, 87.2, "work"], ["controller", 5.6, 81.9, "work"], ["tech", -104.6, 23.2, "work"], ["loader", 35, 41, "supply"], ["stevedore", 19, 41, "supply"], ["handler", 108, -6, "supply"]],
+  },
+  // Cinder Cut: ore before the bays and in the crusher, what is sorted by the scales and the garage.
+  L2: {
+    raw: [["orebays", 0, 1, 2, 3], ["crusher", 0, 1], [-50, 81, 0], [-50, 78, 0], [-50, 75, 0, 1]],
+    supply: [["store", 1, 2], ["weigh", 0, 1], ["shop", 2, 3], ["haulgarage", 0, 1], ["scalehall", 0, 1], [78, -62, 0]],
+    when: [["breaker", -74.8, 33.1, "work"], ["millwright", -71.9, 33.4, "work"], ["sorter", -1, 86.6, "work"], ["sorter", 8, 86.6, "work"], ["sorter", 17, 86.6, "work"], ["analyst", 5, 88.4, "work"], ["belttech", -30, 46, "work"],
+      ["stevedore", 79, 25.6, "raw"], ["loader", -70, -42, "supply"], ["porter", 80, -80, "supply"], ["planner", 12.5, 27.4, "supply"]],
+  },
+  // Tongs: metal for the shop in the east, parts ready to go at the store in the west. A truck stands where repairbay has its points.
+  L3: {
+    raw: [["shop", 0, 1, 2, 3], [76, 48.5, 0], [76, 45.8, 0], [84.5, 46, 0]],
+    supply: [["store", 1, 2], [-112, 45.5, 0], [-112, 42, 0], [-112, 38, 0], [-112, 34, 0]],
+    drop: [["freight", -112, 42], ["freight", -112, 34]],
+    when: [["fitter", -25.8, 32.5, "work"], ["millwright", -36.2, 40.9, "work"], ["fitter", 25.8, 27.5, "work"], ["millwright", 36.2, 19.1, "work"], ["caster", 85.7, 30.5, "work"], ["millwright", 86.1, 30.3, "work"],
+      ["sorter", -90.5, 33.6, "supply"], ["stevedore", -74, 24, "supply"], ["planner", 32.3, -20.6, "supply"], ["handler", 62, 34, "raw"], ["loader", -34, 67, "raw"]],
+  },
+  // Rust Basin: salt by its shed in the west, what goes out by the store in the east.
+  L4: {
+    raw: [["saltshed", 0], [-104.5, 48, 90], [-104.5, 42.5, 90], [-90, 54.4, 0], [-76, 56, 90]],
+    supply: [["store", 1, 2], [98, -18.6, 0], [98, -22, 0], [98, -25.4, 0], [88, -8.6, 0]],
+    drop: [["freight", 98, -20], ["crates", 88, -8.8]],
+    when: [["millwright", -0.1, 28.4, "work"], ["fitter", 8.6, 36, "work"], ["tech", 81.9, 21.8, "work"], ["rigger", 74, 22, "work"], ["loader", -85.5, 20.8, "raw"], ["loader", -62, 20, "raw"],
+      ["planner", -21.7, -18.6, "supply"], ["sorter", 69.5, -17.6, "supply"], ["stevedore", 57, -22, "supply"], ["handler", 110, 30, "supply"]],
+  },
   // Auger: what arrives is locked away in the garage, what goes west stands ready by the hoist (docs/visual/frontier/depots).
   L5: {
     supply: [["slanthoist", 1, 2], ["haulgarage", 0, 1, 2], ["shed", 0], [-21, 22.6, 0], [-14.2, 22.6, 0], [-8, 23.4, 0], [30, -27, 0], [38.4, -27.4, 0], [82, -26.6, 0]],
@@ -63,6 +93,29 @@ export const YARDS = {
     drop: [["freight", 32.5, 22.5], ["crates", 31.2, 34.4], ["crates", -20, 24.4], ["crates", 30.4, -20], ["freight", 28, -33]],
     when: [["millwright", 3.5, 29.6, "work"], ["fitter", -9.9, 34.6, "work"], ["fitter", 19.4, 30.3, "work"], ["smelter", -29.9, -22.4, "work"], ["caster", -36.9, -23.6, "work"], ["handler", 15.5, -8.2, "supply"],
       ["stevedore", 28.6, 24, "supply"], ["loader", 51, 34, "supply"]],
+  },
+  // The camps: what is dug up by the machine, what they live on by the truck.
+  L7: {
+    raw: [[-7.6, -14.5, 90], [-14, -5.2, 0]],
+    supply: [[13.2, -13, 90]],
+    drop: [["crates", -7.91, -14.51]],
+    when: [["fitter", 5.7, -11.4, "work"], ["millwright", -10.1, -10.5, "work"], ["tech", -25.7, -16.8, "work"], ["handler", 15.6, -5.4, "supply"]],
+  },
+  L8: {
+    raw: [[-13.5, 3.4, 0], [-19.4, 3.4, 0]],
+    supply: [[44.4, 8.6, 90]],
+    when: [["quarryman", -21.5, 7.7, "work"], ["breaker", -11, 11.3, "work"], ["fitter", 8.7, -10.8, "work"], ["tech", 40.7, -10.2, "work"], ["handler", 32, 5, "supply"]],
+  },
+  // The outposts live on what is brought to their store.
+  L9: {
+    supply: [["store", 1, 2], [-20.4, 34, 0]],
+    drop: [["freight", -20.4, 34]],
+    when: [["handler", -14.5, 20.5, "work"], ["fitter", 30.5, -22.7, "work"], ["stevedore", -24, 14.6, "supply"]],
+  },
+  L10: {
+    supply: [["store", 1, 2], [-46, 33.8, 0]],
+    drop: [["crates", -46, 34]],
+    when: [["smelter", -1.1, 21.2, "work"], ["millwright", 0.5, 22.2, "work"], ["stevedore", -46, 7.6, "supply"]],
   },
   C10: {
     supply: [["bunker", 3], [20.6, -7.4, 0], [23, -9.6, 0, 1]],

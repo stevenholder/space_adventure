@@ -20910,7 +20910,7 @@
     {
       "id": "struct.league.lathebed",
       "file": "structs/league_lathebed.glb",
-      "tris": 424,
+      "tris": 460,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Engine lathe",
@@ -25447,7 +25447,7 @@
     {
       "id": "struct.league.sawshed",
       "file": "structs/league_sawshed.glb",
-      "tris": 7034,
+      "tris": 7178,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Saw shed: three red gables over two gang saws and a lane for a truck between them",
@@ -25486,7 +25486,7 @@
     {
       "id": "struct.league.sawshed.lod1",
       "file": "structs/league_sawshed.lod1.glb",
-      "tris": 1684,
+      "tris": 1709,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Saw shed: three red gables over two gang saws and a lane for a truck between them, from afar",
@@ -25746,7 +25746,7 @@
     {
       "id": "struct.league.coolant",
       "file": "structs/league_coolant.glb",
-      "tris": 3740,
+      "tris": 3964,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Coolant works: two tall flasks, a pump house, fat pipes to the saws",
@@ -25776,7 +25776,7 @@
     {
       "id": "struct.league.coolant.lod1",
       "file": "structs/league_coolant.lod1.glb",
-      "tris": 896,
+      "tris": 946,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Coolant works: two tall flasks, a pump house, fat pipes to the saws, from afar",
@@ -26010,7 +26010,7 @@
     {
       "id": "struct.league.sinterhall",
       "file": "structs/league_sinterhall.glb",
-      "tris": 6146,
+      "tris": 6506,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Sinter hall: a flared black cooling stack at the end of a cream hall in red trusses",
@@ -26026,6 +26026,9 @@
         "tex/frontier_plate.jpg",
         "tex/frontier_plate_n.jpg",
         "tex/frontier_plate_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
         "tex/frontier_rooms.jpg",
         "tex/frontier_rooms_n.jpg",
         "tex/frontier_rooms_r.jpg",
@@ -26046,7 +26049,7 @@
     {
       "id": "struct.league.sinterhall.lod1",
       "file": "structs/league_sinterhall.lod1.glb",
-      "tris": 1467,
+      "tris": 1550,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Sinter hall: a flared black cooling stack at the end of a cream hall in red trusses, from afar",
@@ -26062,6 +26065,9 @@
         "tex/frontier_plate.jpg",
         "tex/frontier_plate_n.jpg",
         "tex/frontier_plate_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
         "tex/frontier_rooms.jpg",
         "tex/frontier_rooms_n.jpg",
         "tex/frontier_rooms_r.jpg",
@@ -26241,7 +26247,7 @@
     {
       "id": "struct.league.crusher",
       "file": "structs/league_crusher.glb",
-      "tris": 7901,
+      "tris": 8081,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Crusher: a white chute that falls from a tall head house, silos behind, a working hall before it",
@@ -26283,7 +26289,7 @@
     {
       "id": "struct.league.crusher.lod1",
       "file": "structs/league_crusher.lod1.glb",
-      "tris": 1895,
+      "tris": 1929,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Crusher: a white chute that falls from a tall head house, silos behind, a working hall before it, from afar",
@@ -26325,7 +26331,7 @@
     {
       "id": "struct.league.orebays",
       "file": "structs/league_orebays.glb",
-      "tris": 3611,
+      "tris": 4043,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Ore bays: four concrete bays of sorted ore, the belt along their back",
@@ -26358,7 +26364,7 @@
     {
       "id": "struct.league.orebays.lod1",
       "file": "structs/league_orebays.lod1.glb",
-      "tris": 857,
+      "tris": 939,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Ore bays: four concrete bays of sorted ore, the belt along their back, from afar",
@@ -26466,7 +26472,7 @@
     {
       "id": "struct.league.sorthall",
       "file": "structs/league_sorthall.glb",
-      "tris": 10316,
+      "tris": 11124,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Sorting hall: three glazed red gables, a lantern along the ridge, picking belts under it",
@@ -26508,7 +26514,7 @@
     {
       "id": "struct.league.sorthall.lod1",
       "file": "structs/league_sorthall.lod1.glb",
-      "tris": 2474,
+      "tris": 2629,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Sorting hall: three glazed red gables, a lantern along the ridge, picking belts under it, from afar",
@@ -26826,7 +26832,7 @@
     {
       "id": "struct.league.repairbay",
       "file": "structs/league_repairbay.glb",
-      "tris": 6594,
+      "tris": 6642,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Repair bay: a truck drives in at one end and out at the other, over a rack a fitter walks under",
@@ -26865,7 +26871,7 @@
     {
       "id": "struct.league.repairbay.lod1",
       "file": "structs/league_repairbay.lod1.glb",
-      "tris": 1571,
+      "tris": 1572,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Repair bay: a truck drives in at one end and out at the other, over a rack a fitter walks under, from afar",
@@ -27046,7 +27052,7 @@
     {
       "id": "struct.league.pumphall",
       "file": "structs/league_pumphall.glb",
-      "tris": 11368,
+      "tris": 11956,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Pump hall: a black glass front in red Ms, tall stacks behind, yellow mains that leave for the ponds",
@@ -27082,7 +27088,7 @@
     {
       "id": "struct.league.pumphall.lod1",
       "file": "structs/league_pumphall.lod1.glb",
-      "tris": 2704,
+      "tris": 2832,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Pump hall: a black glass front in red Ms, tall stacks behind, yellow mains that leave for the ponds, from afar",
@@ -27439,7 +27445,7 @@
     {
       "id": "struct.league.stonesaw",
       "file": "structs/league_stonesaw.glb",
-      "tris": 3070,
+      "tris": 3166,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Stone saw: a blade as tall as a house in a cream housing, red As, water over the cut, a crane arm beyond",
@@ -27469,7 +27475,7 @@
     {
       "id": "struct.league.stonesaw.lod1",
       "file": "structs/league_stonesaw.lod1.glb",
-      "tris": 736,
+      "tris": 756,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Stone saw: a blade as tall as a house in a cream housing, red As, water over the cut, a crane arm beyond, from afar",

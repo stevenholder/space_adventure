@@ -1022,7 +1022,7 @@ def shop():
     lantern(12, 7, 3.4, 90)
     slashes(-4.5, 10.05, 6.05, .6, 0, bone)
     letters('PATTERN SHOP', 7.4, 10.05, 5.2, .9, 0, bone)
-    place(lathebed, 0, .8, .08, 90)
+    place(lambda: lathebed(False), 0, .8, .08, 90)
     hammering(10.3, .6, .08, 90, 38)
     place(drill, 9.8, -2.7, .08)
     glow(5.6, (-6, 2), (6, 2), (0, 6.5), drop=.6)
@@ -1096,7 +1096,7 @@ def loft():
     lantern(-6, -8, 3.4, 180)
     slashes(9, 8.1, 8, .5)
     letters('LOFT', -8.6, 8.05, 3.9, .8, 0, rust)
-    place(lathebed, -8.6, 3.4, .08, 90)
+    place(lambda: lathebed(False), -8.6, 3.4, .08, 90)
     hammering(2.4, -3.2, .08, 0, 36)
     glow(4.8, (-5, 0), (5, 1), (4, -6.5), drop=.4)
     glow(9, (-5, -3), (-5, 4), (5, 2), drop=.6)
@@ -1312,8 +1312,8 @@ def mill():
         lantern(x, q, 3.8 if abs(x) not in (16.2, 8) else 6, t)
     letters('ROLLING MILL', -2, 16.05, 8.2, 1.3, 0, bone)
     slashes(-32, 16.05, 7.4, 1, 0, bone, rust)
-    place(lathebed, 0, -9.2, .08)
-    place(lathebed, 6, -9.2, .08)
+    place(lambda: lathebed(False), 0, -9.2, .08)
+    place(lambda: lathebed(False), 6, -9.2, .08)
     hammering(-22, -9.6, .08, 0, 40)
     for x in (-20, -4, 12, 28):
         glow(8, (x, 8), (x, -7), w=3.4, drop=1)
@@ -2406,11 +2406,11 @@ def transfer():
     tier(0, 0, 10.4, 11.4, 6.8, 6.8, 4.6, 4.6, roof, hard=False)
     tier(0, 0, 2.4, 5, 1.2, 1.2, 3.4, 3.4, rust)
     heap(0, 0, 0, 2, 1.6, ore, 4)
-    for i, (down, speed) in enumerate(((.95, 260), (1.05, 330), (.9, 290))):         # what falls onto it
+    for i, (down, speed) in enumerate(((1.7, 260), (1.85, 330), (1.75, 290))):       # what falls onto it; at rest it lies in the heap
         with fk.moving('step', 'z', down, 0, 0, -speed, work=True):
             for j in range(3):
                 a = (i*3+j)*2.4
-                box(.42*math.cos(a)*(j+1)/3, .42*math.sin(a)*(j+1)/3, 1.45+j*down/9, .2, .17, .15, (ore, earth)[j % 2], a*40, 20)
+                box(.42*math.cos(a)*(j+1)/3, .42*math.sin(a)*(j+1)/3, .65+j*.2, .2, .17, .15, (ore, earth)[j % 2], a*40, 20)
     solid(0, 0, .5, 2.6, 2.6, 1)
     unit(1.6, 1.6, 11, 1.2, 1.2, .8, hard=False)
 
@@ -3059,14 +3059,20 @@ def scrap():
 
 
 @piece('Engine lathe')
-def lathebed():
+def lathebed(run=True):
     for x in (-1.5, 1.4):
         block(x, 0, 0, .75, .8, .75, leafy, hard=False)
     box(0, 0, .85, 4, .6, .22, dark)
     box(-1.55, 0, 1.3, .95, .85, .9, leafy, bevel=.06)
     solid(0, 0, .85, 4, .9, 1.7)
-    fk.sk.tube([(-1.08, 0, 1.38), (-.9, 0, 1.38)], .33, dark, 14)
-    fk.sk.tube([(-.9, 0, 1.38), (1.3, 0, 1.38)], .1, cream, 10)
+    # Inside other pieces it stands still: a moving part does not follow place().
+    with (fk.moving('turn', 'x', 0, 0, 1.38, 260, work=True) if run else contextlib.nullcontext()):
+        fk.sk.tube([(-1.08, 0, 1.38), (-.9, 0, 1.38)], .33, dark, 14)
+        fk.sk.tube([(-.9, 0, 1.38), (1.3, 0, 1.38)], .1, cream, 10)
+        if run:
+            for i in range(2):
+                box(-.88, 0, 1.38, .08, .16, .6, ochre, tilt=i*90)
+            box(.1, 0, 1.47, 2.3, .05, .05, rust)
     box(1.55, 0, 1.2, .5, .4, .6, leafy, bevel=.04)
     box(.1, .1, 1.1, .7, .9, .26, ochre)
     with fine():

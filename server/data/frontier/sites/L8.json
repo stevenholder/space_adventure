@@ -203,7 +203,10 @@
  {"id":"struct.league.patchsmall","east":35.25,"north":13.25,"yaw":287,"height":0},
  {"id":"struct.league.rimhalf","east":-23,"north":14,"yaw":0,"height":0},
  {"id":"struct.league.rimhalf","east":-26,"north":11,"yaw":270,"height":0},
- {"id":"struct.league.rimhalf","east":-2,"north":11,"yaw":90,"height":0}
+ {"id":"struct.league.rimhalf","east":-2,"north":11,"yaw":90,"height":0},
+ {"id":"struct.common.stillage_raw_3","east":-13.5,"north":4.8,"yaw":0,"height":0},
+ {"id":"struct.common.stillage_raw_3","east":-16.57,"north":6.23,"yaw":0,"height":0},
+ {"id":"struct.common.stillage_supply_3","east":44.4,"north":8.6,"yaw":90,"height":0}
 ],
 "join": [
  ["bluff","bluff"],
@@ -226,14 +229,14 @@
  {"def":"npc.league.guard","east":1,"north":-10,"height":0,"yaw":270},
  {"def":"npc.league.gunner","east":16.9,"north":16.6,"height":6.4,"yaw":90},
  {"def":"npc.league.gunner","east":34,"north":-18,"height":0,"yaw":150},
- {"def":"npc.haven.quarryman","east":-21.5,"north":7.7,"height":0,"yaw":0,"route":[[-20,10.3,0]],"jobs":[{"stop":0,"action":"service","face":[-20,11.7,0]}]},
- {"def":"npc.haven.breaker","east":-11,"north":11.33,"height":0,"yaw":0,"route":[[-10,9.6,0]],"jobs":[{"stop":0,"action":"service","face":[-8.6,9.600000000000001,0]}]},
+ {"def":"npc.haven.quarryman","east":-21.5,"north":7.7,"height":0,"yaw":0,"route":[[-20,10.3,0]],"jobs":[{"stop":0,"action":"service","face":[-20,11.7,0],"when":"work"}]},
+ {"def":"npc.haven.breaker","east":-11,"north":11.33,"height":0,"yaw":0,"route":[[-10,9.6,0]],"jobs":[{"stop":0,"action":"service","face":[-8.6,9.600000000000001,0],"when":"work"}]},
  {"def":"npc.haven.surveyor","east":13.4,"north":17.6,"height":6.4,"yaw":90},
- {"def":"npc.haven.fitter","east":8.7,"north":-10.8,"height":0,"yaw":0,"route":[[7.2,-13.4,0]],"jobs":[{"stop":0,"action":"service","face":[7.2,-14.8,0]}]},
- {"def":"npc.haven.tech","east":40.699999999999996,"north":-10.2,"height":0,"yaw":0,"route":[[39.8,-12.8,0]],"jobs":[{"stop":0,"action":"service","face":[39.8,-14.200000000000001,0]}]},
+ {"def":"npc.haven.fitter","east":8.7,"north":-10.8,"height":0,"yaw":0,"route":[[7.2,-13.4,0]],"jobs":[{"stop":0,"action":"service","face":[7.2,-14.8,0],"when":"work"}]},
+ {"def":"npc.haven.tech","east":40.699999999999996,"north":-10.2,"height":0,"yaw":0,"route":[[39.8,-12.8,0]],"jobs":[{"stop":0,"action":"service","face":[39.8,-14.200000000000001,0],"when":"work"}]},
  {"def":"npc.haven.medic","east":-36.8,"north":3.52,"height":0,"yaw":320},
  {"def":"npc.haven.quarryman","east":-10,"north":-6,"height":0,"yaw":0,"route":[[-4.8,-6.2,0],[-4.8,-18,0]],"jobs":[{"stop":1,"action":"service","face":[-4.1,-16.8,-0.0012207217514514923]}]},
- {"def":"npc.haven.handler","east":32,"north":5,"height":0,"yaw":0,"route":[[30.4,12.4,0],[30.4,21,0]],"jobs":[{"stop":0,"action":"load","face":[32,5,-0.0012207217514514923]},{"stop":1,"action":"deliver","face":[31.099999999999998,22.2,-0.0012207217514514923]}]},
+ {"def":"npc.haven.handler","east":32,"north":5,"height":0,"yaw":0,"route":[[30.4,12.4,0],[30.4,21,0]],"jobs":[{"stop":0,"action":"load","face":[32,5,-0.0012207217514514923],"when":"supply"},{"stop":1,"action":"deliver","face":[31.099999999999998,22.2,-0.0012207217514514923]}]},
  {"def":"npc.haven.breaker","east":-10,"north":26,"height":0,"yaw":0,"route":[[6,26,0],[20,26,0]],"jobs":[{"stop":1,"action":"service","face":[20.7,27.2,-0.0012207217514514923]}]},
  {"def":"npc.haven.steward","east":-31,"north":-8,"height":0,"yaw":0,"route":[[-31,-16,0],[-26.42,-22.42,0]],"jobs":[{"stop":1,"action":"service","face":[-25.72426406871193,-21.22426406871193,-0.0012207217514514923]}]}
 ],

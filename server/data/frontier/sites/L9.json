@@ -81,7 +81,6 @@
  {"id":"struct.league.shelter","east":-45.4,"north":-11.6,"yaw":0,"height":0},
  {"id":"struct.league.crates","east":-20.6,"north":17,"yaw":10,"height":0},
  {"id":"struct.league.crates","east":-23,"north":21,"yaw":80,"height":0},
- {"id":"struct.league.freight","east":-20.4,"north":34,"yaw":0,"height":0},
  {"id":"struct.league.tank","east":-48.6,"north":28,"yaw":90,"height":0},
  {"id":"struct.league.skip","east":36,"north":14,"yaw":0,"height":0},
  {"id":"struct.league.crates","east":33.6,"north":18,"yaw":0,"height":0},
@@ -139,10 +138,12 @@
  {"id":"struct.league.verge","east":-80,"north":24,"yaw":80,"height":-0.46},
  {"id":"struct.league.verge","east":-84,"north":-6,"yaw":95,"height":-0.52},
  {"id":"struct.league.verge","east":83,"north":19.1,"yaw":60,"height":-0.54},
+ {"id":"struct.league.verge","east":87.54,"north":-13.54,"yaw":100,"height":-0.62},
  {"id":"struct.league.verge","east":-66,"north":-20,"yaw":0,"height":-0.39},
  {"id":"struct.league.verge","east":64,"north":22,"yaw":95,"height":-0.39},
  {"id":"struct.league.verge","east":-20,"north":-46,"yaw":0,"height":0},
  {"id":"struct.league.verge","east":22,"north":-47,"yaw":5,"height":-0.11},
+ {"id":"struct.league.verge","east":61.76,"north":-31.76,"yaw":60,"height":-0.43},
  {"id":"struct.league.cragtall","east":33.35,"north":-54.21,"yaw":242},
  {"id":"struct.league.crag","east":-52.64,"north":-70.96,"yaw":65},
  {"id":"struct.league.crag","east":-98.08,"north":-4.71,"yaw":318},
@@ -278,7 +279,10 @@
  {"id":"struct.league.rim","east":48,"north":-41,"yaw":180,"height":0},
  {"id":"struct.league.rim","east":48,"north":37,"yaw":0,"height":0},
  {"id":"struct.league.rimhalf","east":54,"north":-14,"yaw":90,"height":0},
- {"id":"struct.league.rimhalf","east":54,"north":34,"yaw":90,"height":0}
+ {"id":"struct.league.rimhalf","east":54,"north":34,"yaw":90,"height":0},
+ {"id":"struct.common.stillage_supply","east":-29.8,"north":30.6,"yaw":180,"height":0.08},
+ {"id":"struct.common.stillage_supply","east":-28.2,"north":30.6,"yaw":180,"height":0.08},
+ {"id":"struct.common.stillage_supply_3","east":-20.4,"north":34,"yaw":0,"height":0}
 ],
 "gates": [
  [-97,15.52,-80.91],
@@ -305,10 +309,10 @@
  {"def":"npc.league.gunner","east":-30,"north":-18.6,"height":0.66,"yaw":90},
  {"def":"npc.league.guard","east":27,"north":-14.4,"height":0.08,"yaw":0},
  {"def":"npc.league.guard","east":-32.6,"north":27,"height":0.08,"yaw":180},
- {"def":"npc.haven.handler","east":-14.5,"north":20.5,"height":0,"yaw":0,"route":[[-13,23.1,0]],"jobs":[{"stop":0,"action":"service","face":[-13,24.499999999999996,0]}]},
- {"def":"npc.haven.fitter","east":30.5,"north":-22.7,"height":0,"yaw":0,"route":[[32,-20.1,0]],"jobs":[{"stop":0,"action":"service","face":[32,-18.700000000000003,0]}]},
+ {"def":"npc.haven.handler","east":-14.5,"north":20.5,"height":0,"yaw":0,"route":[[-13,23.1,0]],"jobs":[{"stop":0,"action":"service","face":[-13,24.499999999999996,0],"when":"work"}]},
+ {"def":"npc.haven.fitter","east":30.5,"north":-22.7,"height":0,"yaw":0,"route":[[32,-20.1,0]],"jobs":[{"stop":0,"action":"service","face":[32,-18.700000000000003,0],"when":"work"}]},
  {"def":"npc.haven.breaker","east":-27,"north":-31,"height":0.04,"yaw":0,"route":[[-27,-34.4,0.04],[-38,-34.4,0.04],[-43.6,-32.6,0.04]],"jobs":[{"stop":2,"action":"service","face":[-42.9,-31.400000000000002,0.03999999910593033]}]},
- {"def":"npc.haven.stevedore","east":-24,"north":14.6,"height":0.04,"yaw":0,"route":[[-14,14,0.04],[-8.4,15.6,0.04]],"jobs":[{"stop":0,"action":"load","face":[-24,14.6,0.03999999910593033]},{"stop":1,"action":"deliver","face":[-7.7,16.8,0.03999999910593033]}]}
+ {"def":"npc.haven.stevedore","east":-24,"north":14.6,"height":0.04,"yaw":0,"route":[[-14,14,0.04],[-8.4,15.6,0.04]],"jobs":[{"stop":0,"action":"load","face":[-24,14.6,0.03999999910593033],"when":"supply"},{"stop":1,"action":"deliver","face":[-7.7,16.8,0.03999999910593033]}]}
 ],
 "nodes": [
  {"def":"node.wreck","east":-30,"north":-32.6,"grade":2}
