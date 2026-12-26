@@ -802,6 +802,9 @@ def keep():
     # Above: an octagon, three metres past the wall below.
     O = [(-12, -7.6), (12, -7.6), (12, 4.6), (7.4, 9), (-7.4, 9), (-12, 4.6)]
     roof_with_hole(O, (-9.3, -3.44, -7.5, 1.7), F-.4, F, indoor, steel)
+    # Behind the watch room the hall below goes on for a metre: its roof, a narrow walk from shoulder to shoulder.
+    slab(-11.9, -8.47, 11.9, -7.55, F, deck, .4, lining, stone)
+    block(0, -8.3, F, F+.9, 22.4, .4, stone)
     rail([(-7.4, -3.3), (-7.4, 1.75), (-9.4, 1.75)], F, ochre)
     rail([(-9.4, -3.3), (-9.4, 1.75)], F, ochre)
     shape_between([(-9.4, 5.9), (9.4, 5.9), (6.8, 7.8), (-6.8, 7.8)], [(-10.6, 5.9), (10.6, 5.9), (7.4, 9), (-7.4, 9)], F-1.3, F-.4, stone)

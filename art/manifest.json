@@ -28437,7 +28437,7 @@
     {
       "id": "struct.compact.keep",
       "file": "structs/compact_keep.glb",
-      "tris": 11923,
+      "tris": 11947,
       "license": "CC0",
       "source": "tools/bpy/compact_places.py",
       "description": "Operations of Buoy: a stone hall, over it the watch room in raking glass, three ways up to it, the radio mast on its roof, 26 m",
@@ -28476,7 +28476,7 @@
     {
       "id": "struct.compact.keep.lod1",
       "file": "structs/compact_keep.lod1.glb",
-      "tris": 2860,
+      "tris": 2866,
       "license": "CC0",
       "source": "tools/bpy/compact_places.py",
       "description": "Operations of Buoy: a stone hall, over it the watch room in raking glass, three ways up to it, the radio mast on its roof, 26 m, from afar",
