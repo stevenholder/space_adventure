@@ -8,7 +8,7 @@ A pilot lands with the equipment earned in private training or issued on skip. T
 
 ## Settlement region
 
-The [Iron Pass and Narrows concept atlas](visual/haven/README.md) maps two proposed districts beyond the starter roads. It includes village and outpost paintings, crossing plans and placement data for review.
+The [Haven concept atlas](visual/haven/README.md) covers the station, port, faction bases and three proposed districts beyond the starter roads. It includes village and outpost paintings, crossing plans and placement data for review.
 
 ![Proposed Haven regional map](visual/haven-region-plan.svg)
 
