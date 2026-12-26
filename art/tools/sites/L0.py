@@ -803,7 +803,7 @@ def garrison():
 
 
 # Where the hall's capture point and desks are, and the store by it.
-MARKS = [dict(id='capture', east=-252, north=80, height=4), dict(id='recruit', east=-258.2, north=83, height=4), dict(id='store', east=-251.8, north=85.4, height=4),
+MARKS = [dict(id='capture', east=-252, north=80, height=4), dict(id='recruit', east=-258.2, north=83, height=4, yaw=90), dict(id='store', east=-251.8, north=85.4, height=4, yaw=90),
          dict(id='counter', east=-173, north=73.2, height=0)]
 
 

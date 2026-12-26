@@ -3360,8 +3360,8 @@
   ],
   "marks": [
     {"id":"capture","east":-252,"north":80,"height":4},
-    {"id":"recruit","east":-258.2,"north":83,"height":4},
-    {"id":"store","east":-251.8,"north":85.4,"height":4},
+    {"id":"recruit","east":-258.2,"north":83,"height":4,"yaw":90},
+    {"id":"store","east":-251.8,"north":85.4,"height":4,"yaw":90},
     {"id":"counter","east":-173,"north":73.2,"height":0}
   ],
   "people": [
