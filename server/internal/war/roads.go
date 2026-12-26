@@ -73,6 +73,15 @@ func wayTo(from []int, b int) (way []int) {
 	return way
 }
 
+// WayOf is the way that f's trucks take from one place to another, nil for none.
+func (w *War) WayOf(from, to int, f string) []int {
+	far, before := w.ways(from, f)
+	if math.IsInf(far[to], 1) {
+		return nil
+	}
+	return wayTo(before, to)
+}
+
 // coming is what is on the road to p.
 func (w *War) coming(p int, g Good) (n float64) {
 	for _, j := range w.Jobs {
