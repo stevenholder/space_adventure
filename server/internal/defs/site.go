@@ -154,17 +154,8 @@ func loadSites(world fs.FS, reg *Registry) error {
 		return err
 	}
 	for _, name := range kits {
-		var k Kit
-		if err := readJSON(world, name, &k); err != nil {
+		if err := kit.read(world, name); err != nil {
 			return err
-		}
-		for id, p := range k {
-			for _, r := range p.Solids {
-				if len(r) != 11 {
-					return fmt.Errorf("defs: %s: a solid of %d numbers", id, len(r))
-				}
-			}
-			kit[id] = p
 		}
 	}
 	for _, name := range files {
@@ -212,15 +203,11 @@ func loadSites(world fs.FS, reg *Registry) error {
 			return [3]float64{}, fmt.Errorf("defs: %s: a spot with %d numbers", name, len(p))
 		}
 		for _, p := range s.Put {
-			k, ok := kit[p.ID]
-			if !ok {
-				return fmt.Errorf("defs: %s: no solids of %q: run node tools/solids.mjs --write in art/", name, p.ID)
+			piece, err := kit.piece(p.ID)
+			if err != nil {
+				return fmt.Errorf("defs: %s: %w", name, err)
 			}
-			piece := Piece{Asset: p.ID, Pos: at(p.East, p.North, p.Height), Yaw: p.Yaw}
-			piece.Points = k.Points
-			for _, r := range k.Solids {
-				piece.Solids = append(piece.Solids, solidOf(r))
-			}
+			piece.Pos, piece.Yaw = at(p.East, p.North, p.Height), p.Yaw
 			z.Pieces = append(z.Pieces, piece)
 		}
 		for _, p := range s.People {

@@ -1152,6 +1152,7 @@ namespace SpaceAdventure.Game
             // review artifact for C60 (test/out/ui/) and the only eyes a
             // headless agent has.
             if (Arg("-rigFerry") is string ferryShots) _ = RigFerry(ferryShots).ContinueWith(t => GD.PrintErr($"ferry: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Shuttle.cs
+            if (Arg("-cityViews") is string cityViews) _ = RigCityViews(cityViews, Arg("-cityShots")).ContinueWith(t => GD.PrintErr($"city views: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // CityViews.cs
             if (Arg("-rigScout") is string scoutShots) _ = RigScout(scoutShots).ContinueWith(t => GD.PrintErr($"scout: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Scout.cs
             if (Arg("-rigTravel") is string outside) _ = RigTravel(double.Parse(outside, CultureInfo.InvariantCulture)).ContinueWith(t => GD.PrintErr($"travel: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Travel.cs
             string shot = Arg("-uiShot");
@@ -4607,6 +4608,19 @@ namespace SpaceAdventure.Game
                     float off = drawn.Length == 0 ? 99 : drawn.Max(b => new Vector2(b.GetCenter().X - hard.GetCenter().X, b.GetCenter().Z - hard.GetCenter().Z).Length());
                     float lean = new Vector2(hard.GetCenter().X, hard.GetCenter().Z).Length();
                     Check($"KitTown: {id} is drawn round its solids ({drawn.Length} meshes, {off:F1} m off, {2 * lean:F1} m if turned about)", drawn.Length == want && lean > 2 && off < lean / 2);
+                    stage.Free();
+                }
+                // What moves in a launch yard is a node of its own, with the end of its way (docs/INTERPLANETARY.md).
+                foreach (var (id, name, end) in new[] { ("quay_platform", "hoist", new Vector3(0, 5.67f, 0)), ("quay_leaf", "bridge", new Vector3(0, 0, 12)),
+                    ("quay_door", "door", new Vector3(-8.2f, 0, 0)), ("quay_gate", "gate", new Vector3(0, 2.4f, 0)) })
+                {
+                    var stage = new Node3D();
+                    var town = new KitTown(reg);
+                    foreach (int _ in town.Build(stage, new[] { new Prop { Asset = "struct.compact." + id, QuatY = 1, Scale = 1 } })) { }
+                    KitTown.Part part = town.Parts.Count == 1 ? town.Parts[0] : null;
+                    part?.Go(1);
+                    Check($"KitTown: {id} is the part {name} and goes {end}", part?.Name == name && part.End.DistanceTo(end) < .01f
+                        && part.Node.Position.DistanceTo(new Vector3(-end.X, end.Y, -end.Z)) < .01f && stage.GetChildCount() == 1);
                     stage.Free();
                 }
                 // What a kit script marks to turn (KitMoves.cs) is a name; one that does not read would only stand still.

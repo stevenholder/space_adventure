@@ -1,0 +1,7 @@
+{
+ "id": "struct.compact.quay_leaf",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.885, 0.0], "half": [7.95, 0.885, 6.0], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

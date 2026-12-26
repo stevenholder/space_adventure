@@ -95,6 +95,14 @@ func each(t *testing.T, n int, do func(i int) (log, bad []string)) {
 	}
 }
 
+// waterAt is how high the water stands there, from the planet's middle; 0 for none one can be in.
+func (p *planetTour) waterAt(dir sim.Vec) float64 {
+	if p.terrain.Fine == nil {
+		return 0
+	}
+	return p.terrain.Fine.WaterAt(dir)
+}
+
 // near is what is solid round a point: what a vehicle or a body steps against there.
 func (p *planetTour) near(at sim.Vec) []protocol.Collider { return p.solids.Near(nil, at) }
 
@@ -179,6 +187,9 @@ var pieces = sync.OnceValues(func() (props []protocol.Prop, kit map[string][][]f
 func (p *planetTour) what(c *protocol.Collider) string {
 	if c == nil {
 		return "nothing"
+	}
+	if p.reg.Planet.ID != "frontier" {
+		return fmt.Sprintf("a solid of %.1f x %.1f x %.1f, %s", 2*c.Half[0], 2*c.Half[1], 2*c.Half[2], p.where(sim.Vec{float64(c.Center[0]), float64(c.Center[1]), float64(c.Center[2])}))
 	}
 	at := sim.Vec{float64(c.Center[0]), float64(c.Center[1]), float64(c.Center[2])}
 	props, kit := pieces()
@@ -316,7 +327,7 @@ func (p *planetTour) drive(def string, r road, lane, from, to float64, most func
 		if math.Abs(h) > 2.5 { // the ground lies over it here and there
 			return fail("%.1f m over the road", h)
 		}
-		if w := p.terrain.Fine.WaterAt(up); w > here.Len()+.05 {
+		if w := p.waterAt(up); w > here.Len()+.05 {
 			return fail("%.1f m of water", w-here.Len())
 		}
 		if s > best+.5 {
@@ -432,7 +443,7 @@ func (p *planetTour) poses(def string, pos, fwd, to sim.Vec, within float64, spo
 			}
 			at := sim.Vec(c.Pos)
 			up := terrain.Normalize(at)
-			if !ok || !c.v.Grounded || at.Sub(to).Len() > within || p.terrain.Fine.WaterAt(up) > at.Len()+.3 || m[0] == 0 && at.Sub(sim.Vec(n.ent.Pos)).Len() > .5 {
+			if !ok || !c.v.Grounded || at.Sub(to).Len() > within || p.waterAt(up) > at.Len()+.3 || m[0] == 0 && at.Sub(sim.Vec(n.ent.Pos)).Len() > .5 {
 				continue
 			}
 			k, cost := key(c.Ent), n.cost+m[2]
@@ -790,7 +801,7 @@ func (p *planetTour) search(from, to sim.Vec, near, within float64, jump, water 
 				continue
 			}
 			up := terrain.Normalize(next.Pos)
-			if !water && p.terrain.Fine.WaterAt(up)-next.Pos.Len() > 1 {
+			if !water && p.waterAt(up)-next.Pos.Len() > 1 {
 				continue
 			}
 			if a >= 8 {
@@ -921,7 +932,7 @@ func TestTourPlaces(t *testing.T) {
 			if off := goals[g].Len() - at.Len(); math.Abs(off) > .4 {
 				bad = append(bad, fmt.Sprintf("%s: %s is %.2f m over the floor", id, g, off))
 			}
-			if w := p.terrain.Fine.WaterAt(dir) - at.Len(); w > 0 {
+			if w := p.waterAt(dir) - at.Len(); w > 0 {
 				bad = append(bad, fmt.Sprintf("%s: %s lies %.1f m under water", id, g, w))
 			}
 			near := 1.5
@@ -945,7 +956,7 @@ func TestTourRespawn(t *testing.T) {
 			bad = append(bad, fmt.Sprintf("%s: a respawn at %s ", id, p.where(st.Pos))+fmt.Sprintf(format, a...))
 		}
 		up := terrain.Normalize(st.Pos)
-		if w := p.terrain.Fine.WaterAt(up) - st.Pos.Len(); w > 0 {
+		if w := p.waterAt(up) - st.Pos.Len(); w > 0 {
 			say("is %.1f m under water", w)
 			return
 		}
@@ -984,7 +995,7 @@ func TestTourBays(t *testing.T) {
 			at := sim.Vec(m.Pos)
 			name := fmt.Sprintf("%s: %s at %s", id, m.ID, p.where(at))
 			up := terrain.Normalize(at)
-			if w := p.terrain.Fine.WaterAt(up) - at.Len(); w > 0 {
+			if w := p.waterAt(up) - at.Len(); w > 0 {
 				bad = append(bad, fmt.Sprintf("%s: %.1f m under water", name, w))
 			}
 			for _, def := range p.war.Rules.Draw {

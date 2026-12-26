@@ -52,6 +52,22 @@ All are laid out alike, in metres of the zone's frame (+Z north, +X east):
 | Capital: streets | z -30, -72, -156 and x ±48, ±96; blocks out to about 190 m |
 | Outpost: tower, works, quarters | within 70 m, a wall at 98 m |
 
+### The launch yards
+
+A cargo yard outside each capital, from [the atlas](visual/homes/launch/README.md). Built so far: **Outer Quay** at Lantern Reach.
+
+- `yards` of a zone file: `id`, `pos`, `yaw` and `put`, a list of kit pieces `asset`, `at` (right, up, ahead of `pos`) and `yaw`.
+  A yard is **one rigid body**, level at its `pos`. All other things of a zone follow the ground one by one, and 70 m of deck would bend by
+  half a metre on a planet of 1,500 m. What is solid of a piece comes from `server/data/frontier/solids/`, as in the towns of the frontier.
+- Outer Quay stands 268 m from the middle at 343 degrees (0 is east, counted to the north): a hall of 72 × 36 m, a deck of
+  72 × 70 m on piles over the shore. Its frame and moving parts are in [INTERPLANETARY](INTERPLANETARY.md) "The launch yards of the homes".
+- The haul road is a ring of 242 m, 10 m wide, from Coil House's place (285 degrees) past the yard to the street at z -30.
+  Carts go in at IN (349.5 degrees), past the inspection desk and round the back of the hoist, and out at OUT (336.5).
+  Trucks wait in four bays, T1 to T4, on the apron between the road and the hall, behind a fence with two openings.
+- Survey, on the planet as generated: the ground is level to 290 m; from there it falls to the sea, whose edge is 74 to 80 m ahead of the hall.
+  In the yard's frame it lies 0.6 m under the hall's plane at most, and 10 m under it below the outer edge of the deck.
+- `TestOuterQuay*` (`server/internal/server/yard_test.go`) walk and drive it with the game's own step, both ways and past a cart that stands in the way.
+
 The buildings are made in Blender by `art/tools/bpy/tidemark.py`, `cinderbank.py` and `ilex.py`
 from `city_kit.py`, in the shapes and colours of [FACTIONS](visual/FACTIONS.md).
 
@@ -95,6 +111,7 @@ stands at least 25 degrees over the horizon. From space it is where it is.
 SA_WORLD=tidemark DATABASE_URL=sqlite:///tmp/tidemark.db SA_GUESTS=1 SA_ORBITAL_TRAINING=0 server -listen 127.0.0.1:18560
 godot --path client/godot -- -serverUrl ws://127.0.0.1:18560/ws -play
 godot --path client/godot -- -serverUrl ws://127.0.0.1:18560/ws -play -rigFerry shots -rigLine tidemark   # rides the shuttle
+godot --path client/godot -- -serverUrl ws://127.0.0.1:18560/ws -play -cityViews views.txt -cityShots shots   # pictures from anywhere: CityViews.cs
 make harness ARGS="t63-tidemark t63-cinderbank t63-ilex t63-conflict"
 ```
 
