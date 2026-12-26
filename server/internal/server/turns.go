@@ -4,6 +4,7 @@ import (
 	"container/heap"
 	"math"
 	"slices"
+	"strings"
 
 	"space-adventure/server/internal/frontier"
 	"space-adventure/server/internal/sim"
@@ -19,9 +20,9 @@ type turn struct {
 }
 
 const (
-	turnReach = 450.0 // m of each road that are looked at
+	turnReach = 450.0 // m of each road that are looked at; a street is looked at as a whole
 	turnStep  = 2.0   // m between the points of the search
-	turnGap   = 2.5   // m: two ways so near are joined there
+	turnGap   = 4.0   // m: two ways so near are joined there
 	turnWide  = 6.0   // m: a street for trucks
 )
 
@@ -60,9 +61,9 @@ func turnsOf(sites []war.Site, links []war.Link, roads []road, streets map[strin
 		for i, in := range here {
 			for k, on := range here {
 				if i != k && ways[i].at[0].Sub(ways[k].at[0]).Len() > .5 {
-					if t, ok := findTurn(append(slices.Clone(ways), streets[site.ID]...), i, k); ok {
+					if t, ok := findTurn(append(slices.Clone(ways), streets[site.ID]...), len(ways), i, k); ok {
 						out[[3]int{p, in, on}] = t
-					} else { // no street: straight on
+					} else { // straight on: mostly the street that both meet, whose corner is rounded
 						out[[3]int{p, in, on}] = turn{road: roadOf([]sim.Vec{ways[i].at[0], ways[k].at[0]}, 0)}
 					}
 				}
@@ -94,13 +95,17 @@ func (h *turnHeap) Push(x any) {
 }
 func (h *turnHeap) Pop() any { q := *h; x := q[len(q)-1]; *h = q[:len(q)-1]; return x }
 
-// findTurn is the shortest way from far out on ways[in] to far out on ways[on].
-func findTurn(ways []road, in, on int) (turn, bool) {
+// findTurn is the shortest way from far out on ways[in] to far out on ways[on]. The first
+// roads of ways are roads, seen from here, and the others streets.
+func findTurn(ways []road, roads, in, on int) (turn, bool) {
 	var spots []turnSpot
 	first := make([]int, len(ways))
 	for k, r := range ways {
 		first[k] = len(spots)
-		long := min(r.length(), turnReach)
+		long := r.length()
+		if k < roads {
+			long = min(long, turnReach)
+		}
 		for i := range int(long/turnStep) + 1 {
 			spots = append(spots, turnSpot{r.point(float64(i) * turnStep), k, float64(i) * turnStep})
 		}
@@ -139,7 +144,7 @@ func findTurn(ways []road, in, on int) (turn, bool) {
 				}
 				cost = turnStep
 			} else if d := a.at.Sub(b.at).Len(); d < turnGap {
-				cost = d + 1
+				cost = 3*d + 1 // where they are nearest
 			} else {
 				continue
 			}
@@ -178,7 +183,7 @@ func findTurn(ways []road, in, on int) (turn, bool) {
 func streetsOf(o frontier.Outline) map[string][]road {
 	out := map[string][]road{}
 	for _, w := range o.Ways {
-		if w.Kind == "lane" && w.Width >= turnWide {
+		if w.Width >= turnWide && !strings.Contains(w.ID, "-") && w.Kind != "yard" && w.Kind != "foot" { // of a place, not between two
 			var at []sim.Vec
 			for _, p := range w.Points() {
 				at = append(at, sim.Vec(p.Dir.Scale(frontier.Radius+p.H)))
