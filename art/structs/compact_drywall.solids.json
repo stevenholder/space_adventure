@@ -1,0 +1,8 @@
+{
+ "id": "struct.compact.drywall",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.5, 0.05], "half": [3.0, 1.2, 0.5], "quat": [0.0, 0.0, 0.0, 1.0]},
+  {"kind": "box", "center": [0.0, 0.5, -2.1], "half": [3.0, 1.16, 1.8], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}
