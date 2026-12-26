@@ -1,0 +1,8 @@
+{
+ "id": "struct.compact.bulwark_corner",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.6, 0.0], "half": [1.55, 2.1, 1.55], "quat": [0.0, 0.0, 0.0, 1.0]},
+  {"kind": "box", "center": [0.0, 2.8, 0.0], "half": [1.35, 0.15, 1.35], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}
