@@ -111,6 +111,20 @@ func (s *Server) stepResidents() {
 	for i := range s.residents {
 		r := &s.residents[i]
 		e := r.ent
+		// Boardwalk jobs are cosmetic. Use the Frontier wake range without
+		// suspending timed Port work, service interactions or persistent freight.
+		if r.deckRadius > 0 && (s.tickNo == 1 || s.tickNo%sightEvery == 0) {
+			e.Asleep = true
+			for _, c := range s.list {
+				if distSq(e.Pos, c.entity.State.Pos) < wakeIn*wakeIn {
+					e.Asleep = false
+					break
+				}
+			}
+			if e.Asleep {
+				e.Vel = [3]float64{}
+			}
+		}
 		if e.Asleep {
 			continue
 		}

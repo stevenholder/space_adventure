@@ -58,14 +58,16 @@ function floor(e,n,y,w,d,color,thick=.24){
 }
 // The Blender kit exports collision in game axes. Only quarter turns here.
 function hall(e,n,key){kit('reed_'+key,e,n)}
-function kit(key,e,n,base=0){
+function kit(key,e,n,base=0,turns=0,scale=1){
+ const cos=Math.round(Math.cos(turns*Math.PI/2)), sin=Math.round(Math.sin(turns*Math.PI/2))
  const piece=require('../../../art/structs/'+key+'.solids.json')
- model(piece.id,e,n,base)
+ model(piece.id,e,n,base,scale,90*turns)
  for(const {kind,center:[x,y,z],half,quat:[a,b,c,w]} of piece.solids){
    if(a||c||Math.abs(2*b*w-Math.round(2*b*w))>.00001)throw Error('non-cardinal solid '+key)
-   const [width,height,depth]=half.map(v=>v*2)
-   const swap=Math.abs(b*w)>.25
-   part(e-x,n+z,base+y,swap?depth:width,height,swap?width:depth,iron,kind,'collision')
+   const [width,height,depth]=half.map(v=>v*2*scale)
+   const swap=(Math.abs(b*w)>.25)!==(cos===0)
+   part(e-scale*(x*cos+z*sin),n+scale*(z*cos-x*sin),base+y*scale,
+     swap?depth:width,height,swap?width:depth,iron,kind,'collision')
  }
 }
 function cargo(e,n){
@@ -94,6 +96,16 @@ for(const side of [-1,1]){
  }
 }
 for(const e of [-118,-91,92,118])kit('common_lightmast',e,-12)
+// River runs between -32 and +48 at tide height on the wire grid.
+// Fourteen-metre Assembly ledges face inward, away from the two abutments.
+for(const side of [-1,1]){
+ const bank=side<0?-32:47
+ for(const n of [-79,-65,-49,-34,22,38,54,70,84]){
+   const falls=(side<0 && (n===-49||n===38||n===54)) || (side>0 && n===70)
+   const toe=bank+Math.sin(n)*1.8
+   kit(falls?'assembly_falls':'assembly_crag',toe,n,falls?-.54:-2.7+Math.cos(n),side,falls?1.1:1.38)
+ }
+}
 sign(-106,-9,'SLUICE 09')
 floor(-77,-14,0,4,3,stone)
 sign(-77,-14,'INSPECTION')
@@ -179,6 +191,9 @@ sign(-46,6,'LANTERN')
 sign(31,-17,'FILTERS')
 sign(22,4,'PUMP SHOP')
 model('struct.reed.hull',-22,7)
+for(const e of [-31,-25,-19,-13]){
+ for(const n of [2,12])model('struct.reed.drape',e,n,0,1,n>7?180:0)
+}
 for(const [i,[e,n]] of [[48,-15],[49,-16],[46,-16],[53,-25],[51,-26],[54,-27],[44,-31],[45,-32]].entries())
   model('struct.lantern.lily',-e,n,-1.38,1.15+.24*(i%3),i*137)
 filter(20,13,true)
@@ -225,6 +240,10 @@ kit('common_lightmast',33,-25)
 cargo(28,-21)
 kit('compact_truck',23,-23)
 trim(23,-27.13,2.1,2.48,1.95,.15,amber)
+for(const e of [21.73,24.27]){
+ trim(e,-20.17,1.76,.08,1.28,1.52,amber)
+ trim(e,-20.62,2.19,.12,.1,.32,iron)
+}
 for(let j=0;j<4;j++){
  trim(23,-27.22,1.6+j*.32,2.1,.06,.08,iron)
  trim(37+j*3,-22,.06,.14,.08,7,chalk)
@@ -292,6 +311,9 @@ sign(-33,24,'REEDMARKET')
 sign(10,-14,'SPORE')
 sign(19,11,'SURVEY')
 hall(0,28,'survey')
+kit('common_crates',4,30)
+kit('common_drums',-4,28)
+sign(-4,21,'SAMPLES')
 kit('assembly_fernbed',0,37)
 kit('assembly_lamp',-8,20)
 kit('assembly_lamp',8,20)

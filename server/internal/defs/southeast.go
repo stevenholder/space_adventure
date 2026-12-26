@@ -2,6 +2,7 @@ package defs
 
 import (
 	"fmt"
+
 	"space-adventure/server/internal/terrain"
 )
 

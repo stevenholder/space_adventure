@@ -44840,7 +44840,7 @@
     {
       "id": "struct.reed.wharf3",
       "file": "structs/reed_wharf3.glb",
-      "tris": 132,
+      "tris": 180,
       "license": "CC0",
       "source": "tools/bpy/haven_works.py",
       "description": "Reedmarket • spherical civil works, wharf3",
@@ -44918,7 +44918,7 @@
     {
       "id": "struct.reed.dispatch0",
       "file": "structs/reed_dispatch0.glb",
-      "tris": 336,
+      "tris": 384,
       "license": "CC0",
       "source": "tools/bpy/haven_works.py",
       "description": "Survey dispatch • spherical civil works, dispatch0",
@@ -45108,6 +45108,27 @@
         "tex/frontier_tarmac.jpg",
         "tex/frontier_tarmac_n.jpg",
         "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.reed.drape",
+      "file": "structs/reed_drape.glb",
+      "tris": 592,
+      "license": "CC0",
+      "source": "tools/bpy/haven_works.py",
+      "description": "Ferry stall stormcloth, lashing loops and paired amber lanterns",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_cloth.jpg",
+        "tex/frontier_cloth_n.jpg",
+        "tex/frontier_cloth_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
       ]
     }
   ],

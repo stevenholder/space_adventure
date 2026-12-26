@@ -84,6 +84,12 @@ func TestHavenFootTraffic(t *testing.T) {
 		}
 	}
 	for i, r := range s.residents {
+		if r.deckRadius > 0 {
+			if !r.ent.Asleep || stops[i] != 0 {
+				t.Fatal("offscreen boardwalk worker remained active")
+			}
+			continue // exercised with a nearby observer in TestReedmarketShift
+		}
 		if stops[i] < len(r.stops) {
 			t.Errorf("%s visited %d of %d stops", r.ent.Def, stops[i], len(r.stops))
 		}

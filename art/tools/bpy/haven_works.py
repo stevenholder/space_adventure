@@ -136,6 +136,31 @@ for i in range(3):
                      [yellow,finish('ae532f'),finish('88a041')][i],6)
 fk.export('stall','Produce under a striped awning, in three wooden trays')
 
+# The old ferry's weather screens rolled up between corrugated ribs.
+canvas = fk.paint('Saffron duck','c78735',tex='cloth')
+twine = fk.paint('Hemp straps','815335',tex='timber')
+honey = fk.paint('Honey glass','ffae39',light=1.35)
+def swag(i,j):
+    t = i/8
+    return (-3+6*t, -2.6+j*1.55, 4.93+.55*j-(.6+.13*j)*math.sin(math.pi*t))
+
+for i in range(8):
+    corners = [swag(i,0),swag(i+1,0),swag(i+1,1),swag(i,1)]
+    fk.face(corners,canvas,(0,0,-1))
+    fk.face(corners,canvas,(0,0,1))
+    fk.bar(swag(i,0),swag(i+1,0),.047,twine,5)
+for x in (-2.3,2.3):
+    fk.bar((x,-.15,5.63),(x,-.15,3.71),.022,post,5)
+    fk.lathe(x,-.15,[(.11,3.45),(.21,3.6),(.19,3.86)],honey,10)
+    fk.lathe(x,-.15,[(.29,3.86),(.09,4.03)],post,10)
+    for i in range(3):
+        fk.bar((x,-.16,3.46),(x+.075*i,-.18,2.86+.09*i),.055,twine,6)
+for i in range(6):
+    t = i/5
+    fk.bar((-2.95+5.9*t,-1.15,5.39-.69*math.sin(math.pi*t)),
+           (-2.95+5.9*t,-.02,6.06),.037,twine,5)
+fk.export('drape','Ferry stall stormcloth, lashing loops and paired amber lanterns')
+
 # Each tile is six 2 m bays. Godot fits its rows to the received terrain.
 asphalt = fk.paint('Blue asphalt','5f6362',tex='tarmac')
 gravel = fk.paint('Gravel','ae8f6d',tex='rock')

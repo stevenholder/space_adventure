@@ -1,10 +1,13 @@
 package server
 
 import (
+	"encoding/json"
 	"math"
 	"slices"
 	"testing"
 
+	"space-adventure/server/internal/defs"
+	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
 )
@@ -15,6 +18,28 @@ func TestSoutheast(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.CloseAll()
+	t.Run("Login frame", func(t *testing.T) {
+		frame, err := protocol.ParseDefs(s.defsF[2:])
+		if err != nil {
+			t.Fatal(err)
+		}
+		var world struct {
+			Security []defs.SecurityZone
+			NPCs     map[string]json.RawMessage
+		}
+		if err = json.Unmarshal(frame.Data, &world); err != nil {
+			t.Fatal(err)
+		}
+		if world.NPCs["npc.nera"] == nil {
+			t.Fatal("shop missing from defs")
+		}
+		for _, id := range []string{"south00", "south01", "south02", "south03", "south04"} {
+			if !slices.ContainsFunc(world.Security, func(z defs.SecurityZone) bool { return z.Zone == id && z.Security == "safe" }) {
+				t.Fatalf("%s missing from the unscaled login payload", id)
+			}
+		}
+		t.Logf("defs %d/%d bytes", len(frame.Data), defs.MaxPayload)
+	})
 	f, err := terrain.Decode(s.terrain.Encode())
 	if err != nil {
 		t.Fatal(err)
@@ -63,6 +88,43 @@ func TestSoutheast(t *testing.T) {
 			}
 		}
 	})
+	// Waypoints are east, north, height over the district's datum. Each walk
+	// starts on a lane. Use the same swept movement as a connected player.
+	for _, visit := range []struct {
+		name  string
+		site  int
+		stops [][3]float64
+	}{
+		{"Market keeper", 1, [][3]float64{{9, -13, 0}, {5, -8, .24}, {-10, -8, .24}, {-10, 7, .24}, {-30, 7, .24}, {-31, 9, .24}}},
+		{"Pump shop", 1, [][3]float64{{27, -13, 0}, {27, 4, 0}, {27, 15, 0}, {25, 17, 0}}},
+		{"Boarding house", 1, [][3]float64{{9, -13, 0}, {5, -8, .24}, {-39, -8, .24}, {-39, 21, .24}, {-38, 34, 0}}},
+		{"Lookout", 2, [][3]float64{{0, 0, 0}, {6, 5, 0}, {27, 5, 14}, {25, 9, 14}}},
+		{"Patrol room", 2, [][3]float64{{0, 0, 0}, {13, -30, 0}, {24, -30, 0}, {24, -24, 0}}},
+		{"Bunks", 2, [][3]float64{{0, 0, 0}, {-24, 12, 0}, {-24, 23, 0}}},
+		{"Glasshouse", 3, [][3]float64{{0, 0, 0}, {-13, 14, 0}, {-13, 26, 0}}},
+		{"Packing bench", 3, [][3]float64{{30, 0, 0}, {30, 13, 0}, {30, 26, 0}}},
+		{"Survey", 4, [][3]float64{{0, 0, 0}, {0, 19, 0}, {0, 28, 0}}},
+	} {
+		t.Run(visit.name, func(t *testing.T) {
+			site := terrain.Southeast.Sites[visit.site]
+			west, u, north := terrain.Tangent(site.Up)
+			base := 1500 + site.Level
+			at := func(v [3]float64) sim.Vec {
+				return terrain.Normalize(u.Scale(base).Add(west.Scale(-v[0])).Add(north.Scale(v[1]))).Scale(base + v[2])
+			}
+			p := sim.State{Pos: at(visit.stops[0]), Grounded: true, Facing: north}
+			p.Pos = terrain.Normalize(p.Pos).Scale(f.SampleRadius(terrain.Normalize(p.Pos)))
+			for _, dest := range visit.stops[1:] {
+				goal := at(dest)
+				for tick := 0; p.Pos.Sub(goal).Len() > .63; tick++ {
+					if tick == 700 {
+						t.Fatalf("blocked before %v at %.2f %.2f height %.2f", dest, -p.Pos.Dot(west), p.Pos.Dot(north), p.Pos.Len()-base)
+					}
+					sim.Step(&p, sim.Input{MoveY: 1, Look: goal.Sub(p.Pos), Colliders: s.collidersNear(0, p.Pos)}, p.Facing, s.terrain, sim.DT)
+				}
+			}
+		})
+	}
 	for _, way := range terrain.Southeast.Roads {
 		t.Run(way.Name, func(t *testing.T) {
 			var path []sim.Vec
@@ -154,5 +216,56 @@ func TestSoutheast(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestReedmarketShift(t *testing.T) {
+	s, err := NewHaven()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.CloseAll()
+	var shop *sim.Ent
+	for _, e := range s.worldEnts {
+		if e.Def == "npc.nera" {
+			shop = e
+		}
+	}
+	if shop == nil || s.reg.NPCs[shop.Def].Kind != "shop" || len(s.reg.NPCs[shop.Def].Stock) == 0 {
+		t.Fatal("missing market service")
+	}
+	observer := &client{entity: &entity{State: sim.State{Pos: shop.Pos}}}
+	s.list = []*client{observer}
+	visits := make([]int, len(s.residents))
+	for i := 0; i < ticksOf(60); i++ {
+		s.tickNo++
+		s.stepResidents()
+		for j, r := range s.residents {
+			if r.deckRadius == 0 {
+				continue
+			}
+			if r.direction != 1 || r.ent.Asleep {
+				t.Fatalf("worker %s stuck or asleep", r.ent.Def)
+			}
+			if r.pause > 0 && r.next == (visits[j]+1)%len(r.stops) {
+				visits[j]++
+			}
+		}
+	}
+	observer.entity.State.Pos = sim.Vec{0, 1500, 0}
+	s.tickNo += sightEvery - s.tickNo%sightEvery
+	s.stepResidents()
+	count := 0
+	for i, r := range s.residents {
+		if r.deckRadius == 0 {
+			continue
+		}
+		count++
+		if visits[i] < len(r.stops) || !r.ent.Asleep || r.ent.Vel != [3]float64{} {
+			t.Errorf("%s visited %d stops, asleep %t", r.ent.Def, visits[i], r.ent.Asleep)
+		}
+	}
+	if count != 6 {
+		t.Fatalf("%d district workers", count)
 	}
 }
