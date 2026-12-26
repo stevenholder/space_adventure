@@ -177,6 +177,11 @@ their files by hand. 383 of the 388 stand: five of the map lie inside a capital'
 strategic node nearest to it: its buildings, colours and guards are that faction's. *Defaults:* raiders hold 9 bunkers, 13
 caves and 11 wrecks, all of them off the roads.
 
+A player can walk to every spot a piece marks for work, guard, stores and doors, and out again:
+`TestSmallPlacesAreWalked` walks one place of each kind with the game's own step, `SA_ALL=1` all of them. The
+foot of a stair or the edge of a deck must lie less than 0.15 m over the ground, or the body climbs it with
+its feet in the wood.
+
 The bridges of the roads (`bridges` of the plan) are pieces of the field kit too, but in no file: the server
 stands them when it opens the world, spans end to end with an end on each bank and piers to the bed
 (`server/internal/defs/bridges.go`), and writes them into the world file with everything else. A

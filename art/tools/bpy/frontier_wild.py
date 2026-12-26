@@ -1660,11 +1660,14 @@ def watchtower():
             if s < 0:
                 bar((s*2, -2, .5), (s*1.8, 1.8, 3.4), .06, wood, 4)
     slab(-2.2, -2.2, 2.2, 2.2, 4.1, plank, .2)
-    slab(2.2, .3, 4., 2., 4.1, plank, .2)
-    stairs(3.1, -5.55, 0, 4.1, 0, wood, w=1.5, hand=wood, step=plank)
-    for a, b, h in (((-2.1, -2.1), (2.1, -2.1), 0), ((-2.1, 2.1), (-2.1, -2.1), 0), ((2.1, 2.1), (-2.1, 2.1), 0), ((2.1, -2.1), (2.1, .3), 0)):
+    slab(2.2, -.07, 4., 2., 4.1, plank, .2)             # begins where the stairs end, and is wide enough to pass their rail
+    stairs(3.1, -6.15, 0, 4.1, 0, wood, w=1.5, hand=wood, step=plank)
+    # The slope that carries the feet goes .2 m on over the deck: who comes up slowly or round the corner
+    # steps down onto it, and not against its edge.
+    solid(3.1, -.07+.1+.12*math.sin(math.radians(34)), 4.1+.1*math.tan(math.radians(34))-.12*math.cos(math.radians(34)), 1.52, .2/math.cos(math.radians(34)), .24, 0, 34, kind='tread')
+    for a, b, h in (((-2.1, -2.1), (2.1, -2.1), 0), ((-2.1, 2.1), (-2.1, -2.1), 0), ((2.1, 2.1), (-2.1, 2.1), 0), ((2.1, -2.1), (2.1, -.07), 0)):
         fk.wall(a, b, 4.1, 1.1, plank, plank, t=.14)
-    rail([(4., .3), (4., 2.), (2.2, 2.)], 4.1, wood)
+    rail([(4., -.07), (4., 2.), (2.2, 2.)], 4.1, wood)
     for x in sides:
         for y in sides:
             box(x*2.05, y*2.05, 5.4, .14, .14, 2.7, wood)

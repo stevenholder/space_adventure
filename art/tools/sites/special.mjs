@@ -90,11 +90,11 @@ export const SPECIAL = {
   "mine-02": (g, f) => {                                  // Offshore rig: a deck on piles, the grab goes down where it is deep
     const p = isle(g, f, 0);
     p.yard(0, -10, 56, 32); bay(p, 2, 45, 34, 34, 3.4);
-    for (const x of [-6, 6]) for (const y of [11, 23]) p.over("rigdeck", x, y, 0, 0); p.over("gantry", 6, 27, 0, 0.1);
-    p.over("cabin_l", -7.4, 25, 180, 0.1); p.over("fueltank_rust", -10, 16, 0, 0.1);
+    for (const x of [-6, 6]) for (const y of [7.4, 19.4]) p.over("rigdeck", x, y, 0, 0); p.over("gantry", 6, 23.4, 0, 0.1);   // from where the shore is still level
+    p.over("cabin_l", -7.4, 21.4, 180, 0.1); p.over("fueltank_rust", -10, 12.4, 0, 0.1);
     p.at("orebin", -18, -3, 0, { slip: 2 }); p.at("belt", -10.5, -1, 90, { slip: 3, must: false }); p.at("bunkhouse_l", 15, -14, 0, { slip: 2 }); p.at("struct.league.freight", 14, 0, 90, { slip: 2 }); p.at("struct.league.freight", 20, 1, 80, { slip: 2.4 }); p.at("struct.league.crates", 7, -2, 0, { slip: 2.4 });
     p.at("cores", 1, -13, 0, { slip: 2.4 }); p.at("fueltank", -22, -14, 0, { slip: 2.4 }); p.at("mast", -11, -16, 0, { slip: 2.4 }); p.at("winch", -3, -4, 180, { slip: 2.4 }); p.at("workbench", 4, -20, 0, { slip: 2.4 });
-    for (const [x, y] of [[-8, 4], [9, 5], [3, -8]]) p.at("struct.league.lamppost", x, y, 0, { slip: 2.4, must: false });
+    for (const [x, y] of [[-13, 3], [9, 0], [3, -8]]) p.at("struct.league.lamppost", x, y, 0, { slip: 2.4, must: false });
     finish(p, [W("orehand", ["orebin", "freight", "crates"], "load", "deliver"), W("belttech", ["winch", "belt", "fueltank"], "service"), W("surveyor", ["cores", "mast"], "service"), W("quarryman", ["winch", "workbench"], "service")], 4, [["node.ore.copper", 24, -22], ["node.sulfur", -24, -22]]);
     shore(p, 6, 4); return p;
   },
@@ -190,7 +190,7 @@ export const SPECIAL = {
   // ==== where no arrangement fits ===========================================================================
   "checkpoint-10": (g, f) => {                            // a narrow shelf between the road and a gorge: a post that only looks
     const p = new Place(g, { f, land: "gold", flip: -1 });
-    p.yard(5, 8, 30, 24);
+    p.yard(5, 8, 30, 24); p.yard(-7.1, 20.7, 5, 5);     // and level ground where the tower's stairs begin
     p.at("boom", 0, 5.5, 0, { road: -99, gap: 0.1, slip: 0 }); p.at(`cabin_${f}`, 11, 13, 180, { slip: 3 }); p.at("watchtower", -4, 14, 180, { slip: 3 }); p.at("battery", 16, 5, -90, { slip: 3 });
     p.at("gabion", 8, 3, 0, { slip: 2.4 }); p.at("campfire", 5, 11, 0, { slip: 2.4 }); p.at("struct.common.crates", 7, 16, 0, { slip: 2.4 }); p.at("hide", 0, 17, 0, { slip: 3, must: false }); p.at("struct.compact.lamp", 3, 5, 0, { slip: 2.4 });
     p.walks(); p.guard(`npc.${{ c: "compact", l: "league", a: "assembly" }[f]}.gunner`, p.all("watchtower")[0]); p.guard(`npc.${{ c: "compact", l: "league", a: "assembly" }[f]}.guard`, [-3, 2, 180]);
