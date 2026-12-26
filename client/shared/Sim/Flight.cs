@@ -151,21 +151,33 @@ namespace SpaceAdventure.Sim
             }
 
             // Grounded grip (GDD "Landing").
-            if (s.Grounded)
-            {
-                double vr0 = Vec3.Dot(vel, up);
-                Vec3 vt = vel - up * vr0;
-                vt *= Math.Exp(-FlightRules.LandGrip * dt);
-                if (vt.Length < DriveRules.HoldSpeed) vt = Vec3.Zero;
-                vel = vt + up * vr0;
-            }
+            if (s.Grounded) vel = Gripped(vel, up, dt);
 
             // 4. Integrate + origin-point contact with the landing rules.
+            Vec3 from = pos;
             pos += vel * dt;
+            double floor = 0;
+            bool onFloor = false, lain = false;
             // 4a: the hull out of anything solid, but not at cruise speed (flight.go 4a).
-            if (colliders != null && !fast) Collide.ResolveHull(ref pos, ref vel, q, hull, colliders);
+            if (colliders != null && !fast)
+            {
+                Vec3 was = pos;
+                Collide.ResolveHull(ref pos, ref vel, q, hull, colliders);
+                Vec3 push = pos - was;
+                double pushed = push.Length;
+                // 4b: its hull lies on something. It comes upright and slides to a stop, until it stands on it (flight.go).
+                if (thrust == 0 && lift == 0 && pushed > 0 && Vec3.Dot(push, up) >= pushed * Math.Cos(TerrainField.MaxSlope))
+                {
+                    lain = true;
+                    if (wt.X == 0 && wt.Y == 0 && wt.Z == 0) q = Righted(q, up, 1 - Math.Exp(-FlightRules.RightRate * dt));
+                    vel = Gripped(vel, up, dt);
+                    if ((vel - up * Vec3.Dot(vel, up)).Length < 1e-9) pos = from + up * Vec3.Dot(pos - from, up); // stopped: a push out of what leans is no step aside
+                }
+                onFloor = Wheels.ShipFloor(from, pos, colliders, out floor);
+            }
             Vec3 dir = pos.Normalized();
             double r = t.SampleRadius(dir);
+            if (onFloor && floor > r) r = floor; // the top of a box carries it as the ground does
             if (pos.Length < r)
             {
                 pos = dir * r;
@@ -185,6 +197,7 @@ namespace SpaceAdventure.Sim
                 }
             }
             if (pos.Length > r + Rules.GroundSnap) s.Grounded = false;
+            else if (lain && onFloor && Vec3.Dot(Quat.Rotate(q, new Vec3(0, 1, 0)), up) > 0.9999) s.Grounded = true; // upright, and its hull holds the middle this little over the floor
 
             // Space regime, hysteresis on the radius.
             if (t.Deck != null) s.Space = false; // over a deck it flies as over a planet, and lands
@@ -195,6 +208,16 @@ namespace SpaceAdventure.Sim
             s.Vel = vel;
             s.Quat = q;
             s.Omega = w;
+        }
+
+        /// <summary>A tick of land_grip: what goes along the ground decays (flight.go gripped).</summary>
+        private static Vec3 Gripped(Vec3 vel, Vec3 up, double dt)
+        {
+            double vr = Vec3.Dot(vel, up);
+            Vec3 vt = vel - up * vr;
+            vt *= Math.Exp(-FlightRules.LandGrip * dt);
+            if (vt.Length < DriveRules.HoldSpeed) vt = Vec3.Zero;
+            return vt + up * vr;
         }
 
         /// <summary>Turns q the part k of the way to standing upright (flight.go righted).</summary>

@@ -169,6 +169,22 @@ func (w *wheels) reachesGround(pos, u Vec, r float64, t *terrain.Field) bool {
 	return w.reaches(was, r-pos.Len()-w.lift(pos, u))
 }
 
+// shipFloor is how far from the centre of the planet the highest top is under a
+// ship that came from from to pos. One it was under before is a wall or a roof.
+func shipFloor(from, pos Vec, cs []protocol.Collider) (r float64, ok bool) {
+	up := terrain.Normalize(pos)
+	for i := range cs {
+		n, top, carry := carries(&cs[i], pos, up)
+		if !carry || above(n, top, from, up) > GroundSnap {
+			continue
+		}
+		if at := pos.Add(up.Scale(above(n, top, pos, up))); at.Len() > r && nearTop(&cs[i], at, floorJoint) {
+			r, ok = at.Len(), true
+		}
+	}
+	return r, ok
+}
+
 // floorUnder is the highest floor the middle is on, and the point there.
 func (w *wheels) floorUnder(pos, u Vec, r float64, cs []protocol.Collider) (on, n Vec, ok bool) {
 	lift := w.lift(pos, u)
