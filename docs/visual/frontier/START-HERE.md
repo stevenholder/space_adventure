@@ -1,6 +1,8 @@
 # Sunward Divide / Contested Frontier
 ## World design • 5 km radius
 
+At the six frontline outposts, use the [last delivery handoff](outposts/README.md) and [supply preview](outposts/index.html) for receiving, troop issue and vehicle service.
+
 Follow trucks from the capitals through the [six depot operations plans](depots/README.md). The [interactive depot gallery](depots/index.html) pairs each loading yard with its frontline outpost and previews stock thresholds.
 
 Continue surface deliveries with the [capital freight yards](aprons/README.md) and [five-stage unloading gallery](aprons/index.html). These proposals connect heavy shuttles to depot roads.

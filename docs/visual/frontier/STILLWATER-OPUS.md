@@ -2,6 +2,8 @@
 
 We are continuing development of Sunward Divide.
 
+At Buoy, use the [outpost handoff](outposts/README.md) to stage the covered dismount, bunker store and single vehicle bay. Test blocked vehicle access before repeating the pass at Hearth.
+
 For the supply pass use the [depot operations handoff](depots/README.md). Start with Beacon to Buoy and preserve the existing counter, capture access and pedestrian routes.
 
 For later orbital work, see the [station interiors](interiors/README.md). The annexes and NPC schedules are design references outside the Stillwater slice. Preserve the existing passenger route.
