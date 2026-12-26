@@ -2578,16 +2578,24 @@ def services():
             fk.wall((x, -4), (x, -.8), .08, H-.2, lining, t=.25)
     for i, (name, c) in enumerate((('DISPATCH', blue), ('FORGE', orange), ('WORKBENCH', ochre), ('BANK', ivory), ('SUPPLY', blue))):
         x = -13.28+i*6.64
-        box(x, 1.7, .55, 4, .9, .94, stone, bevel=.05, hard=True)
-        box(x, 1.7, 1.06, 4.2, 1.1, .1, lining)
+        clerk = i in (0, 4)                 # forge, workbench and bank are things of their own: they stand free in their bays
+        if clerk:
+            box(x, 1.7, .55, 4, .9, .94, stone, bevel=.05, hard=True)
+            box(x, 1.7, 1.06, 4.2, 1.1, .1, lining)
         rack(x-1.4, -3.4, .08, 0, 2.6, seed=i)
         case(x+1.5, -3.4, .08, 1.4, .9, 1.7+.2*(i % 2), c)
         letters(name, x, 5.27, H+.1, .62, 0, white)
         light(x, 1.4, H-.12)
-        with fine():
-            for k in range(3):
-                box(x-1.2+k*1.1, 1.75, 1.3, .5, .4, .36, (blue, ivory, ochre)[(k+i) % 3], bevel=.03)
-            box(x+1.6, 1.6, 1.35, .5, .06, .36, screen)
+        if clerk:
+            with fine():
+                for k in range(3):
+                    box(x-1.2+k*1.1, 1.75, 1.3, .5, .4, .36, (blue, ivory, ochre)[(k+i) % 3], bevel=.03)
+                box(x+1.6, 1.6, 1.35, .5, .06, .36, screen)
+        else:
+            box(x, .7, .09, 3.6, 2.4, .02, dark)
+            with fine():
+                for s in (-1.75, 1.75):
+                    box(x+s, .7, .105, .1, 2.4, .012, ochre)
     for x in (-10, 0, 10):
         vent(x, -1, H+.3, 2.6, 1.8)
 
