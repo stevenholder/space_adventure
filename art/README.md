@@ -597,7 +597,7 @@ eye is 40 cm away.
   (`cave([(x, y, half width, height), ...])`); a cave and a bunker carry their own hill, so they stand on
   level ground. `@piece(text, (suffix, colours...), ...)` makes one piece in several colours.
 - `tools/sites/places.mjs` writes the small places of the frontier (`server/data/frontier/sites/<kind>-NN.json`,
-  383 files; not to be edited by hand). Each kind has four to six arrangements (`KINDS`); a place takes the one
+  388 files; not to be edited by hand). Each kind has four to six arrangements (`KINDS`); a place takes the one
   that fits its slope and ways best and that its neighbours do not have. `special.mjs` holds the
   ones made one by one, `small.mjs` the helpers on top of `town.mjs`, `places.draw.json` which
   arrangement and draw to take where the first stood badly. Order: `--ground` measures the bare ground (again after any

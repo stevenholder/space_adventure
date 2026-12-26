@@ -194,8 +194,11 @@ it gets a round yard by its kind.
 round ends, a yard over 3 m wide, a footpath or a game trail under that.
 
 The small places are written by `art/tools/sites/places.mjs` ([art/README.md](../art/README.md)); do not edit
-their files by hand. 383 of the 388 stand: five of the map lie inside a capital's town and are left out
-(`service-08`, `hamlet-09`, `farm-18`, `farm-22`, `bunker-03`). A place belongs to the holder of the
+their files by hand. All 388 stand. Five of the map lay inside a capital's town: `hamlet-09`
+and `farm-18` stand at the foot of Haven Lock's west side where the map has them; `service-08` moved to the road
+to Beacon outside its storm gate, `farm-22` below Rainwell's north gardens, `bunker-03` beside Red Trestle's
+west gate. Within 420 m of a capital the ground is the city's: a small place there stands on its pads, or as high
+as `height` in world.json says, and shapes the land only round itself. A place belongs to the holder of the
 strategic node nearest to it: its buildings, colours and guards are that faction's. *Defaults:* raiders hold 9 bunkers, 13
 caves and 11 wrecks, all of them off the roads.
 
