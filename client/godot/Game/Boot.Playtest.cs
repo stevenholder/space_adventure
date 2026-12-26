@@ -46,6 +46,8 @@
 //   revive / execute            hold F / G on the downed body in the cone
 //   lock [auto]                 turn the lock of our vehicle, or (auto) switch whether it locks itself
 //   store                       at the wheel on a pad: put the vehicle away
+//   blind on|off                stop drawing the world, to walk at full speed on a slow machine
+//   film <name> <s> / filmed     take 24 pictures a second however slow they are drawn / wait for the last
 //   to <x> <z> [m] / look <x> <y> <z>   walk to / look at a point in the frame of the station's deck or the port
 //   awaitalarm                  until somebody breaks into a vehicle of ours or our party's
 //   board / drive <who> <m> / leave   take the drive seat, drive at <who>, get out
@@ -106,11 +108,25 @@ namespace SpaceAdventure.Game
         /// <summary>Where two drivers' signal/await files meet (-playtestSync, default /tmp/sa-play/sync).</summary>
         private string PtSync => Arg("-playtestSync") ?? "/tmp/sa-play/sync";
 
+        // While a film is taken the clock goes by its pictures, and what the server says waits until it has come to that.
+        private Task _film;
+        private uint _filmFrom;
+        private double _filmAt = -1;
+        private bool Filmed => _filmAt >= 0 && _timeline.NewestTick > _filmFrom + (Clock.Now - _filmAt) * Rules.TickHz;
+
         private Vector3 PtSpot(double x, double y, double z)
         {
             if (_terrain.At(_predictor.State.Pos).Deck is { } deck) return Frame.Draw(deck.At(x, y, z));
             double r = _terrain.Datum;
             return Frame.Draw(new Vec3(x, Math.Sqrt(r * r - x * x - z * z), z).Normalized() * (r + y));
+        }
+
+        /// <summary>Where we stand, in that same frame.</summary>
+        private string PtHere()
+        {
+            Vec3 p = _predictor.State.Pos;
+            if (_terrain.At(p).Deck is { } deck) p = new Vec3(Vec3.Dot(p - deck.Pos, deck.East), 0, Vec3.Dot(p - deck.Pos, deck.North));
+            return $"{p.X:0.0} {p.Z:0.0}";
         }
 
         private static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
@@ -983,14 +999,50 @@ namespace SpaceAdventure.Game
                     await Wait(0.6);
                     GD.Print($"pt: store: '{_interact.Notice}'");
                     break;
-                case "to": // to <x> <z> [m]: walk to there, in the frame of the station we are on, else of the planet's middle zone
-                    await ApproachTo(PtSpot(F(a[1]), 0, F(a[2])), a.Length > 3 ? F(a[3]) : 1f);
-                    GD.Print($"pt: to {a[1]} {a[2]}: {PtState()}");
+                case "blind": // blind on|off: nothing of the world is drawn, to walk at full speed on a slow machine
+                    GetViewport().Disable3D = a[1] == "on";
+                    await Wait(1);
                     break;
+                case "film": // film <name> <seconds>: 24 pictures a second as <name>/0000.jpg, however slow they are drawn; what follows goes on meanwhile
+                {
+                    string dir = System.IO.Path.Combine(_ptDir, a[1]);
+                    System.IO.Directory.CreateDirectory(dir);
+                    (_filmFrom, _filmAt) = (_timeline.NewestTick, Clock.Now);
+                    Clock.StepFrames(1.0 / 24);
+                    async Task Film(int pictures)
+                    {
+                        for (int i = 0; i < pictures; i++)
+                        {
+                            await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
+                            using Image img = GetViewport().GetTexture().GetImage();
+                            img.SaveJpg($"{dir}/{i:0000}.jpg", .92f);
+                        }
+                        Clock.StepFrames(0);
+                        _filmAt = -1;
+                        GD.Print($"pt: film {a[1]}: {pictures} pictures");
+                    }
+                    _film = Film((int)(F(a[2]) * 24));
+                    break;
+                }
+                case "filmed": if (_film != null) await _film; break; // until it is done
+                case "to": // to <x> <z> [m]: walk to there, in the frame of the station we are on, else of the planet's middle zone
+                {
+                    Vector3 spot = PtSpot(F(a[1]), 1.65, F(a[2]));
+                    float near = a.Length > 3 ? F(a[3]) : 1f;
+                    await ApproachTo(spot, Mathf.Max(1f, near));
+                    await Wait(0.3); // let go of the key before a slow frame walks on with it
+                    for (int i = 0; i < 20 && Eye.DistanceTo(spot) > near; i++)
+                    {
+                        _fps.FaceToward(Eye, spot);
+                        _rigWalk = true; await Wait(0.04); _rigWalk = false; await Wait(0.25);
+                    }
+                    GD.Print($"pt: to {a[1]} {a[2]}: at {PtHere()}");
+                    break;
+                }
                 case "look": // look <x> <y> <z>: at that point of the same frame
                     _fps.FaceToward(Eye, PtSpot(F(a[1]), F(a[2]), F(a[3])));
                     await Wait(0.3);
-                    GD.Print($"pt: look: '{_interact.Prompt}'");
+                    GD.Print($"pt: look: '{_interact.Prompt}' from {PtHere()}");
                     break;
                 case "vehicles":
                     foreach (var (name, where) in OwnRows(Frame.ToGodot(Viewer.Pos))) GD.Print($"pt: ours: {name}: {where}");

@@ -83,7 +83,7 @@ namespace SpaceAdventure.Game.UI
             pane.AddChild(body);
             body.AddChild(new TextureRect
             {
-                Texture = _icons.Get(shown.Def?.Id), CustomMinimumSize = new(0, 230),
+                Texture = _icons.Get(shown.Def?.Id), CustomMinimumSize = new(0, 180),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             });
             body.AddChild(Wrapped(shown.Name, 28, Styles.Cream));

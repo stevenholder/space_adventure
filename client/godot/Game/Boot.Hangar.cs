@@ -66,9 +66,9 @@ namespace SpaceAdventure.Game
                 if (!_portWork.MoveNext()) _portWork = null;
                 return;
             }
-            if (!_worldBuilt || _standIn || _startup != null || _landingWork != null || _stationWork != null || _aheadWork != null || _aheadFrames.Count > 0 || _character.Defs?.Ports == null) return;
+            if (!_worldBuilt || _startup != null || _landingWork != null || _stationWork != null || _aheadWork != null || _aheadFrames.Count > 0 || _character.Defs?.Ports == null) return;
             Node Under(PortDef p) => p.Station ? _stations.Find(s => s.Def.Id == p.Id).Node?.GetNodeOrNull("HavenStation")
-                : p.Place == (_drawn?.Id ?? _character.Defs.Planet?.Id) ? _planet : null;
+                : !_standIn && p.Place == (_drawn?.Id ?? _character.Defs.Planet?.Id) ? _planet : null;
             foreach (PortView gone in _portViews.Where(v => !IsInstanceValid(v.Root) || !IsInstanceValid(v.Ground) || v.Ground != Under(v.Def) || v.Props != PropsOf(v.Def)).ToArray())
             {
                 if (IsInstanceValid(gone.Root)) gone.Root.QueueFree();
@@ -288,6 +288,7 @@ namespace SpaceAdventure.Game
             PortDef now = KioskHere();
             if (now == _kioskShown) return;
             _kioskShown = now;
+            _garage.Status = "";
             _locker.Refresh();
         }
 
@@ -317,7 +318,7 @@ namespace SpaceAdventure.Game
             }
             else text = PortRules.Refusal(ReasonCode(r.Body), _asked.Store, _seat != 0) ?? Reason(r.Body);
             VehicleNotice(text);
-            _garage.Status = char.ToUpperInvariant(text[0]) + text[1..];
+            _garage.Status = pad > 0 ? "" : char.ToUpperInvariant(text[0]) + text[1..];
             if (pad > 0 && _locker?.InSection == true) CloseLocker(); // the lift is the thing to see now
             else if (_locker?.InSection == true) _locker.Refresh();
         }

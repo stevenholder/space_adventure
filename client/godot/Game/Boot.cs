@@ -1811,7 +1811,7 @@ namespace SpaceAdventure.Game
         private void DrainNetwork()
         {
             if (!PumpLanding()) return;
-            while (_net != null && _net.Poll(out Net.Frame frame))
+            while (_net != null && !Filmed && _net.Poll(out Net.Frame frame))
             {
                 try
                 {
