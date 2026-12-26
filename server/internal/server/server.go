@@ -303,13 +303,17 @@ func NewPlanet(id string) (*Server, error) {
 }
 
 // NewWorld is Haven with other things standing on it (defs.LoadWorld), for tests
-// and development.
+// and development, or another planet where the folder's planets.json names one.
 func NewWorld(dir fs.FS) (*Server, error) {
 	reg, err := defs.LoadWorld(dir)
 	if err != nil {
 		return nil, err
 	}
-	return newWorld(terrain.GenerateHaven(reg.Planet.Seed), reg.Planet.Seed, reg, false)
+	t := terrain.GenerateHaven(reg.Planet.Seed)
+	if reg.Planet.ID != "haven" {
+		t = defs.BuildTerrain(reg)
+	}
+	return newWorld(t, reg.Planet.Seed, reg, false)
 }
 
 // NewSpace is open space around Haven (docs/SERVER-MESH.md "Places"): the same

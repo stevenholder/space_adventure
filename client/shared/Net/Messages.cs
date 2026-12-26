@@ -180,6 +180,7 @@ namespace SpaceAdventure.Net
         public const ushort Grab = 0x0027;      // {target}: take hold of a downed player (docs/MOVES.md)
         public const ushort LetGo = 0x0028;     // {}
         public const ushort Emote = 0x0029;     // {id} -> {}, and an `act` of kind Emote for everybody
+        public const ushort Pledge = 0x0030;    // {npc,join} -> {faction,standing}, at a faction's recruiter (docs/FRONTIER-WAR.md)
         public const ushort Ammo = 0x0023;      // Phase 32: {weapon,type} -> {inventory,equipped,weapon,stats}
     }
 
@@ -226,6 +227,7 @@ namespace SpaceAdventure.Net
         public const ushort VehicleAlarm = 0x001A; // {state,def,entity} to all in the place; more to its owner and their party
         public const ushort ChannelEnd = 0x0016; // Phase 31: unicast to the channeller, {target,kind,reason}
         public const ushort Act = 0x001C; // a player does something others see: ActEvent (docs/MOVES.md)
+        public const ushort Standing = 0x0020; // our own {faction,rank,standing:{faction:n},left}, on joining and on change (docs/FRONTIER-WAR.md)
         public const ushort Drag = 0x001D; // u32 target, 0: let go. entity_id drags it (docs/MOVES.md)
     }
 

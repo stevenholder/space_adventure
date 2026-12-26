@@ -13,7 +13,8 @@ garrison, lets its people respawn and draw a truck, and repairs them. A place wi
 ## Factions and players
 
 - `compact`, `league`, `assembly`. A character has one or none, and `standing` −100…+100 with each.
-- A faction is joined and left with a recruiter; each capital has one, in its main hall.
+- A faction is joined and left with a recruiter, `npc.<faction>.recruiter`; each capital has one, in its main
+  hall, and beside them `npc.<faction>.quartermaster` with the faction's store.
 - **Members of another faction** are enemies of a faction's guards, on sight, everywhere but in the
   safe zones. **Who has no faction is a guest**: guards leave them alone until they shoot, they may
   trade and haul for anybody, and they can bring a bar down but not take a place.
@@ -141,7 +142,10 @@ making and using is caught up, and trucks go on from where they were.
   Guests are told of places, and of trucks they see.
 - `news.kind`: `taken`, `attacked` (a bar moves, once in 60 s for each place), `delivered`, `lost`, `short`, `cut`.
 - Event `0x0020` `standing`, to one player, on joining and at every change:
-  `{"faction","rank","standing":{"compact":12,…},"left":<unix seconds, 0>}`.
+  `{"faction","rank","standing":{"compact":12,…},"left":<unix seconds, 0>}`. `rank` is the standing it begins
+  at, as in the store's rows: 0 Recruit, 25 Trooper, 50 Veteran, 75 Officer; 0 without a faction.
+- Whose a player is hears everybody as event `0x000F` `worn`, `faction=compact`, with their other looks;
+  `faction=` when they left.
 - Commands, each refused with `reason`:
 
 | Cmd | Body | Answer |

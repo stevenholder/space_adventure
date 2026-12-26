@@ -376,7 +376,7 @@ func (f *foes) of(s *Server, n *npcAI, side string, tick uint32) []ai.Candidate 
 func (f *foes) nearest(s *Server, n *npcAI) (id uint32) {
 	best := n.aggroRadius(s.tickNo)
 	for _, o := range f.fighters {
-		if d := vecDist(n.ent.Pos, o.ent.Pos); d < best && s.rivals(n.ent, o.ent) && s.losBetween(n.ent.Pos, o.ent.Pos) {
+		if d := vecDist(n.ent.Pos, o.ent.Pos); d < best && s.rivals(n.ent, o.ent) && s.sees(n.ent.Pos, o.ent.Pos) {
 			best, id = d, o.ent.ID
 		}
 	}

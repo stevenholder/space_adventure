@@ -194,7 +194,7 @@ func (s *Server) stepNPCs(tick uint32) {
 			AttackRange:    arch.AttackRange,
 			AttackInterval: arch.AttackInterval,
 			AttackWindup:   arch.AttackWindup,
-		}, self, cands, s.losBetween, sim.DT)
+		}, self, cands, s.sees, sim.DT)
 
 		target, haveTarget := s.candidatePos(cands, n.brain.TargetID)
 
@@ -475,6 +475,16 @@ func (s *Server) candidateEye(id uint32) float64 {
 		return c.entity.State.EyeHeight()
 	}
 	return eyeHeightMeters
+}
+
+// sees is whether somebody at from sees somebody at to, both given by their feet. On a
+// planet with a world file it is from eye to eye: the ground there is uneven, and between
+// two pairs of feet is nearly always something.
+func (s *Server) sees(from, to [3]float64) bool {
+	if s.terrain.Fine != nil {
+		from, to = eyeOf(from, eyeHeightMeters), eyeOf(to, eyeHeightMeters)
+	}
+	return s.losBetween(from, to)
 }
 
 // losBetween reports line of sight between two world points.

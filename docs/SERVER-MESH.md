@@ -424,7 +424,8 @@ bank; beside the crew the vehicle's id, kind, owner, hold and `rev`; body positi
 cooldowns left; the ship's position, velocity, rotation, health and seats; the
 party ID; the last applied input number; the source's tick. Positions are
 already in the destination's coordinates. An unknown version is refused, never
-guessed.
+guessed. Faction and standing are columns of the row and travel with it, without a new
+version; what is earned after the freeze follows as a grant (`standing` beside `xp`).
 
 ### If the new owner dies before its first save
 
