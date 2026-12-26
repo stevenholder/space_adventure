@@ -210,7 +210,9 @@ its feet in the wood.
 The bridges of the roads (`bridges` of the plan) are pieces of the field kit too, but in no file: the server
 stands them when it opens the world, spans end to end with an end on each bank and piers to the bed
 (`server/internal/defs/bridges.go`), and writes them into the world file with everything else. A
-site with a file of its own brings its own bridges, as pieces with `bridge` or `viaduct` in the id.
+site with a file of its own brings its own bridges, as pieces with `bridge`, `viaduct` or `boardwalk_long` in the id.
+There a way keeps the course that `links` in `layouts.json` draws, also over water, so lay the pieces along it: a
+corner takes up to 12 m of each leg, twice.
 
 ### Along the roads
 
