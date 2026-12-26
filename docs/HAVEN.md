@@ -8,6 +8,8 @@ A pilot lands with the equipment earned in private training or issued on skip. T
 
 ## Settlement region
 
+The [Iron Pass and Narrows concept atlas](visual/haven/README.md) maps two proposed districts beyond the starter roads. It includes village and outpost paintings, crossing plans and placement data for review.
+
 ![Proposed Haven regional map](visual/haven-region-plan.svg)
 
 Haven has a 1,500 m radius. These distances are surface arcs from the port mast. The design sheet shows the intended geography. The in-game atlas samples the current height field. The first jobs still sit within 100 m of the landing. The far side is undeveloped.
