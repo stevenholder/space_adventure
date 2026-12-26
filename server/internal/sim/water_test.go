@@ -271,6 +271,35 @@ func TestShipOnWater(t *testing.T) {
 	}
 }
 
+// A pad on legs in deep water is ground for a ship, though the water under it is deep.
+func TestShipOnAPadOverWater(t *testing.T) {
+	f := lake(bank(.2, 6))
+	e := rover(f, 60, nil)
+	up := terrain.Normalize(e.Pos)
+	pad := protocol.Collider{Kind: protocol.ColliderBox, Half: [3]float32{8, .5, 8}}
+	for i, v := range up.Scale(lakeR + 1) {
+		pad.Center[i] = float32(v)
+	}
+	for i, v := range e.Quat {
+		pad.Quat[i] = float32(v)
+	}
+	e.Pos = up.Scale(lakeR + 6)
+	s := NewShipState(nil)
+	s.Grounded, s.Power, s.Lift = false, true, -.2
+	e.Data = s
+	ctx := StepCtx{Terrain: f, CollidersFor: func(uint32, Vec) []protocol.Collider { return []protocol.Collider{pad} }}
+	for range 200 {
+		StepShip(e, DT, ctx)
+	}
+	s.Lift = 0
+	for range 100 {
+		StepShip(e, DT, ctx)
+	}
+	if h := Vec(e.Pos).Len() - lakeR; !s.Grounded || h < 1.4 || h > 2.5 {
+		t.Errorf("landed %v, %.2f m over the water", s.Grounded, h)
+	}
+}
+
 func TestOutOfAVehicleByTheWater(t *testing.T) {
 	v := &defs.Vehicle{Exit: [3]float64{2.2, 0, 0}}
 	v.Hull.Box.Half = [3]float64{1, 1, 2}
