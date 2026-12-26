@@ -206,7 +206,7 @@ func (s *Server) takeOverLocked(c *client, l *link) {
 	} else {
 		close(c.hand)
 	}
-	c.send(msg{replay: append(s.joinFrames(c), lookFrames(c.entity)...)})
+	c.send(msg{replay: append(append(s.joinFrames(c), lookFrames(c.entity)...), s.standingFrame(c))})
 	c.partyTold = nil
 	s.tellParty(c)
 }

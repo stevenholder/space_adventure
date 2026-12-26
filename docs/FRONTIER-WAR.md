@@ -160,7 +160,8 @@ making and using is caught up, and trucks go on from where they were.
 
 - `marks`: `[{"id":"capture","east":0,"north":4,"height":3.2}, …]`, height over the node, or left
   out for the ground. `capture` says which of the kit's `capture` points it is; `counter` where freight is bought and
-  sold (at the stores, in reach of a `bay`); a capital has `recruit` and `store` in its main hall. A place without
+  sold (at the stores, in reach of a `bay`); a capital has `recruit` and `store` in its main hall, where the server
+  puts the recruiter and the quartermaster of its faction. A place without
   marks takes the first `capture` point in it for both.
 - `bay`, `stock.N` and `spawn` are the points the pieces bring.
 - **The garrison** is who `people` puts there as `npc.<faction>.guard` or `npc.<faction>.gunner`. After a capture the
