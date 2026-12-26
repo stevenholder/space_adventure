@@ -1,0 +1,35 @@
+[
+  {
+    "id": "C",
+    "faction": "Compact",
+    "capital": "Haven Lock",
+    "carrier": "Sounding",
+    "ferry": "Breakbulk",
+    "x": 96,
+    "color": "#85d6ff",
+    "cargo": "Tracked recovery vehicle",
+    "cue": "Double yellow bands and an elevated wheelhouse"
+  },
+  {
+    "id": "L",
+    "faction": "League",
+    "capital": "Red Trestle",
+    "carrier": "Iron Span",
+    "ferry": "Anvil",
+    "x": -96,
+    "color": "#ffa476",
+    "cargo": "Sealed equipment pallets",
+    "cue": "Red girders, ochre bins and exposed lift blocks"
+  },
+  {
+    "id": "A",
+    "faction": "Assembly",
+    "capital": "Rainwell",
+    "carrier": "Seedvault",
+    "ferry": "Skimmer",
+    "x": 96,
+    "color": "#9fe4b0",
+    "cargo": "Folded survey craft",
+    "cue": "Ivory pod shells and swept green shoulders"
+  }
+]
