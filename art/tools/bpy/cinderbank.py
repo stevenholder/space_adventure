@@ -254,53 +254,60 @@ slashes(0, 3.55, 1.7, .4)
 out('ladle', 'The first ladle, a monument')
 
 # Slagline Station: a braced triangle round the hangar, a furnace for a keel.
-berth(sand, steel, amber, red)
-for y in (23.5, -33):
+def station(links=False):
+    berth(sand, steel, amber, red, links)
+    for y in (23.5, -33):
+        for s in sides:
+            truss((s*74, -24), (s*2, 78), y, s*-10, 1.7, 9)
+            box(s*70, y, -22, 16, 9, 12, sand, 1)
+            box(s*70, y, -22, 16.6, 6, 3, red)
+        truss((-66, -30), (66, -30), y, 9, 1.5, 12)
+        box(0, y, 71, 12, 7, 12, red, 1)
+        box(0, y, 79, 5, 5, 5, hot, .5)
     for s in sides:
-        truss((s*74, -24), (s*2, 78), y, s*-10, 1.7, 9)
-        box(s*70, y, -22, 16, 9, 12, sand, 1)
-        box(s*70, y, -22, 16.6, 6, 3, red)
-    truss((-66, -30), (66, -30), y, 9, 1.5, 12)
-    box(0, y, 71, 12, 7, 12, red, 1)
-    box(0, y, 79, 5, 5, 5, hot, .5)
-for s in sides:
-    for x, z in ((66, -14), (48.5, 12), (31, 36), (14, 60)):
-        bar((s*x, -33, z), (s*x, 23.5, z), 1.1, red, 4)
-    for a, b in (((66, -14), (48.5, 12)), ((48.5, 12), (31, 36))):
-        bar((s*a[0], -33, a[1]), (s*b[0], 23.5, b[1]), .7, red, 4)
-    # Freight arms with boxes for the ore run.
-    box(s*62, -5, 5, 46, 6, 5, steel)
-    truss((s*42, 8), (s*104, 8), -5, 5, .8, 8)
-    for i in range(4):
-        x = s*(63+i*13)
-        box(x, -5, -4.4, 10, 22, 9, (rust, sand, red, canvas)[i], .4)
-        box(x, -5, -4.4, 10.4, 3, 9.4, ink)
-        box(x, -5, 1.4, 3, 4, 4, brass)
-    box(s*108, -5, 6, 7, 16, 14, red, 1)
-    box(s*111.8, -5, 6, .5, 11, 2, hot)
-    pane(s*40.1, 0, 14, 30, 3, 90*s, amber)
-    tier(s*20, -26, 19, 33, 14, 14, 11, 11, sand)
-    windows(s*20, -26, 21, 32, 12.4, 12.4, 5, 3, amber, glass, (1.6, 1.8), 3)
-    lathe(s*20, -26, [(3, 33), (2.6, 54)], rust, 10)
-    lathe(s*20, -26, [(2.2, 54), (2.2, 54.6)], hot, 10, False)
-extrude([(-29, 19), (-9, 19), (-27, 29)], 'y', 8, 26, red)
-extrude([(-9, 19), (10, 19), (-7, 29)], 'y', 8, 26, sand)
-extrude([(10, 19), (30, 19), (12, 29)], 'y', 8, 26, red)
-for x in (-28.4, -8.4, 10.6):
-    extrude([(x-.4, 20.5), (x, 20.5), (x+1.7, 28), (x+1.3, 28)], 'y', 8, 23, amber)
-slashes(0, 25.2, 38, 7)
-slashes(0, -34.4, 38, 7, 180)
-box(0, 24.2, 38, 25, 1, 18, rust)
-box(0, -33.6, 38, 25, 1, 18, rust)
-lathe(0, -4, [(23, -9), (23, -6)], steel, 16, False)
-lathe(0, -4, [(3.4, -54), (8, -48), (11, -34), (17, -20), (19, -9)], coal, 16)
-for z, r in ((-46, 9.2), (-32, 12.4), (-18, 18.3)):
-    lathe(0, -4, [(r, z), (r+.6, z+2.4)], red, 16, False)
-lathe(0, -4, [(11.4, -36), (13.2, -29.6)], hot, 16, False)
-lathe(0, -4, [(2.6, -55), (3, -54)], hot, 12, False)
-for i in range(6):
-    a = math.tau*i/6
-    bar((21*math.cos(a), -4+21*math.sin(a), -9), (8*math.cos(a), -4+8*math.sin(a), -49), .7, red, 4)
+        for x, z in ((66, -14), (48.5, 12), (31, 36), (14, 60)):
+            bar((s*x, -33, z), (s*x, 23.5, z), 1.1, red, 4)
+        for a, b in (((66, -14), (48.5, 12)), ((48.5, 12), (31, 36))):
+            bar((s*a[0], -33, a[1]), (s*b[0], 23.5, b[1]), .7, red, 4)
+        # Freight arms with boxes for the ore run.
+        box(s*62, -5, 5, 46, 6, 5, steel)
+        truss((s*42, 8), (s*104, 8), -5, 5, .8, 8)
+        for i in range(4):
+            x = s*(63+i*13)
+            box(x, -5, -4.4, 10, 22, 9, (rust, sand, red, canvas)[i], .4)
+            box(x, -5, -4.4, 10.4, 3, 9.4, ink)
+            box(x, -5, 1.4, 3, 4, 4, brass)
+        box(s*108, -5, 6, 7, 16, 14, red, 1)
+        box(s*111.8, -5, 6, .5, 11, 2, hot)
+        pane(s*40.1, 0, 14, 30, 3, 90*s, amber)
+        tier(s*20, -26, 19, 33, 14, 14, 11, 11, sand)
+        windows(s*20, -26, 21, 32, 12.4, 12.4, 5, 3, amber, glass, (1.6, 1.8), 3)
+        lathe(s*20, -26, [(3, 33), (2.6, 54)], rust, 10)
+        lathe(s*20, -26, [(2.2, 54), (2.2, 54.6)], hot, 10, False)
+    extrude([(-29, 19), (-9, 19), (-27, 29)], 'y', 8, 26, red)
+    extrude([(-9, 19), (10, 19), (-7, 29)], 'y', 8, 26, sand)
+    extrude([(10, 19), (30, 19), (12, 29)], 'y', 8, 26, red)
+    for x in (-28.4, -8.4, 10.6):
+        extrude([(x-.4, 20.5), (x, 20.5), (x+1.7, 28), (x+1.3, 28)], 'y', 8, 23, amber)
+    slashes(0, 25.2, 38, 7)
+    slashes(0, -34.4, 38, 7, 180)
+    box(0, 24.2, 38, 25, 1, 18, rust)
+    box(0, -33.6, 38, 25, 1, 18, rust)
+    lathe(0, -4, [(23, -9), (23, -6)], steel, 16, False)
+    lathe(0, -4, [(3.4, -54), (8, -48), (11, -34), (17, -20), (19, -9)], coal, 16)
+    for z, r in ((-46, 9.2), (-32, 12.4), (-18, 18.3)):
+        lathe(0, -4, [(r, z), (r+.6, z+2.4)], red, 16, False)
+    lathe(0, -4, [(11.4, -36), (13.2, -29.6)], hot, 16, False)
+    lathe(0, -4, [(2.6, -55), (3, -54)], hot, 12, False)
+    for i in range(6):
+        a = math.tau*i/6
+        bar((21*math.cos(a), -4+21*math.sin(a), -9), (8*math.cos(a), -4+8*math.sin(a), -49), .7, red, 4)
+
+
+station()
 out('station', 'Orbital foundry: a braced frame round the hangar over a furnace keel')
+
+station(True)
+out('home', 'Orbital foundry of the home world: as the station, with two ways through the rear to its public hall')
 
 finish_kit()

@@ -131,7 +131,7 @@ Ilex, −140 at Cinderbank; "out" is the side that looks away from the station.
 | `clamp.1`, `clamp.2` | (X ± 24, 2.4, −134.1) | in at rest; 3.2 m along −Z, to the ship's side |
 | `crane` | (X + 19.1 out, 0, −86) | ± 29 m along Z, over the three banks |
 | `crane.trolley`, `crane.hook` | the same; they go with the bridge | ± 6.5 m along X; the hook also 6.5 m down |
-| `door.bridge` (hall), `door.crew` (pier) | (37.65, 0, −79) and (92.4, 0, −79) | shut; the crew's bridge is between them. They are not part of the freight and nothing opens them |
+| `door.bridge` (hall), `door.crew` (pier) | X +37.65 and +92.4 (Cinderbank −37.65 and −108.4), Z −79 | shut; the crew's bridge is between them. They are not part of the freight and nothing opens them |
 
 `struct.home.cradle` stands nowhere: whoever draws a heavy piece puts it under it (origin on the floor in its middle, 11.6 × 23.6 m along
 Z, what it carries stands at Y 0.75), in the lane and at rest in the heavy bay, (X − 20 in, 0, −109). A lot's place in a bank is at 14, 18,

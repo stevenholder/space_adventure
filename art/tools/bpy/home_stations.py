@@ -34,6 +34,7 @@ radiator = paint('Radiator', '2c363e', .45, .4)
 monitor = paint('Monitor', '143642', .25, light=.35)
 glyph = paint('Monitor text', '7fdce6', .3, light=1.2)
 cabin = paint('Cabin light', 'ffbe62', .3, light=1.6)
+vaulted = paint('Vault glass', 'ffd08a', .3, light=.8)
 copper = paint('Copper wire', 'b4622e', .35, .8)
 lane = paint('Lane plate', '7a7f80', tex='tread')
 
@@ -46,6 +47,50 @@ HEAVY = (-38.5, -5.5)       # no column on the inner side between these: a heavy
 BANKS = ((29., 'ARMOR'), (1., 'AMMO'), (-27., 'WEAPON'))    # their middles; two rows of four, 5 to each side
 SLOTS = (14., 18., 22., 26.)
 O = -1                      # Blender's X of the side away from the station: -1 for a pier at +X
+STYLE = 'compact'           # whose house it is: the shapes that differ ask for it, the finishes are swapped in export()
+YARD = 'OUTER QUAY'
+
+# What each of the three calls its pier and its freighter, whose it is and on which side it lies.
+SITES = dict(tidemark=dict(style='compact', o=-1, yard='OUTER QUAY', ship='SOUNDING', name='Tidemark'),
+             cinderbank=dict(style='league', o=1, yard='TRESTLE YARD', ship='IRON SPAN', name='Cinderbank'),
+             ilex=dict(style='assembly', o=-1, yard='EAST PETALS', ship='SEEDVAULT', name='Ilex'))
+# The Compact's finishes in the liveries of the other two: name here -> how the other one paints it.
+LIVERY = dict(league={
+    'Hull enamel': ('Sand enamel', 'cdbb99', .5, .15), 'Hull enamel, aged': ('Sand enamel, aged', 'b39f80', .58, .15),
+    'Hull cobalt': ('Hull vermilion', 'b23c25', .42, .3), 'Hull slate': ('Hull graphite', '46433f', .5, .4),
+    'Hull recess': ('Hull soot', '2b2725', .65, .3), 'Harbour brass': ('Hoist yellow', 'd9962a', .45, .3),
+    'Lamp globe': ('Caged lamp', 'ffb95a', .3, 0, 6), 'Berth beacon': ('Furnace beacon', 'ff9d3c', .3, 0, 9),
+    'Coastguard cobalt': dict(name='Vermilion girder', rgb='a83a24', metal=.4, tex='plate', span=8),
+    'Cobalt canvas': dict(name='Red sailcloth', rgb='a63a28', tex='cloth'), 'Pale canvas': dict(name='Raw sailcloth', rgb='e0cda6', tex='cloth'),
+    'Ivory lining': dict(name='Limewashed lining', rgb='b9a68a', tex='plaster'), 'Ivory plate': dict(name='Sand plate', rgb='cbb894', tex='plate'),
+    'Pipe ivory': ('Pipe rust', '8a4a34', .55, .4), 'Rescue orange': ('Case orange', 'e8641c', .5, .05),
+    'Marking white': ('Stencil sand', 'ecdcb8', .7), 'Hold red': ('Hold yellow', 'e2a61e', .5, .1),
+    'Pool water': ('Red desert', 'c2643c', .7), 'Lane plate': dict(name='Lane plate, sooted', rgb='6d655e', tex='tread'),
+    'Warm plaster': dict(name='Kiln plaster', rgb='c3a37e', tex='plaster'), 'Hall floor': dict(name='Hall floor, sooted', rgb='887a6b', rough=.5, tex='slabs', span=5),
+    'Bench leather': ('Bench hide', '4c3930', .65), 'Cabin boards': dict(name='Pattern pine', rgb='8f6442', tex='timber')},
+  assembly={
+    'Hull enamel': ('Hull pearl', 'e9e5da', .34, .1), 'Hull enamel, aged': ('Hull pearl, aged', 'd5d2c4', .42, .1),
+    'Hull cobalt': ('Hull jade', '1d6e55', .36, .25), 'Hull slate': ('Hull moss grey', '55625f', .45, .35),
+    'Hull recess': ('Hull deep green', '26352f', .6, .3), 'Harbour brass': ('Field bronze', 'b98d4a', .35, .7),
+    'Lamp globe': ('Honey lamp', 'ffdc9c', .3, 0, 5), 'Berth beacon': ('Jade beacon', 'bff5dc', .3, 0, 9),
+    'Coastguard cobalt': dict(name='Jade shell', rgb='236f58', tex='shell'),
+    'Cobalt canvas': dict(name='Jade canvas', rgb='2c6b52', tex='cloth'), 'Pale canvas': dict(name='Field linen', rgb='e8e0c8', tex='cloth'),
+    'Ivory lining': dict(name='Pearl lining', rgb='dcd8ca', tex='plaster'), 'Ivory plate': dict(name='Pearl plate', rgb='dedacd', tex='shell'),
+    'Pipe ivory': ('Pipe pearl', 'cfd2c8', .5, .3), 'Rescue orange': ('Specimen amber', 'e39a2e', .4, .1),
+    'Pool water': ('River jade', '3a9179', .4), 'Harbour steel': dict(name='Graphite frame', rgb='46514f', tex='steel'),
+    'Warm plaster': dict(name='Rain plaster', rgb='e9e4d6', tex='plaster'), 'Hall floor': dict(name='Hall floor, pale', rgb='b0b2a8', rough=.5, tex='slabs', span=5),
+    'Bench leather': ('Bench moss', '5b7850', .7), 'Cabin boards': dict(name='Oiled decking', rgb='b98a5c', tex='timber')})
+
+
+def site(home):
+    """From here on pieces are the ones of this home: its yard's side, its shapes and its finishes."""
+    global O, STYLE, YARD
+    at = SITES[home]
+    O, STYLE, YARD = at['o'], at['style'], at['yard']
+    fk.ALIAS.clear()
+    for old, new in LIVERY.get(STYLE, {}).items():
+        fk.ALIAS[old] = paint(**new) if isinstance(new, dict) else paint(*new)
+    return at
 
 
 def piece(text):
@@ -67,7 +112,12 @@ def aside(u=1):
 # ---- parts ------------------------------------------------------------------------------------------
 
 def rounded(x0, x1, z0, z1, r, n=5):
-    """An outline (x, z) with its upper corners round, from the lower left up and over."""
+    """An outline (x, z) with its upper corners round, from the lower left up and over. The League cuts them off, the
+    Assembly makes as much of them as there is room for."""
+    if STYLE == 'league':
+        r, n = r*1.25, 1
+    elif STYLE == 'assembly':
+        r, n = min(r*2.2, (x1-x0)/2-.01, z1-z0-.01), 6
     pts = [(x0, z0)]
     for cx, a0 in ((x0+r, 180), (x1-r, 90)):
         pts += [(cx+r*math.cos(math.radians(a0-90*i/n)), z1-r+r*math.sin(math.radians(a0-90*i/n))) for i in range(n+1)]
@@ -93,8 +143,26 @@ def portal(y, deep, inner, outer, color, z0=0., hard=False):
 
 
 def globes(x, y, z, turn, s=1.):
-    """The Compact's paired lamps, indoors: two white globes on brass arms."""
+    """The Compact's paired lamps, indoors: two white globes on brass arms. The League's is one in a cage, the
+    Assembly's a ring round a disc."""
     px, py = off(x, y, turn, 0, .06)
+    if STYLE == 'league':
+        box(px, py, z, .42*s, .12, .9*s, dark, turn, bevel=.03)
+        qx, qy = off(x, y, turn, 0, .24*s)
+        box(qx, qy, z, .26*s, .22*s, .62*s, globe, turn)
+        with fine():
+            for k in (-.38, .38):
+                box(qx, qy, z+k*s, .4*s, .34*s, .08*s, dark, turn)
+            for i in sides:
+                for j in (-.02, .4):
+                    cx, cy = off(x, y, turn, i*.16*s, j*s)
+                    box(cx, cy, z, .04*s, .04*s, .74*s, dark, turn)
+        return
+    if STYLE == 'assembly':
+        a, b = (x, y, z+.1*s), (*off(x, y, turn, 0, 1.), z+.1*s)
+        spun(a, b, [(.0, .46*s), (.12, .46*s), (.16, .42*s), (.16, .36*s), (.1, .33*s)], cobalt, 10)
+        spun(a, b, [(.06, .32*s), (.14, .27*s), (.18, .14*s), (.19, 0)], globe, 10)
+        return
     box(px, py, z, .3*s, .12, .5*s, brass, turn, bevel=.03)
     for k in sides:
         a, b = off(x, y, turn, 0, .3*s), off(x, y, turn, k*.34*s, .42*s)
@@ -105,6 +173,25 @@ def globes(x, y, z, turn, s=1.):
         lathe(*b, [(r*math.sin(math.pi*i/6), z+.2*s-r*math.cos(math.pi*i/6)) for i in range(7)], globe, 10)
         with fine():
             lathe(*b, [(.09*s, z-.06*s), (.12*s, z+.03*s)], brass, 6)
+
+
+def emblem(x, y, z, s, turn, color=white):
+    """Whose house it is, flat on a wall: the Compact's lintel over an arch, the League's rising slashes, the Assembly's
+    ring round a dot."""
+    if STYLE == 'compact':
+        return fc.arch(x, y, z, s, turn, color)
+    o = (math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0)
+
+    def f(pts):
+        face([(*off(x, y, turn, a*s, .0), z+b*s) for a, b in pts], color, o)
+    if STYLE == 'league':
+        for k in sides:
+            f([(k*.5+.62, -.9), (k*.5+.08, -.9), (k*.5-.62, .9), (k*.5-.08, .9)])      # rising to the right for who looks at them
+        return
+    ring = [(math.cos(math.tau*i/24), math.sin(math.tau*i/24)) for i in range(25)]
+    for p, q in zip(ring, ring[1:]):
+        f([(p[0], p[1]), (q[0], q[1]), (q[0]*.74, q[1]*.74), (p[0]*.74, p[1]*.74)])
+    f([(p[0]*.3, p[1]*.3) for p in ring[:-1:2]])
 
 
 def beam(a, b, deep, wide, color=steel, turn=None):
@@ -243,9 +330,17 @@ def store(name, door_y=8.):
             with fine():
                 box(out(u*cx), q, 1.9, .96, .96, .5, ochre)
                 box(out(u*cx), q, 9.6, 1.1, 1.1, .16, steel)
-        fk.shape([(a, q+k*.35, z) for k in sides for a, z in
-                  ((-cx, 10.9), (-cx+1.5, 10.9), (-cx+3.4, 11.7), (cx-3.4, 11.7), (cx-1.5, 10.9), (cx, 10.9), (cx, 12.6), (-cx, 12.6))],
-                 [tuple(range(8)), tuple(range(8, 16))]+[(i, (i+1) % 8, (i+1) % 8+8, i+8) for i in range(8)], blue, .06)
+        if STYLE == 'compact':
+            over(q, .35, [(-cx, 10.9), (-cx+1.5, 10.9), (-cx+3.4, 11.7), (cx-3.4, 11.7), (cx-1.5, 10.9), (cx, 10.9), (cx, 12.6), (-cx, 12.6)], blue)
+        elif STYLE == 'league':
+            truss((-cx, q, 11.95), (cx, q, 11.95), 1.4, .6, 8, blue, .13)
+            for s in sides:
+                bar((s*(cx-.2), q, 8.8), (s*(cx-2.9), q, 11.2), .17, blue, 6)
+        else:
+            low = [(cx*math.cos(math.pi*i/14), 10.5+1.8*math.sin(math.pi*i/14)) for i in range(15)]
+            over(q, .35, low+[(-cx, 13.), (cx, 13.)], enamel, 0)
+            for k in sides:
+                over(q+k*.39, .05, low+[(a, b+.32) for a, b in low[::-1]], cobalt, 0)
         for s in sides:
             beam((s*cx, q, 12.1), (s*(x-T), q, 12.1), 1., .5)
             # the haunch at the wall
@@ -267,6 +362,43 @@ def store(name, door_y=8.):
     skin()
     roof()
     keel()
+
+
+def over(y, half, pts, color, bevel=.06):
+    """A flat piece across the lane: its outline (x, z), as deep as half to each side of y."""
+    n = len(pts)
+    fk.shape([(a, y+k*half, z) for k in sides for a, z in pts],
+             [tuple(range(n)), tuple(range(n, 2*n))]+[(i, (i+1) % n, (i+1) % n+n, i+n) for i in range(n)], color, bevel)
+
+
+def braces(s, x, ys, z0=-.4, z1=11.3, skip=()):
+    """The League's red trestles against a wall that looks to s*X, one in each bay."""
+    for a, b in zip(ys, ys[1:]):
+        m = (a+b)/2
+        if m in skip:
+            continue
+        for q in (a, b):
+            bar((s*x, q, z0), (s*x, m, z1), .24, cobalt, 6)
+        with fine():
+            bar((s*x, a+(m-a)*.45, z0+(z1-z0)*.45), (s*x, b+(m-b)*.45, z0+(z1-z0)*.45), .15, cobalt, 5)
+            box(s*x, m, z1, .5, 1.1, .7, cobalt, bevel=.06)
+
+
+def hoop(y, rx, rise, z, deep=1.3, thick=.9, n=20, hard=True):
+    """The Assembly's rib over a roof, from eave to eave: pearl with a jade band in it."""
+    a = [(rx*math.cos(math.pi*i/n), z+rise*math.sin(math.pi*i/n)) for i in range(n+1)]
+    b = [((rx+thick)*math.cos(math.pi*i/n), z+(rise+thick)*math.sin(math.pi*i/n)) for i in range(n+1)]
+    for i in range(n):
+        for k, (p, q, c, d) in enumerate(((a, b, enamel, deep/2), (0, 0, cobalt, deep/2+.05))):
+            if k:                                       # the band is narrower and stands proud
+                p = [(u+(v-u)*.3, w+(t-w)*.3) for (u, w), (v, t) in zip(a, b)]
+                q = [(u+(v-u)*.7, w+(t-w)*.7) for (u, w), (v, t) in zip(a, b)]
+            pts = [(u, y+e*d, w) for e in sides for u, w in (p[i], p[i+1], q[i+1], q[i])]
+            fk.shape(pts, [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (3, 2, 6, 7)], c)
+    if hard:
+        for i in range(0, n, 2):
+            (u, w), (v, t) = a[i], a[i+2]
+            solid((u+v)/2, y, (w+t)/2+thick/2, math.hypot(u-v, w-t), deep, thick, 0, 0, math.degrees(math.atan2(w-t, v-u)))
 
 
 def skin():
@@ -310,6 +442,8 @@ def skin():
             for z, r in ((.55, .2), (1.05, .13)):
                 for a, b in zip(COLS, COLS[1:]):
                     pipe([(s*(x+.5), a-.8, z), (s*(x+.5), b+.8, z)], r, white_pipe if r > .15 else brass, 8)
+        if STYLE == 'league':
+            braces(s, x+1.35, COLS[::-1], skip=(11,)+((33,) if inner else ()))
     for f in sides:
         turn = 0 if f > 0 else 180
         for s in sides:
@@ -341,9 +475,16 @@ def roof():
         box(0, k*(y-.6), z+.7, W-5, 1.6, 1.4, enamel, bevel=.3)
         solid(0, k*(y-.6), z+.7, W-5, 1.6, 1.4)
     # the spine
-    extrude((0, -36, z), (0, 36, z), [(-9.5, 0), (9.5, 0), (9.5, 1.), (6.6, 3.9), (-6.6, 3.9), (-9.5, 1.)], enamel)
     solid(0, 0, z+1.9, 17., 72, 3.8)
-    for i in range(9):
+    if STYLE == 'league':
+        saw(9.5, 36, z, 9)
+    elif STYLE == 'assembly':
+        vault((0, -36, z), (0, 36, z), 9.5, 4.8, 9)
+        for q in COLS[::2]:
+            hoop(q, W/2-.6, 9.4, z)
+    else:
+        extrude((0, -36, z), (0, 36, z), [(-9.5, 0), (9.5, 0), (9.5, 1.), (6.6, 3.9), (-6.6, 3.9), (-9.5, 1.)], enamel)
+    for i in range(9) if STYLE == 'compact' else ():
         q = -32+8*i
         box(0, q+4, z+2.05, 19.4, .7, 4.3, cobalt if i % 4 == 3 else under, bevel=.2) if i < 8 else None
         for s in sides:                                 # its windows lie on the slope
@@ -351,7 +492,7 @@ def roof():
             with fine():
                 for k in (-1.3, 1.3):
                     box(s*8.16, q+k, z+2.44, 2.7, .16, .2, under, 0, 0, s*45)
-    for q in (-20, 4, 24):
+    for q in (-20, 4, 24) if STYLE == 'compact' else ():
         box(0, q, z+4.4, 5., 6., 1.1, under, bevel=.2)
         solid(0, q, z+4.4, 5., 6., 1.1)
         with fine():
@@ -388,11 +529,64 @@ def roof():
         for i in range(w):
             hx, hy = off(a, 31, t, (i-(w-1)/2)*2.4, (4.42 if t % 180 == 0 else 5.92))
             box(hx, hy, z+2.1, 1.8, .12, 1.4, cabin if (i+t//90) % 3 else recess, t, -15.5)
+    if STYLE == 'league':                               # the furnace that heats the yard
+        for q, h in ((33.4, 9.), (28.6, 7.)):
+            lathe(out(-26), q, [(1.7, z), (1.5, z+1.2), (1.1, z+1.6), (.95, z+h)], under, 14)
+            for t in (.35, .7, .98):
+                lathe(out(-26), q, [(1.25, z+h*t), (1.25, z+h*t+.35)], cobalt, 14, False)
+            lathe(out(-26), q, [(.8, z+h), (.8, z+h+.06)], cabin, 10, False)
+            solid(out(-26), q, z+h/2, 2., 2., h)
     fc.mast(out(-20), 31, z, 9., True)
     solid(out(-20), 31, z+3, 1.6, 1.6, 6)
     for i in sides:
         for j in sides:
             fc.lamps(i*(x-1.2), j*(y-1.3), z+1.4, 0, 1.7 if j < 0 else 1.3)
+
+
+def saw(half, long, z, teeth, along=False):
+    """A sawtooth roof over 2 half by 2 long, its teeth one behind the other along Y (or, along, X); glazed on the steep side."""
+    t = 2*long/teeth
+    def put(a, b, c):
+        return (b, a, c) if along else (a, b, c)
+    for i in range(teeth):
+        q = -long+i*t
+        sec = [(q, z), (q+t, z), (q+t, z+.7), (q+.9, z+4.1), (q+.2, z+4.1), (q, z+.7)]
+        fk.shape([put(k*half, a, b) for k in sides for a, b in sec],
+                 [tuple(range(6)), tuple(range(6, 12))]+[(j, (j+1) % 6, (j+1) % 6+6, j+6) for j in range(6)], enamel if i % 2 else enamel2, .05)
+        n = round(half/1.6)
+        for j in range(n):                              # the panes of the steep side
+            a = -half+(j+.5)*2*half/n
+            c = cabin if (i*5+j*3) % 7 not in (2, 5) else glass_dark
+            box(*put(a, q+.02, z+2.4), *((.16, 2*half/n-.5) if along else (2*half/n-.5, .16)), 2.7, c)
+        for k in sides:                                 # red gables
+            fk.shape([put(k*(half+e), a, b) for e in (.02, .2) for a, b in ((q+.1, z+.2), (q+t-.1, z+.2), (q+t-.1, z+.55), (q+.8, z+3.95), (q+.3, z+3.95))],
+                     [tuple(range(5)), tuple(range(5, 10))]+[(j, (j+1) % 5, (j+1) % 5+5, j+5) for j in range(5)], cobalt)
+        with fine():
+            for k in (-.5, .5):
+                box(*put(k*half, q+t*.6, z+2.35), *((t*.5, .5) if along else (.5, t*.5)), .5, under)
+
+
+def vault(a, b, half, high, n):
+    """A glass barrel over a hall, lit from inside, between pearl ribs with a jade line."""
+    a, b = Vector(a), Vector(b)
+    v = b-a
+    def arc(k, m=18):
+        return [(half*k*math.cos(math.pi*i/m), high*k*math.sin(math.pi*i/m)) for i in range(m+1)]
+    extrude(a, b, [(-half-.5, 0), (half+.5, 0), (half+.5, .7), (-half-.5, .7)], enamel)
+    r = Vector((v.y, -v.x, 0)).normalized()
+    for i in range(n):
+        p, q = a+v*(i+.12)/n, a+v*(i+.88)/n
+        ring = arc(1.)
+        for j in range(18):
+            face([tuple(o+r*u+Vector((0, 0, w))) for o, (u, w) in ((p, ring[j]), (q, ring[j]), (q, ring[j+1]), (p, ring[j+1]))],
+                 vaulted if (i*3+j//3) % 7 else glass_dark, r*ring[j][0]+Vector((0, 0, .1+ring[j][1])))
+        with fine():
+            for j in (3, 6, 9, 12, 15):
+                bar(tuple(p+r*ring[j][0]*1.01+Vector((0, 0, ring[j][1]*1.01))), tuple(q+r*ring[j][0]*1.01+Vector((0, 0, ring[j][1]*1.01))), .1, under, 5)
+    for i in range(n+1):
+        m = a+v*i/n
+        d = v.normalized()*(v.length/n*.13)
+        extrude(m-d, m+d, arc(1.05), cobalt if i % 3 == 0 else enamel)
 
 
 def keel():
@@ -430,6 +624,14 @@ def mouth(f, title, board):
         solid(k*(LANE/2+.8), y-f*(T+.3), 5.6, 1.6, .5, 11.2)
     solid(0, y+f*.55, CLEAR+1.1, LANE, 1.1, 2.2)
     turn = 0 if f > 0 else 180
+    if STYLE == 'league':                               # its slashes on both jambs, for who comes in
+        for k in sides:
+            for i in range(5):
+                a, z = k*(LANE/2+1.55), 1.2+i*1.9
+                face([(a+q*k, y+f*1.13, z+w) for q, w in ((-.95, 0), (.95, 1.0), (.95, 1.8), (-.95, .8))], white, (0, f, 0))
+    elif STYLE == 'assembly':
+        for k in sides:
+            emblem(*off(0, y+f*1.4, turn, k*8.4, 0), 14.2, .95, turn, cobalt)
     box(0, y+f*.62, 14.2, 19., 1.3, 2.6, enamel, turn, bevel=.3)
     solid(0, y+f*.62, 14.75, 19., 1.3, 1.5)
     letters(title, 0, y+f*1.29, 14.0, 2., turn, cobalt)
@@ -555,14 +757,28 @@ def neck(a, b, z=2.):
 
 @piece('Export pier of Tidemark Station, 64 x 86 m: the origin store with a lane 16 m wide and 10 m high from the lift shuttle to the freighter, the berth outside')
 def tidemark_pier():
-    global O
-    O = -1
-    store('Tidemark')
-    mouth(1, 'HOME LIFT', ('OUTER', 'QUAY'))
-    mouth(-1, 'SOUNDING', ('OUTER', 'QUAY'))
+    pier('tidemark', (-30.5, 36.5), (-45.5, 69))
+
+
+@piece('Export pier of Cinderbank Station: as Tidemark\'s, mirrored, in the League\'s red trestles')
+def cinderbank_pier():
+    pier('cinderbank', (-30.5, 30.), (-46.5, 79.5), 4.8)      # over the ore boxes on the hull's arm, into its girder
+
+
+@piece('Export pier of Ilex Station: as Tidemark\'s, in the Assembly\'s pearl shells and jade ribs')
+def ilex_pier():
+    pier('ilex', (-30.5, 36.5), (-46., 79))
+
+
+def pier(home, a, b, z=2.):
+    """a, b: the neck to the hull, as (u, y)."""
+    at = site(home)
+    store(at['name'])
+    mouth(1, 'HOME LIFT', YARD.split())
+    mouth(-1, at['ship'], YARD.split())
     shuttle_arms()
     berth()
-    neck((out(-30.5), 36.5), (out(-45.5), 69))
+    neck((out(a[0]), a[1]), (out(b[0]), b[1]), z)
     with fine():                                       # nobody sees the inside from afar
         marks()
         banks()
@@ -672,7 +888,7 @@ def end_wall(f):
     for s in sides:
         m = s*21.
         box(m, y-f*.08, 7.2, 17.5, .16, 1.5, cobalt, bevel=.03)
-        letters('OUTER QUAY', m, y-f*.17, 7.16, 1.2, turn, white)
+        letters(YARD, m, y-f*.17, 7.16, 1.2, turn, white)
         for z, r in ((9.6, .34), (10.5, .2), (11., .13)):
             pipe([(s*12.2, y-f*.5, z), (s*30.6, y-f*.5, z)], r, white_pipe if r > .15 else brass, 10)
         for i in range(5):
@@ -974,8 +1190,8 @@ def crane():
                 box(x*8.1, y*1.74, 10.35, .1, .06, .5, amber)
     with fine():
         bar((-8.2, 1.2, 10.7), (8.2, 1.2, 10.7), .05, dark, 6)
-        letters('OUTER QUAY  3 T', 0, .99, 10.33, .5, 0, dark)
-        letters('OUTER QUAY  3 T', 0, -.99, 10.33, .5, 180, dark)
+        letters(YARD+'  3 T', 0, .99, 10.33, .5, 0, dark)
+        letters(YARD+'  3 T', 0, -.99, 10.33, .5, 180, dark)
 
 
 @piece('Crane of the pier, its trolley: runs across on the bridge')
@@ -1026,12 +1242,28 @@ def cradle():
     solid(0, 0, .37, 11.6, 23.6, .74)
 
 
+# Those that show a livery, for the other two: tidemark's are struct.home.<part>, theirs struct.home.<home>_<part>.
+def _again(home, part):
+    f, text = PIECES[part]
+
+    def g():
+        site(home)
+        f()
+    PIECES[f'{home}_{part}'] = (g, f"{text} ({SITES[home]['name']} Station)")
+
+
+for _home in ('cinderbank', 'ilex'):
+    for _part in ('gate', 'crewdoor', 'collar2', 'crane'):
+        _again(_home, _part)
+
+
 # ---- run --------------------------------------------------------------------------------------------------
 
 def main():
     want = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     for key in want or PIECES:
         f, text = PIECES[key]
+        site('tidemark')                                # unless the piece says whose it is
         f()
         fk.export(key, text, 7400 if key.endswith('_pier') else None)
     fk.done()

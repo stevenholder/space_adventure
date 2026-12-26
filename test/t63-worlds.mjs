@@ -3,7 +3,7 @@
  * One of the planets beside Haven (docs/WORLDS.md), on a server that simulates
  * it alone (SA_WORLD): what it sends, its stations and its shuttles, and a ride
  * from the city or the first outpost to the station overhead, and back.
- * The wire only. By the clock, up to 8 min (Tidemark 12).
+ * The wire only. By the clock, up to 8 min (a home with a public hall 12).
  *
  *   make harness ARGS="t63-tidemark t63-cinderbank t63-ilex t63-conflict"
  */

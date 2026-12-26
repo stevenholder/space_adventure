@@ -582,8 +582,10 @@ eye is 40 cm away.
 
 ### The home stations' annexes (from 2026-12-26)
 
-`struct.home.*`: `tools/bpy/home_stations.py [-- piece ...]`, on the Frontier's kit below and with its rules. A piece stands on
-a station's deck where the `pieces` of its hull put it (`docs/WORLDS.md` "Stations"). After a change run
+`struct.home.*`: `tools/bpy/home_stations.py` and `home_annex.py` `[-- piece ...]`, on the Frontier's kit below and with its rules. A piece stands on
+a station's deck where the `pieces` of its hull put it (`docs/WORLDS.md` "Stations"). The three homes share their shapes:
+`site(home)` in `home_stations.py` says on which side the pier lies, picks the shapes that differ (`STYLE`) and names the finishes that
+`export()` swaps for the Compact's (`LIVERY`). `home_annex.py` has the halls, the links and the crew's bridges. After a change run
 `node tools/solids.mjs --write`, which writes `server/data/station_solids.json`. To look at it in the game:
 `godot --path client/godot -- -orbitalCapture <dir> -station tidemark.station -views <file>`, a line per picture:
 name, eye x y z, looked at x y z, in the station's frame.
