@@ -179,20 +179,9 @@ public partial class FrontierHud : Control
 
     private float gap = -1, alpha = 1;
     internal float ReticleOpacity => alpha;
-    private void Reticle(Vector2 center)
-    {
-        float gap = Mathf.Max(7,this.gap);
-        if (alpha<=.01f) return;
-        var ink = new Color(Ink,alpha);
-        var light = new Color(White,alpha);
-        foreach (Vector2 v in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right })
-        {
-            DrawLine(center+v*gap,center+v*(gap+11),ink,5,true);
-            DrawLine(center+v*gap,center+v*(gap+11),light,2,true);
-        }
-        DrawCircle(center,5,ink);
-        DrawCircle(center,3,light);
-    }
+    private static readonly CombatOptions DefaultSight = new();
+    private void Reticle(Vector2 center) =>
+        (LayoutOptions?.Combat ?? DefaultSight).DrawSight(this,center,gap,alpha);
 
     public override void _Draw()
     {

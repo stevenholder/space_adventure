@@ -8,6 +8,7 @@ namespace SpaceAdventure.Game;
 public partial class Station
 {
     private FrontierHud guidance;
+    internal Settings PlayerSettings;
     private bool expanded;
     private static readonly Vector3[] Doors = { new(8,0,12), new(14,0,6), new(26,0,6), new(36,0,12) };
 
@@ -132,10 +133,11 @@ public partial class Station
     {
         if (guidance == null)
         {
-            guidance = new FrontierHud();
+            guidance = new FrontierHud { LayoutOptions=PlayerSettings };
             AddChild(guidance);
             guidance.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         }
+        if (pistol!=null) pistol.ReducedMotion=PlayerSettings?.Combat.ReducedMotion==true;
         guidance.Visible = MenuOpen?.Invoke() != true && locker == null && cue != SceneCue.Approach && !Descending;
         if (!guidance.Visible) return;
         var goal = CurrentGoal();

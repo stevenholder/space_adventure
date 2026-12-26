@@ -30,6 +30,7 @@ namespace SpaceAdventure.Game.UI
         }
 
         private readonly Control _root;
+        internal CombatOptions Options = new();
         private readonly List<Popup> _popups = new();
         private readonly ColorRect[] _markerTicks = new ColorRect[4];
         private readonly ColorRect[] _incoming = new ColorRect[8];
@@ -82,7 +83,10 @@ namespace SpaceAdventure.Game.UI
         /// <summary>A landed hit somewhere in the world: pop the number.</summary>
         public void Damage(Vector3 worldPoint, int amount, bool kill, bool stopped = false)
         {
+            if (!Options.Numbers) return;
             var l = Styles.Display_(amount.ToString(), kill ? 26 : stopped ? 15 : 18, kill ? Styles.Amber : stopped ? Styles.Shield : Styles.Cream);
+            l.AddThemeConstantOverride("outline_size",4);
+            l.AddThemeColorOverride("font_outline_color",Styles.Ink);
             _root.AddChild(l);
             // Volley legibility: stagger siblings horizontally a touch.
             _popups.Add(new Popup { Label = l, WorldPos = worldPoint, BornAt = Clock.Now, Stagger = (_popups.Count % 3 - 1) * 14 });
@@ -109,7 +113,7 @@ namespace SpaceAdventure.Game.UI
         public void HoldMarker(double seconds) => _markerUntil = Clock.Now + seconds;
 
         /// <summary>True while a marker is drawn.</summary>
-        public bool MarkerHeld => Clock.Now < _markerUntil;
+        public bool MarkerHeld => Options.Markers && Clock.Now < _markerUntil;
 
         /// <summary>The word under the reticle ("STOPPED", "PEN", "" for an unarmored hit); the rig and the selftest read it.</summary>
         public string MarkerWord => _markerWord?.Text ?? "";
@@ -134,7 +138,7 @@ namespace SpaceAdventure.Game.UI
             {
                 var p = _popups[i];
                 double age = now - p.BornAt;
-                if (age > NumberSeconds)
+                if (!Options.Numbers || age > NumberSeconds)
                 {
                     p.Label.QueueFree();
                     _popups.RemoveAt(i);
@@ -142,7 +146,7 @@ namespace SpaceAdventure.Game.UI
                 }
                 float k = (float)(age / NumberSeconds);
                 Vec3 at = Frame.ToSim(p.WorldPos);
-                Vector3 world = Frame.Draw(at + at.Normalized() * (NumberRiseMeters * k));
+                Vector3 world = Options.ReducedMotion ? Frame.Draw(at) : Frame.Draw(at + at.Normalized() * (NumberRiseMeters * k));
                 if (cam.IsPositionBehind(world)) { p.Label.Visible = false; continue; }
                 Vector2 sp = cam.UnprojectPosition(world);
                 p.Label.Visible = true;
@@ -156,10 +160,21 @@ namespace SpaceAdventure.Game.UI
             for (int i = 0; i < 4; i++)
             {
                 var t = _markerTicks[i];
-                t.Visible = marker;
-                if (!marker) continue;
+                t.Visible = Options.Markers && marker;
+                if (!t.Visible) continue;
                 t.Color = _markerKill ? Styles.Amber : _markerHead ? HeadshotColor : _markerStopped ? Styles.Shield : Styles.Cream;
                 float len = _markerHead ? 16 : _markerStopped ? 9 : 12, thick = _markerHead ? 4 : 3, off = _markerHead ? 14 : 11;
+                // In alternate palettes a kill closes the ticks into a diamond.
+                // A headshot still uses the larger size, including on a kill.
+                bool diamond=Options.Palette!=0 && _markerKill;
+                if (Options.Palette!=0 && (_markerHead || _markerKill))
+                    t.Color=FactionMark.Tint(Stance.Enemy,Options.Palette);
+                if (diamond)
+                {
+                    off=_markerHead ? 9 : 7;
+                    len=off*2*Mathf.Sqrt(2)+1;
+                }
+                t.Rotation=Mathf.DegToRad((diamond ? i is 0 or 3 : i%2==0) ? 45 : -45);
                 t.Size = new Vector2(len, thick);
                 t.PivotOffset = new Vector2(len / 2, thick / 2);
                 float dx = (i % 2 == 0 ? 1 : -1) * off;
@@ -167,16 +182,17 @@ namespace SpaceAdventure.Game.UI
                 t.Position = new Vector2(cx + dx - len / 2, cy + dy - thick / 2);
             }
 
-            _markerWord.Visible = marker && _markerWord.Text != "";
+            _markerWord.Visible = Options.Armor && marker && _markerWord.Text != "";
             if (_markerWord.Visible) _markerWord.Position = new Vector2(cx - _markerWord.Size.X / 2, cy + 26);
 
             // Incoming arcs: sector 0 top-center, clockwise.
             for (int i = 0; i < 8; i++)
             {
                 var arc = _incoming[i];
-                bool on = now < _incomingUntil[i];
+                bool on = Options.Incoming && now < _incomingUntil[i];
                 arc.Visible = on;
                 if (!on) continue;
+                arc.Color = Options.Palette==0 ? Styles.Danger : FactionMark.Tint(Stance.Enemy,Options.Palette);
                 double ang = i * System.Math.PI / 4; // 0 ahead, + clockwise
                 float px = cx + (float)System.Math.Sin(ang) * (cx - 70);
                 float py = cy - (float)System.Math.Cos(ang) * (cy - 40);

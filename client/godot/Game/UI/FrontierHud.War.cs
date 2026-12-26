@@ -71,7 +71,7 @@ public partial class FrontierHud
         }
         float y = sites is { Count: > 0 } ? 121 : 86;
         if (War.Bar is { } bar) y = Capture(cx, y, bar) + 8;
-        if (War.Line is { } line) News(cx, y, line, Fade(War.LineFor, WarFeed.Shows));
+        if (LayoutOptions?.Combat.News!=false && War.Line is { } line) News(cx, y, line, Fade(War.LineFor, WarFeed.Shows));
         if (War.Bar != null) return;
         float fade = Fade(War.EnteredFor, EnteredShows);
         if (War.Planet != null) Welcome(cx, War.Planet, null, "", White, fade);
@@ -121,9 +121,11 @@ public partial class FrontierHud
         float x = cx - w / 2;
         DrawColoredPolygon([new(x, y), new(x + w - 10, y), new(x + w, y + 10), new(x + w, y + 42), new(x + 10, y + 42), new(x, y + 32)], new Color(Glass, Glass.A * fade));
         Color edge = line.Side switch { Stance.Enemy => new("ff8063"), Stance.Friend => Cyan, _ => Muted };
+        if (FactionMark.Palette!=0) edge=FactionMark.Tint(line.Side);
         DrawRect(new Rect2(x, y, 4, 32), new Color(edge, fade));
         if (fade > .5f) FactionMark.Plate(this, new Vector2(x + 30, y + 21), 26, line.Faction);
-        Text(x + 56, y + 28, line.Text, 19, new Color(line.Side == Stance.Enemy ? new Color("ffc7b8") : White, fade));
+        var enemyText=FactionMark.Palette==0 ? new Color("ffc7b8") : edge.Lightened(.48f);
+        Text(x + 56, y + 28, line.Text, 19, new Color(line.Side == Stance.Enemy ? enemyText : White, fade));
     }
 
     /// <summary>A name across the screen; owner null for one nobody holds.</summary>

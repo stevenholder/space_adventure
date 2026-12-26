@@ -1618,6 +1618,29 @@ body copy, 16 px captions, 22–28 px headings and HUD numerals, and
 
 ### Combat feedback
 
+**Esc → Settings → Combat & motion** saves local preferences separately
+from interface scale. Reset combat & motion restores the standard palette,
+white cross and dot at 100%, normal motion and all six notifications.
+
+- Team markers use circles for allies, triangles for enemies and squares
+  for neutral contacts. Blue & gold and Mint & violet are alternatives to
+  Standard. They preserve faction crests and use a diamond for a confirmed
+  kill. A headshot still has a larger marker.
+- Choose cross and dot, cross alone or ring and dot. Preview white, yellow,
+  cyan or pink on light and dark backgrounds. Size adjusts stroke length,
+  thickness and dot size from 75% to 150%. The same sight preferences
+  apply on the training range.
+- Reduced motion cuts cosmetic walking bob by 85% outside aim transitions
+  and removes the upward drift of damage numbers.
+- Independently toggle hit markers, armor result text, damage numbers,
+  incoming direction, the headshot sound and war updates. Turning off
+  war updates leaves the capture objective visible.
+
+All options use the existing visibility checks, hit events, marker
+durations and incoming sectors. No extra contacts, bearings or hit
+information are available. Weapon spread, sight fade, camera, recoil,
+aim transitions and damage rules stay unchanged.
+
 - **Damage numbers**: spawn at the hit's world point, drift up 0.8 m
   over 0.6 s while fading; `cream` normal, `amber` + size 26 crits;
   stacking hits offset horizontally so volleys read as counts.
