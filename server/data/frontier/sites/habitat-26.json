@@ -60,7 +60,7 @@
  {"id":"struct.assembly.fern","east":-0.15,"north":24.67,"yaw":45.74}
 ],
 "people": [
- {"def":"npc.haven.ranger","east":-6.78,"north":6.68,"yaw":204,"route":[[-4.25,4.25],[-6.25,2.25],[-27.25,1.25],[-27.08,0.5],[-27.25,1.25],[-4.25,2.25],[-4.25,4.75],[-6.78,6.68]],"jobs":[{"stop":3,"action":"watch","face":[-26.48,0.09]},{"stop":7,"action":"watch","face":[-7.19,5.77]}]},
+ {"def":"npc.haven.ranger","east":-6.78,"north":6.68,"yaw":204,"route":[[-4.25,4.25],[-6.25,2.25],[-27.25,1.25],[-27.32,0.44],[-27.25,1.25],[-4.25,2.25],[-4.25,4.75],[-6.78,6.68]],"jobs":[{"stop":3,"action":"watch","face":[-26.48,0.09]},{"stop":7,"action":"watch","face":[-7.19,5.77]}]},
  {"def":"npc.herd.alpaking","east":-35.31,"north":-0.54,"yaw":3,"route":[[-25.75,1.25],[-25.25,-0.75],[-26.45,-2.85],[-25.25,0.25],[-25.99,7.86],[-35.31,-0.54]],"jobs":[{"stop":2,"action":"watch","face":[-26.42,-0.85]},{"stop":4,"action":"watch","face":[-23.74,9.86]},{"stop":5,"action":"watch","face":[-35.19,1.46]}]},
  {"def":"npc.herd.alpaking","east":-21.06,"north":-3.46,"yaw":333,"route":[[-25.83,-16.02],[-25.08,-10.95],[-21.06,-3.46]],"jobs":[{"stop":0,"action":"watch","face":[-23.94,-14.02]},{"stop":1,"action":"watch","face":[-25.13,-8.95]},{"stop":2,"action":"watch","face":[-22.08,-1.46]}]},
  {"def":"npc.herd.alpaking","east":-22.95,"north":10.85,"yaw":49,"route":[[-27.17,16.4],[-32.39,13.9],[-22.95,10.85]],"jobs":[{"stop":0,"action":"watch","face":[-28.73,18.4]},{"stop":1,"action":"watch","face":[-33.54,15.9]},{"stop":2,"action":"watch","face":[-20.61,12.85]}]}
