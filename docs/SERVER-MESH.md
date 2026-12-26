@@ -73,6 +73,7 @@ One coordinate system covers the whole system. Each place has a fixed **origin**
 in it (metres, 64-bit) and simulates in its own local coordinates, so the
 position on the wire stays small and exact. Places do not rotate or move.
 Changing place is a shift by the difference of two origins, and nothing else.
+(Planets are about to turn: [SOLAR-SYSTEM](SOLAR-SYSTEM.md) "A border that turns".)
 
 `server/data/system.json` holds the origins, radii and borders,
 and reaches the client in `defs`. The client draws every planet at its true

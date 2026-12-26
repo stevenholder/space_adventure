@@ -3050,7 +3050,17 @@ Built behind the mesh, which production runs since #455.
 | Safety | homes safe everywhere; an outpost 110 m around, the rest of the contested planet open PvP | no safe ground there |
 | Inside a station | Haven Station's hangar in each faction's own hull | an inside for each |
 | Shuttles | the pairing of Haven's lines, every 4 minutes, free | one maker for all |
-| Sunlight | the sun never stands lower than 25 degrees under a sky | dark sides, or planets that turn |
+| Sunlight | the sun never stands lower than 25 degrees under a sky, until a world turns ([SOLAR-SYSTEM](SOLAR-SYSTEM.md)) | dark sides |
+
+## Planets that turn (#742, decided 2026-12-25)
+
+The owner decided: the planets turn, with day and night; a full day is 90 minutes;
+nights are moonlit; Haven first; night changes no rule. The planets go round the sun
+together for now. Orbits of their own come later (#743), for worlds that are closer or
+further and freight that takes less or more time. Contract, defaults and slices:
+[SOLAR-SYSTEM](SOLAR-SYSTEM.md). The largest default to review: Haven Station comes down
+from 3,850 m to 1,000 m over the port, as the other worlds' stations, so that it turns
+with Haven.
 
 ## Factions on the frontier (#547 slice W1, 2026-12-25; defaults chosen, open to review)
 
