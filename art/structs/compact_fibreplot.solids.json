@@ -1,0 +1,7 @@
+{
+ "id": "struct.compact.fibreplot",
+ "solids": [
+  {"kind": "box", "center": [0.0, -0.3, 0.0], "half": [9.8, 0.35, 8.3], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}
