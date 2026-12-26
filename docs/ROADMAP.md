@@ -1,5 +1,10 @@
 # Roadmap
 
+**Combat accessibility (defaults chosen, open to review).** Playtest the
+two alternate team palettes and shape recognition against bright terrain
+and dark interiors. Compare the sight preview with the practice range.
+Test reduced motion and muted alerts with identical PvP loadouts.
+
 **Accessibility and HUD (defaults chosen, open to review).** Expanded
 preserves the familiar readouts. Compare Compact in combat, test the
 left-hand objective with chat open and check text at maximum size in
