@@ -17,13 +17,13 @@ const Z = -0.4;
 t.road(2.5, [[-30, -23, Z], [0, -21, Z], [32, -23, Z], [32, 0, Z]], 1);
 t.road(2.5, [[0, 0, Z], [0, 24, Z], [32, 24, Z], [32, 0, Z]], 1);
 
-t.add("overhang", -15, 13.4, 180, Z);
+t.add("overhang", -15, 13.4, 180, Z + 0.06);
 t.add("ringaerial", 13, 13.6, 270, Z);
 t.add("hut", -13, -12.4, 0, Z);
 t.add(C + "tent", 14, -11, 90, Z); t.add(C + "tent", 22, -14, 0, Z); t.add(C + "tent_small", 27, -9, 40, Z);
 t.add(C + "campfire", 15, -17.4, 0, Z); t.add(C + "mess", 7.6, -14, 90, Z);
 t.add("granite", 23, 12.4, 90, Z);
-t.add("granite", -41, -17, 40, Z);
+t.add("granite", -42.4, -16, 40, Z);
 t.add("granite", -24, 35, 10, Z);
 t.add("granite", 12, 36, 195, Z);
 t.add("granite", 44, 8, 260, Z);

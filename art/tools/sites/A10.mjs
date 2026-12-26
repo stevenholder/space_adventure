@@ -5,9 +5,10 @@
  * node art/tools/sites/A10.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
-const t = new Town("A10", "assembly", { r: 140, floor: ["yard", "yard_half", "boardwalk", "boardwalk_bend", "boardwalk_tee", "pad"], seed: 1010 });
+const t = new Town("A10", "assembly", { r: 140, floor: ["verge_long", "verge", "verge_half", "verge_slim", "verge_patch", "yard", "yard_half", "boardwalk", "boardwalk_bend", "boardwalk_tee", "pad"], seed: 1010 });
 t.allow = [/^checkpoint .* stands on a road/];
 t.probe = "fir_b";
 t.pad(-62, -40, 62, 60, 0);
@@ -88,10 +89,11 @@ t.garrison([
   ["guard", ...at("checkpoint", "post.0")], ["guard", ...at("rampart_steps", "post.0", 1)], ["guard", ...at("rampart_steps", "post.0", 2)],
   ["gunner", ...at("relay", "post.0")], ["guard", ...at("control", "post.1")], ["guard", ...at("seedvault", "post.0")],
   // out of sight
-  ["guard", -4.6, -28.6, 180, 0.08], ["gunner", -14.4, -17.4, 330, 4], ["guard", -8, 21, 200, 0.08], ["guard", 27.4, -29, 340, 0.08],
+  ["guard", -7.5, -29, 180, 0.08], ["gunner", -14.4, -17.4, 330, 4], ["guard", -8, 21, 200, 0.08], ["guard", 24.6, -26, 340, 0.08],
 ]);
 t.mark("capture", t.the("seedvault", "capture"));
 t.mark("counter", t.the("desk", "work.0"), 0, 2.4);
 t.nodes.push({ def: "node.resin", east: -86, north: -34, grade: 2 });
 
+edges(t, { most: 900 });
 process.exit(t.finish("art/tools/sites/A10.mjs", [0, 0], arg("force")));

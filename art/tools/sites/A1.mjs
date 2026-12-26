@@ -6,9 +6,10 @@
  * node art/tools/sites/A1.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
-const t = new Town("A1", "assembly", { r: 190, floor: ["yard", "yard_half", "pad", "drain"], seed: 101 });
+const t = new Town("A1", "assembly", { r: 190, floor: ["verge_long", "verge", "verge_half", "verge_slim", "verge_patch", "yard", "yard_half", "pad", "drain"], seed: 101 });
 t.allow = [/^footbridge .* stands on a road/, /^drain .* stands on a road/, /^checkpoint .* stands on a road/];
 t.probe = "fir_b";
 const A = 4, B = 8, WEST = -31, EAST = 56;
@@ -63,15 +64,15 @@ for (const [e, n, y] of [[-73, 38.4, 90], [79, 44.6, 90]]) set("potting", e, n, 
 for (const [id, e, n, y, h = 0] of [
   // the lower streets and the market
   ["stall", -19, -13, 0], ["stall", -11, -13, 0], ["stall", -1, -13, 0], ["stall", 8, -13, 0], ["stall", 15, -30, 270], ["stall", 15, -38, 270], ["stall", -32, -34, 90], ["bench", -15, -28, 45], ["bench", -3, -28, 315], ["bench", -15, -41, 135],
-  ["crates", 16, -20, 90], ["cart", 14, -12, 80], ["crates", -33, -46, 90], ["cart", -33, -24, 10], ["trolley", -28, -13, 90], ["low_wall", -33.6, -10, 90], ["low_wall", 20.6, -14, 90], ["bed", 20.6, -26, 90], ["bed", 20.6, -32, 90], ["low_wall", -34.4, -56, 90], ["low_wall", -16, -59.6, 0],
+  ["crates", 16, -20, 90], ["cart", 14, -12, 80], ["crates", -33, -46, 90], ["cart", -33, -24, 10], ["trolley", -28, -13, 90], ["low_wall", -34, -17, 90], ["low_wall", 20.6, -14, 90], ["bed", 20.6, -26, 90], ["bed", 20.6, -32, 90], ["low_wall", -34.4, -56, 90], ["low_wall", -16, -59.6, 0],
   ["crates", -47.6 - 4, -16, 90], ["crates", -57, -12.6, 0], ["cart", -50, -50, 0], ["tank_ball", -84, -34, 0], ["pipe_run", -90, -24, 90], ["pipe_run", -80, -44, 90], ["low_wall", -50, -56, 90], ["low_wall", -72, -10, 0], ["low_wall", -96, -10, 0], ["bench", -80, -9.6, 0],
   ["low_wall", -20, 9.6, 0], ["low_wall", 14, 9.6, 0], ["low_wall", 27, 9, 0], ["bed", -44, 9.6, 0], ["bed", -50, 9.6, 0], ["low_wall", 68, 9.4, 0], ["low_wall", 90, 9.4, 0], ["crates", 76, 9.8, 0], ["low_wall", 40, -12, 90], ["fuelstand", 66, -14, 0], ["crates", 69.6, -36, 90], ["crates", 90, -42, 0], ["cart", 80, -44, 80], ["low_wall", 60, -52, 90], ["low_wall", 40, -46, 90], ["low_wall", 104, -14, 90], ["glasshouse", 50, -54, 90],
   // the lower terrace
   ["desk", -23.4, 34.6, 180, A], ["crates", -24, 40, 90, A], ["low_wall", 46, 33, 90, A], ["low_wall", 47.4, 40, 90, A], ["crates", 45.6, 50, 90, A], ["low_wall", -22, 48, 90, A], ["awning", -21.4, 56, 90, A], ["trolley", -20, 60, 30, A], ["drying", 42, 60, 90, A], ["bench", 12, 66.4, 180, A], ["low_wall", -4, 66.8, 0, A], ["low_wall", 32, 66.8, 0, A], ["trolley", -41, 32, 20, A], ["crates", -39, 45, 90, A], ["crates", -99, 70, 0, A],
   // the homes
   ["bench", -14, 84, 180, B], ["bed", 17, 86, 90, B], ["low_wall", 22, 82.4, 0, B], ["low_wall", -36, 78, 0, B], ["potting", 47, 99, 180, B], ["bench", 30, 83.4, 180, B], ["drying", 17, 104.6, 0, B], ["crates", -16, 104, 0, B], ["low_wall", 40, 112, 0, B], ["low_wall", -30, 112, 0, B], ["bench", 4, 112, 180, B],
-  ["banner", -72, 8.8, 300], ["banner", -104, 8, 290], ["banner", -48, -8.8, 270], ["banner", -50.6, -62, 230], ["banner", -36, -72, 200], ["banner", 20, -8.6, 0], ["banner", 37.6, -58, 160], ["banner", 22, -58, 190], ["banner", 34, 8.6, 180], ["banner", 72, -9, 90], ["banner", 110, 8.8, 80], ["banner", -22, 31, 180, A], ["banner", 45, 29.6, 180, A],
-  ["sign", -59, 8, 270], ["sign", 37.4, -10, 20], ["sign", -36, -9.6, 60], ["sign", 22.4, -58 - 1.4 + 3, 150], ["sign", 48, 8.6, 60],
+  ["banner", -72, 8.8, 300], ["banner", -104, 8, 290], ["banner", -48, -8.8, 270], ["banner", -49, -30, 270], ["banner", -36, -72, 200], ["banner", 13.6, -8.6, 0], ["banner", 43, -57, 160], ["banner", 22, -58, 190], ["banner", 34, 8.6, 180], ["banner", 72, -9, 90], ["banner", 110, 8.8, 80], ["banner", -22, 31, 180, A], ["banner", 45, 29.6, 180, A],
+  ["sign", -59, 8, 270], ["sign", 37.4, -10, 20], ["sign", -31, -8, 60], ["sign", 22.4, -58 - 1.4 + 3, 150], ["sign", 48, 8.6, 60],
 ]) set(id, e, n, y, h);
 for (const [pts, off, step, yaw, h] of [[[[-100, 0], [104, 0]], -7.6, 17, 0, 0], [[[-42, -14], [-42, -58]], 5.4, 14, 270, 0], [[[30, -14], [30, -58]], 7.6, 15, 270, 0], [[[-20, 27.4], [30, 27.4]], -5.4, 16, 0, A], [[[-50, 80], [60, 80]], 2.4, 16, 180, B], [[[-50, 109], [60, 109]], -2.4, 18, 0, B]])
   for (const [e, n, , a0] of along(pts, step)) { const a = (a0 + 90) * Math.PI / 180; set("lamp", e + off * Math.sin(a), n + off * Math.cos(a), yaw, h, { must: false }); }
@@ -90,7 +91,7 @@ t.staff({
 }, H, 19);
 t.walks([
   ["porter", [[-24, 30], [6, 26], [30, 29]]], ["runner", [[-40, 80], [5, 80], [50, 80]]], ["grower", [[-74, 23], [-40, 23]]], ["botanist", [[62, 23], [96, 23]]], ["courier", [[-26, -18], [2, -18], [14, -24]]],
-  ["loader", [[-52, -8], [-20, -8], [18, -8]]], ["runner", [[-20, 109], [40, 109]]], ["porter", [[70, -42], [92, -42]]],
+  ["loader", [[-22, -8], [0, -8.4], [13, -8]]], ["runner", [[-20, 109], [40, 109]]], ["porter", [[70, -42], [92, -42]]],
 ], H);
 t.garrison([
   ["gunner", ...at("fernhouse", "post.1")], ["guard", ...at("fernhouse", "post.0")], ["guard", ...at("rowhouse", "post.0")], ["guard", ...at("dispatch", "post.0")], ["gunner", ...at("workshop", "post.0")],
@@ -100,4 +101,5 @@ t.mark("capture", t.the("fernhouse", "capture"));
 t.mark("counter", t.the("desk", "work.0"), 0, -2.2);
 t.nodes.push({ def: "node.resin", east: -128, north: -40, grade: 2 }, { def: "node.carbon", east: 128, north: 60, grade: 2 }, { def: "node.crystal", east: 124, north: -60, grade: 2 }, { def: "node.ore.copper", east: -70, north: -100, grade: 2 }, { def: "node.silica", east: 70, north: -100, grade: 2 });
 
+edges(t, { most: 900 });
 process.exit(t.finish("art/tools/sites/A1.mjs", [0, 0], arg("force")));

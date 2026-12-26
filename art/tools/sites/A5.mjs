@@ -5,9 +5,10 @@
  * node art/tools/sites/A5.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
-const t = new Town("A5", "assembly", { r: 140, floor: ["yard", "yard_half", "pad"], seed: 505 });
+const t = new Town("A5", "assembly", { r: 140, floor: ["verge_long", "verge", "verge_half", "verge_slim", "verge_patch", "yard", "yard_half", "pad"], seed: 505 });
 t.pad(-82, -64, 86, 62, 0);
 t.network(); t.gates = [];
 t.read(arg("ground"));
@@ -62,4 +63,5 @@ t.mark("capture", t.the("calyx", "capture"));
 t.mark("counter", t.the("desk", "work.0"), 2.2, 0);
 t.nodes.push({ def: "node.resin", east: -88, north: 60, grade: 2 }, { def: "node.carbon", east: 92, north: -34, grade: 2 });
 
+edges(t, { most: 900 });
 process.exit(t.finish("art/tools/sites/A5.mjs", [0, 0], arg("force")));
