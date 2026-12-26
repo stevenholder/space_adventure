@@ -1,16 +1,16 @@
 {
   "harness": "SimDump --authority (C# Predictor, Game/Core/Prediction.cs)",
-  "url": "ws://127.0.0.1:18080/ws",
-  "server_build": "b828a2d-dirty",
+  "url": "ws://127.0.0.1:18558/ws",
+  "server_build": "dev",
   "corrupt_dist_m": 4.0,
-  "pre_dist_m": 4.0,
+  "pre_dist_m": 3.9999999999999996,
   "snap_dist_m": 0.0,
-  "correction_ms": 50.465999999999894,
-  "forced_tick": 190,
-  "corrected_tick": 191,
+  "correction_ms": 53.808899999999994,
+  "forced_tick": 170,
+  "corrected_tick": 171,
   "forced_dir": [
-    0.9990174425068367,
-    -0.04431872704737018,
+    0.9999985145584418,
+    -0.001723624352873935,
     0.0
   ],
   "pass": true

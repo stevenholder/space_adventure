@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"math"
+	"strings"
 	"testing"
 
 	"space-adventure/server/data"
@@ -80,6 +81,11 @@ func TestRefineryEveryItemHasOneRecipe(t *testing.T) {
 			// issued to whoever owns no undersuit (sim.IssueUndersuit)
 			if makes[id] != 0 || it.Value != 0 {
 				t.Errorf("%s is the output of %d recipes and worth %d, want 0 and 0 (it is issued)", id, makes[id], it.Value)
+			}
+		case strings.HasPrefix(id, "freight."):
+			// the places of the Contested Frontier make it (docs/FRONTIER-WAR.md)
+			if makes[id] != 0 {
+				t.Errorf("%s is the output of %d recipes, want 0 (it comes out of a place's store)", id, makes[id])
 			}
 		case it.Station == "dock":
 			// a dock is what a finished site becomes (Phase 24), never made

@@ -221,6 +221,11 @@ type client struct {
 	damageMult   float64
 	lootExtra    float64
 	lootExtraPOI float64
+	// respawnAt is the place on the frontier it chose to come back at (capture.go).
+	respawnAt string
+	chose     bool // said so, or that it wants none
+	waited    int  // ticks its coming back has waited for that
+	hauled    int  // cases sold that made no point of standing yet
 	// lootCharm is the worn accessories' loot_extra (refreshGear).
 	lootCharm float64
 	// reconRange is Recon's discovery_range bonus (refreshSkillMults):
@@ -288,6 +293,7 @@ type link struct {
 	travel bool // the game can cross between hosts (?mesh=1)
 	queue  bool // and wait in a line (?queue=1)
 	pack   bool // and read a world file (?pack=1)
+	war    bool // and knows of the supply war (?war=1)
 	ahead  bool // opened before the character arrived
 
 	rttMu      sync.Mutex
@@ -296,7 +302,7 @@ type link struct {
 }
 
 func newLink(conn *websocket.Conn, r *http.Request) *link {
-	l := &link{conn: conn, delta: r.URL.Query().Get("delta") == "1", pack: r.URL.Query().Get("pack") == "1", out: make(chan msg, outQueue), down: make(chan struct{})}
+	l := &link{conn: conn, delta: r.URL.Query().Get("delta") == "1", pack: r.URL.Query().Get("pack") == "1", war: r.URL.Query().Get("war") == "1", out: make(chan msg, outQueue), down: make(chan struct{})}
 	l.last.Store(time.Now().UnixNano())
 	// Oversized frames are rejected with close code 1009 by the library
 	// (PROTOCOL: max message size 64 KiB).

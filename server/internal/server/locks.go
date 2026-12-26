@@ -54,7 +54,9 @@ func hasLock(v *vehicle, reg *defs.Registry) bool { return !v.public && v.def(re
 func (s *Server) locked(v *vehicle) bool { return v.Locked && v.Owner != "" && hasLock(v, s.reg) }
 
 // shutTo is whether the lock keeps c, who stands outside, out.
-func (s *Server) shutTo(c *client, v *vehicle) bool { return s.locked(v) && !s.together(c, v.Owner) }
+func (s *Server) shutTo(c *client, v *vehicle) bool {
+	return v.convoy != nil || s.locked(v) && !s.together(c, v.Owner)
+}
 
 // lockItself is when somebody left v: the last one out shuts the door.
 func (s *Server) lockItself(v *vehicle) {

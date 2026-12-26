@@ -29,6 +29,7 @@ export const MSG = {
   TRANSFER_READY: 0x0016,
   PLACE_DATA: 0x0017,
   QUEUE: 0x0018,
+  WAR: 0x001b,
   SNAPSHOT_DELTA: 0x0019, // instead of SNAPSHOT, with ?delta=1
 }
 
@@ -375,7 +376,7 @@ export const OP = {
   // Phase 32: fit/strip an attachment {weapon, slot, attach | strip}; the ammo type {weapon, type}.
   RELOAD: 0x0005, MOD: 0x0022, AMMO: 0x0023,
   // Factions (docs/FRONTIER-WAR.md): `pledge` {npc, join}.
-  PLEDGE: 0x0030,
+  PLEDGE: 0x0030, FREIGHT: 0x0031, DRAW: 0x0032, RESPAWN_AT: 0x0033, FACTION_STORE: 0x0034,
 }
 
 // A `deliver` cmd_result body (Phase 24): `{bill:[{item,qty}...], pct,

@@ -102,6 +102,8 @@ type cmdWorld struct {
 	Place         func(item string, take func() error) (id uint32, reason string)
 	ChestMove     func(id uint32, side string, f func(chest *store.Player) error) ([]store.Stack, error)
 	PickUp        func(id uint32) string
+	Freight       func(freightReq) (*freightAnswer, error) // the supply war (war.go)
+	FactionStore  func(storeReq) (*storeAnswer, error)
 	// Phase 24: Deliver moves up to qty of item into a site's bill under
 	// the world lock (take moves from Player, returns how many), saves it,
 	// and swaps a finished site for what it becomes. qty 0 is a peek.
@@ -786,6 +788,34 @@ func handleCmd(now time.Time, req protocol.Cmd, w cmdWorld) protocol.CmdResult {
 			if m, err := w.Machine(body.Structure, machineReq{Action: "peek"}); err == nil {
 				out["machine"] = m
 			}
+		}
+		return reply(protocol.StatusOK, encodeJSON(out))
+
+	case protocol.OpFreight:
+		var body freightReq
+		if !decodeStrict(req.Data, &body) || body.Qty > 1000 || body.Qty < -1000 {
+			return reply(protocol.StatusMalformed, nil)
+		}
+		if w.Freight == nil {
+			return reply(protocol.StatusNotFound, nil)
+		}
+		out, err := w.Freight(body)
+		if err != nil {
+			return refuseErr(err)
+		}
+		return reply(protocol.StatusOK, encodeJSON(out))
+
+	case protocol.OpFactionStore:
+		var body storeReq
+		if !decodeStrict(req.Data, &body) {
+			return reply(protocol.StatusMalformed, nil)
+		}
+		if w.FactionStore == nil {
+			return reply(protocol.StatusNotFound, nil)
+		}
+		out, err := w.FactionStore(body)
+		if err != nil {
+			return refuseErr(err)
 		}
 		return reply(protocol.StatusOK, encodeJSON(out))
 

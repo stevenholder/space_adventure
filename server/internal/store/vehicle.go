@@ -39,6 +39,7 @@ type Vehicle struct {
 	ArrivalID string
 	MadeMs    int64
 	UsedMs    int64 // last sat in or opened
+	Loan      bool  // drawn at a place of the frontier: never kept (docs/FRONTIER-WAR.md)
 }
 
 // NewVehicleID makes a vehicle's id.
@@ -48,7 +49,7 @@ func NewVehicleID() string { return NewCharacterID() }
 // more, is gone, or was written since.
 var ErrVehicleStale = errors.New("store: the vehicle has moved on or changed")
 
-const vehicleColumns = `id, def, owner, owner_name, planet, instance, state, x, y, z, qx, qy, qz, qw, health, locked, autolock, stacks, rev, made_ms, used_ms, port`
+const vehicleColumns = `id, def, owner, owner_name, planet, instance, state, x, y, z, qx, qy, qz, qw, health, locked, autolock, stacks, rev, made_ms, used_ms, port, loan`
 
 // ReadVehicles returns the rows where matches (portable SQL with $N for args)
 // in order of id, inside a caller's transaction if q is one.
@@ -63,14 +64,14 @@ func ReadVehicles(ctx context.Context, q Queryer, where string, args ...any) ([]
 		var v Vehicle
 		var owner, port, arrival sql.NullString
 		var at [7]sql.NullFloat64
-		var locked, auto int
+		var locked, auto, loan int
 		var stacks string
 		if err := rows.Scan(&v.ID, &v.Def, &owner, &v.OwnerName, &v.Planet, &v.Instance, &v.State,
 			&at[0], &at[1], &at[2], &at[3], &at[4], &at[5], &at[6],
-			&v.Health, &locked, &auto, &stacks, &v.Rev, &v.MadeMs, &v.UsedMs, &port, &arrival); err != nil {
+			&v.Health, &locked, &auto, &stacks, &v.Rev, &v.MadeMs, &v.UsedMs, &port, &loan, &arrival); err != nil {
 			return nil, fmt.Errorf("store: scanning vehicle: %w", err)
 		}
-		v.Owner, v.ArrivalID, v.Locked, v.AutoLock = owner.String, arrival.String, locked != 0, auto != 0
+		v.Owner, v.ArrivalID, v.Locked, v.AutoLock, v.Loan = owner.String, arrival.String, locked != 0, auto != 0, loan != 0
 		if v.State == VehicleTowed {
 			v.Port = port.String
 		}
@@ -138,7 +139,7 @@ func (v *Vehicle) args() ([]any, error) {
 		return 0
 	}
 	out := append([]any{v.ID, v.Def, owner, v.OwnerName, planet, v.Instance, v.State}, at...)
-	return append(out, v.Health, flag(v.Locked), flag(v.AutoLock), string(stacks), v.Rev, v.MadeMs, v.UsedMs, port), nil
+	return append(out, v.Health, flag(v.Locked), flag(v.AutoLock), string(stacks), v.Rev, v.MadeMs, v.UsedMs, port, flag(v.Loan)), nil
 }
 
 // MakeVehicle inserts v. Asked again, because the answer to the first time was
@@ -149,7 +150,7 @@ func MakeVehicle(ctx context.Context, db execer, v *Vehicle) error {
 		return err
 	}
 	return oneVehicle(db.ExecContext(ctx, `INSERT INTO vehicle (`+vehicleColumns+`)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
 		ON CONFLICT (id) DO UPDATE SET owner = excluded.owner, owner_name = excluded.owner_name, state = excluded.state,
 		x = excluded.x, y = excluded.y, z = excluded.z, qx = excluded.qx, qy = excluded.qy, qz = excluded.qz, qw = excluded.qw,
 		health = excluded.health, locked = excluded.locked, autolock = excluded.autolock, stacks = excluded.stacks,

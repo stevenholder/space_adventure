@@ -72,6 +72,8 @@ type Server struct {
 	// tick's stream. Without this, DropLoot's LootDropped event went to a
 	// nil ctx.Events and no client ever saw one.
 	pendingEvents []protocol.Event
+	war           *warState // nil: nobody fights over this place (war.go); guarded by mu
+
 	// Phase 10 bounty machine (bounty.go), guarded by mu.
 	bounty         *bountyState
 	bountyRepostAt time.Time
@@ -361,6 +363,8 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	var residents []resident
 	var allColliders []protocol.Collider
 	var allProps []protocol.Prop
+	marks := map[string][]defs.Mark{} // of each place with a site
+	placeOf := map[uint32]string{}    // of each NPC of one
 	// World entity ids are drawn from a separate range above where player
 	// ids (Server.nextID, starting at 1) will ever reach in a single run, so
 	// the two id spaces never collide and player ids keep starting at 1
@@ -374,11 +378,16 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		}
 		allColliders = append(allColliders, cols...)
 		allProps = append(allProps, props...)
+		warMarks(marks, z.Place, placements)
 		for _, p := range placements {
+			if p.Type == defs.MarkEntity {
+				continue
+			}
 			worldID++
 			kind := sim.EntityKind(protocol.EntityTypeTarget)
 			var data any
 			if p.Type == "npc" {
+				placeOf[worldID] = z.Place
 				kind = sim.EntityKind(protocol.EntityTypeNPC)
 				// sim.NPCState carries the post and respawn timer the sim
 				// owns; the AI runner's own state lives separately in
@@ -550,6 +559,10 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	if !empty {
 		s.addVehicle(public)
 	}
+	var err error
+	if s.war, err = newWar(reg, marks); err != nil {
+		return nil, err
+	}
 	for _, e := range worldEnts {
 		if e.Kind != sim.EntityKind(protocol.EntityTypeNPC) {
 			continue
@@ -558,6 +571,9 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 			n.wander = wanderOf[e.ID] // 0 for every zone NPC
 			n.herd = herdOf[e.ID]
 			s.npcAI = append(s.npcAI, n)
+			if s.war != nil {
+				s.war.addPost(placeOf[e.ID], n)
+			}
 		}
 	}
 	// The terrain frame is pre-encoded once, AFTER flattening above: it is
@@ -575,12 +591,12 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	if empty {
 		// no rocks
 	} else if t.Fine != nil {
-		p, err := newPack(reg.Planet.ID, allColliders, allProps)
+		w, err := reg.Made()
 		if err != nil {
 			return nil, err
 		}
-		s.pack, s.sided = p, true
-		s.solid = append(s.solid, p.solids...)
+		s.pack, s.sided = newPack(w, reg.Planet.ID, allColliders, allProps), true
+		s.solid = append(s.solid, s.pack.solids...)
 	} else if q, err := terrain.Decode(t.Encode()); err == nil {
 		for _, r := range sim.RockScatter(q, uint32(s.seed)) {
 			s.solid = append(s.solid, sim.RockCollider(r))
@@ -897,6 +913,7 @@ func (s *Server) tick() {
 	}
 	s.stepDrags(tick)
 	s.stepNPCs(tick)
+	s.stepConvoys(tick)
 	s.stepResidents()
 	s.stepPlayerVitals()
 	revives := s.stepDownChannels()
@@ -1042,6 +1059,12 @@ func (s *Server) tick() {
 	}
 	gearDue := s.gearDueLocked(tick)
 	s.sendVehicleNews()
+	saveWar := s.stepWar(tick)
+	var takers []*client
+	if s.war != nil {
+		s.stepCapture(tick)
+		takers, s.war.pay = s.war.pay, nil
+	}
 	vehiclesDue := s.vehiclesDue
 	s.vehiclesDue = nil
 	s.mu.Unlock()
@@ -1057,6 +1080,10 @@ func (s *Server) tick() {
 	s.payKills(kills)
 	if len(machineKeys) > 0 {
 		go s.persistKeys(machineKeys)
+	}
+	s.payCapture(takers)
+	if saveWar {
+		go s.persistKeys([]string{s.warKey()})
 	}
 	if len(vehiclesDue) > 0 {
 		go s.writeVehicles(vehiclesDue)
@@ -1264,7 +1291,6 @@ func (s *Server) clearSpawnAt(self uint32, st sim.State) sim.State {
 
 func (s *Server) findSpawn(self uint32, st sim.State) (sim.State, bool) {
 	side := terrain.Cross(st.Facing, terrain.Normalize(st.Pos))
-	solid := s.collidersFor(self)
 	ground := s.terrain.At(st.Pos)
 	free := func(p sim.Vec) bool {
 		for _, seat := range s.seats {
@@ -1281,7 +1307,7 @@ func (s *Server) findSpawn(self uint32, st sim.State) (sim.State, bool) {
 			}
 		}
 		chest := p.Add(terrain.Normalize(p)) // 1 m up: clear of the ground and a pad's floor
-		for _, col := range solid {
+		for _, col := range s.collidersNear(self, chest) {
 			if sim.ColliderWithin(chest, sim.BodyRadius+0.1, col) {
 				return false
 			}
@@ -1588,6 +1614,7 @@ func (s *Server) worldFrames(c *client) (frames [][]byte) {
 			frames = append(frames, f.frame())
 		}
 	}
+	frames = append(frames, s.warFrames(c, c.link.Load())...)
 	frames = append(frames, s.portFrames()...)
 	return append(append(frames, s.ghostFrames()...), spawnFrame(c.entity))
 }
@@ -1830,6 +1857,8 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		return s.skillsCmd(c, req)
 	case protocol.OpWield:
 		return s.wieldCmd(c, req)
+	case protocol.OpDraw, protocol.OpRespawnAt:
+		return s.warPlaceCmd(c, req)
 	case protocol.OpPledge:
 		return s.pledgeCmd(c, req)
 	case protocol.OpChat:
@@ -2017,7 +2046,9 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				defer s.mu.Unlock()
 				return s.dailyLeftLocked(c.ownerKey(), item, limit, time.Now())
 			},
-			PickUp: func(id uint32) string { return s.startPickUp(c, id) },
+			PickUp:       func(id uint32) string { return s.startPickUp(c, id) },
+			Freight:      func(req freightReq) (*freightAnswer, error) { return s.freight(c, p, req) },
+			FactionStore: func(req storeReq) (*storeAnswer, error) { return s.factionStore(c, p, req) },
 			Deliver: func(id uint32, item string, qty int, take func(string, int) ([]store.Stack, error)) (deliverResult, error) {
 				return s.deliver(c, id, item, qty, take)
 			},
@@ -2376,6 +2407,7 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 	if found {
 		dist = rayOrigin.Sub(hit.Point).Len()
 	}
+	s.shotAt(c, rayOrigin, sim.Vec(ray.Dir), dist)
 	shotData := make([]byte, 0, 28)
 	for i := 0; i < 3; i++ {
 		shotData = appendF32(shotData, float32(ray.Origin[i]))

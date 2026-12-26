@@ -274,6 +274,9 @@ func clampU16(v int) uint16 {
 // respawn: at the safe zone nearest where the body lies. Caller holds s.mu.
 func (s *Server) stepPlayerVitals() {
 	for _, c := range s.clients {
+		if s.chooses(c) {
+			continue
+		}
 		respawned, bledOut := sim.StepVitals(&c.vitals, sim.DT)
 		if bledOut {
 			s.onPlayerDeath(c, 0)
@@ -282,6 +285,9 @@ func (s *Server) stepPlayerVitals() {
 			at := sim.SpawnStateAt(s.terrain, s.nearestSafeOrigin([3]float64(c.entity.State.Pos)))
 			if st := s.spaceport(); st != nil {
 				at = s.onDeck(st, st.Arrive)
+			}
+			if st, ok := s.warRespawn(c); ok {
+				at = st
 			}
 			c.entity.State = s.clearSpawnAt(c.entity.ID, at)
 		}
@@ -706,7 +712,7 @@ var downedAllowed = map[uint16]bool{
 	protocol.OpInventory: true, protocol.OpSkills: true, protocol.OpChat: true,
 	protocol.OpPartyInvite: true, protocol.OpPartyRespond: true, protocol.OpPartyLeave: true,
 	protocol.OpMissionList: true, protocol.OpMissionAbandon: true,
-	protocol.OpGiveUp: true, protocol.OpGatherCancel: true, protocol.OpWield: true,
+	protocol.OpGiveUp: true, protocol.OpGatherCancel: true, protocol.OpWield: true, protocol.OpRespawnAt: true,
 }
 
 // downedRefusal is the cmd gate: a refusal for a downed or dead player's cmd

@@ -4461,6 +4461,33 @@ On the Contested Frontier (a planet with a world file), and nowhere else:
 - A guard's round or blade does nothing to a player who is no foe of it, and flies past
   other NPCs who are none. A player's hurts whom it hits.
 
+#### The supply war (#547)
+
+On the Contested Frontier, whose 42 places belong to the factions. The rules in full, with every
+number: [FRONTIER-WAR](FRONTIER-WAR.md); the numbers live in `server/data/war.json`.
+
+- **What it is about**: camps and towns make raw freight, towns and capitals turn it into supply,
+  and every depot, outpost and crossing uses supply up. A place without supply loses its garrison,
+  its loaned vehicles and its use as a place to come back to. Nobody is ever stronger or
+  healthier because of supply.
+- **Freight** is an item, a case of 25 kg. Whoever is no enemy buys and sells it at a place's
+  counter; the price follows how short the place is, so a load to the front pays about three times
+  what it costs at home. 10 cases hauled to one's own faction are +1 standing.
+- **Convoys**: each faction sends its own trucks, slowly. Near a player such a truck is real: a
+  truck with a rover ahead, driven by people who stop and fight. When they are dead the cases are whose
+  hands they fall into.
+- **Taking a place**: stand within 12 m of its capture point, 60 s to bring the bar down and 60 s
+  to take it, faster with two or three. Only next to a place one's faction holds and supplies;
+  never a capital. +5 standing and 100 CR for everybody of the winners within 60 m. NPCs alone take only
+  crossings and outposts.
+- **Dead on the frontier**, a member of a faction may choose any supplied place of it to come back
+  at, for up to 10 s longer than usual; everybody else comes back at the nearest safe place.
+- **Loans**: a supplied place with bays lends a member one vehicle at a time.
+- **The faction's store**, at the quartermaster in the capital, sells members what the shipments
+  home became, by rank.
+- The war goes on while nobody is there, and an empty server never takes a faction's towns,
+  depots, camps, or the last way into its capital.
+
 ### Loot
 
 - A killed NPC with loot leaves one body at its death position. All successful

@@ -9,10 +9,12 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"space-adventure/server/internal/frontier"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/terrain"
+	"space-adventure/server/internal/war"
 )
 
 // A site file (docs/FRONTIER.md "Who does what") lays out one place of the
@@ -25,6 +27,7 @@ type Piece struct {
 	Pos    [3]float64 // as a ZoneProp's
 	Yaw    float64
 	Solids []PieceSolid
+	Points []PiecePoint
 }
 
 // PieceSolid is a solid in its piece's own frame.
@@ -77,6 +80,52 @@ type siteFile struct {
 		Yaw         float64
 		Height      *float64
 	}
+}
+
+// Mark is a spot with a name in a place: where it is captured, where a truck
+// stands (docs/FRONTIER-WAR.md "In a site's file").
+type Mark struct {
+	ID      string
+	Pos     [3]float64
+	Forward [3]float64
+}
+
+// MarkEntity is the type of a zone's entity that is only a mark.
+const MarkEntity = "mark"
+
+// War is what the supply war is played with, of a world that has one.
+type War struct {
+	Rules *war.Rules
+	Sites []war.Site
+	Links []war.Link // Length is the server's to say: it knows the roads
+	Ways  []string   // of each link, as the world file names it
+}
+
+// loadWar reads the war's rules for a world whose plan has places to hold.
+func loadWar(root, world fs.FS, reg *Registry) error {
+	if _, err := fs.Stat(world, "world.json"); err != nil {
+		return nil
+	}
+	w := &War{Rules: new(war.Rules)}
+	if err := readJSON(root, "war.json", w.Rules); err != nil {
+		return err
+	}
+	plan, err := frontier.Load(world)
+	if err != nil {
+		return err
+	}
+	at := map[string]int{}
+	for i, n := range plan.Nodes {
+		at[n.ID] = i
+		w.Sites = append(w.Sites, war.Site{ID: n.ID, Kind: n.Type, Owner: n.Owner})
+	}
+	for _, e := range plan.Edges {
+		w.Links = append(w.Links, war.Link{A: at[e.A], B: at[e.B], Kind: e.Type})
+		w.Ways = append(w.Ways, e.A+"-"+e.B)
+	}
+	reg.War = w
+	reg.Made = sync.OnceValues(func() (*frontier.World, error) { return frontier.Of(world) })
+	return nil
 }
 
 // markNPC is who of a capital's faction stands at a mark (docs/FRONTIER-WAR.md
@@ -141,6 +190,7 @@ func loadSites(world fs.FS, reg *Registry) error {
 			}
 		}
 		z.Even = true
+		z.Place = id
 		if n.ID != "" { // a small place is as high as the generator levels its middle
 			level := reg.Planet.Radius + n.Height
 			z.Level = &level
@@ -166,6 +216,7 @@ func loadSites(world fs.FS, reg *Registry) error {
 				return fmt.Errorf("defs: %s: no solids of %q: run node tools/solids.mjs --write in art/", name, p.ID)
 			}
 			piece := Piece{Asset: p.ID, Pos: at(p.East, p.North, p.Height), Yaw: p.Yaw}
+			piece.Points = k.Points
 			for _, r := range k.Solids {
 				piece.Solids = append(piece.Solids, solidOf(r))
 			}
@@ -192,6 +243,7 @@ func loadSites(world fs.FS, reg *Registry) error {
 			z.Entities = append(z.Entities, e)
 		}
 		for _, m := range s.Marks {
+			z.Entities = append(z.Entities, ZoneEntity{Type: MarkEntity, Def: m.ID, Pos: at(m.East, m.North, m.Height)})
 			if who := markNPC[m.ID]; who != "" && n.Owner != "" {
 				z.Entities = append(z.Entities, ZoneEntity{Type: "npc", Def: "npc." + n.Owner + "." + who, Pos: at(m.East, m.North, m.Height), Yaw: m.Yaw})
 			}

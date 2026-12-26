@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"space-adventure/server/data"
+	"space-adventure/server/internal/frontier"
 	"space-adventure/server/internal/terrain"
 )
 
@@ -674,6 +675,7 @@ type Zone struct {
 	Level  *float64 `json:"-"`
 	Even   bool     `json:"-"` // a height is over the zone's middle, not over the ground there
 	Pieces []Piece  `json:"-"`
+	Place  string   `json:"-"` // what world.json calls it, of a site
 }
 
 // SecurityZone is one zone's row in the defs `security` list (Phase 31).
@@ -759,6 +761,8 @@ type lootFile struct {
 // Registry is the indexed, parsed content of server/data, plus the built
 // `defs` message payload.
 type Registry struct {
+	Made         func() (*frontier.World, error) // the planet of a plan (docs/FRONTIER.md); nil: its ground comes from its seed
+	War          *War                            // nil: nobody fights over this world
 	StartCredits int64
 	StartItems   []StartItem
 	// StartVehicles is what SA_START gives a new character, one id a vehicle.
@@ -891,6 +895,9 @@ func LoadPlanet(id string) (*Registry, error) {
 	reg, err := loadWorld(data.FS, overlay{top, only{base, []string{"system.json", "residents.json"}}})
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", id, err)
+	}
+	if reg.Made != nil {
+		reg.Made = frontier.Open // the same, and one for the whole program
 	}
 	if reg.Planet.ID != id || len(reg.Zones) == 0 {
 		return nil, fmt.Errorf("defs: the world %q is %q, with %d zones", id, reg.Planet.ID, len(reg.Zones))
@@ -1127,6 +1134,9 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		return nil, err
 	}
 	if err := loadSites(world, reg); err != nil {
+		return nil, err
+	}
+	if err := loadWar(fsys, world, reg); err != nil {
 		return nil, err
 	}
 	// npcs.json gives the stock to the quartermaster; Mira sells it, and the

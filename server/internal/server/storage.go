@@ -40,6 +40,7 @@ func (s *Server) writeMoveLocked(row *rowCopy, keys ...string) error {
 	if s.store == nil {
 		return nil
 	}
+	keys = s.withWar(keys)
 	if s.mesh != nil {
 		return s.meshWrite(row, keys, nil)
 	}

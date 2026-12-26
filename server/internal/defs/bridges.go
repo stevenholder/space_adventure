@@ -50,10 +50,10 @@ func spanFor(width, deep float64) span {
 
 // ComposeBridges stands them in the world: what is solid of them, and what is drawn.
 func ComposeBridges(reg *Registry, field *terrain.Field) (colliders []protocol.Collider, props []protocol.Prop, err error) {
-	if reg.Planet.ID != "frontier" || reg.kit == nil {
+	if reg.Made == nil || reg.kit == nil {
 		return nil, nil, nil
 	}
-	w, err := frontier.Open()
+	w, err := reg.Made()
 	if err != nil {
 		return nil, nil, err
 	}
