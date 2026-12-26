@@ -212,12 +212,17 @@ namespace SpaceAdventure.Net
         [JsonProperty("day")] public DayDef Day { get; set; }
 
         /// <summary>The rotation from its axes to the system's, at t in the servers' Unix seconds (server defs/day.go).</summary>
-        public Sim.Quat Turn(double t)
+        public Sim.Quat Turn(double t) => Turn(Day, t);
+
+        public static Sim.Quat Turn(DayDef day, double t)
         {
-            if (Day == null) return Sim.Quat.Identity;
-            double n = t / Day.Length, half = Math.PI * (n - Math.Floor(n)), sin = Math.Sin(half);
-            return new Sim.Quat(Day.Pole[0] * sin, Day.Pole[1] * sin, Day.Pole[2] * sin, Math.Cos(half));
+            if (day == null) return Sim.Quat.Identity;
+            double n = t / day.Length, half = Math.PI * (n - Math.Floor(n)), sin = Math.Sin(half);
+            return new Sim.Quat(day.Pole[0] * sin, day.Pole[1] * sin, day.Pole[2] * sin, Math.Cos(half));
         }
+
+        /// <summary>Open space's: how all the worlds together go round their sun. Only the stars show it.</summary>
+        [JsonProperty("year")] public DayDef Year { get; set; }
 
         /// <summary>Where its middle is in the system.</summary>
         [JsonIgnore] public Sim.Vec3 Middle => new Sim.Vec3(Origin[0], Origin[1], Origin[2]);

@@ -91,7 +91,6 @@ internal static class WorldLook
 
     private static ShaderMaterial _sky, _sea; // of the planet drawn last: the sun moves in them
 
-    private const string HavenSun = "vec3(.64,.61,.51)";
 
     internal static IEnumerable<int> Install(string id, MeshInstance3D planet, TerrainField ground, Godot.Environment env,
         DirectionalLight3D sun, uint seed, Defs defs, PlaceDef place, AssetRegistry assets)
@@ -115,8 +114,8 @@ internal static class WorldLook
         if (k.Sea > 0)
         {
             water.Mesh = new SphereMesh { Radius = k.Sea, Height = k.Sea * 2, RadialSegments = 512, Rings = 256 };
-            water.MaterialOverride = _sea = HavenCoast.Paint(HavenCoast.Tide.Replace(HavenSun, "sun_way")
-                .Replace("uniform bool harbour=false;", "uniform bool harbour=false;\nuniform vec3 sun_way=vec3(0.,1.,0.);\nuniform vec3 deep : source_color;\nuniform vec3 shoal : source_color;")
+            water.MaterialOverride = _sea = HavenCoast.Paint(HavenCoast.Tide
+                .Replace("uniform bool harbour=false;", "uniform bool harbour=false;\nuniform vec3 deep : source_color;\nuniform vec3 shoal : source_color;")
                 .Replace("mix(vec3(.085,.56,.5),vec3(.013,.24,.36),", "mix(shoal,deep,"));
             _sea.SetShaderParameter("deep", new Color(k.Deep));
             _sea.SetShaderParameter("shoal", new Color(k.Shoal));
@@ -204,12 +203,10 @@ internal static class WorldLook
     {
         // Haven's coast sets up the light, the exposure and the shadows. Only then is it another planet.
         HavenCoast.Weather(env, sun);
-        _sky = HavenCoast.Paint(HavenCoast.Atmosphere.Replace(HavenSun, "sun_way").Replace("uniform float air = 1.;",
-                "uniform float air = 1.;\nuniform vec3 sun_way = vec3(0.,1.,0.);\nuniform vec3 zenith : source_color;\nuniform vec3 haze : source_color;")
-            .Replace("mix(vec3(.71,.85,.94),vec3(.045,.255,.59),pow(h,.39))", "mix(haze,zenith,pow(h,.39))")
-            .Replace("mix(vec3(.46,.64,.76),c,", "mix(haze*.82,c,"));
+        _sky = HavenCoast.Paint(HavenCoast.Atmosphere);
         _sky.SetShaderParameter("zenith", new Color(k.Zenith));
         _sky.SetShaderParameter("haze", new Color(k.Haze));
+        _sky.SetShaderParameter("bank_day", new Color(k.Haze) * .82f);
         if (env.Sky?.SkyMaterial is ShaderMaterial old && old.GetShaderParameter("stars").AsGodotObject() is Texture2D stars) _sky.SetShaderParameter("stars", stars);
         env.Sky = new Godot.Sky { SkyMaterial = _sky, RadianceSize = Godot.Sky.RadianceSizeEnum.Size64 };
         env.FogLightColor = new Color(k.Fog);
@@ -227,7 +224,7 @@ internal static class WorldLook
     private const float Lowest = .42f; // the sine of how high the sun stands at the least, under any sky
 
     /// <summary>
-    /// Where the light comes from at up. The planets do not turn, so some ground
+    /// Where the light comes from at up. A planet without a day does not turn, so some ground
     /// would never see the sun: under a sky it stands 25 degrees up at the least.
     /// Out of the air it is where it is.
     /// </summary>
@@ -244,7 +241,7 @@ internal static class WorldLook
             way = way.Length() < .05f ? day : way.Normalized();
         }
         _sky?.SetShaderParameter("sun_way", way);
-        _sea?.SetShaderParameter("sun_way", way);
+        Daylight.Globals(way, Vector3.One, Vector3.One);
         ground?.GetNodeOrNull<Land>("Land")?.Sunlight(way);
         return way;
     }

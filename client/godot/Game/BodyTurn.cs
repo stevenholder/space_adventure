@@ -137,7 +137,7 @@ namespace SpaceAdventure.Game
             for (int i = 0; i < to.Length; i++)
             {
                 Quaternion above = Quaternion.Identity;
-                for (int p = _sk.GetBoneParent(_tilt[i].bone); p >= 0; p = _sk.GetBoneParent(p)) above = _sk.GetBonePoseRotation(p) * above;
+                for (int p = _sk.GetBoneParent(_tilt[i].bone); p >= 0; p = _sk.GetBoneParent(p)) above = (_sk.GetBonePoseRotation(p) * above).Normalized();
                 to[i] = (above.Inverse() * new Quaternion(Vector3.Right, Mathf.DegToRad(_tilt[i].degrees)) * above * _sk.GetBonePoseRotation(_tilt[i].bone)).Normalized();
             }
             for (int i = 0; i < to.Length; i++) _sk.SetBonePoseRotation(_tilt[i].bone, to[i]);
