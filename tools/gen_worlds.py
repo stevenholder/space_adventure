@@ -78,7 +78,7 @@ def r(v):
 class Site:
     def __init__(self, faction):
         self.f = FACTION[faction]
-        self.props, self.colliders, self.entities = [], [], []
+        self.props, self.colliders, self.entities, self.yards = [], [], [], []
 
     def put(self, key, x, z, yaw=0, solid=True):
         name = key if '.' in key else self.f['kit']+'.'+key
@@ -110,6 +110,11 @@ class Site:
             e['grade'] = grade
         self.entities.append(e)
 
+    def yard(self, id, x, z, yaw, put):
+        """Kit pieces on one plane, level at (x, z): what is solid of them comes from the kit."""
+        self.yards.append(dict(id=id, pos=[r(x), 0, r(z)], yaw=r(yaw % 360),
+                               put=[dict(asset='struct.'+a, at=[r(v) for v in at], **(dict(yaw=yaw) if yaw else {})) for a, at, yaw in put]))
+
     def field(self, port):
         """The landing field: ships are parked at x 0, z 25 to 95, the shuttle at the port."""
         for z in (31, 61, 91):
@@ -128,7 +133,7 @@ class Site:
 
     def zone(self, id, dir, level, **more):
         return dict(id=id, origin_dir=dir, **more, flatten_radius=level, flatten_falloff=60,
-                    entities=self.entities, props=self.props, colliders=self.colliders)
+                    entities=self.entities, props=self.props, colliders=self.colliders, **(dict(yards=self.yards) if self.yards else {}))
 
 
 def city(faction, seed):
@@ -228,6 +233,37 @@ def city(faction, seed):
     return s
 
 
+def ring(a, r=242):
+    """A point at the atlas's angle a, 0 in the east and counted to the north."""
+    return r*math.cos(math.radians(a)), r*math.sin(math.radians(a))
+
+
+def outer_quay(s):
+    """The launch yard of Lantern Reach (docs/visual/homes/launch), site 4 of the atlas, and the haul road to it.
+
+    One frame, the atlas's: U to the right and V ahead of the hall's middle, 268 m out at 343 degrees. Everything
+    in it is at rest: platform down, bridge in, doors and gates shut. What moves it is the freight's state."""
+    a = 343
+    k = 'compact.quay_'
+    s.yard('outer_quay', *ring(a, 268), 90-a, [
+        (k+'hall', (0, 0, 0), 0), (k+'jetty', (0, 0, 0), 0), (k+'pad', (0, 0, 0), 0), (k+'fit', (0, 0, 0), 0), (k+'apron', (0, 0, 0), 0),
+        (k+'platform', (0, 0, 2), 0), (k+'leaf', (0, 4, 24), 0),
+        (k+'door', (-4, 6, 18.35), 0), (k+'door', (4, 6, 18.35), 180),
+        *((k+'gate', (8.75, .08, v), 0) for v in (8, 1, -6)), (k+'gate', (-8.75, .08, .8), 0),
+        # what waits outside: containers along the fence, a truck in its bay, a cart at the charger
+        ('compact.container', (-47.6, -.76, 4.5), 90), ('compact.container_pale', (-47.6, -.77, 11), 90),
+        ('compact.container_pale', (47.6, -.76, 5), 90), ('compact.container', (47.5, 1.9, 5.3), 86), ('compact.container', (44.2, -.7, 9.5), 12),
+        ('compact.truck', (45.4, -.7, -9.4), 0), ('compact.cart', (-23.6, .08, -14.9), 0), ('compact.cart', (-31.3, .08, 6.6), 90)])
+    # The haul road from Coil House, site 3, to the yard and on to where the street at z -30 comes out of the city.
+    for i in range(18):
+        b = 285+4*i
+        s.put(k+'road'+('_out' if b in (333, 337, 349) else '_in' if b == 353 else ''), *ring(b), 90-b)
+    for x in range(156, 229, 12):
+        s.put('street', x, -30, 90)
+    s.yard('coil_house_road', *ring(282.6), 180-282.6, [(k+'road_end', (0, 0, 0), 0)])
+    s.yard('outer_quay_sign', 205, -39.5, 270, [(k+'sign', (0, 0, 0), 0)])
+
+
 def outpost(faction, seed):
     s = Site(faction)
     f = s.f
@@ -309,7 +345,10 @@ def build():
             ('tidemark', 'Tidemark', 'compact', 20127, 'mob.blob.fish', 'Slipway pests', 'Accept before hunting. Cull 4 marked strays on the shore 270 m from the square.'),
             ('cinderbank', 'Cinderbank', 'league', 30211, 'mob.blob.cactoro', 'Belt gnawers', 'Accept before hunting. Cull 4 marked strays 270 m from the square.'),
             ('ilex', 'Ilex', 'assembly', 40361, 'mob.blob.mushnub', 'Seed thieves', 'Accept before hunting. Cull 4 marked strays 270 m from the square.')):
-        zone = city(faction, seed).zone('capital', [0, 1, 0], 290, **safe)
+        site = city(faction, seed)
+        if id == 'tidemark':
+            outer_quay(site)
+        zone = site.zone('capital', [0, 1, 0], 290, **safe)
         out |= world(id, name, 1500, seed, [zone], [(herd, 5, 268, 40), (herd, 5, -262, -60)], missions(id, herd, title, story))
     third = round(math.sqrt(3)/2, 12)
     zones = [outpost(f, i).zone(z, d, 260, security='safe', safe_radius=110) for i, (z, f, d) in enumerate((

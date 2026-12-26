@@ -661,8 +661,9 @@ stillages into a site.
   draws there), `set` (moves a piece aside up to 3 m or reports it), `tiles`, `green`, `staff`, `walks`, `garrison`
   and `mark` (docs/FRONTIER-WAR.md "In a site's file"), `finish`. Their own buildings are in
   `tools/bpy/compact_places.py [-- piece ...]` (Beacon, Buoy, Sailbank), `tools/bpy/compact_west.py`
-  (Davit, Breakers, Rime Bay) and `tools/bpy/compact_coast.py` (Low Wharf, Bell Sound, Kelp, Moraine), on top of
-  the kit in `frontier_compact.py`.
+  (Davit, Breakers, Rime Bay), `tools/bpy/compact_coast.py` (Low Wharf, Bell Sound, Kelp, Moraine) and
+  `tools/bpy/compact_quay.py` (Outer Quay, the launch yard of the home capital: hall, deck, bridge, what moves in it,
+  the haul road), on top of the kit in `frontier_compact.py`.
 - `tools/bpy/frontier_league.py [-- piece ...]` is the Kiln League's kit: 84 pieces from a foundry hall to a
   bench. A decorated `def` is a piece, its text the description; `place(lathebed, x, y, z, turn)` puts a
   small piece into a building as furniture. The basin, steps and retaining walls are made for terraces of

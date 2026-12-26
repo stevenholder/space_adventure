@@ -3086,6 +3086,13 @@ further and freight that takes less or more time. Contract, defaults and slices:
 from 3,850 m to 1,000 m over the port, as the other worlds' stations, so that it turns
 with Haven.
 
+### Launch yards of the homes (#758, defaults chosen 2026-12-26, open to review)
+
+- Outer Quay's landing deck lies 2 m under the transfer plane (4 and 6 m), because the lift stands on 2 m of gear; the atlas has one height.
+- Of the 24 m bridge the inner half is fixed and the outer 12 m slide out: a leaf of 24 m has nowhere to go but into the hoist's shaft.
+- The haul road is built from Coil House to the yard and on to the city's street at z -30, not all the way round.
+- Anybody may walk into the hall, the galleries and the deck. The home is safe everywhere, and nothing in it can be taken.
+
 ## Factions on the frontier (#547 slice W1, 2026-12-25; defaults chosen, open to review)
 
 Rules in `docs/GDD.md` "Factions and standing", contract in [FRONTIER-WAR](FRONTIER-WAR.md). Chosen while building:
