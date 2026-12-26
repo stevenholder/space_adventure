@@ -16,6 +16,8 @@ Explore the [faction-neutral collection](Faction-Neutral-v1/README.md) for share
 
 Explore [ancient alien civilizations](Ancient-Civilizations-v1/README.md) for relic equipment, armor, weapons, ships, vehicles, ruins and the disputed history of a trade route.
 
+Visit [three ancient worlds](Ancient-Worlds-v1/README.md) for reconstructions of the Nacre Courts, Cinder Archive and Choir of Glass, including their inhabitants, cities, wildlife, technology and guardians.
+
 Explore the [Scientists](Scientists-v1/README.md) for field instruments, expedition armor, weapons, ships, vehicles, observatories and a mystery in the convoy logs.
 
 Explore the [Salvagers](Salvagers-v1/README.md) for recovery tools, wreck suits, weapons, ships, vehicles, reclaimed buildings and a liner that became a neighborhood.
