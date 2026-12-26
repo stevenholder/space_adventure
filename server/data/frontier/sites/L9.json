@@ -161,6 +161,7 @@
  {"id":"struct.league.yardlamp","east":-5.11,"north":-4.21,"yaw":105,"height":0},
  {"id":"struct.league.yardlamp","east":20,"north":6.5,"yaw":90,"height":0},
  {"id":"struct.league.yardlamp","east":44,"north":-8.5,"yaw":90,"height":0},
+ {"id":"struct.league.flood","east":-16,"north":-10.4,"yaw":0,"height":0},
  {"id":"struct.league.flood","east":30,"north":-8.4,"yaw":0,"height":0},
  {"id":"struct.league.verge","east":-80,"north":24,"yaw":80,"height":-0.42},
  {"id":"struct.league.verge","east":-84,"north":-6,"yaw":95,"height":-0.5},

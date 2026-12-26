@@ -1081,5 +1081,417 @@ def jib():
     point('work.0', 1.6, .4, 0, 0)
 
 
+# ---- Flint Row -------------------------------------------------------------------------------------
+
+def slab_stone(x, y, z, w, d, h, turn=0., straps=2, c=sawn, hard=True):
+    """A sawn block on two bearers, strapped."""
+    r = fk._turned(turn)
+    for q in (-.32, .32):
+        p = r @ Vector((q*w, 0, 0))
+        box(x+p.x, y+p.y, z+.09, .24, d*.96, .18, wood, turn)
+    box(x, y, z+.18+h/2, w, d, h, c, turn, bevel=.03)
+    with fine():
+        for i in range(straps):
+            p = r @ Vector((((i+.5)/straps-.5)*w*.8, 0, 0))
+            box(x+p.x, y+p.y, z+.18+h/2, .1, d+.04, h+.04, ochre, turn)
+    if hard:
+        solid(x, y, z+(.18+h)/2, w, d, h+.18, turn)
+
+
+def saw(x, y, z, seed=1, wet=True):
+    """A gang saw: a block on its bed under a wheel as tall as two men."""
+    block(x, y, z, z+.7, 3.2, 9.4, conc)
+    for s in sides:
+        box(x+s*1.2, y, z+.78, .16, 9.4, .16, tread)
+    slab_stone(x, y+1.4, z+.76, 2.2, 4.6, 1.5, 0, 0, (sawn, flint)[seed % 2])
+    for s in sides:                                              # the frame over it
+        block(x+s*2.1, y-1.6, z, z+4.7, .5, .9, red)
+        block(x+s*2.1, y+.2, z, z+4.7, .4, .5, red, hard=False)
+    box(x, y-1.6, z+4.7, 4.9, 1.2, .6, ochre)
+    box(x+1.2, y-1.6, z+3.7, 1.2, 1., 1.3, leafy)
+    c = Vector((x-.3, y-.8, z+2.9))
+    e = Vector((1, 0, 0))
+    fk.sk.tube([c-e*.05, c+e*.05], 1.9, tread, 28)
+    fk.sk.tube([c-e*.16, c+e*.16], .5, dark, 14)
+    with fine():
+        for i in range(22):
+            t = math.tau*i/22
+            box(c.x, c.y+1.93*math.cos(t), c.z+1.93*math.sin(t), .13, .2, .2, ink, tilt=math.degrees(t))
+        fk.sk.tube([c+e*.2, Vector((x+.8, c.y, c.z))], .16, iron, 8)
+        pipe([(x+1.9, y-1.2, z+4.4), (x+.2, y-1.2, z+5.3), (x-.3, y+.1, z+5.1)], .09, dark, 7)
+    if wet:
+        for i, (a, w) in enumerate(((-.5, .5), (0, .8), (.45, .4))):
+            q = Vector((x-.3+a, y+.35, z+4.9))
+            face([q-e*w/2, q+e*w/2, q+e*w*.8+Vector((0, .5, -2.4)), q-e*w*.8+Vector((0, .5, -2.4))], foam, (0, 1, 0))
+        box(x, y+5.1, z+.01, 4, 1.4, .03, water)
+
+
+@piece('Saw shed: three red gables over two gang saws and a lane for a truck between them')
+def sawshed():
+    w, d, e, r = 19.2, 9., 6.6, 10.4
+    footing(-w, -d, w, d, conc, slabs)
+    wall((-w, -d+.2), (w, -d+.2), 0, e, red, pale, [door(-15.6), window(-8.4, 5, 1.4, bars=3), raised(door(1.9), 3.6), door(-2.6), window(8.6, 5, 1.4, pane=lit, bars=3), door(16)])
+    wall((w-.2, -d), (w-.2, d), 0, e, red, pale, [door(-4.6), raised(window(2, 6, 1.6), 1.8)])
+    wall((-w+.2, d), (-w+.2, -d), 0, e, red, pale, [raised(window(-2, 6, 1.6), 1.8), door(4.6)])
+    skirt(-w, -d, w, d, .8, conc, gaps=[('s', -17, -14.2), ('s', -4, -1.2), ('s', 14.6, 17.4), ('e', -6, -3.2), ('w', -6, -3.2), ('n', -19, 19)])
+    ribs((-w, -d), (w, -d), 1, e, 3.2, iron, skip=[(3, 5.2), (15, 18), (20, 22.2), (33.6, 36.8)])
+    a = math.degrees(math.atan2(r-e, 6.4))
+    long = math.hypot(r-e, 6.4)+.36
+    for g in (-12.8, 0, 12.8):
+        for s in sides:
+            box(g+s*3.2, .4, (e+r)/2+.12, long, 2*d+2.4, .24, red, roll=s*a)
+            solid(g+s*3.2, .4, (e+r)/2+.12, long, 2*d+2.4, .24, roll=s*a)
+            with fine():
+                for y in range(-9, 11, 2):
+                    box(g+s*3.2, y+.1, (e+r)/2+.27, long, .12, .1, iron, roll=s*a)
+            for y in (-d+.2, d-.3):                              # the gable: a truss, glass behind it
+                beam((g+s*6.3, y, e), (g, y, r-.1), .34, .4, iron)
+                beam((g+s*3.2, y, e), (g+s*3.2, y, (e+r)/2), .2, .2, iron)
+            face([(g, -d+.1, e), (g+s*6.3, -d+.1, e), (g, -d+.1, r)], red, (0, -1, 0))
+            face([(g, -d+.3, e), (g+s*6.3, -d+.3, e), (g, -d+.3, r)], pale, (0, 1, 0))
+        box(g-2.6, .4, r-.1-2.6*(r-e)/6.4+.4, 2.2, 9, .14, glass, roll=-a)         # daylight in the north slope
+        box(g, .4, r+.2, .7, 2*d+2.6, .24, iron)
+        box(g, d-.3, e, 12.6, .5, .7, iron)
+        box(g, d-.02, e+1.1, 5, .06, 1.1, cream)
+    for i, g in enumerate((-12.8, 0, 12.8)):
+        letters(str(i+1), g, d+.02, e+.7, .9, 0, iron)
+    for x in (-6.4, 6.4):                                        # valleys and what carries them
+        box(x, .4, e+.1, .9, 2*d+2.4, .3, dark)
+        for y in (-3, 3, d-.4):
+            block(x, y, 0, e, .5, .5, iron)
+    for s in sides:
+        block(s*(w-.3), d-.4, 0, e, .7, .7, iron)
+    for x in (-6.4, 6.4):                                        # half walls: splash boards between the bays
+        block(x, -6, 0, 3.2, .2, 5.4, pale)
+        block(x, 5.6, 0, 1.5, .2, 4.2, ochre)
+    saw(-13, 1, .08, 1)
+    saw(12.8, 1, .08, 2)
+    # A gallery along the back, a door onto it from outside, stairs down to the saws.
+    top = 3.6
+    slab(-6.2, -8.6, 14.9, -6.4, top, tread, .2, dark)
+    rail([(6.6, -6.45), (-6.1, -6.45)], top, ochre)
+    rail([(14.8, -6.45), (6.6, -6.45)], top, ochre)
+    rail([(-6.1, -6.5), (-6.1, -8.5)], top, ochre)
+    slab(.9, -11.1, 2.9, -8.8, top, tread, .2, dark)
+    stairs(2.9+top/SL, -10.2, 0, top, -90, dark, 1.6, ochre, step=tread)
+    rail([(.95, -9.1), (.95, -11.05), (2.9, -11.05)], top, ochre)
+    for x in (1.1, 2.7):
+        beam((x, -10.9, -.4), (x, -10.9, top-.2), .16, .16, iron, hard=True)
+    for x in (-3, 9, 14.6):
+        beam((x, -6.6, 0), (x, -6.6, top-.2), .2, .2, iron, hard=True)
+    stairs(-6.2-(top-.08)/SL, -7.5, .08, top, 90, dark, 1.6, ochre, step=tread)
+    girder((0, -5, e), (0, 8, e), .8, 8, .24, ochre)
+    box(0, 2.6, e-1., 1, 1.1, .7, ochre)
+    with fine():
+        for q in (-.8, .8):
+            bar((0, 2.6, e-1.2), (q, 2.6, 3.7), .04, ink, 4)
+    shelf(-3.6, -5.6, .08, 3.4, 0, 2.6, seed=101)
+    shelf(3.8, -5.6, .08, 3.4, 0, 2.6, seed=102)
+    bench_(10.6, -5.4, .08, 4, 180, 103)
+    crate(-17.6, 6.4, .08, 1.3)
+    crate(17.4, 6.8, .08, 1.2, rust)
+    slab_stone(-8.4, 4.4, .08, 1.4, 4, 1.1, 0, 2)
+    slab_stone(17.6, -3.4+3, .08, 1.3, 3.2, 1., 0, 2)
+    unit(-16.4, -6.6, .08, 2, 2, 2.2)
+    glow(e-.4, (-12.8, 6), (-12.8, -3), (12.8, 6), (12.8, -3), (0, -2), (0, 6), drop=.5)
+    for x in (-6.4, 6.4):
+        lantern(x, d-.1, 4.4)
+    for x in (-15.6, 16):
+        lantern(x+1.6, -d, 3.4, 180)
+    point('bay', 0, 4)
+    point('door', -15.6, -d-.8, turn=180)
+    point('door', -2.6, -d-.8, turn=180)
+    point('door', 16, -d-.8, turn=180)
+    point('door', w+.8, -4.6, turn=90)
+    point('door', -w-.8, -4.6, turn=270)
+    point('capture', 0, -2.4)
+    point('stock.0', -3.6, -4.2)
+    point('stock.1', 3.8, -4.2)
+    point('stock.2', -8.4, 7.4)
+    point('work.0', -10.2, 1.2, 0, -90)
+    point('work.1', 10.2, 1.2, 0, 90)
+    point('work.2', 10.6, -4.2, 0, 180)
+    point('post.0', -4, -7.5, top)
+    point('post.1', 8, -7.5, top)
+
+
+@piece('Stone crane: an ochre A as tall as eight men, a sawn block on its cables')
+def aframe():
+    h = 25.
+    for s in sides:
+        box(0, s*5.4, .12, 36, .3, .24, tread, hard=True)        # the rails it walks on
+        for i in range(12):
+            box(-16.5+i*3, s*5.4, -.02, .34, 1.4, .14, wood)
+        for q in sides:
+            block(q*14.6, s*5.4, .1, 1.7, 4.4, 1.7, ochre)
+            for k in (-1.4, 1.4):
+                fk.sk.tube([(q*14.6+k, s*5.4-.5, .62), (q*14.6+k, s*5.4+.5, .62)], .48, dark, 14)
+            block(q*13., s*5.4, 1.7, 3., 1.6, 1.3, rust, hard=False)
+            a, b = Vector((q*13.6, s*5.2, 1.6)), Vector((q*1.5, s*1.6, h-1.4))
+            n = 9
+            u = Vector((0, 0, 1)).cross(b-a).normalized()
+            v = (b-a).normalized().cross(u)
+            c = [lambda t, i=i, j=j: a.lerp(b, t)+(u*i+v*j)*(1.05-.4*t) for i in sides for j in sides]
+            for f in c:
+                beam(f(0), f(1), .3, .3, ochre)
+            for i in range(n):
+                t, t1 = i/n, (i+1)/n
+                for f, g in ((c[0], c[1]), (c[2], c[3]), (c[0], c[2]), (c[1], c[3])):
+                    with (fine() if i % 2 else contextlib.nullcontext()):
+                        beam(f(t), g(t1), .14, .14, ochre) if i % 2 else beam(g(t), f(t1), .14, .14, ochre)
+            for i in range(6):
+                p = a.lerp(b, (i+.5)/6)
+                l = (b-a).length/6
+                solid(p.x, p.y, p.z, 1.4, 1.4, l*.93, 0, 0, 0)
+        for t in (.34, .64):                                     # ties across
+            x = 13.6+(1.5-13.6)*t
+            y = s*(5.2+(1.6-5.2)*t)
+            z = 1.6+(h-3)*t
+            if t > .5:
+                beam((-x, y, z), (x, y, z), .34, .34, ochre)
+    for q in sides:
+        for t in (.3, .6):
+            x, y, z = q*(13.6-12.1*t), 5.2-3.6*t, 1.6+(h-3)*t
+            beam((x, -y, z), (x, y, z), .3, .3, ochre)
+    block(0, 0, h-2, h+.4, 4.4, 5, ochre, hard=False)            # the crown: winch, cab, lamp
+    tier(0, 0, h+.4, h+1.6, 3.4, 3.6, 2.4, 2.6, rust, hard=False)
+    solid(0, 0, h-.4, 4.4, 5, 3.4)
+    fk.sk.tube([(-1.2, 0, h-2.6), (1.2, 0, h-2.6)], .8, dark, 16)
+    block(3.3, 0, h-3.6, h-1.4, 2, 2.2, cream, hard=False)
+    lights((4.3, -1), (4.3, 1), h-3, 1.1, 1, 1.8)
+    mast(0, 0, h+1.6, 4)
+    for s in sides:
+        box(s*2.3, 2.4, h-1.6, .5, .3, .4, lamp)
+        box(s*2.3, -2.4, h-1.6, .5, .3, .4, lamp)
+    for x in (-.5, .5):
+        for y in (-.3, .3):
+            bar((x, y, h-3), (x, y, 9.4), .05, ink, 5)
+    box(0, 0, 9.1, 1.8, 1, .8, ochre)
+    with fine():
+        for s in sides:
+            for y in sides:
+                bar((0, 0, 8.8), (s*2.2, y*1.1, 6.9), .05, ink, 5)
+    box(0, 0, 5.9, 6, 2.6, 2., sawn, bevel=.04)
+    solid(0, 0, 5.9, 6, 2.6, 2)
+    with fine():
+        for s in sides:
+            box(s*2.2, 0, 5.9, .14, 2.66, 2.06, ochre)
+    slab_stone(-6, 0, 0, 5, 2.4, 1.7, 8)
+    slab_stone(6.6, -.6, 0, 4.2, 2.2, 1.9, -5, c=flint)
+    block(16.9, 0, 0, 2.7, 2.2, 2.6, cream)
+    lights((18.02, -.9), (18.02, .9), 1.3, .9, 1, 1.4)
+    point('work.0', -6, 2.6, 0, 180)
+    point('work.1', 15, 1.4, 0, 90)
+    point('stock.0', 9.8, .4)
+
+
+@piece('Bridge slabs: a dozen long stones in two layers, strapped and numbered')
+def slabstack():
+    rng = random.Random(4)
+    for k in range(2):
+        for i in range(6-k):
+            y = -3.6+i*1.42+k*.71
+            l = 11-rng.random()*.9
+            c = (sawn, pale, sawn, flint)[(i+k*3) % 4]
+            for q in (-3.6, 0, 3.6):
+                with fine():
+                    box(q, y, .1+k*1.3, .24, 1.2, .2, wood)
+            box(rng.uniform(-.2, .2), y, .75+k*1.3, l, 1.26, 1.1, c, bevel=.02)
+    for q in (-3, 3):
+        with fine():
+            box(q, -.05, .75, .12, 8.5, 1.16, ochre)
+            box(q, -.05, 2.05, .12, 7.1, 1.16, ochre)
+    solid(0, -.05, .66, 11, 8.4, 1.32)
+    solid(0, -.05, 1.98, 11, 7, 1.32)
+    point('stock.0', 0, 5.2)
+
+
+@piece('Blocks from the quarry: three on their bearers, one leaning')
+def slabblocks():
+    slab_stone(-1.5, .3, 0, 2.6, 1.9, 1.5, 4)
+    slab_stone(1.7, -.2, 0, 2.2, 1.7, 1.2, -7, c=flint)
+    slab_stone(1.6, -.2, 1.4, 1.8, 1.4, .7, 5, 1)
+    litter(-3, 3, -1.8, 1.8, 0, 6, 12, (flint, sawn), (.1, .34))
+
+
+@piece('Fork truck with a block on its tines')
+def forktruck():
+    block(0, -.4, .4, 1.25, 1.5, 2.6, ochre, hard=False)
+    block(0, -1.5, .5, 1.7, 1.5, .8, dark, hard=False)
+    for s in sides:
+        for y in (.6, -1.2):
+            fk.sk.tube([(s*.62, y, .46), (s*.95, y, .46)], .46, ink, 14)
+        for y in (.5, -.95):
+            beam((s*.65, y, 1.2), (s*.6, y*.8, 2.5), .09, .09, dark)
+        box(s*.42, 1.15, 1.8, .14, .16, 3.2, iron)
+        box(s*.42, 2., .5, .16, 1.6, .08, tread)
+    box(0, -.15, 2.56, 1.5, 1.6, .1, ochre)
+    box(0, -.5, 1.4, .6, .6, .3, ink)
+    box(0, -.8, 1.75, .6, .14, .7, ink)
+    slab_stone(0, 2.1, .5, 1.9, 1.3, .8, 0, 2, hard=False)
+    solid(0, -.4, 1.2, 1.9, 3, 2.4)
+    solid(0, 2, .9, 1.9, 1.5, 1.6)
+
+
+def _bench(seed, bulge):
+    rng = random.Random(seed)
+    x = -6.
+    while x < 5.9:                                               # sawn faces, each set back a little otherwise
+        w = min(6-x, rng.choice((1.5, 2., 2.4, 3.)))
+        if 6-x-w < .8:
+            w = 6-x
+        back = rng.uniform(0, .9)+bulge*math.cos((x+w/2)/6*math.pi/2)*-1
+        top = 4.05-rng.choice((0, 0, 0, .5, 1.1))
+        c = rng.choice((flint, flint, sawn))
+        block(x+w/2, -1.8-back/2, -1., top, w-.04, 3.6-back, c)
+        with fine():
+            for i in range(int(w/.42)):                          # drill marks
+                box(x+.3+i*.42, .01-back, top-.95, .07, .05, 1.8, dark)
+        if top < 4:
+            block(x+w/2, -2.9-back/2, top, 4.05, w-.04, 1.4, c, hard=False)
+            solid(x+w/2, -2.9-back/2, (top+4.05)/2, w-.04, 1.4, 4.05-top)
+        x += w
+    face([(-6, -3.4, 4.06), (6, -3.4, 4.06), (6, -6.4, 4.06), (-6, -6.4, 4.06)], flint, (0, 0, 1))
+    solid(0, -4.9, 3.9, 12, 3, .3)
+    for i in range(3):
+        a = rng.uniform(-5, 5)
+        s = rng.uniform(.5, 1.1)
+        box(a, rng.uniform(.8, 2), s*.3, s*1.3, s, s*.8, flint, rng.uniform(0, 90), rng.uniform(-12, 12))
+    litter(-6, 6, .4, 2.6, 0, seed, 16, (flint, sawn), (.1, .4))
+
+
+@piece('Quarry bench: twelve metres of sawn face, four metres high')
+def terracecut():
+    _bench(11, 0)
+
+
+@piece('Quarry bench with a nose of stone left standing')
+def terracenose():
+    _bench(23, 1.6)
+
+
+@piece('Steps cut into the quarry, one bench up')
+def terracesteps():
+    run = 4.05/math.tan(math.radians(33.))
+    stairs(0, run/2, 0, 4.05, 180, flint, 3.4, None, step=sawn, shut=True, slope=33.)
+    for s_ in sides:
+        n = 4
+        for i in range(n):                                       # the blocks beside it go up with it
+            y = run/2-(i+.5)*run/n
+            h = min(4.05, 4.05*(i+1.4)/n)
+            block(s_*2.35, y, -1, h, 1.2, run/n-.03, (flint, sawn)[(i+(s_ > 0)) % 2])
+        beam((s_*1.8, run/2, 1.1), (s_*1.8, -run/2, 5.1), .07, .07, ochre)
+        with fine():
+            for i in range(4):
+                y = run/2-(i+.3)*run/4
+                beam((s_*1.8, y, 4.05*(i+.3)/4), (s_*1.8, y, 4.05*(i+.3)/4+1.05), .06, .06, ochre)
+    slab(-1.7, -run/2-3., 1.7, -run/2, 4.06, sawn, .4, flint)
+
+
+@piece('Quarry floor, twelve by twelve metres: sawn stone, wedge holes, chips')
+def flintfloor():
+    rng = random.Random(8)
+    ys = [-6, -2.6, .8, 3.4, 6]
+    for j in range(4):
+        x = -6.
+        while x < 6:
+            w = min(6-x, rng.choice((2.4, 3.6, 4.8)))
+            w = 6-x if 6-x-w < 1.2 else w
+            face([(x+.03, ys[j]+.03, .045), (x+w-.03, ys[j]+.03, .045), (x+w-.03, ys[j+1]-.03, .045), (x+.03, ys[j+1]-.03, .045)], (flint, sawn, flint)[rng.randrange(3)], (0, 0, 1))
+            x += w
+    face([(-6, -6, .03), (6, -6, .03), (6, 6, .03), (-6, 6, .03)], dark, (0, 0, 1))
+    litter(-5.6, 5.6, -5.6, 5.6, .02, 31, 18, (flint, sawn), (.06, .22))
+    solid(0, 0, -.11, 12, 12, .3)
+
+
+def _home(turned):
+    m = -1 if turned else 1
+    z = .7
+    for x in (-4, 0, 4):
+        for y in (-2.4, 2.4):
+            block(x, y, -1, z-.2, .5, .5, conc, hard=False)
+    solid(0, 0, 0, 9.4, 6, 1)
+    slab(-5, -3.2, 5, 3.2, z, wood, .3, dark, iron)
+    wall((5, 3.05), (-5, 3.05), z, 2.9, cream, pale, [door(m*1.2), window(m*-2.6, 2.4, 1.2, pane=lit, bars=1)], .3)
+    wall((-5, -3.05), (5, -3.05), z, 2.9, cream, pale, [window(-2.4, 1.8, 1.1), window(2.4, 1.8, 1.1, pane=lit, bars=1)], .3)
+    wall((4.85, -3.2), (4.85, 3.2), z, 2.9, cream, pale, [window(0, 1.6, 1.1)], .3)
+    wall((-4.85, 3.2), (-4.85, -3.2), z, 2.9, cream, pale, [], .3)
+    for s in sides:                                              # a band and rounded corners
+        box(0, s*3.24, z+.35, 10.1, .06, .5, rust) if s < 0 else None
+        for q in sides:
+            tier(s*4.95, q*3.15, z-.2, z+3.1, .5, .5, .5, .5, rust, turn=45, hard=False)
+    tier(0, 0, z+2.9, z+3.5, 10.7, 7, 9.8, 6., roof, hard=False)
+    solid(0, 0, z+3.2, 10.4, 6.6, .6)
+    panels(m*2.2, 0, z+3.5, 2, 1.5, 2.6, 14)
+    unit(m*-2.6, .4, z+3.5, 1.2, 1, .7, hard=False)
+    x = -m*1.2
+    slab(x-1.5, 3.2, x+1.5, 5., z, wood, .16, dark)              # the porch
+    stairs(x, 5.+z/SL, 0, z, 180, dark, 1.6, None, step=wood)
+    for q in (-1.4, 1.4):
+        beam((x+q, 4.9, 0), (x+q, 4.9, z+2.7), .12, .12, iron, hard=True)
+        rail([(x+q, 3.4), (x+q, 4.9)], z, ochre, .95, hard=False)
+    box(x, 4.2, z+2.76, 3.4, 2.2, .12, rust, tilt=-6)
+    lantern(x+1.2, 3.2, z+2.3)
+    block(-3.9, -1.9, z, z+.55, 1.3, 2., (sail, sail2)[turned])
+    block(3.6, -2.2, z, z+.95, 2, .9, wood)
+    block(m*3., 1.4, z, z+.78, 1.4, .9, wood)
+    shelf(m*-.2, -2.6, z, 1.8, 0, 2.1, seed=120+turned)
+    glow(z+2.8, (0, 0), drop=.2, w=1.4)
+    lathe(-m*5.9, -1.4, [(.7, .2), (.75, .4), (.75, 1.9), (.4, 2.3), (0, 2.4)], hull, 12, True)
+    solid(-m*5.9, -1.4, 1.1, 1.3, 1.3, 2.2)
+    with fine():
+        pipe([(-m*5.9, -1.4, .5), (-m*5., -1.4, .5)], .08, dark, 6)
+        for i in range(3):
+            box(m*4.2-.5*i, 3.9, .35, .36, .36, .7, (soot, pale, soot)[i])
+            face([(m*4.2-.5*i-.3, 3.9, .6), (m*4.2-.5*i+.3, 3.9, .6), (m*4.2-.5*i+.3, 3.9, 1.3), (m*4.2-.5*i-.3, 3.9, 1.3)], flame, (0, 1, 0))
+    point('door', x, 4.2, z)
+    point('work.0', 3.4, -1, z, 180)
+
+
+@piece('Quarry home on short legs, a porch, sun panels')
+def quarryhome():
+    _home(0)
+
+
+@piece('Quarry home, the other way round')
+def quarryhome2():
+    _home(1)
+
+
+@piece('Coolant works: two tall flasks, a pump house, fat pipes to the saws')
+def coolant():
+    footing(-9.5, -9, 9.5, 9, conc, slabs)
+    for i, y in enumerate((5., -4.)):
+        flask(-4.6, y, .08, 3.6, 13.4-i*1.6, hull, 4)
+    h = 4.6
+    wall((9, 3.8), (1.4, 3.8), 0, h, cream, pale, [door(1.8), window(-1.8, 2, 1.2, pane=lit, bars=1)], .3)
+    wall((1.4, -6.8), (9, -6.8), 0, h, cream, pale, [door(-1.6), raised(window(1.8, 2, 1), 1)], .3)
+    wall((8.85, -7), (8.85, 4), 0, h, cream, pale, [raised(window(0, 5, 1), 1.6)], .3)
+    wall((1.55, 4), (1.55, -7), 0, h, cream, pale, [raised(window(3, 2, 1), 1.6)], .3)
+    slab(1, -7.4, 9.4, 4.4, h+.3, roof, .3, pale, iron)
+    skirt(1.4, -7, 9, 4, .7, rust, gaps=[('n', 2, 4.8), ('s', 2.2, 5)])
+    for y in (-4.4, .4):
+        unit(5.2, y, h+.3, 4, 3.4, 1.7)
+        lathe(5.2, y, [(1.4, h+2), (1.4, h+2.4), (0, h+2.45)], dark, 16, False)
+    for i, (y, z) in enumerate(((7., 3.3), (6.1, 3.1), (7.9, 3.2))):
+        pipe([(-1.4, y-1, z+.6), (1, y, z), (9.8, y, z)], (.42, .3, .3)[i], (dark, ochre, cream)[i], 10)
+        solid(4.6, y, z, 10.2, .7, .7)
+    for x in (3, 8.4):
+        beam((x, 7, 0), (x, 7, 2.8), .24, 2.4, iron)
+    pipe([(-4.6, 0, 12), (-4.6, .5, 14.4), (-1, .5, 14.4), (3, .5, 8), (3, .5, h+.3)], .26, dark, 8)
+    for y in (-4.2, -.4):                                        # pumps
+        block(5.6, y, .08, 1., 2.6, 1.4, conc)
+        fk.sk.tube([(4.6, y, 1.5), (6.4, y, 1.5)], .6, leafy, 14)
+        fk.sk.tube([(6.4, y, 1.5), (7, y, 1.5)], .36, dark, 10)
+        solid(5.6, y, 1.4, 2.6, 1.2, 1.4)
+    glow(h-.1, (5.2, -1.6), drop=.4)
+    lantern(5, 3.9, 3.2)
+    letters('COOLANT', 5.2, 4.04, 3.6, .6, 0, rust)
+    point('door', 3.4, 4.6)
+    point('door', 3.6, -7.8, turn=180)
+    point('work.0', 3.4, -2.2, 0, -90)
+    point('stock.0', 7.8, -6)
+
+
 if __name__ == '__main__':
     kit.main('tools/bpy/frontier_league_places.py')

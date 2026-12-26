@@ -7,7 +7,7 @@
  */
 import { Town, along, turn } from "./town.mjs";
 
-const FLOOR = { yardbig: 12, yard: 6, yardhalf: 3, paving: 6, path: 2, pad: 13, ruts: 6 };
+const FLOOR = { yardbig: 12, yard: 6, yardhalf: 3, paving: 6, path: 2, pad: 13, ruts: 6, flintfloor: 6, terracecut: 6, terracenose: 6, terracesteps: 3 };
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
 const H = "npc.haven.";
 
@@ -88,7 +88,7 @@ const PLACES = {
     for (const [e, n, y] of [[-34, 50.2, 180], [-26, 50, 180], [10, 50.2, 180], [18, 51.6, 170]]) t.set("guard", e, n, y, { road: 0 });
     t.floors([-54, -41, 54, 37]);
     t.lamps(24);
-    for (const [e, n] of [[-22.6, 9.4], [30, -8.4]]) t.set("flood", e, n, 0);
+    for (const [e, n] of [[-16, -10.4], [30, -8.4]]) t.set("flood", e, n, 0);
     for (const [e, n, y] of [[-80, 24, 80], [-84, -6, 95], [83, 17, 60], [84, -10, 100], [-66, -20, 0], [64, 22, 95], [-20, -46, 0], [22, -47, 5], [66, -36, 60]]) t.set("verge", e, n, y, { must: false });
     t.wild([[["cragtall", "crag"], 8, 9], [["boulders", "tree", "boulders"], 4, 26], [["brush", "brush", "tree"], 1.6, 60]], { reach: 118, edge: 0.2, where: (e, n) => !(Math.abs(e) < 58 && n < 42 && n > -46) && !(n > 41 && n < 60 && e > -64 && e < 50) });
     t.map(t.ground);
@@ -146,6 +146,74 @@ const PLACES = {
     t.nodes.push({ def: "node.ore.iron", east: -10, north: 71, grade: 2 }, { def: "node.ore.copper", east: 98, north: 44, grade: 2 });
     return t;
   },
+  // ---- Flint Row: a quarry in three benches, two rows of saw sheds, homes over a step in the ground ------------
+  L1() {
+    const t = new Place("L1", 1);
+    t.pad(-138, -63.4, 110, 100, 0); t.pad(110, -63.4, 144, 53, 0);
+    t.pad(-74, -92, 82, -65.6, -4);                                                          // the lower row of homes
+    t.pad(-62, 101.8, 126, 116, 4); t.pad(111.8, 56, 126, 101.7, 4);
+    t.pad(-50, 117.8, 142, 132, 8); t.pad(127.8, 62, 142, 117.7, 8);
+    t.pad(-30, 133.8, 104, 150, 12);
+    t.road(7, [[7, -24, 0], [7, 56, 0], [13, 63, 0], [72, 63, 0], [79, 56, 0], [84, 16, 0]], 1);                 // round the slabs
+    t.road(6, [[7, 30, 0], [-82, 30, 0], [-91, 24, 0], [-91, -10, 0], [-88, -23, 0]], 1);                        // between the sheds and out
+    t.road(2.5, [[-126, 46, 0], [-88, 70, 0], [-35, 72, 0], [-14, 82, 0]], 1);                                   // the way up to the quarry
+    t.road(2.5, [[-92, -28, 0], [-78, -40, 0], [70, -40, 0], [96, -46, 0]], 1);
+    t.road(2.5, [[-66, -72.4, -4], [62, -72.4, -4]], 0);
+    // the quarry
+    const face = (a, b, yaw, h, skip = []) => { const k = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12); for (let i = 0; i < k; i++) t.add(skip.includes(i) ? "terracecut" : t.rnd() < 0.42 ? "terracenose" : "terracecut", a[0] + (b[0] - a[0]) * (i + 0.5) / k, a[1] + (b[1] - a[1]) * (i + 0.5) / k, yaw, h); };
+    face([-62, 100], [106, 100], 180, 0); face([110, 98], [110, 62], 270, 0);
+    face([-50, 116], [118, 116], 180, 4); face([126, 116], [126, 68], 270, 4);
+    face([-30, 132], [102, 132], 180, 8);
+    for (const [e, n, y, h] of [[-20, 97, 180, 0], [94, 97, 180, 0], [36, 113, 180, 4], [107, 76, 270, 0], [4, 129, 180, 8]]) t.add("terracesteps", e, n - 0.1, y, h);
+    for (const p of t.put) if (/terrace/.test(p.id)) p.with = "quarry";
+    t.join.push(["terracecut", "terracesteps"], ["terracenose", "terracesteps"]);
+    // the works
+    const sheds = [[-64, 48], [-24.6, 48], [-64, 12], [-24.6, 12]].map(([e, n]) => t.add("sawshed", e, n, 180, 0));
+    t.add("aframe", 18, 82, 0, 0); t.add("coolant", -108, 24, 180, 0);
+    t.add("store", 28, -3, 180, 0); t.add("shop", 56, -1.6, 180, 0);
+    t.add("pad", 124, -4, 0, 0); t.add("checkpoint", 97, 2, 270, 0); t.add("fuelstand", 104, 18, 270, 0);
+    t.add("mess", -84, -52.4, 0, 0); t.add("gas", 100, -66, 0, 0); t.add("cooler", -112, 1, 90, 0);
+    for (const [e, n] of [[27, 22], [43, 22], [59, 22], [27, 35], [43, 35], [59, 35], [27, 48], [59, 48]]) t.add("slabstack", e, n, 0, 0);
+    // the homes: one row along the road, one a step lower
+    [-50, -27, -4, 19, 42, 65].forEach((e, i) => t.add(i % 2 ? "quarryhome2" : "quarryhome", e + [0, 1.5, -1, 0, 2, 0][i], -51 + [0, -3, 0.6, -3.4, -0.4, -2.6][i], [4, -9, 0, 8, -5, 10][i], 0));
+    [-58, -36, -14, 8, 30, 52].forEach((e, i) => t.add(i % 2 ? "quarryhome" : "quarryhome2", e + 4, -81 + [0, -3.4, -0.6, -3, 0.4, -2.6][i], [-7, 5, 0, 10, -4, 12][i], -4));
+    for (const e of [-24, 24, 72]) t.add("steps", e, -67, 180, -4);
+    for (const [a, b] of [[-76, -28], [-20, 20], [28, 68]]) t.line("retain", [a, -66], [b, -66], 180, 8, -4);
+    for (let e = -74; e <= 80; e += 4) t.add("path", e, -63.2, 0, 0);                        // a walk along its top
+    t.add("banner_long", -5.38, 15, 90, 8.6);
+    t.keepDoors();
+    t.keep.push({ e: -5, n: 84, r: 0 }, ...[[-20, 92], [94, 92], [36, 108], [102, 76], [4, 124.6], [-24, -60], [24, -60], [72, -60], [-24, -73], [24, -73], [72, -73]].map(([e, n]) => ({ e, n, r: 2.4 })));
+    for (const [e, n, y] of [[-119, 58, 330], [-133, 40, 270], [-106, -34, 200], [-120, -58, 200], [-90, -36, 180], [92, 32, 60], [118, 46, 90], [108, -36, 120], [98, -50, 150], [-2, -15, 180], [14, -15, 180], [70, -15.4, 180], [-46, -16, 180], [-4, 36, 0], [1, 94, 180], [60, 94, 180]]) t.set("banner", e, n, y);
+    for (const [id, e, n, y] of [["forktruck", 35, 29, 90], ["forktruck", 14, 70, 200], ["forktruck", -44, 36, 270], ["slabblocks", 43, 48, 0], ["slabblocks", 43, 56, 90], ["slabblocks", 68, 28, 80], ["slabblocks", -4, 50, 90], ["slabblocks", 0, 8, 80], ["slabblocks", 30, 71, 0], ["slabblocks", 40, 76, 20], ["slabblocks", -40, 80, 0],
+      ["trailer", 46, 86, 80], ["trailer", 69, 45, 0], ["trailer", -44, -13, 90], ["trailer", -76, -13, 90], ["crates", -100, 40, 0], ["skip", -112, 44, 80], ["tank", -124, 24, 90], ["pipes", -98, 10, 90], ["crates", 14, 12, 0], ["skip", 17, 0, 90], ["coils", 42, 8, 0], ["beams", 40, -14, 0], ["scrap", 76, 6, 0], ["skip", 73, -14, 0],
+      ["block3", -20, -15, 0], ["block3", -64, -15, 0], ["guard", -34, -16, 180], ["guard", 24, -17, 180], ["block3", 94, -14, 90], ["block3", -108, -14, 60], ["block3", -132, 8, 90], ["guard", -100, -44, 250], ["guard", 118, -50, 120], ["block3", 84, -40, 0],
+      ["crates", 111, 8, 0], ["freight", 112, -18, 0], ["freight", 138, 10, 90], ["crates", 138, -12, 90], ["shelter", 112, -26, 0], ["flood", 138, -20, 0], ["crates", -56, 66, 0], ["skip", -30, 65, 0], ["scrap", -70, 64, 0], ["orepile", -66, 84, 0], ["digger", 70, 90, 200], ["digger", -36, 90, 160], ["cart", 82, 80, 0], ["cart", -50, 92, 90],
+      ["seat", -38, -44, 0], ["seat", 8, -44, 0], ["seat", 54, -44, 0], ["planter", -16, -44, 0], ["planter", 30, -44, 0], ["planter", -62, -44, 0], ["shelter", -20, -33.6, 180], ["stall", 2, -33.4, 180], ["stalltools", 10, -33.4, 180], ["seat", 20, -34, 180], ["planter", -34, -34, 0], ["crates", 78, -52, 0], ["tank", 88, -56, 0], ["silo", 80, -46, 0],
+      ["seat", -44, -75, 0], ["seat", -46, -62.4, 0], ["seat", 4, -62.4, 0], ["seat", 46, -62.4, 0], ["crates", 66, -80, 0], ["tank", 74, -84, 90], ["shed", -68, -86, 0], ["seat", -4, -88, 180], ["cooler", 128, -40, 0], ["shed", 134, -26, 0]]) t.set(id, e, n, y, { road: 0.2 });
+    for (const [id, e, n, y] of [["slabblocks", 30, 108, 0], ["slabblocks", 74, 109, 10], ["cart", 58, 108, 90], ["digger", -4, 109, 100], ["crates", -46, 109, 0], ["slabblocks", 119, 88, 90], ["block3", 100, 108.4, 0], ["block3", -28, 108.4, 0], ["block3", 119, 70, 0], ["slabblocks", 16, 124, 0], ["forktruck", 52, 124, 100], ["slabblocks", 90, 125, 0], ["block3", 134, 96, 90], ["slabblocks", 134, 78, 80],
+      ["block3", -20, 124.4, 0], ["crates", 116, 126, 0], ["slabblocks", 40, 141, 0], ["digger", 70, 141, 270], ["block3", 14, 141, 0], ["flood", -40, 110, 0], ["flood", 104, 125, 0], ["flood", 60, 142, 0], ["flood", 121, 60, 0]]) t.set(id, e, n, y, { road: 0.2 });
+    for (const [e, n] of [[-46, 25.6], [16, 27], [70, 52], [-80, 62], [72, 74], [-104, -4], [90, -8]]) t.set("flood", e, n, 0);
+    // red rock takes over where the sawn stone ends
+    for (const [id, e, n, y, h] of [["bluff", -80, 104, 200, 0], ["cragtall", -68, 118, 240, 2], ["cragtall", -46, 138, 220, 6], ["crag", -58, 128, 200, 3], ["bluff", -16, 157, 180, 8], ["bluff", 16, 158, 176, 8.5], ["bluff", 48, 158, 184, 8.5], ["bluff", 82, 157, 180, 8], ["cragtall", 112, 146, 150, 6], ["cragtall", 132, 140, 130, 5], ["bluff", 150, 116, 100, 3], ["bluff", 150, 86, 95, 3], ["cragtall", 144, 56, 100, 1], ["crag", 122, 50, 60, 1], ["cragtall", -92, 92, 250, -1], ["crag", -104, 84, 230, -1]]) t.add(id, e, n, y, h - 0.6);
+    for (const h of [4, 8, 12]) for (const l of t.level.filter((q) => q.height === h)) for (let e = l.east - l.width / 2 + 7; e <= l.east + l.width / 2 - 5; e += 12) for (let n = l.north - l.depth / 2 + 6.6 + (l.depth < 20 ? 1.4 : 0); n <= l.north + l.depth / 2 - 5; n += 12) if (!t.put.some((p) => p.id.endsWith("flintfloor") && Math.abs(p.east - e) < 11.9 && Math.abs(p.north - n) < 11.9)) t.add("flintfloor", e, n, 0, h);
+    for (let e = -8; e < 100; e += 12) for (const n of [76, 88]) if (!t.lines.some((l) => l.width > 5 && l.points.slice(1).some((b, i) => seg(e, n, l.points[i], b) < l.width / 2 + 5.9))) t.add("flintfloor", e, n, 0, 0);
+    for (const [id, e, n, y] of [["verge", -38, -57, 20], ["verge", 7, -58, -10], ["verge", 54, -58, 12], ["verge", -15, -58, 170], ["vergestock", 31, -58, 0], ["planter", -41, -50, 0], ["planter", 8.6, -51, 0], ["planter", 31, -49, 0], ["verge", -43, -88, 10], ["verge", 1, -87, 0], ["verge", 45, -88, -8], ["planter", -22, -80, 0], ["planter", 23, -79, 0], ["tree", -39, -53, 0], ["tree", 30, -55, 40], ["tree", -23, -87, 90], ["tree", 23, -86, 10]]) t.set(id, e, n, y, { must: false, road: 0.3 });
+    t.floors([-138, -42, 142, 70]);
+    t.lamps(27);
+    for (const [e, n, y] of [[-134, -30, 80], [-124, -50, 70], [-110, -90, 100], [-100, -72, 100], [128, -62, 120], [112, -84, 120], [-40, -91, 0], [44, -91, 5], [-90, 62, 30], [140, 30, 90]]) t.set("verge", e, n, y, { must: false });
+    t.wild([[["cragtall", "crag"], 8, 14], [["boulders", "tree", "boulders"], 4, 56], [["tree", "brush"], 1.8, 50], [["brush", "brush", "tree"], 1.6, 80]], { reach: 175, edge: 0.05, where: (e, n) => !t.onAnyPad(e, n, 1) || (n < -43 && n > -63) || n < -66 });
+    t.map(t.ground);
+    t.marks.push({ id: "capture", ...spot(t.points(sheds[3], "capture")[0]) });
+    t.mark("counter", t.the("store", "stock.3"));
+    const back = t.points(sheds[3], "post");
+    t.garrison([["guard", -104, -30, 215], ["guard", -121, 48, 300], ["guard", 104, -36, 130], ["guard", 95, 24, 60], ["gunner", back[0].east, back[0].north, 180, back[0].height], ["guard", -20, 18.6, 0, 0.08], ["gunner", 60, 105, 180, 4.05], ["gunner", ...post(t, "shop", "post.1", 0, 180)], ["guard", -86, 6, 270], ["guard", 20, 60 - 3, 180]]);
+    t.staff({ sawshed: ["sawyer", "breaker", "fitter"].map((w) => (w === "sawyer" ? "quarryman" : w)), aframe: ["rigger", "controller"], coolant: ["tech"], shop: ["millwright"], quarryhome: ["custodian"], quarryhome2: ["medic"], mess: ["steward"], store: ["steward"] }, H, 16);
+    t.walks([["quarryman", [[24, 105], [40, 105], [66, 106]]], ["quarryman", [[70, 121], [40, 122], [20, 120]]], ["breaker", [[118, 82], [118, 66]]], ["surveyor", [[20, 138], [54, 138], [80, 138]]], ["loader", [[35, 41], [51, 41], [51, 29]]], ["stevedore", [[19, 41], [20, 28], [35, 27]]], ["porter", [[-60, -40], [-20, -40], [30, -40]]], ["trader", [[60, -40], [14, -40], [4, -38]]],
+      ["courier", [[-70, -57.6], [-60, -57], [-38, -57]]], ["runner", [[-40, -72.4], [10, -72.4], [60, -72.4]]], ["botanist", [[-44, -72], [-24, -72]]], ["orehand", [[-52, 78], [-30, 77], [-16, 82]]], ["handler", [[108, -6], [109, -13], [109, -22]]], ["fitter", [[-94, 45], [-88, 54], [-84, 58]]]], H);
+    for (const [d, e, n, g] of [["node.silica", 82, 107, 2], ["node.silica", 30, 145, 2], ["node.ore.iron", -56, 95, 2], ["node.crystal", 134, 108, 2], ["node.ore.copper", 118, -92, 1], ["node.sulfur", -126, -82, 1]]) t.nodes.push({ def: d, east: e, north: n, grade: g });
+    t.from = [20, -30];
+    return t;
+  },
 };
 const spot = (q) => ({ east: r2(q.east), north: r2(q.north), height: r2(q.height) }), r2 = (v) => Math.round(v * 100) / 100 + 0;
 /** Where a piece has a post: the i-th of its kind. */
@@ -153,4 +221,6 @@ function post(t, id, name, i, yaw) { const q = t.the(id, name, i); return [q.eas
 
 const id = process.argv[2];
 if (!PLACES[id]) { console.error(`usage: league.mjs ${Object.keys(PLACES).join("|")}`); process.exit(1); }
-process.exit(PLACES[id]().finish("art/tools/sites/league.mjs", [0, 6], arg("force")));
+const place = PLACES[id]();
+if (arg('look')) { const [e0, n0, w, h] = arg('look').split(',').map(Number); for (let n = n0 + h; n > n0; n -= 0.5) console.log(String(n).padStart(6), Array.from({ length: w * 2 }, (_, i) => { const c = place.m.at(e0 + i / 2, n); return place.m.no[c] === 1 ? '#' : (Math.floor(place.m.g[c] + 0.2) + 100).toString(36).at(-1); }).join('')); process.exit(0); }
+process.exit(place.finish("art/tools/sites/league.mjs", place.from ?? [0, 6], arg("force")));

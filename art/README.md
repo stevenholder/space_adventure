@@ -627,6 +627,12 @@ eye is 40 cm away.
   edited by hand) and checks it, `python3 tools/sites/layout.py L0` checks it once more. The streets, the
   landing and the works are placed by hand; `plots`, `cliffs`, `yards`, `verges`, `kerbs` and `green` then fill what is
   left over, always the same way. A piece without a height stands on the ground as it is there.
+- `tools/bpy/frontier_league_places.py [-- piece ...]` has what the League's ten other places need besides
+  that kit: each one's landmark and works (slant hoist, stone crane, keep, saw sheds). `terracecut`,
+  `terracenose` and `terracesteps` face a bench of 4 m; the walls of a place are `rampart*`.
+- `node tools/sites/league.mjs L5 --ground=<out of heights.mjs>.h` lays such a place out, checks it and
+  writes it when nothing is wrong (`--force`: also when something is). `--look=e,n,width,depth` prints the
+  heights one can walk on, `#` where something stands.
 
 ### The frontier's ground (from 2026-12-25)
 
