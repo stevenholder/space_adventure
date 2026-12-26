@@ -525,7 +525,7 @@ swings, a player's thrown charge — lands only when the attacker AND the
 victim stand in contested space on that tick (positions now, never
 rewound). Friendly fire is on there: a party is no filter. A player who
 hurts another player, or a guard, is an AGGRESSOR for 60 s; `npc.guard`
-targets only aggressors standing in a safe zone. PvP pays no XP.
+targets only aggressors standing in a safe zone (in a capital of the frontier the faction's guards do). PvP pays no XP.
 
 No version bump: flag `0x20`, the two events, the three opcodes and the
 `security` key were all reserved or additive; an old client ignores them
