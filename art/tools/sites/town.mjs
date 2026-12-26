@@ -10,7 +10,7 @@ const art = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const out = path.resolve(art, "../server/data/frontier/sites");
 const RAD = Math.PI / 180, CELL = 0.5;
 const TRUCK = { long: 8, wide: 2.8, turn: 10 };
-const OVER = /[.](slips|quay_steps)$/;                   // buildings whose own floor stands over a pit
+const OVER = /[.](slips|quay_steps|ditchbridge)$/;                   // buildings whose own floor stands over a pit
 const cache = new Map();
 /** A piece's solids and points, each solid as its middle, axes and half sizes in the piece's own frame. */
 export function piece(id) {
