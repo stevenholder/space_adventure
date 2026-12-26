@@ -59,7 +59,7 @@ type Colliders struct {
 // Variable rather than fixed, unlike Collider, because the payload IS a name:
 // the asset id straight out of art/manifest.json. The alternative -- a string
 // table plus fixed rows of indices -- buys nothing here. Colliders are bulk
-// data with up to 1560 rows in a message and every byte counts; props are
+// data with thousands of rows in a message and every byte counts; props are
 // hand-authored dressing and the two zones that have any carry fourteen
 // between them.
 type Prop struct {

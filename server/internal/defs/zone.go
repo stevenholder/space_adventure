@@ -20,9 +20,36 @@ type Placement struct {
 	Route [][3]float64
 	Jobs  map[int]ResidentJob
 	Place string // whose people they are: Zone.Place
-	// Floor is the point of the plane they walk on that is nearest to the planet's middle: in a yard (yard.go).
+	// Floor is the point of the plane they walk on that is nearest to the planet's middle: in a yard (yard.go), on a station.
 	// Without one they follow the ground.
 	Floor [3]float64
+}
+
+// jobs are what e does at the stops of its route; world takes the points they
+// face out of the frame they are written in.
+func (e *ZoneEntity) jobs(world func([3]float64) [3]float64) (map[int]ResidentJob, error) {
+	if len(e.Jobs) == 0 {
+		return nil, nil
+	}
+	jobs := make(map[int]ResidentJob)
+	for _, job := range e.Jobs {
+		if _, dup := jobs[job.Stop]; dup || job.Stop < 0 || job.Stop >= len(e.Route) {
+			return nil, fmt.Errorf("invalid activity stop for %s", e.Def)
+		}
+		switch job.Action {
+		case "load", "deliver", "shop", "forge", "service", "signal", "watch", "meet", "operate", "repair":
+		default:
+			return nil, fmt.Errorf("unknown resident action %q", job.Action)
+		}
+		for _, v := range job.Face {
+			if !isFinite(v) && v != onGround {
+				return nil, fmt.Errorf("invalid activity target for %s", e.Def)
+			}
+		}
+		job.Face = world(job.Face)
+		jobs[job.Stop] = job
+	}
+	return jobs, nil
 }
 
 // vec3 helpers — the composition below follows docs/GDD.md "Static
@@ -253,27 +280,9 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 			dest, _ := worldTransform(stop, 0)
 			route = append(route, dest)
 		}
-		var jobs map[int]ResidentJob
-		if len(e.Jobs) > 0 {
-			jobs = make(map[int]ResidentJob)
-		}
-		for _, job := range e.Jobs {
-			_, dup := jobs[job.Stop]
-			if dup || job.Stop < 0 || job.Stop >= len(route) {
-				return fmt.Errorf("zone %s: invalid activity stop for %s", z.ID, e.Def)
-			}
-			switch job.Action {
-			case "load", "deliver", "shop", "forge", "service", "signal", "watch", "meet", "operate", "repair":
-			default:
-				return fmt.Errorf("unknown resident action %q", job.Action)
-			}
-			for _, v := range job.Face {
-				if !isFinite(v) && v != onGround {
-					return fmt.Errorf("invalid activity target for %s", e.Def)
-				}
-			}
-			job.Face, _ = worldTransform(job.Face, 0)
-			jobs[job.Stop] = job
+		jobs, err := e.jobs(func(p [3]float64) [3]float64 { at, _ := worldTransform(p, 0); return at })
+		if err != nil {
+			return fmt.Errorf("zone %s: %w", z.ID, err)
 		}
 		placements = append(placements, Placement{
 			Type:  e.Type,

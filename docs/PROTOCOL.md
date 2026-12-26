@@ -130,7 +130,7 @@ Props are **visual only**: zone dressing with no collider, which the sim never
 sees. A client that ignored this message entirely would still agree with the
 server about everything that can be walked into or shot — which is why the row
 may be variable-length where `collider` may not. Colliders are bulk data
-(1560 rows in a message) and every byte counts; props are hand-authored and the
+(thousands of rows in a message) and every byte counts; props are hand-authored and the
 two zones that have any carry fourteen between them, so the row simply carries
 the name instead of an index into a table the client would have to hold.
 
@@ -999,7 +999,8 @@ line from the place's middle through `pos`; x is to its east and z to its north.
 takes its colliders from here, and the `colliders` frame that lists the
 same boxes may be ignored. A station over a planet has its boxes in that planet's
 `colliders` alone, and no `solids` here. It may also have `floors: [[x, z, half x, half z], …]` (more floors at the height of the
-deck, which both simulations have to know), `pieces: [{name, asset, at, yaw}, …]` and `lights: [[x, y, z, range, strength], …]`
+deck, which both simulations have to know), `pieces: [{name, asset, at, yaw}, …]`, `lights: [[x, y, z, range, strength], …]`,
+`model` (an asset id: the hull, when it is not the faction's station) and `boards: [[x, y, z, yaw, width], …]` (the shuttle's times)
 (what the client draws; `docs/WORLDS.md` "Stations").
 
 Phase 11.7 adds, additively: `equip_slots` (the ordered slot set the character panel draws and `equip` validates against), `inv_slots`, and per item `desc`, `armor:{value}`, `weapon:{damage,fire_interval,magazine,max_range,…}` for tooltips and the stats block.
@@ -1186,8 +1187,9 @@ that composition (GDD "Static colliders").
 - Rock props remain client-scattered and **non-collidable** — they are not in
   this list and the server does not know about them (ARCHITECTURE, "Client").
   Anything the player must not walk through is authored into a zone file.
-- One message, 42 B per collider: **1,560 colliders is the cap** at the 64 KiB
-  frame limit. Same bounded-change note as `terrain`.
+- One message, 42 B per collider: **6,000 colliders is the cap**, inside the 256 KiB
+  a server may send at once (1,560 up to 2026-12, when a capital with its launch yard and a
+  station with a hall and a pier went past it).
 
 ## Terrain sampling (pinned — both ends implement this exactly)
 

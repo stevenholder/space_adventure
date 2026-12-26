@@ -73,7 +73,7 @@ const BUDGETS = [
   [/^gadget\./, 8000],
   [/^(mat|comp|ammo|mod|consumable|charm)\./, 5000], // seen as an icon and on the bench tray
   [/^prop\.component\./, 5000],
-  [/^struct\.(tidemark|cinderbank|ilex)\.station$/, 13000],
+  [/^struct\.(tidemark|cinderbank|ilex)\.(station|home)$/, 13000],
   [/^struct\.ilex\.(capitol|tower)$/, 3500], // one capitol, and a skyline of round decks
   [/^struct\.lift\./, 13000], // a shaft one looks into, its hatch and its platform (docs/HANGARS.md)
   [/^struct\.wild\..*\.lod1$/, 7500], // the kit of the frontier's small places
@@ -94,7 +94,7 @@ const BUDGETS = [
   [/^struct\.haven\./, 25000], // Haven Port as shipped (#282, #329): the market 24,756, the apron 14,712
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k
   [/^struct\.home\..*\.lod1$/, 7500],     // a home station's pier and annex: one of each at a station
-  [/^struct\.home\.\w+_(pier|annex)$/, 95000],
+  [/^struct\.home\.\w+_pier$/, 95000], [/^struct\.home\.\w+_annex$/, 120000],
   [/^struct\.home\./, 14000],
   [/^struct\./, 1500],
   [/^prop\.dock$/, 3000], // the 6 m dock pad + gantry (Phase 24), composed of MegaKit pieces

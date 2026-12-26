@@ -264,6 +264,10 @@ namespace SpaceAdventure.Net
         [JsonProperty("floors")] public double[][] Floors { get; set; } = Array.Empty<double[]>();
         /// <summary>Models that stand in it, in its frame; what is solid of them comes with the colliders.</summary>
         [JsonProperty("pieces")] public StationPiece[] Pieces { get; set; } = Array.Empty<StationPiece>();
+        /// <summary>The hull's own model; empty: the faction's station. With a piece `links` the hangar has two ways out at the rear.</summary>
+        [JsonProperty("model")] public string Model { get; set; } = "";
+        /// <summary>Boards with the shuttle's times: x, y, z, the yaw they look towards, how wide they are.</summary>
+        [JsonProperty("boards")] public double[][] Boards { get; set; } = Array.Empty<double[]>();
         /// <summary>Lamps of the pieces: x, y, z, how far it reaches, how bright it is.</summary>
         [JsonProperty("lights")] public double[][] Lights { get; set; } = Array.Empty<double[]>();
         [JsonIgnore] public Sim.Deck Deck => new(new Sim.Vec3(Pos[0], Pos[1], Pos[2]), Half[0], Half[1], Height, Floors);

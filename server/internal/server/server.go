@@ -539,6 +539,23 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 			stations = append(stations, st)
 			t.AddDeck(st.Deck())
 			allColliders = append(allColliders, st.Colliders()...)
+			people, err := st.Residents()
+			if err != nil {
+				return nil, err
+			}
+			for _, p := range people {
+				if arch := reg.NPCs[p.Def]; arch.Kind != "resident" || len(p.Route) == 0 {
+					return nil, fmt.Errorf("%s: %s is no resident, or goes nowhere", st.ID, p.Def)
+				}
+				worldID++
+				ent := &sim.Ent{ID: worldID, Kind: sim.EntityKind(protocol.EntityTypeNPC), Pos: p.Pos, Quat: p.Quat, Def: p.Def,
+					Health: reg.Entities[entityDefKind(sim.EntityKind(protocol.EntityTypeNPC))].MaxHealth}
+				r := newResident(ent, p.Route, p.Jobs)
+				r.floor = sim.Vec(p.Floor)
+				residents = append(residents, r)
+				world.Add(ent)
+				worldEnts = append(worldEnts, ent)
+			}
 		}
 	}
 

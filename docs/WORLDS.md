@@ -93,10 +93,22 @@ A hull may be `like` another and has only what differs. The home stations have h
 
 - `floors`: more floors at the deck's height, each `[x, z, half x, half z]`. Weight, air, safety and "nobody walks off" hold over all of
   them. A person who gets off every floor is put back on the nearest; ships fly through.
-- `pieces`: what stands there, `{name, asset, at: [x, y, z], yaw}`, from the kit `home` (`art/tools/bpy/home_stations.py`).
+- `pieces`: what stands there, `{name, asset, at: [x, y, z], yaw}`, from the kit `home` (`art/tools/bpy/home_stations.py`, `home_annex.py`).
   Their solids are in `server/data/station_solids.json`, written by `node art/tools/solids.mjs --write`; the server adds them to
   the planet's colliders. Only for stations over a planet.
 - `lights`: lamps indoors, `[x, y, z, range, strength]`.
+- `model`: the hull that is drawn, where it is not the faction's own station. With a piece named `links` the hangar's rear wall
+  comes with that piece.
+- `instead`: solids of the hull it is like that others replace, `[[the one that goes, those that come…], …]`.
+- `boards`: `[x, y, z, yaw, width]`, where the shuttle's times at both its ends are written.
+- `people`: residents who work there, written as a zone's `entities` are (`def`, `pos`, `yaw`, `route`, `jobs`). They walk on
+  the deck, stand still while nobody is near, and are not sent with the defs: they are entities like any other.
+
+**Tidemark Station's public hall** (#759) lies behind the hangar, 76 × 70 m at (0, −79). Two ways lead there through the rear wall, at
+X ±12, with floor, walls, light, air and safety of their own. A cross hall at Z −79 has six rooms of 20 × 26 m, at X −24, 0 and 24: Chandlers' Row, the
+Soundings desk with the public board and the rescue shop towards the hangar; the pilots' bunks, the Lantern café and the night watch beyond. A gallery with windows
+runs round them. Nothing there is sold, crafted or stored, and nothing says what the freight does. A bridge for the crew leads from the hall to the pier; its
+gate (`door.bridge`) and the pier's door (`door.crew`) are shut.
 
 A station over a planet belongs to that planet's place and host, Haven's too: no crossing on the way up. Everything else under "The station" in SERVER-MESH holds.
 

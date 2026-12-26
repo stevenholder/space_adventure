@@ -420,7 +420,7 @@ func TestOuterQuayPeople(t *testing.T) {
 	}
 	var all []*round
 	for i := range s.residents {
-		if r := &s.residents[i]; r.floor != (sim.Vec{}) {
+		if r := &s.residents[i]; r.floor != (sim.Vec{}) && r.floor != sim.Vec(s.stations[0].Pos) { // not the station's
 			_, h, _ := y.local(r.ent.Pos)
 			all = append(all, &round{resident: r, h: h, at: map[int]bool{}})
 		}

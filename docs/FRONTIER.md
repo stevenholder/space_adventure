@@ -28,7 +28,7 @@ turns saved positions and vehicles over by direction and height. Zone ids (`watc
 
 ## The world file ("pack")
 
-65 x 65 heights a face are 123 m apart at this radius, and one message holds 1,560 colliders. So a
+65 x 65 heights a face are 123 m apart at this radius, and one message holds 6,000 colliders. So a
 place may have a pack: one file with its ground, water, colliders and props. Haven and the homes have none.
 
 - **Made** by the server from `server/data/frontier/` at start, by one deterministic generator, and

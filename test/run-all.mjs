@@ -117,7 +117,7 @@ const TESTS = [
   { name: 't68', file: 't68-moves.mjs', mode: 'bare', start: 'ammo.cell=120,weapon.pulse=1', min: 15, world: TEST },
   { name: 't71', file: 't71-hangar.mjs', mode: 'bare', start: STD + ',vehicle.rover=1', min: 5 },
   // The other planets, each alone (docs/WORLDS.md).
-  ...['tidemark', 'cinderbank', 'ilex', 'conflict'].map((w) => ({ name: `t63-${w}`, file: 't63-worlds.mjs', mode: 'bare', start: STD, min: 9, world: w })),
+  ...['tidemark', 'cinderbank', 'ilex', 'conflict'].map((w) => ({ name: `t63-${w}`, file: 't63-worlds.mjs', mode: 'bare', start: STD, min: w === 'conflict' ? 9 : 13, world: w })),
   // Two hosts, Haven and space: only with --gateway.
   { name: 't53', file: 't53-crossing.mjs', mode: 'bare', start: STD, min: 4, space: true },
   { name: 't55', file: 't55-station.mjs', mode: 'bare', start: STD, min: 8, space: true },

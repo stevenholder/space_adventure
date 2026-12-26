@@ -261,55 +261,61 @@ for i in range(4):
 out('bell', 'Rescue bell memorial')
 
 # Tide Gate Station. A floodgate in orbit: two pylons, a lintel, twin beacons.
-berth(ivory, steel, mint, brass)
-for s in sides:
-    x = s*50
-    tier(x, -3, 7, 60, 26, 42, 17, 26, ivory)
-    tier(x, -3, -44, 7, 15, 24, 26, 42, ivory)
-    tier(x, -3, 13, 19, 25.6, 41.4, 24.7, 39.6, blue)
-    tier(x, -3, -5, 1, 23.8, 38.4, 25.3, 41, steel)
-    tier(x, -3, -50, -44, 9, 14, 16, 25, steel)
-    box(x, -3, -51, 6, 9, 2.4, glow)
-    box(x, -3, 61, 20, 29, 2.4, blue)
-    beacon(x, -3, 62, 3)
-    for k in sides:
-        for j in range(7):
-            pane(x, -3+k*(17.6-1.02*j), 24+j*5, 11-.5*j, 1.5, 0 if k > 0 else 180, glow if (j+k) % 3 else glass)
-        box(x, -3+k*19.4, 2, 5, 5, 60, steel)
-        box(x, -3+k*21.8, 2, 1.6, .6, 52, glow)
-    for j in range(9):
-        pane(x+s*(12.6-.6*j), -3, 11+j*5, 18-.9*j, 1.5, 90*s, glow if j % 3 else glass)
-    # Berths for rescue cutters, hung out on arms.
-    for z in (4, 28):
-        box(s*70, -3, z, 22, 5, 3.4, steel)
-        box(s*82, -3, z, 5, 26, 6, ivory, .8)
-        box(s*82, -3, z, 5.4, 20, 2, blue)
-        box(s*84.7, -3, z, .4, 14, 1, glow)
+def station(links=False):
+    berth(ivory, steel, mint, brass, links)
+    for s in sides:
+        x = s*50
+        tier(x, -3, 7, 60, 26, 42, 17, 26, ivory)
+        tier(x, -3, -44, 7, 15, 24, 26, 42, ivory)
+        tier(x, -3, 13, 19, 25.6, 41.4, 24.7, 39.6, blue)
+        tier(x, -3, -5, 1, 23.8, 38.4, 25.3, 41, steel)
+        tier(x, -3, -50, -44, 9, 14, 16, 25, steel)
+        box(x, -3, -51, 6, 9, 2.4, glow)
+        box(x, -3, 61, 20, 29, 2.4, blue)
+        beacon(x, -3, 62, 3)
         for k in sides:
-            box(s*82, -3+k*13.6, z, 3, 1.6, 3.6, brass)
-box(0, -3, 47, 84, 27, 14, ivory, 1.4)
-box(0, -3, 55, 88, 29, 3, blue)
-box(0, -3, 39.4, 80, 20, 1.6, ink)
-for i in range(7):
-    box((i-3)*10.6, -3, 38.4, 5, 15, .8, glow)
-for k in sides:
-    for i in range(16):
-        pane((i-7.5)*4.8, -3+k*13.56, 43.6, 3.4, 2, 0 if k > 0 else 180, glow if i % 4 else glass)
-    arch(0, -3+k*13.7, 49.4, 3.4, k < 0)
-for i in range(11):
-    box(0, -13, 20.4+i*1.75, 72, 1.6, 1.4, rim if i % 2 else steel)
-box(0, -13, 19.6, 72, 2.4, 1, brass)
-tier(0, -3, 56, 66, 30, 18, 24, 13, ivory)
-windows(0, -3, 58, 65, 27, 15.6, 9, 2, glow, glass, (2.1, 1.7), 3)
-box(0, -3, 66.6, 25, 14, 1.4, blue)
-hoop(0, -3, 74, 7, .8, 1.2, rim, 24)
-pole(0, -3, 67, 18, .5, steel, 6)
-box(0, -3, 85.5, 1.2, 1.2, 1.2, glow)
-for i, (w, d, z0, z1, c) in enumerate([(44, 36, -16, -6, ivory), (32, 26, -27, -16, steel), (20, 17, -36, -27, ivory)]):
-    tier(0, -3, z0, z1, w-6, d-5, w, d, c)
-    box(0, -3, z1-.6, w+.8, d+.8, 1.2, blue)
-    windows(0, -3, z0+3, z1-2.4, w-2.4, d-2, 9-2*i, 1, glow, glass, (2.2, 1.7), 3)
-box(0, -3, -37, 9, 8, 2, glow)
+            for j in range(7):
+                pane(x, -3+k*(17.6-1.02*j), 24+j*5, 11-.5*j, 1.5, 0 if k > 0 else 180, glow if (j+k) % 3 else glass)
+            box(x, -3+k*19.4, 2, 5, 5, 60, steel)
+            box(x, -3+k*21.8, 2, 1.6, .6, 52, glow)
+        for j in range(9):
+            pane(x+s*(12.6-.6*j), -3, 11+j*5, 18-.9*j, 1.5, 90*s, glow if j % 3 else glass)
+        # Berths for rescue cutters, hung out on arms.
+        for z in (4, 28):
+            box(s*70, -3, z, 22, 5, 3.4, steel)
+            box(s*82, -3, z, 5, 26, 6, ivory, .8)
+            box(s*82, -3, z, 5.4, 20, 2, blue)
+            box(s*84.7, -3, z, .4, 14, 1, glow)
+            for k in sides:
+                box(s*82, -3+k*13.6, z, 3, 1.6, 3.6, brass)
+    box(0, -3, 47, 84, 27, 14, ivory, 1.4)
+    box(0, -3, 55, 88, 29, 3, blue)
+    box(0, -3, 39.4, 80, 20, 1.6, ink)
+    for i in range(7):
+        box((i-3)*10.6, -3, 38.4, 5, 15, .8, glow)
+    for k in sides:
+        for i in range(16):
+            pane((i-7.5)*4.8, -3+k*13.56, 43.6, 3.4, 2, 0 if k > 0 else 180, glow if i % 4 else glass)
+        arch(0, -3+k*13.7, 49.4, 3.4, k < 0)
+    for i in range(11):
+        box(0, -13, 20.4+i*1.75, 72, 1.6, 1.4, rim if i % 2 else steel)
+    box(0, -13, 19.6, 72, 2.4, 1, brass)
+    tier(0, -3, 56, 66, 30, 18, 24, 13, ivory)
+    windows(0, -3, 58, 65, 27, 15.6, 9, 2, glow, glass, (2.1, 1.7), 3)
+    box(0, -3, 66.6, 25, 14, 1.4, blue)
+    hoop(0, -3, 74, 7, .8, 1.2, rim, 24)
+    pole(0, -3, 67, 18, .5, steel, 6)
+    box(0, -3, 85.5, 1.2, 1.2, 1.2, glow)
+    for i, (w, d, z0, z1, c) in enumerate([(44, 36, -16, -6, ivory), (32, 26, -27, -16, steel), (20, 17, -36, -27, ivory)]):
+        tier(0, -3, z0, z1, w-6, d-5, w, d, c)
+        box(0, -3, z1-.6, w+.8, d+.8, 1.2, blue)
+        windows(0, -3, z0+3, z1-2.4, w-2.4, d-2, 9-2*i, 1, glow, glass, (2.2, 1.7), 3)
+    box(0, -3, -37, 9, 8, 2, glow)
+
+
+station()
 out('station', 'Orbital floodgate: twin pylons, lintel and beacons round the hangar')
+station(True)
+out('home', 'Orbital floodgate of the home world: as the station, with two ways through the rear to its public hall')
 
 finish_kit()

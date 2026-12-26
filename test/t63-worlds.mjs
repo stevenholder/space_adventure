@@ -3,7 +3,7 @@
  * One of the planets beside Haven (docs/WORLDS.md), on a server that simulates
  * it alone (SA_WORLD): what it sends, its stations and its shuttles, and a ride
  * from the city or the first outpost to the station overhead, and back.
- * The wire only. By the clock, up to 8 min.
+ * The wire only. By the clock, up to 8 min (Tidemark 12).
  *
  *   make harness ARGS="t63-tidemark t63-cinderbank t63-ilex t63-conflict"
  */
@@ -74,12 +74,36 @@ async function ride () {
   const at = sub(ship().pos, station.pos), up = norm3(station.pos)
   check(`on the deck of ${station.name}`, Math.abs(dot3(at, up)) < 0.05 && len3(at) < 30 && c.me().parentId === id(), `${say(at)} from its middle`)
   check('out, and on the deck', await stepOut(c) && await walk(part([0, 0, -14]), 15 * T) && Math.abs(dot3(sub(c.me().pos, station.pos), up)) < 0.05, say(sub(c.me().pos, station.pos)))
+  if (system.hulls[station.hull].pieces?.some((p) => p.name === 'links')) await tour(c, station, walk, stands)
   const step = c.path.slice(from + 1).reduce((m, p, i) => Math.max(m, len3(sub(p, c.path[from + i]))), 0)
   check('no jump on the way', step < (R > 2000 ? 14 : 12) * 1.5, `${step.toFixed(1)} m in a tick`)
   await walk(part([0, 1.4, -4]), 15 * T)
   check('whoever stands in it when the ramp shuts gets a seat', await until(() => c.me().parentId === id() && c.me().seat > 2, 90 * T), `seat ${c.me().seat}`)
   check('and back on the ground', await until(() => stands(0), 80 * T) && await stepOut(c) && await walk(part([0, 0, -14]), 15 * T) && Math.abs(len3(c.me().pos) - R) < 1, say(c.me().pos))
   check('on one connection', c.hellos === 1 && c.closed === null)
+}
+
+/** On foot through the public hall of a home station while the shuttle flies its round: out by one link, into each of the six
+ * rooms, back by the other, in time for it. x and z of the station (server/internal/server/pier_test.go walks them too). */
+async function tour (c, station, walk, stands) {
+  const up = norm3(station.pos), k = up[2], north = norm3([-up[0] * k, -up[1] * k, 1 - up[2] * k])
+  const east = [up[1] * north[2] - up[2] * north[1], up[2] * north[0] - up[0] * north[2], up[0] * north[1] - up[1] * north[0]]
+  const at = (x, z) => add(station.pos, east.map((e, i) => e * x + north[i] * z))
+  const here = () => { const d = sub(c.me().pos, station.pos); return [dot3(d, east), dot3(d, up), dot3(d, north)] }
+  const go = async (...way) => {
+    for (const [x, z] of way) if (!await walk(at(x, z), 25 * T) || Math.abs(here()[1]) > 0.06) return false
+    return true
+  }
+  const pad = here(), t0 = c.tick
+  const rooms = { 1: [[-24, -76], [-24, -52], [-24, -76]], 2: [[0, -76], [1, -65], [0, -76]], 3: [[24, -76], [20.2, -71], [20.2, -52], [20.2, -71], [24, -76]],
+    6: [[24, -82], [26.2, -89], [26.2, -106], [26.2, -89], [24, -82]], 5: [[0, -82], [-4.2, -89], [-4.2, -108.6], [-4.2, -89], [0, -82]], 4: [[-24, -82], [-21.8, -89], [-21.8, -106], [-21.8, -89], [-24, -82]] }
+  check('through the first link into the hall', await go([-12, -21], [-12, -46], [-12, -76]), say(here()))
+  for (const id of [1, 2, 3, 6, 5, 4]) check(`room ${id}, and out again`, await go(...rooms[id]), say(here()))
+  const folk = c.defs.system.find((p) => p.id === world).stations[0], busy = [...c.spawns.values()].filter((s) => s.data.startsWith('npc.haven.')).length
+  check('people work there, and the defs do not list them', busy >= 15 && !folk.people && folk.boards.length === 1, `${busy}`)
+  check('and back by the other link', await go([12, -76], [12, -46], [12, -21], [pad[0] + 6, pad[2] - 13]), say(here()))
+  check('within a round of the shuttle', (c.tick - t0) / 20 < 240, `${((c.tick - t0) / 20).toFixed()} s`)
+  check('the next one stands there', await until(() => stands(1), 200 * T))
 }
 await ride().catch((e) => check('ran to the end', false, e.stack))
 

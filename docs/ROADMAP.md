@@ -3252,6 +3252,13 @@ TASK/FILES/CONTRACT/STEPS/VERIFY/REPORT/BUDGET format. Every phase since has
 used its task table as the brief set, each row naming the contract paragraph
 it implements.
 
+## The public hall of a home station (#759, 2026-12-26; defaults chosen, open to review)
+
+- The hall and its six rooms are open to everybody. The bridge to the freight pier is the crew's, as the plan has it: a player sees the pier
+  through the gate and from outside, and does not walk there. Opening it means taking the pieces `door.bridge` and `door.crew` out of the hull's row
+  in `system.json`; floor, air, safety and walls behind them are done and tested.
+- The hall is for looks and company: nobody sells or stores anything there.
+
 ## Haven H0/H1 (#752, defaults chosen, open to review)
 
 [Field survey](visual/haven/IMPLEMENTATION.md) keeps the six live origins. Reserve 65 m planning circles, a schematic 120 m front each side of the river and 10 m regional carriageways. These overlays confer no ownership or combat rights.

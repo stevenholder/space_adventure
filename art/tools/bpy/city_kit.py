@@ -123,11 +123,17 @@ def kit_settle(radius=1500):
     kit.settle(radius=radius)
 
 
-def berth(wall, slab, light, trim):
-    """The hangar every station has round the same deck, 60 by 48 by 14."""
+def berth(wall, slab, light, trim, links=False):
+    """The hangar every station has round the same deck, 60 by 48 by 14. links: with the home stations' two ways to
+    their public halls through the rear, at x +-12, for walls that stand 6 m apart (home_annex.py)."""
     box(0, -1, -3.02, 62, 50, 5.96, slab)
     box(0, -1, 16.5, 62, 50, 5, slab)
-    box(0, -28, 7, 62, 8, 24, wall)
+    if links:                                           # as system.json `instead` has it for the server
+        for x, z, w, h in ((0, 7, 17.3, 24), (-23.175, 7, 15.65, 24), (23.175, 7, 15.65, 24), (-12, 11.8, 6.7, 14.4), (12, 11.8, 6.7, 14.4),
+                           (-12, -3.25, 6.7, 3.5), (12, -3.25, 6.7, 3.5)):
+            box(x, -28, z, w, 8, h, wall)
+    else:
+        box(0, -28, 7, 62, 8, 24, wall)
     for s in sides:
         box(s*35, 0, 7, 10, 52, 26, wall)
         box(s*30.6, 24.3, 7, 1.6, 1.4, 14, trim)
