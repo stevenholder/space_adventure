@@ -2398,50 +2398,74 @@ def loader():
     solid(0, 3.4, .8, 3, 2.2, 1.4)
 
 
-def _slag(seed, w=16.):
-    """Two benches of black slag with seams of ore, the haul way along the lower one."""
+def _along(v, t):
+    """The value of a row of values at t of 0 to 1, without corners."""
+    k = min(len(v)-1.001, max(0, t*(len(v)-1)))
+    i, f = int(k), k-int(k)
+    return v[i]+(v[i+1]-v[i])*(f*f*(3-2*f))
+
+
+def _slag(seed, w, low, high, back):
+    """Two benches of black slag, tipped by many hands: `low` and `high` say how much of each there is along
+    it (1: 3.8 m and 8.6 m), `back` how far its foot has crept away. 0 in `high`: only the lower one there."""
     rng = random.Random(seed)
-    n = 15
+    n = round(2*w/1.9)
     prof = [(.6, -3), (0, -.2), (-1.4, 3.4), (-1.8, 3.8), (-7.4, 4.1), (-8.2, 4.4), (-9.6, 8.), (-10.4, 8.4), (-17, 8.8), (-19.6, 4)]
-    pts = []
+    pts, tops = [], []
     for i in range(n+1):
-        x = -w+2*w*i/n
-        end = min(1., .35+min(i, n-i)*.42)                       # it runs out at both ends
-        a, b = rng.uniform(-.9, .9), rng.uniform(-.8, .8)
+        t, x = i/n, -w+2*w*i/n
+        end = min(1., .22+min(i, n-i)*.3)                        # it runs out at both ends
+        l, h, y0 = _along(low, t)*end*rng.uniform(.92, 1.08), _along(high, t)*end*rng.uniform(.9, 1.1), -_along(back, t)
+        tops.append((x, y0, 3.8*l, 4.1*l+4.4*h))
         for j, (y, z) in enumerate(prof):
-            k = a if j < 4 else b
-            pts.append((x+(rng.uniform(-.4, .4) if 0 < i < n else 0), y*(1 if j else 1)+k*(j not in (9,))+rng.uniform(-.25, .25),
-                        z*end if z > 0 else z))
+            up = z if z < 0 else z*l if j < 5 else 4.1*l+(z-4.1)*h if j < 9 else 4*(l+h)/2
+            pts.append((x+(rng.uniform(-.5, .5) if 0 < i < n else 0), y+(y0 if j else y0*.6)+rng.uniform(-.55, .55), up+(rng.uniform(-.2, .2) if 2 < j < 9 else 0)))
     m = len(prof)
-    dark_, ore_ = [], []
-    for i in range(n):
+    for i in range(n):                                           # each face told which way it looks: the tops are no closed shell
         for j in range(m-1):
-            q = (i*m+j, (i+1)*m+j, (i+1)*m+j+1, i*m+j+1)
-            (ore_ if j in (3, 7) or j == 4 else dark_).append(q)
-    ends = [tuple(range(m)), tuple(n*m+j for j in range(m))]
-    shape(pts, dark_+ends, slag)
-    shape(pts, ore_, earth)
-    for a, b, x0, x1, z in ((-1.2, -18.5, -w+2.4, w-2.4, 3.7), (-9.2, -17.5, -w+2.4, w-2.4, 8.2)):
-        solid(0, (a+b)/2, z/2-1, x1-x0, a-b, z+2)
-    for s_ in sides:
-        solid(s_*(w-1.2), -10, .4, 2.4, 16, 3)
-    for i in range(7):                                           # what has come down
-        s = rng.uniform(.5, 1.4)
-        box(rng.uniform(-w+1, w-1), rng.uniform(.6, 2.4), s*.25, s*1.3, s, s*.9, slag, rng.uniform(0, 90), rng.uniform(-15, 15))
-    litter(-w+1, w-1, .4, 3.4, 0, seed, 20, (slag, copper), (.12, .5))
+            q = [pts[k] for k in (i*m+j, (i+1)*m+j, (i+1)*m+j+1, i*m+j+1)]
+            top = j in (3, 4, 7)
+            for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):   # in threes: four are seldom in one plane
+                face(t, ore if top and rng.random() < .16 else slag, (0, 0, 1) if top else (0, -1, .4) if j == 8 else (0, 1, .4))
+    face(pts[:m], slag, (-1, 0, 0))
+    face(pts[n*m:], slag, (1, 0, 0))
+    for i in range(0, n-1, 2):                                   # its solids go up and down with it
+        part = tops[i:i+3]
+        x0, x1, y = part[0][0], part[-1][0], sum(q[1] for q in part)/len(part)
+        for k, a, b in ((2, -1.2, -18.5), (3, -9.2, -17.5)):
+            z = min(q[k] for q in part)-.1
+            if z > (.5 if k == 2 else part[1][2]+.8):
+                solid((x0+x1)/2, y+(a+b)/2, z/2-1, x1-x0, a-b, z+2)
+    for i in range(round(w*.7)):                                 # what has come down
+        a = rng.uniform(.4, 1.5)*rng.choice((.6, 1, 1))
+        x = rng.uniform(-w+1, w-1)
+        box(x, -_along(back, (x+w)/(2*w))*.6+rng.uniform(.5, 2.6), a*.25, a*1.3, a, a*.9, slag, rng.uniform(0, 90), rng.uniform(-15, 15), rng.uniform(-15, 15))
+    litter(-w+1, w-1, -.6, 2.8, 0, seed, 24, (slag, ink, copper), (.12, .5))
+    return lambda x: (-_along(back, (x+w)/(2*w))-2.6, 3.8*_along(low, (x+w)/(2*w)))
 
 
-@piece('Slag bank: two black benches, thirty-two metres, a haul way along it')
+@piece('Slag bank: a high head and a tail that runs out, thirty-two metres')
 def slagbank():
-    _slag(41)
+    foot = _slag(41, 16., (.7, 1.1, 1.05, .8, .7, .45), (.5, 1.25, 1.1, .55, .2, 0), (0, .6, 0, 1.4, 2.6, 3.4))
     with fine():
-        for x in (-9, 3, 12):
-            beam((x, -2.6, 3.6), (x, -2.6, 4.9), .1, .1, ochre)
+        for x in (-8.4, -5, -1):
+            y, z = foot(x)
+            beam((x, y, z-.6), (x+.1, y, z+1.1), .1, .1, ochre)
 
 
-@piece('Slag bank, otherwise broken')
+@piece('Slag bank, cut through on one side where the loaders eat it')
 def slagbank2():
-    _slag(57)
+    _slag(57, 16., (.6, 1, .9, .35, .55, 1.05, .7), (.3, .8, .55, 0, .1, .95, .4), (1.2, 0, 1.6, 6.4, 3.4, .4, 1.6))
+
+
+@piece('Slag cone, twenty metres: the newest tip, the highest')
+def slagbank3():
+    _slag(73, 10., (.5, 1.15, 1.35, 1.0, .55), (.2, 1.1, 1.75, .8, .1), (2.6, .6, 0, .9, 3))
+
+
+@piece('Old slag, one low bench of twenty-six metres that has slumped')
+def slagbank4():
+    _slag(91, 13., (.4, .62, .5, .74, .6, .3), (0, .1, 0, .22, 0, 0), (2.4, .4, 1.8, 0, 1.2, 3))
 
 
 # ---- Tongs -------------------------------------------------------------------------------------------
@@ -2682,7 +2706,7 @@ def tyres():
 
 # ---- Rust Basin --------------------------------------------------------------------------------------
 
-@piece('Pump hall: a black glass front in red Ms, tall stacks behind, yellow mains that go down to the ponds')
+@piece('Pump hall: a black glass front in red Ms, tall stacks behind, yellow mains that leave for the ponds')
 def pumphall():
     w, d, h, g = 21., 8.6, 7.4, 3.4
     footing(-w, -d, w, d, conc, slabs)
@@ -2758,9 +2782,9 @@ def pumphall():
     for x in (-14, -5, 5, 14):
         girder((x, -8, z1-.2), (x, y1-.4, z1-.2), .8, 6, .26, iron)
     glow(z1-.2, (-14, -2), (-5, -2), (5, -2), (14, -2), drop=1.)
-    # The mains: out of the wall, over their blocks, down.
+    # The mains: out of the wall, down over their blocks, on through mainbridge.
     for x in (-13.4, -9.6, 8.6, 12.4):
-        pipe([(x, d-.4, 2.5), (x, d+3.4, 2.5), (x, d+5.2, 1.1), (x, d+8.6, 1.1), (x, d+8.6, -.6)], .55, ochre, 12)
+        pipe([(x, d-.4, 2.5), (x, d+3.4, 2.5), (x, d+5.2, 1.1), (x, d+8.6, 1.1)], .55, ochre, 12)
         block(x, d+2.6, -1, 1.9, 1.3, 1., conc)
         block(x, d+6.6, -1, .5, 1.5, 1.4, conc)
         solid(x, d+6.4, .9, 1.2, 5, 1.5)
@@ -2956,6 +2980,131 @@ def mainpipe():
     solid(0, 0, .9, 12, 1.1, 1.3)
 
 
+def _wheelvalve(x, y, z, r=.42):
+    """A gate valve with its hand wheel."""
+    lathe(x, y, [(.34, z-.3), (.34, z+.35), (.14, z+.4), (.08, z+1.)], rust, 10, False)
+    with fine():
+        for i in range(12):
+            a, b = math.tau*i/12, math.tau*(i+1)/12
+            bar((x+r*math.cos(a), y+r*math.sin(a), z+.95), (x+r*math.cos(b), y+r*math.sin(b), z+.95), .035, red, 5)
+        for i in range(3):
+            a = math.pi*i/3
+            bar((x-r*math.cos(a), y-r*math.sin(a), z+.95), (x+r*math.cos(a), y+r*math.sin(a), z+.95), .025, red, 4)
+
+
+def _blind(p, out, r):
+    """A blind flange: where a main ends."""
+    p, out = Vector(p), Vector(out)
+    fk.sk.tube([p, p+out*.1], r*1.35, rust, 14)
+    with fine():
+        fk.sk.tube([p+out*.1, p+out*.16], r*.5, dark, 10)
+
+
+def _saddle(x, y, turn=0):
+    block(x, y, -.6, .5, 1. if turn == 0 else 1.5, 1.5 if turn == 0 else 1., conc)
+
+
+@piece('Yellow main, short: five metres on one block')
+def mainshort():
+    pipe([(0, -2.5, .95), (0, 2.5, .95)], .55, ochre, 14)
+    _saddle(0, 0, 90)
+    solid(0, 0, .9, 1.1, 5., 1.3)
+
+
+@piece('Yellow main, a quarter turn with arms of 2.4 metres')
+def mainbend():
+    pts = [(0, 2.4, .95), (0, 1.1, .95)]+[(1.1-1.1*math.cos(math.radians(a)), 1.1-1.1*math.sin(math.radians(a)), .95) for a in (22, 45, 68)]+[(1.1, 0, .95), (2.4, 0, .95)]
+    pipe(pts, .55, ochre, 14)
+    block(.5, .5, -.6, .5, 1.6, 1.6, conc)
+    solid(0, 1.3, .9, 1.1, 2.2, 1.3)
+    solid(1.3, 0, .9, 2.2, 1.1, 1.3)
+    solid(.45, .45, .9, 1.2, 1.2, 1.3)
+
+
+@piece('Yellow main over a footway: up, across under a red frame and down; one walks through')
+def mainarch():
+    y, z = 4.4, 3.5
+    pts = [(0, 5.15, .95), (0, y, .95), (0, y-.02, z), (0, .02-y, z), (0, -y, .95), (0, -5.15, .95)]
+    pts = [pts[0], (0, y+.4, .95), (0, y+.1, 1.05), (0, y, 1.35), (0, y, z-.4), (0, y-.1, z-.1), (0, y-.4, z), (0, .4-y, z), (0, .1-y, z-.1), (0, -y, z-.4), (0, -y, 1.35), (0, -y-.1, 1.05), (0, -y-.4, .95), pts[-1]]
+    pipe(pts, .55, ochre, 14)
+    for s_ in sides:
+        block(0, s_*y, -.6, .34, 1.7, 1.5, conc)
+        for q in sides:
+            beam((q*.8, s_*(y-.1), .3), (q*.8, s_*(y-.1), z-.62), .2, .2, red)
+        solid(0, s_*y, 1.6, 1.8, 1.2, 3.2)
+        beam((-.95, s_*(y-.1), z-.72), (.95, s_*(y-.1), z-.72), .22, .22, red)
+    for q in sides:
+        beam((q*.8, y, z-.72), (q*.8, -y, z-.72), .16, .16, red)
+    box(0, 0, z-.7, 1.4, .3, .1, lamp)
+    solid(0, 0, z, 1.4, 2*y, 1.3)
+
+
+def _tap():
+    pipe([(0, -6.2, .95), (0, 6.2, .95)], .55, ochre, 14)
+    for y in (-4.4, 4.4):
+        _saddle(0, y, 90)
+    lathe(0, 0, [(.72, .3), (.72, 1.6), (.3, 1.75)], rust, 14, False)
+    pipe([(.4, 0, 1.25), (5.4, 0, 1.25), (5.9, 0, 1.15), (6.1, 0, .8)], .32, ochre, 12)
+    _wheelvalve(2., 0, 1.3)
+    block(3.6, 0, -.6, .92, .5, .8, conc)
+    face([(6.0, -.2, .72), (6.0, .2, .72), (6.34, .34, .1), (6.34, -.34, .1)], brines['pale'], (1, 0, .4))
+    with fine():
+        lathe(6.4, 0, [(.9, .082), (.5, .1), (0, .1)], salt, 12, False)
+    solid(0, 0, .9, 1.2, 12.4, 1.4)
+    solid(3.2, 0, .9, 5.6, .7, 1.4)
+
+
+@piece('Yellow main with a tap: its branch reaches over the bund of a pond and pours')
+def maintap():
+    _tap()
+
+
+@piece('Yellow main with a tap, the last of its line: shut with a blind flange')
+def maintapend():
+    _tap()
+    _blind((0, -6.2, .95), (0, -1, 0), .55)
+
+
+@piece('Pipe bridge: two yellow mains over a road in a red truss, and into one')
+def mainbridge():
+    top, y0, y1, f = 6.35, 12.3, -8.7, 1.9
+    for x in sides:
+        q = x*f
+        pipe([(q, 14.3, 1.1), (q, y0+.5, 1.1), (q, y0+.1, 1.25), (q, y0, 1.6), (q, y0, top-.5), (q, y0-.12, top-.12), (q, y0-.5, top), (q, y1+.5, top), (q, y1+.12, top-.12), (q, y1, top-.5), (q, y1, 1.6), (q, y1-.1, 1.1), (q, y1-.5, .95), (q, -10.9, .95)], .55, ochre, 14)
+        block(q, y0+.9, -.6, .5, 1.3, 1.2, conc)
+        solid(q, y0+.7, .95, 1.2, 3.2, 1.3)
+        solid(q, y0, 3.6, 1.2, 1.2, 5.4)
+        solid(q, y1-.9, .9, 1.2, 3., 1.3)
+        solid(q, y1, 3.6, 1.2, 1.2, 5.4)
+        girder((x*2.9, y0-.8, top+.55), (x*2.9, y1+.8, top+.55), 1.4, 10, .3, red)
+    for y in (10.2, -7.0):                                       # its two portals, off the road
+        for x in sides:
+            beam((x*3.7, y, -.5), (x*2.9, y, top-.7), .5, .5, red)
+            solid(x*3.3, y, 2.8, 1.1, .6, 5.6)
+            block(x*3.7, y, -.7, .4, 1.2, 1.2, conc)
+        beam((-3., y, top-.75), (3., y, top-.75), .5, .4, red)
+        twin((-2.9, y, 2.6), (2.9, y, top-1.1), 1., .2, .2, iron)
+    for i in range(9):
+        y = y0-2.2-i*(y0-y1-4.4)/8
+        beam((-2.9, y, top-.72), (2.9, y, top-.72), .2, .2, iron)
+        with fine():
+            beam((-2.9, y, top+.6), (2.9, y, top+.6), .14, .14, iron)
+    for y in (4.6, 0., -4.6):
+        box(0, y, top-.86, 1.6, .3, .1, lamp)
+    solid(0, (y0+y1)/2, top, 6.2, y0-y1, 1.5)
+    # The two meet: a red header, a valve on each, and one main goes on.
+    pipe([(f+1.3, -10.9, .95), (-f-1.3, -10.9, .95)], .75, tankred, 16)
+    for x in sides:
+        _blind((x*(f+1.3), -10.9, .95), (x, 0, 0), .75)
+    solid(0, -10.9, .85, 6.6, 1.5, 1.7)
+    block(0, -10.9, -.6, .4, 4.4, 1.5, conc)
+    for x in sides:
+        _wheelvalve(x*f, -9.75, 1.35)
+    pipe([(-f, -10.9, .95), (-f, -14.25, .95)], .55, ochre, 14)
+    _saddle(-f, -13, 90)
+    solid(-f, -12.6, .9, 1.1, 3.4, 1.3)
+
+
 # ---- Scoria and Cuttings, the camps ---------------------------------------------------------------------
 
 def _fin(seed, n, reach):
@@ -2989,8 +3138,8 @@ def basalt2():
     _fin(12, 5, 3.8)
 
 
-def _tent(w, d, h, cs, seed, patches=0):
-    """Canvas over a ridge, sides pulled down to pegs."""
+def _tent(w, d, h, cs, seed, patches=0, open_=None):
+    """Canvas over a ridge, sides pulled down to pegs. open_: the bay of four whose upper canvas is rolled down."""
     rng = random.Random(seed)
     n = 4
     for s_ in sides:
@@ -2998,14 +3147,22 @@ def _tent(w, d, h, cs, seed, patches=0):
             y0, y1 = -d+2*d*i/n, -d+2*d*(i+1)/n
             sag = lambda y: h-.25*math.sin(math.pi*(y+d)/(2*d))
             c = cs[(i+(s_ > 0)) % len(cs)]
-            cloth([(0, y0, sag(y0)), (0, y1, sag(y1)), (s_*w*.72, y1, h*.52), (s_*w*.72, y0, h*.52)], c, (s_, 0, 1))
+            if i == open_:
+                bar((s_*w*.7, y0+.1, h*.54+.1), (s_*w*.7, y1-.1, h*.54+.1), .15, c, 8)
+            else:
+                cloth([(0, y0, sag(y0)), (0, y1, sag(y1)), (s_*w*.72, y1, h*.52), (s_*w*.72, y0, h*.52)], c, (s_, 0, 1))
             cloth([(s_*w*.72, y0, h*.52), (s_*w*.72, y1, h*.52), (s_*w, y1, .06), (s_*w, y0, .06)], c, (s_, 0, .3))
         for i in range(patches):
             y, k = rng.uniform(-d*.7, d*.7), rng.uniform(.5, .9)
+            if open_ is not None:
+                y = d*.45
             f = lambda t, yy: (s_*w*.72*t, yy, h-.12-(h*.48-.12)*t+.04)
             face([f(.3, y-k), f(.3, y+k), f(.75, y+k*.8), f(.75, y-k)], sail2 if cs[0] != sail2 else rust, (s_, 0, 1))
         a = math.degrees(math.atan2(h*.48, w*.72))
-        solid(s_*w*.36, 0, h*.76, math.hypot(w*.72, h*.48), 2*d, .12, roll=s_*a)
+        gap = [(-d, d)] if open_ is None else [(-d, -d+d*open_/2), (-d+d*(open_+1)/2, d)]
+        for y0, y1 in gap:
+            if y1-y0 > .1:
+                solid(s_*w*.36, (y0+y1)/2, h*.76, math.hypot(w*.72, h*.48), y1-y0, .12, roll=s_*a)
         solid(s_*w*.88, 0, h*.26, .3, 2*d, h*.5)
         with fine():
             for y in (-d, 0, d):
@@ -3017,9 +3174,9 @@ def _tent(w, d, h, cs, seed, patches=0):
     beam((0, -d, h-.05), (0, d, h-.05), .1, .1, wood)
 
 
-@piece('Repair tent: patched red canvas, benches, a tyre on the floor')
+@piece('Repair tent: patched red canvas rolled back over one bay, benches, a tyre on the floor')
 def repairtent():
-    _tent(4.6, 5., 4.2, (sail, sail, rust), 3, 2)
+    _tent(4.6, 5., 4.2, (sail, sail, rust), 3, 2, 1)
     bench_(-2.6, -1.6, 0, 3.4, 90, 240)
     shelf(2.9, -2.8, 0, 3, -90, 1.9, seed=241)
     block(1.6, 1.6, 0, .9, 1.6, .9, red)
@@ -3032,6 +3189,70 @@ def repairtent():
     point('capture', .8, -1.2)
     point('stock.0', 1.6, -2.8, turn=0)
     point('work.0', -1., -1.8, 0, -90)
+
+
+def _tentwalk(s_, far):
+    """A steel walk beside the repair tent (its own middle and turn), on its side s_: from there one looks and
+    fires through the rolled canvas at what the camp is taken by, and comes down by the tent's mouth.
+    far(x, y, z): what leads up to its other end."""
+    c, z, y0, y1 = s_*6.8, 4.7, -1.2, 5.3
+    slab(c-.85, y0, c+.85, y1, z, tread, .2, dark, iron)
+    stairs(c, y0-z/SL, 0, z, 0, dark, 1.6, ochre, step=tread)
+    for y in (y0+.2, 2., y1-.2):
+        for q in sides:
+            beam((c+q*.7, y, -.5), (c+q*.7, y, z-.2), .2, .2, red, hard=True)
+        block(c, y, -.6, .16, 2., .6, conc, hard=False)
+    for a, b in ((y0+.2, 2.), (2., y1-.2)):
+        with fine():
+            for q in sides:
+                twin((c+q*.7, a, .5), (c+q*.7, b, z-.5), .5, .1, .1, iron)
+    i = -s_                                                      # the side towards the tent: plates to kneel behind
+    rail([(c+i*.8, y0+.05), (c+i*.8, y1-.05)], z, ochre)
+    for y in (.1, 3.4):
+        box(c+i*.78, y, z+.5, .1, 1.7, 1., rust, hard=True)
+    # What the walk is for: a jib that lifts wheels in and out through the roof.
+    beam((c+i*.6, 1.7, z), (c+i*.6, 1.7, z+3.), .22, .22, ochre, hard=True)
+    beam((c+i*.5, 1.7, z+2.9), (i*.4+c-c, -1.2, z+2.5), .2, .26, ochre)
+    beam((c+i*.6, 1.7, z+1.4), (c*.45, .4, z+2.6), .12, .12, ochre)
+    with fine():
+        bar((0, -1.2, z+2.4), (0, -1.2, 4.75), .03, ink, 4)
+        box(0, -1.2, 4.65, .2, .2, .3, ochre)
+    lantern(c, y1-.1, z+1.9)
+    far(c, y1, z)
+    point('post.0', c, .9, z, -90*s_)
+
+
+@piece('Gantry beside the repair tent, a stair at each end, a jib over the rolled canvas')
+def tentgantry():
+    def far(c, y, z):
+        rail([(c-.8, -1.15), (c-.8, y-.05)], z, ochre)
+        stairs(c, y+z/SL, 0, z, 180, dark, 1.6, ochre, step=tread)
+    _tentwalk(-1, far)
+
+
+@piece('Gantry beside the repair tent and a footbridge from it over the road, to the lookout\'s landing')
+def tentbridge():
+    def far(c, y, z):
+        top, m, w = 6.4, y-.9, .9
+        rail([(c+.8, -1.15), (c+.8, m-w)], z, ochre)
+        rail([(c-.8, y-.05), (c+.8, y-.05)], z, ochre)
+        x0 = c+.85+(top-z)/SL
+        stairs(c+.85, m, z, top, 90, dark, 1.6, ochre, step=tread)
+        slab(x0, m-w, 22.6, m+w, top, tread, .2, dark, iron)
+        for q in sides:
+            rail([(x0, m+q*(w-.05)), (22.55, m+q*(w-.05))], top, ochre)
+            girder((x0, m+q*w, top-.05), (22.5, m+q*w, top-.05), .75, 7, .16, red)
+        for x in (8.7, 17.6):                                    # clear of the road's seven metres
+            t = top-.8 if x > x0 else z
+            for q in sides:
+                beam((x, m+q*1.5, -.5), (x, m+q*.95, t), .26, .26, red)
+                solid(x, m+q*1.25, t/2, .3, .8, t)
+                block(x, m+q*1.5, -.7, .3, .8, .8, conc)
+            with fine():
+                twin((x, m-1.2, 1.2), (x, m+1.2, t-.6), .6, .12, .12, iron)
+        box(13.4, m, top-.84, 1.4, .3, .1, lamp)
+        point('post.1', 15.8, m, top, 0)
+    _tentwalk(1, far)
 
 
 @piece('Bunk tent: cream canvas crossed with red, cots, a map table')
@@ -3227,7 +3448,7 @@ def lookout():
     run = z/SL
     slab(-6.4, -1.1, -4., 1.1, z, tread, .24, dark, iron)
     stairs(-5.4, 1.1+run, 0, z, 180, dark, 1.6, ochre, step=tread)
-    rail([(-6.35, 1.), (-6.35, -1.05), (-4.1, -1.05)], z, ochre)
+    rail([(-6.35, -1.05), (-4.1, -1.05)], z, ochre)                 # open to the footbridge, tentbridge
     beam((-6.2, -.9, -.4), (-6.2, -.9, z-.2), .22, .22, iron, hard=True)
     beam((-6.2, .9, -.4), (-6.2, .9, z-.2), .22, .22, iron, hard=True)
     slab(-1., -10.4, 1., -4., z, tread, .2, dark, red)           # the catwalk
@@ -3281,6 +3502,179 @@ def truckstand():
     point('door', -3.7, 4.2, 0, 270)
     point('door', 4.4, 0, 0, 90)
     point('stock.0', -4.1, -1.6, 0, 270)
+
+
+# ---- where a yard ends -----------------------------------------------------------------------------------
+# A yard is laid in square slabs, roads run as they like: what is between them is rolled gravel behind a kerb.
+# All of it lies lower than a slab (.04), so a slab may cover its back.
+
+gravel = P('Rolled slag gravel', '8a7461', tex='tarmac', span=3, bump=2.)
+kerb = P('Kerb stones', 'a8a59c', tex='concrete')
+
+
+def _gravel(x0, x1, y0, y1, seed, z=.018, flare=0., front=False, stones=16):
+    """Gravel from y0 out to a ragged y1; flare: how much wider it is there."""
+    rng = random.Random(seed)
+    n = max(3, round((x1-x0)/1.1))
+    at = lambda i, k: x0-flare*k+(x1-x0+2*flare*k)*i/n
+    out = [rng.uniform(-.45, .25) if 0 < i < n else -.3 for i in range(n+1)]
+    top = [(at(i, 0), y0+(rng.uniform(-.25, .45) if front else 0), z) for i in range(n+1)]+[(at(i, 1), y1+out[i]*(1 if y1 > y0 else -1), z) for i in range(n+1)]
+    low = [(at(i, 1), y1+(out[i]+.35)*(1 if y1 > y0 else -1), -.05) for i in range(n+1)]
+    for i in range(n):
+        face([top[i], top[i+1], top[n+2+i], top[n+1+i]], gravel, (0, 0, 1))
+        face([top[n+1+i], top[n+2+i], low[i+1], low[i]], gravel, (0, 1 if y1 > y0 else -1, 1))
+    lo, hi = sorted((y0+(y1-y0)*.35, y1))
+    litter(x0+.4, x1-.4, lo, hi, z-.02, seed, stones, (gravel, earth, slag), (.08, .26))
+
+
+def _kerb(x0, x1, y, seed):
+    """Stones laid flush: a wheel goes over them."""
+    rng = random.Random(seed)
+    x = x0
+    while x < x1-.05:
+        w = min(rng.choice((.9, 1., 1.1)), x1-x)
+        with fine():
+            box(x+w/2, y+rng.uniform(-.015, .015), -.005, w-.04, .3, .075, kerb, rng.uniform(-.8, .8))
+        x += w
+
+
+def _shoulder(w, d, seed, stones):
+    _gravel(-w/2, w/2, .12, d, seed, flare=min(.5, d*.08), stones=stones)
+    _kerb(-w/2, w/2, .15, seed)
+    solid(0, d/2, -.13, w, d, .3)
+
+
+@piece('Shoulder of a road, twelve by seven and a half metres: a flush kerb, rolled gravel behind it')
+def shoulder():
+    _shoulder(12, 7.5, 301, 28)
+
+
+@piece('Shoulder of a road, twenty-four by seven and a half metres')
+def shoulderlong():
+    _shoulder(24, 7.5, 300, 56)
+
+
+@piece('Shoulder of a road, six by seven and a half metres, for its bends')
+def shoulderhalf():
+    _shoulder(6, 7.5, 302, 14)
+
+
+@piece('Shoulder of a road, narrow: six by two and a half metres')
+def shoulderslim():
+    _shoulder(6, 2.5, 303, 7)
+
+
+@piece('Gravel lane through a yard, twelve by seven metres, kerbs along it')
+def lane():
+    for q in sides:
+        _gravel(-6, 6, 0, q*3.5, 304+q, stones=12)
+        _kerb(-6, 6, q*1.4, 306+q)
+    solid(0, 0, -.13, 12, 7, .3)
+
+
+@piece('Gravel lane through a yard, twenty-four by seven metres')
+def lanelong():
+    for q in sides:
+        _gravel(-12, 12, 0, q*3.5, 312+q, stones=24)
+        _kerb(-12, 12, q*1.4, 314+q)
+    solid(0, 0, -.13, 24, 7, .3)
+
+
+@piece('Gravel lane through a yard, six by seven metres')
+def lanehalf():
+    for q in sides:
+        _gravel(-3, 3, 0, q*3.5, 308+q, stones=7)
+        _kerb(-3, 3, q*1.4, 310+q)
+    solid(0, 0, -.13, 6, 7, .3)
+
+
+def _patch(r, seed):
+    """Gravel in a corner where two roads part: round, ragged, lower than all the rest."""
+    rng = random.Random(seed)
+    n = 14
+    q = [rng.uniform(.86, 1.08) for _ in range(n)]
+    ring = lambda k, z: [(r*k*q[i]*math.cos(math.tau*i/n), r*k*q[i]*math.sin(math.tau*i/n), z) for i in range(n)]
+    a, b = ring(1, .012), ring(1.1, -.05)
+    for i in range(n):
+        j = (i+1) % n
+        face([(0, 0, .014), a[i], a[j]], gravel, (0, 0, 1))
+        face([a[i], a[j], b[j], b[i]], gravel, (0, 0, 1))
+    litter(-r*.6, r*.6, -r*.6, r*.6, 0, seed, round(r*5), (gravel, earth, slag), (.08, .26))
+    solid(0, 0, -.14, r*1.6, r*1.6, .3)
+
+
+@piece('Gravel in a corner between roads, five metres across')
+def patch():
+    _patch(2.6, 330)
+
+
+@piece('Gravel in a corner between roads, three metres across')
+def patchsmall():
+    _patch(1.5, 331)
+
+
+def _rim(w, seed):
+    """The outer edge of a yard: a kerb that stands a hand high here and there, spoil and weeds against it."""
+    rng = random.Random(seed)
+    _gravel(-w/2, w/2, .1, 2.1, seed, z=.03, stones=round(w*1.6))
+    x = -w/2
+    while x < w/2-.05:
+        k = min(rng.choice((1.4, 1.5, 1.6)), w/2-x)
+        if rng.random() > .1:
+            box(x+k/2, .02+rng.uniform(-.03, .03), .02, k-.05, .34, .22, kerb, rng.uniform(-1.2, 1.2), rng.uniform(-3, 3))
+        x += k
+    for i in range(round(w/6)):                                  # low banks of what was swept off the yard
+        x = -w/2+w*(i+rng.uniform(.25, .75))/round(w/6)
+        a = rng.uniform(1.4, 2.6)
+        pts = [(x+a*math.cos(t)*rng.uniform(.8, 1.1), 1.1+.75*math.sin(t)*rng.uniform(.8, 1.1), 0) for t in (math.tau*j/9 for j in range(9))]
+        shape(pts+[(x+rng.uniform(-.4, .4), 1.05, rng.uniform(.22, .4))], [(j, (j+1) % 9, 9) for j in range(9)], (earth, slag)[i % 2])
+    for i in range(round(w/2.4)):
+        tuft(rng.uniform(-w/2+.4, w/2-.4), rng.uniform(.6, 2.2), -.04, rng.uniform(.3, .7), *((straw, 'reed'), (sage, 'bough'), (straw, 'reed'))[i % 3], 2, seed+i)
+    solid(0, .9, -.13, w, 2.2, .3)
+
+
+@piece('Rim of a yard, twenty-four metres: kerb stones, spoil and weeds')
+def rimlong():
+    _rim(24, 320)
+
+
+@piece('Rim of a yard, twelve metres')
+def rim():
+    _rim(12, 321)
+
+
+@piece('Rim of a yard, six metres')
+def rimhalf():
+    _rim(6, 322)
+
+
+@piece('Working yard, twelve by six metres')
+def yardlong():
+    for x in (-3, 3):
+        face([(x-3, -3, .04), (x+3, -3, .04), (x+3, 3, .04), (x-3, 3, .04)], tar, (0, 0, 1))
+    face([(-6, -.05, .046), (6, -.05, .046), (6, .05, .046), (-6, .05, .046)], dark, (0, 0, 1))
+    solid(0, 0, -.11, 12, 6, .3)
+
+
+@piece('Working yard, twenty-four by twelve metres')
+def yardwide():
+    for x in (-6, 6):
+        face([(x-6, -6, .04), (x+6, -6, .04), (x+6, 6, .04), (x-6, 6, .04)], tar, (0, 0, 1))
+    for i in (-2, 2):
+        face([(-12, i-.05, .046), (12, i-.05, .046), (12, i+.05, .046), (-12, i+.05, .046)], dark, (0, 0, 1))
+    face([(-11.9, -.2, .046), (11.9, -.2, .046), (11.9, .2, .046), (-11.9, .2, .046)], conc, (0, 0, 1))
+    with fine():
+        for k in range(24):
+            box(-11.5+k, 0, .045, .7, .22, .02, dark)
+    solid(0, 0, -.11, 24, 12, .3)
+
+
+@piece('Working yard, twenty-four by six metres')
+def yardstrip():
+    for x in (-9, -3, 3, 9):
+        face([(x-3, -3, .04), (x+3, -3, .04), (x+3, 3, .04), (x-3, 3, .04)], tar, (0, 0, 1))
+    face([(-12, -.05, .046), (12, -.05, .046), (12, .05, .046), (-12, .05, .046)], dark, (0, 0, 1))
+    solid(0, 0, -.11, 24, 6, .3)
 
 
 if __name__ == '__main__':

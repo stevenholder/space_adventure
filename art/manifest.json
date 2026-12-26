@@ -25510,10 +25510,10 @@
     {
       "id": "struct.league.slagbank",
       "file": "structs/league_slagbank.glb",
-      "tris": 1286,
+      "tris": 1546,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
-      "description": "Slag bank: two black benches, thirty-two metres, a haul way along it",
+      "description": "Slag bank: a high head and a tail that runs out, thirty-two metres",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
@@ -25528,10 +25528,10 @@
     {
       "id": "struct.league.slagbank2",
       "file": "structs/league_slagbank2.glb",
-      "tris": 1250,
+      "tris": 1510,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
-      "description": "Slag bank, otherwise broken",
+      "description": "Slag bank, cut through on one side where the loaders eat it",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
@@ -25808,10 +25808,10 @@
     {
       "id": "struct.league.pumphall",
       "file": "structs/league_pumphall.glb",
-      "tris": 11464,
+      "tris": 11368,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
-      "description": "Pump hall: a black glass front in red Ms, tall stacks behind, yellow mains that go down to the ponds",
+      "description": "Pump hall: a black glass front in red Ms, tall stacks behind, yellow mains that leave for the ponds",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
@@ -25844,10 +25844,10 @@
     {
       "id": "struct.league.pumphall.lod1",
       "file": "structs/league_pumphall.lod1.glb",
-      "tris": 2726,
+      "tris": 2704,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
-      "description": "Pump hall: a black glass front in red Ms, tall stacks behind, yellow mains that go down to the ponds, from afar",
+      "description": "Pump hall: a black glass front in red Ms, tall stacks behind, yellow mains that leave for the ponds, from afar",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
@@ -26054,10 +26054,10 @@
     {
       "id": "struct.league.repairtent",
       "file": "structs/league_repairtent.glb",
-      "tris": 806,
+      "tris": 854,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
-      "description": "Repair tent: patched red canvas, benches, a tyre on the floor",
+      "description": "Repair tent: patched red canvas rolled back over one bay, benches, a tyre on the floor",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
@@ -26255,7 +26255,7 @@
     {
       "id": "struct.league.lookout",
       "file": "structs/league_lookout.glb",
-      "tris": 2646,
+      "tris": 2610,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Lookout: an eight-sided cab on red legs, a stair up, a catwalk to the bank behind",
@@ -26285,7 +26285,7 @@
     {
       "id": "struct.league.lookout.lod1",
       "file": "structs/league_lookout.lod1.glb",
-      "tris": 634,
+      "tris": 626,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Lookout: an eight-sided cab on red legs, a stair up, a catwalk to the bank behind, from afar",
@@ -35469,6 +35469,610 @@
         "tex/frontier_steel.jpg",
         "tex/frontier_steel_n.jpg",
         "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.slagbank3",
+      "file": "structs/league_slagbank3.glb",
+      "tris": 1354,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Slag cone, twenty metres: the newest tip, the highest",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.slagbank4",
+      "file": "structs/league_slagbank4.glb",
+      "tris": 1432,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Old slag, one low bench of twenty-six metres that has slumped",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.mainshort",
+      "file": "structs/league_mainshort.glb",
+      "tris": 168,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Yellow main, short: five metres on one block",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.mainbend",
+      "file": "structs/league_mainbend.glb",
+      "tris": 308,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Yellow main, a quarter turn with arms of 2.4 metres",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.mainarch",
+      "file": "structs/league_mainarch.glb",
+      "tris": 624,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Yellow main over a footway: up, across under a red frame and down; one walks through",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.maintap",
+      "file": "structs/league_maintap.glb",
+      "tris": 804,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Yellow main with a tap: its branch reaches over the bund of a pond and pours",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.mainbridge",
+      "file": "structs/league_mainbridge.glb",
+      "tris": 3364,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Pipe bridge: two yellow mains over a road in a red truss, and into one",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.mainbridge.lod1",
+      "file": "structs/league_mainbridge.lod1.glb",
+      "tris": 786,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Pipe bridge: two yellow mains over a road in a red truss, and into one, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.tentgantry",
+      "file": "structs/league_tentgantry.glb",
+      "tris": 1548,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Gantry beside the repair tent, a stair at each end, a jib over the rolled canvas",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.tentbridge",
+      "file": "structs/league_tentbridge.glb",
+      "tris": 2304,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Gantry beside the repair tent and a footbridge from it over the road, to the lookout's landing",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.tentbridge.lod1",
+      "file": "structs/league_tentbridge.lod1.glb",
+      "tris": 552,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Gantry beside the repair tent and a footbridge from it over the road, to the lookout's landing, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.shoulder",
+      "file": "structs/league_shoulder.glb",
+      "tris": 1420,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Shoulder of a road, twelve by seven and a half metres: a flush kerb, rolled gravel behind it",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.shoulderhalf",
+      "file": "structs/league_shoulderhalf.glb",
+      "tris": 708,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Shoulder of a road, six by seven and a half metres, for its bends",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.shoulderslim",
+      "file": "structs/league_shoulderslim.glb",
+      "tris": 412,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Shoulder of a road, narrow: six by two and a half metres",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.lane",
+      "file": "structs/league_lane.glb",
+      "tris": 1432,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Gravel lane through a yard, twelve by seven metres, kerbs along it",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.lanehalf",
+      "file": "structs/league_lanehalf.glb",
+      "tris": 812,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Gravel lane through a yard, six by seven metres",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.rimlong",
+      "file": "structs/league_rimlong.glb",
+      "tris": 2136,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Rim of a yard, twenty-four metres: kerb stones, spoil and weeds",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.rimlong.lod1",
+      "file": "structs/league_rimlong.lod1.glb",
+      "tris": 464,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Rim of a yard, twenty-four metres: kerb stones, spoil and weeds, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.rim",
+      "file": "structs/league_rim.glb",
+      "tris": 1062,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Rim of a yard, twelve metres",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.rimhalf",
+      "file": "structs/league_rimhalf.glb",
+      "tris": 549,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Rim of a yard, six metres",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.yardlong",
+      "file": "structs/league_yardlong.glb",
+      "tris": 6,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Working yard, twelve by six metres",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.maintapend",
+      "file": "structs/league_maintapend.glb",
+      "tris": 892,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Yellow main with a tap, the last of its line: shut with a blind flange",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.shoulderlong",
+      "file": "structs/league_shoulderlong.glb",
+      "tris": 2852,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Shoulder of a road, twenty-four by seven and a half metres",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.shoulderlong.lod1",
+      "file": "structs/league_shoulderlong.lod1.glb",
+      "tris": 88,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Shoulder of a road, twenty-four by seven and a half metres, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.lanelong",
+      "file": "structs/league_lanelong.glb",
+      "tris": 2888,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Gravel lane through a yard, twenty-four by seven metres",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.lanelong.lod1",
+      "file": "structs/league_lanelong.lod1.glb",
+      "tris": 176,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Gravel lane through a yard, twenty-four by seven metres, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.yardstrip",
+      "file": "structs/league_yardstrip.glb",
+      "tris": 10,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Working yard, twenty-four by six metres",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.yardwide",
+      "file": "structs/league_yardwide.glb",
+      "tris": 298,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Working yard, twenty-four by twelve metres",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.patch",
+      "file": "structs/league_patch.glb",
+      "tris": 614,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Gravel in a corner between roads, five metres across",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.patchsmall",
+      "file": "structs/league_patchsmall.glb",
+      "tris": 394,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Gravel in a corner between roads, three metres across",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
         "tex/frontier_tarmac.jpg",
         "tex/frontier_tarmac_n.jpg",
         "tex/frontier_tarmac_r.jpg"
