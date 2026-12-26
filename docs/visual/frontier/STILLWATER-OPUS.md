@@ -2,6 +2,8 @@
 
 We are continuing development of Sunward Divide.
 
+When working on the sky and lighting, read the [atmosphere handoff](weather/README.md) and [Stillwater comparison](weather/sky-lake.webp). The renderer currently holds the surface sun above the horizon. Prototype the proposed Frontier clock separately and check bridge readability across dawn, noon, dusk and night before layering in lake fog.
+
 For vegetation and wildlife, follow the [ecology handoff](ecology/README.md). Compare [habitat-23 near Sailbank](ecology/maps/habitat-23.webp) with [habitat-12 near Stillwater](ecology/maps/habitat-12.webp). Preserve server flora and collision. Start with sailgrass, feeding signs and a herd response to traffic when the wildlife milestone begins. The [field guide](ecology/index.html) contains proposed species and behavior.
 
 For travel between sites, read the [route handoff](routes/README.md) and open the [searchable atlas](routes/index.html). Check the [Buoy approach](routes/sheets/C10-X1.webp) against the current server plan before dressing Stillwater. Treat gold markers and painted scenes as proposals. Preserve the generated turnoffs and keep the deck clear.
