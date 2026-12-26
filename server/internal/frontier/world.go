@@ -406,10 +406,13 @@ func within(places []town, d Vec) (in float64) {
 	return in
 }
 
-// redden makes the land red and dry where a site says so.
+// redden makes the land red and dry, or open and golden, where a site says so.
 func (g *gen) redden(d Vec, l land) land {
 	if k := within(g.rusts, d); k > 0 {
 		l.red, l.wet = math.Max(l.red, .95*k), l.wet*(1-.85*k)
+	}
+	if k := within(g.opens, d); k > 0 {
+		l.wet *= 1 - .75*k
 	}
 	return l
 }

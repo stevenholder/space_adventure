@@ -2,7 +2,6 @@ package defs
 
 import (
 	"math"
-	"slices"
 	"testing"
 
 	"space-adventure/server/internal/terrain"
@@ -13,7 +12,6 @@ import (
 // where to move them: art/tools/sites/layout.py, or places.mjs --people for a small place.
 func TestPeopleStandFree(t *testing.T) {
 	const air = .12
-	later := []string{"Y0", "Y1", "Y2"} // being rebuilt: they come in when that is done (#546)
 	reg, err := LoadPlanet("frontier")
 	if err != nil {
 		t.Fatal(err)
@@ -21,7 +19,7 @@ func TestPeopleStandFree(t *testing.T) {
 	field := BuildTerrain(reg)
 	spots := 0
 	for _, z := range reg.Zones {
-		if len(z.Pieces) == 0 || slices.Contains(later, z.Place) {
+		if len(z.Pieces) == 0 {
 			continue
 		}
 		cs, ps, _, err := ComposeZone(z, func(d [3]float64) float64 { return field.SampleRadius(terrain.Vec(d)) })

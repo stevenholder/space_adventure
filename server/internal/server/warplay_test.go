@@ -614,7 +614,11 @@ func TestTakeAndUse(t *testing.T) {
 			t.Fatal("still dead")
 		}
 	}
-	if d := f.c.entity.State.Pos.Sub(at).Len(); d > 40 {
+	back := at // a place without a mark for it: at its middle
+	if m, ok := w.mark(x, "spawn"); ok {
+		back = sim.Vec(m.Pos)
+	}
+	if d := f.c.entity.State.Pos.Sub(back).Len(); d > 40 {
 		t.Fatalf("came back %.0f m from there", d)
 	}
 }

@@ -53,7 +53,7 @@ t.want("generator", 126, 58, 90, 0); t.want("generator", 86, 62, 0, 0);
 for (const [id, e, n, y] of [["freight", 72.5, 28, 40], ["freight", 98, 41, 90], ["freight", 74, 56, 90], ["freight", 121, 71, 0], ["freight", 129.5, 46, 90], ["freight", 152, 53.4, 0], ["pallet", 88.5, 47, 20], ["pallet", 90.4, 48.4, 70], ["pallet", 69.4, 48.6, 0], ["drums", 151, 30, 200], ["drums", 109.4, 37.6, 20], ["crates", 84, 72, 10], ["crates", 90, 80.4, 0], ["crates", 132, 53, 90], ["crates", 152.5, 40, 90],
   ["gabion", 100, 17, 60], ["gabion", 118, 20, 0], ["gabion", 133, 17, 330], ["barrier", 108, 13, 20], ["barrier", 126, 13, 340], ["nest", 119, 11, 180], ["sandbags", 64, 33, 220], ["sandbags", 93, 58, 270], ["sandbags", 106.4, 55, 0], ["nest", 143, 70, 60], ["sandbags", 126, 79, 0], ["sandbags", 100, 80, 0], ["gabion", 156, 53, 90], ["sandbags", 74, 77, 0], ["wreck_cab", 77, 66, 110]]) t.want(id, e, n, y, 0);
 for (const pts of [[[158.6, 28], [158.6, 48]], [[54, 88.6], [82, 88.6]], [[100, 88.6], [140, 88.6]]]) t.row("fence", 4, pts, 90);
-for (const [e, n] of [[45.5, 36], [45.5, 44.2], [45.5, 52.4], [45.4, 60.6], [45.4, 68.8], [46, 77]]) t.want("riprap", e, n, 90, -2.6);
+for (const n of [36, 44.2, 52.4, 60.6, 68.8, 77]) t.want("riprap", 43, n, 90, -6.8);   // at the waterline: the bank is one in one
 
 // ---- the west bank: a toll house that came down, a line of trenches, the tower on the rise ----------------------
 t.add("gate", -98, 0, 90, 0);
@@ -86,7 +86,7 @@ for (const [side, sign] of [[1, 1], [2, -1]]) for (const [e, n, , yaw] of along(
 
 // ---- people -------------------------------------------------------------------------------------------------------------
 t.mark("capture", 117.6, 44.2, 0.1);
-t.mark("counter", 55.8, 52.5, 0.1);
+t.mark("counter", 55.8, 52.5, 0.1); t.mark("spawn", 64, 71);
 t.garrison([[-110, 11.4, 285], [-125, -10.4, 260], t.spot(tower, "post.1", 300, true), t.spot(toll, "post.1", 250),
   [119, 11, 180], t.spot(dome, "post.1", 200, true), [122, 48.2, 180, 3.62], [111, 42.4, 180, 0.1],
   [187, 6, 110], t.spot(keep, "roof", 115, true), [143, 70, 60], [148, -38, 200]]);

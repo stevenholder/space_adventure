@@ -30,8 +30,8 @@
  {"id":"struct.common.boulder_b","east":42,"north":-27,"yaw":180,"height":-5.6},
  {"id":"struct.common.stone_lookout","east":125,"north":27,"yaw":270,"height":2.9},
  {"id":"struct.common.canopy","east":-58,"north":-86,"yaw":180,"height":-8.4},
- {"id":"struct.common.apron","east":-90.6,"north":45.6,"yaw":90,"height":10.2},
- {"id":"struct.common.apron","east":-78.6,"north":45.6,"yaw":90,"height":10.2},
+ {"id":"struct.common.apron","east":-90.6,"north":46.9,"yaw":90,"height":10.2},
+ {"id":"struct.common.apron","east":-78.6,"north":46.9,"yaw":90,"height":10.2},
  {"id":"struct.common.silos","east":-72,"north":81.4,"yaw":0,"height":10.2},
  {"id":"struct.common.generator","east":-82,"north":80,"yaw":90,"height":10.2},
  {"id":"struct.common.fuelstand","east":-100,"north":82,"yaw":90,"height":10.2},
@@ -333,9 +333,10 @@
  {"id":"struct.common.riprap","east":4.53,"north":-123.74,"yaw":30,"height":-10.77},
  {"id":"struct.common.ledge","east":-32.22,"north":-68.86,"yaw":285,"height":-5.77},
  {"id":"struct.common.riprap","east":73.16,"north":-100.76,"yaw":341,"height":-10.18},
- {"id":"struct.common.deck_edge_red","east":-70.6,"north":49.6,"yaw":90,"height":10.2},
- {"id":"struct.common.deck_edgehalf_red","east":-98.6,"north":46.6,"yaw":270,"height":10.2},
- {"id":"struct.common.deck_edgehalf_red","east":-71.6,"north":53.6,"yaw":0,"height":10.2}
+ {"id":"struct.common.deck_edge_red","east":-70.6,"north":44.9,"yaw":90,"height":10.2},
+ {"id":"struct.common.deck_edgehalf_red","east":-98.6,"north":47.9,"yaw":270,"height":10.2},
+ {"id":"struct.common.deck_edgehalf_red","east":-71.6,"north":54.9,"yaw":0,"height":10.2},
+ {"id":"struct.common.deck_edgehalf_red","east":-70.6,"north":53.9,"yaw":90,"height":10.2}
 ],
 "gates": [
  [-155.2,50.44,-72],
@@ -343,7 +344,8 @@
 ],
 "marks": [
  {"id":"capture","east":-124.7,"north":73.6,"height":13.1},
- {"id":"counter","east":-92.6,"north":59.6,"height":10.3}
+ {"id":"counter","east":-92.6,"north":59.6,"height":10.3},
+ {"id":"spawn","east":-88,"north":74,"height":10.21}
 ],
 "people": [
  {"def":"npc.raider.gunner","east":-153.41,"north":26.51,"height":12,"yaw":290},

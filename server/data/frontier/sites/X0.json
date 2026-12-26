@@ -340,7 +340,8 @@
 ],
 "marks": [
  {"id":"capture","east":0.6,"north":46.6,"height":10.2},
- {"id":"counter","east":-12.4,"north":-25,"height":0.1}
+ {"id":"counter","east":-12.4,"north":-25,"height":0.1},
+ {"id":"spawn","east":-20,"north":-37,"height":0}
 ],
 "people": [
  {"def":"npc.raider.gunner","east":-135.36,"north":5.37,"height":6,"yaw":245},
