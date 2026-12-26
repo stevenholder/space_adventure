@@ -1,0 +1,148 @@
+# Freight from the home worlds to the Contested Frontier — contract (#547)
+
+Not built yet. This is what the parallel tasks of the
+[interplanetary plan](visual/frontier/INTERPLANETARY-SUPPLY-OPUS.md) build to. Everything here is a default
+chosen by the agent, open to review. It starts after the ground baseline
+([master plan](visual/frontier/SUPPLY-WAR-MASTER-OPUS.md) M0, M1), with the Compact's route, and one slice at a time.
+
+In one paragraph: a **lot** of sealed equipment is made ready at a home world, goes up to its station, over to the
+faction's station at the Frontier with a freighter, down to the capital with a heavy shuttle, and by truck to a
+depot. The server knows at every moment who has it. What one sees is drawn from that, never the other way round.
+
+## What it does not touch
+
+- The raw freight that leaves a capital for home every 15 minutes, and what the faction's store is stocked with
+  ([FRONTIER-WAR](FRONTIER-WAR.md) "Home"). Exports at 99, 100, 101, 140 and 156 raw stay 0, 0, 1, 40 and 40.
+- Supply, raw, prices, ranks, loans, respawns, the 6 trucks of a faction, the public shuttles and their pads.
+- A lot gives nobody anything. At a depot it is sealed: one can read what it is, not take it. What it becomes is
+  under "Not decided".
+
+## The route
+
+| | Compact (first) | League | Assembly |
+|---|---|---|---|
+| Home place, capital | `tidemark`, Lantern Reach | `cinderbank`, Hearthfall | `ilex`, Ringwood |
+| Home station | `tidemark.station` | `cinderbank.station` | `ilex.station` |
+| Freighter | Sounding | Iron Span | Seedvault |
+| Frontier station, zone | `conflict.compact`, `watch` | `conflict.league`, `crossing` | `conflict.assembly`, `vigil` |
+| Heavy shuttle | Breakbulk | Anvil | Skimmer |
+| Capital | C0 | L0 | A0 |
+| Depots | C5, C6 | L5, L6 | A5, A6 |
+
+`server/data/freight.json` holds this, the times and the capacities. The Frontier's place is one field in it
+(`frontier` today, `conflict` after the switch, [FRONTIER](FRONTIER.md)).
+
+## Who has a lot
+
+One lot is in exactly one of these at a time, in this order:
+
+| `at` | Place whose host writes it | Holds (lots) | Next, after |
+|---|---|---|---|
+| `home` | home | as many as there are | the lift is free |
+| `lift` | home | 3 | 60 s |
+| `origin` the pier | home | 24 | the freighter stands there with room |
+| `carrier` | home until it leaves, then the Frontier | 24, eight positions of 3 | 300 s, and a free berth |
+| `pier` | Frontier | 24 | the shuttle stands there, and the capital has room |
+| `ferry` | Frontier | 3, or one heavy | 60 s |
+| `capital` | Frontier | 48 | a truck, and room at the depot |
+| `truck` | Frontier | 3 | it has driven there |
+| `depot` | Frontier | 48 | it stays |
+
+A **lot** is one pallet of up to 6 crates of one class (`armor`, `ammo`, `weapon`), or one heavy piece with a serial
+number (`tank`, `ship`). A heavy piece takes a whole position, a whole shuttle, is never split, and stays at the capital.
+
+`held` is beside it: a reason why it does not go on (`no_room`, `no_berth`, `route`, `enemy`, `offline`, `seal`). It
+stays with whoever has it. Nothing is ever dropped, sold off or sent to another place by itself.
+
+## How it moves
+
+- **All hosts share one database, so a move is one transaction.** Table `freight_lot`, one row a lot:
+  `id`, `faction`, `class`, `qty`, `serial`, `parent`, `depot` (where it shall go), `place`, `at`, `slot` (the job, the
+  position or the truck), `since_ms`, `due_ms`, `next` and `next_until_ms` (a reservation), `held`, `rev`.
+  Table `freight_move`, only added to: `id`, `lot`, `rev`, `from_at`, `to_at`, `place`, `body` (a hash of what was
+  asked), `at_ms`.
+- **A move** is `(id, lot, rev, to)`. In one transaction, fenced by the epoch of the place that has the lot
+  ([SERVER-MESH](SERVER-MESH.md) "The fence"): the row must be at `rev`; the row changes and `rev` rises by one; the
+  receipt is added. The same `id` with the same body gives the first receipt again. The same `id` with another body
+  is refused. A host that lost its place writes nothing.
+- **Between two places** there is one move, `carrier`: when the freighter leaves, the home host writes the Frontier into
+  `place` and `due_ms` into the row. From then on it is the Frontier's to read, when it is up and `due_ms` has passed.
+  Nobody has to be running while it flies, and nothing waits in a queue that could be lost.
+- **Room is reserved before a lot leaves**: `next` counts as if the lot were there already. A reservation that has run
+  out is gone; the lot was with its owner all the time. Since every place where two could ask for the same room belongs to one
+  host, the host decides under its own lock, and the fence decides about the host.
+- **Split:** the parent ends (`at` `split`), its children carry on with `parent` and the same sum, in one transaction.
+- **After a doubt** (a commit without an answer) the host reads the row and the receipt by `id` before it does anything.
+- **A restart** reads the rows of its place. A step is due when its time has passed; no step is done twice, as its move has
+  its receipt. There is no catching up beyond that: each lot goes on from where it is.
+- One host without the mesh (SQLite) does all places itself, with the same code and without the fence.
+
+The war's `whole` does not count lots, and lots do not count in it. Their own sum: for each faction and class, crates made
+ready = crates in all rows that are not `split`.
+
+## The truck
+
+A truck with lots is a job of the war with `good` `lots`: the same roads, crew, escort, raid and 700 m rule, but **not** one
+of the 6, at most 1 a faction, and never lost by chance. While these are shadow runs nobody can loot its lots: when its crew is dead
+they are back at the capital, with their receipt. If the depot is not the faction's any more, or the way is cut, it goes
+back the same way.
+
+## On the wire
+
+To a member, about the own faction only: message `0x001C` `freight`, S→C, JSON, with `?freight=1`, on joining any place
+of the route and then at most once a second what changed:
+
+```
+{"full":true,
+ "lots":[{"id":"C-0007","class":"ammo","qty":6,"at":"carrier","depot":"C5","slot":"A2","since":…,"due":…,"held":""}],
+ "gone":[],
+ "runs":[{"id":"sounding","at":"flight","from":"origin","to":"pier","left":…,"due":…}]}
+```
+
+Times are Unix milliseconds. Guests and other factions get neither lots nor times: they see the ships and trucks
+that are in their sight, without a number. There is no command: a client cannot move a lot.
+The three ends change together, as always; `make godot-codec`.
+
+## What is drawn
+
+From the last message only: a cradle in a slot, a crate on a rack, a shuttle on its way between `left` and `due`. An animation that is
+cut short, a scene that is unloaded or a client that joins in the middle changes nothing. Sizes are those of the
+[ships](visual/frontier/fleet/README.md), the [piers](visual/frontier/interiors/README.md) and the
+[yards](visual/frontier/aprons/README.md); a cradle is at most 12 × 24 × 8 m, and its way 16 × 10 m clear.
+
+## Checks
+
+| | |
+|---|---|
+| I1 | one Compact lot reaches Davit once, with nobody there, across a restart in every state |
+| I2 | every move asked twice, and by two at once: one receipt, one change |
+| I3 | the demonstration: 36 crates and 2 heavy pieces a faction; 18 crates at each of 6 depots, 6 pieces at the capitals, nothing over or missing, 108 in all |
+| I4 | either host killed before the commit, after it, and after the answer: the same end as without |
+| I5 | the Frontier is down while a freighter arrives: it waits, and is let in once |
+| I6 | a stale host that comes back changes nothing |
+| I7 | a full depot, a cut road, a lost depot: held or back at the capital, with a reason, and the other factions go on |
+| I8 | nobody of another faction, and no guest, is told of a lot |
+| I9 | the war with and without freight from the same seed: the same stocks, exports, stores and trucks |
+| I10 | the public shuttles keep their times while freight is handled |
+| I11 | with 18 trucks and 40 players a tick stays under 5 ms on every host |
+
+## Slices
+
+| | | Needs |
+|---|---|---|
+| F1 | rows, moves, reservations, the whole route by time without a picture, the wire. I1 to I6, I8, I9 | the ground baseline |
+| F2 | home: warehouse, cargo lift, freight berth, the freighter; Compact first | F1 |
+| F3 | the Frontier station's pier, the heavy shuttle | F2 |
+| F4 | the capital's freight yard, the truck. Haven Lock's yard is the first of the three | F3, the three supply corridors |
+| F5 | receiving at C5 and C6; then all of it for the League and the Assembly | F4 |
+| F6 | all three together, people, load | F5 |
+
+## Not decided (the owner's)
+
+What makes it one economy with the war. Until then the only lots are those a test puts there.
+
+1. **Where lots come from.** Proposed: from the raw freight that arrives home. It would stock the home world's works, which
+   make lots of it, so that what the Frontier digs comes back as equipment.
+2. **What a lot becomes at a depot.** Proposed: stock of a small store of the faction there, armour, weapons and ammunition by rank,
+   and heavy pieces as vehicles to draw at the capital. No bonus for anybody, as decided.
+3. **Whether a truck with lots can be raided**, and whether the ships can be attacked (not before ship combat, #129).
