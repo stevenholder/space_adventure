@@ -8,10 +8,14 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"testing"
 	"time"
 
+	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
+	"space-adventure/server/internal/store"
+	"space-adventure/server/internal/terrain"
 )
 
 // walkToNPC drives the player into interact range of the NPC, re-reading
@@ -247,4 +251,65 @@ func TestMissionShare(t *testing.T) {
 	if r := a.cmd(t, 8, protocol.OpMissionShare, `{"id":"mission.bounty.warlord"}`); r.Status != protocol.StatusRefused {
 		t.Fatalf("share bounty: status %d, want refused", r.Status)
 	}
+}
+
+// A mission with a cooldown pays once per cooldown: a player who completed it
+// can neither take it again nor be handed it by a party member before that.
+func TestMissionCooldown(t *testing.T) {
+	s, url := newTestServer(t)
+	a := joinPlayer(t, url, "A")
+	b := joinPlayer(t, url, "B")
+	qm := a.findSpawnByDef(t, "npc.quartermaster")
+	walkToNPC(t, a, qm)
+	s.mu.Lock()
+	ca := s.clients[a.id]
+	poi := terrain.Normalize(ca.entity.State.Pos)
+	s.reg.Zones = maps.Clone(s.reg.Zones)
+	s.reg.Missions = maps.Clone(s.reg.Missions)
+	z := defs.Zone{OriginDir: [3]float64(poi)} // everybody stands in it
+	s.reg.Zones["test.here"] = z
+	s.reg.Missions["mission.test.scout"] = defs.Mission{ID: "mission.test.scout", Type: "scout", Poi: "test.here", Reward: 75, Board: true, CooldownMinutes: 10}
+	s.mu.Unlock()
+	const job = `{"id":"mission.test.scout"}`
+	state := func(c *client) (st store.MissionState, credits int64) {
+		c.ident.Mutate(func(p *store.Player) { st, credits = *missionState(p, "mission.test.scout"), p.Credits })
+		return st, credits
+	}
+	_, before := state(ca)
+
+	a.cmdOK(t, 1, protocol.OpMissionAccept, job)
+	eventually(t, "the scout is paid", func() bool { st, _ := state(ca); return st.Done == 1 })
+	if _, credits := state(ca); credits != before+75 {
+		t.Fatalf("paid %d", credits-before)
+	}
+	r := a.cmd(t, 2, protocol.OpMissionAccept, job)
+	var why struct {
+		Reason  string  `json:"reason"`
+		ReadyIn float64 `json:"ready_in"`
+	}
+	json.Unmarshal(r.Data, &why)
+	if r.Status != protocol.StatusRefused || why.Reason != "cooldown" || why.ReadyIn < 590 || why.ReadyIn > 600 {
+		t.Fatalf("a second time: status %d %s", r.Status, r.Data)
+	}
+
+	// B holds it and shares: not with A, who still waits.
+	b.awaitPublished(t)
+	a.cmdOK(t, 3, protocol.OpPartyInvite, fmt.Sprintf(`{"target":%d}`, b.id))
+	b.event(t, protocol.EventPartyInvited)
+	b.cmdOK(t, 1, protocol.OpPartyRespond, `{"accept":true}`)
+	s.mu.Lock()
+	cb := s.clients[b.id]
+	s.mu.Unlock()
+	hold := func() { cb.ident.Mutate(func(p *store.Player) { missionState(p, "mission.test.scout").Active = true }) }
+	hold() // no sweep looks at it: the target is not in B's cache
+	if r := b.cmdOK(t, 2, protocol.OpMissionShare, job); string(r.Data) != `{"shared":0}` {
+		t.Fatalf("shared into the cooldown: %s", r.Data)
+	}
+
+	// The time is up.
+	ca.ident.Mutate(func(p *store.Player) { missionState(p, "mission.test.scout").ReadyMs = time.Now().UnixMilli() - 1 })
+	if r := b.cmdOK(t, 3, protocol.OpMissionShare, job); string(r.Data) != `{"shared":1}` {
+		t.Fatalf("after the cooldown: %s", r.Data)
+	}
+	eventually(t, "the scout is paid again", func() bool { st, _ := state(ca); return st.Done == 2 })
 }

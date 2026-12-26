@@ -335,10 +335,11 @@ internal sealed partial class LandPlants : Node3D
             if (over < .5) { if (pick > .4) continue; kind = 3; size *= .9; }
             else if (red > .62) { if (pick > .30 + .25 * wave) continue; kind = pick < .06 ? 6 : 2; }
             else if (wet > .55) kind = pick < .14 ? 4 : pick < .19 ? 5 : pick < .22 && bloom > .6 ? 7 : 1;
-            else kind = bloom > .74 && pick < .30 ? 7 : pick < .02 ? 6 : wet + .25 * (wave - .5) > .42 ? 1 : 0;
+            else kind = bloom > .62 && pick < .34 ? 7 : pick < .035 ? 6 : pick < .055 ? 5 : wet + .25 * (wave - .5) > .42 ? 1 : 0;
             if (kind < 2 && rand() > .72 + .5 * wave) continue;
             double light = (kind == 0 ? .31 : kind == 7 ? .4 : .42) + .1 * rand() + .06 * wave;
-            Row(lists[kind] ??= new(), up, turn, size, at - up * .03 - middle, light * 1.02, light, light * .96);
+            if (kind == 5 && wet < .55) Row(lists[kind] ??= new(), up, turn, size * .8, at - up * .1 - middle, light * 1.02, light * .74, light * .62); // a dry bush is olive
+            else Row(lists[kind] ??= new(), up, turn, size, at - up * .03 - middle, light * 1.02, light, light * .96);
         }
         var made = new List<(int, float[])>();
         for (int k = 0; k < lists.Length; k++) if (lists[k] != null) made.Add((k, lists[k].ToArray()));

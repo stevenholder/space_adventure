@@ -61,6 +61,8 @@ type npcAI struct {
 	downTicks int
 	downBy    *client
 	downSkill string
+	// rival is the NPC of another side it fights, 0 for none (factions.go).
+	rival uint32
 }
 
 // Wander leg parameters (GDD "Wildlife — herds and wandering", binding).
@@ -152,6 +154,8 @@ func (s *Server) stepNPCs(tick uint32) {
 		}
 	}
 
+	foes := s.foesNow(cands)
+
 	for _, n := range s.npcAI {
 		n.ent.PitchQ = 0
 		if n.ent.Flags&protocol.FlagDowned != 0 {
@@ -180,6 +184,8 @@ func (s *Server) stepNPCs(tick uint32) {
 		cands := cands
 		if arch.Guard {
 			cands = guardCands
+		} else if side := sideOf(n.ent.Def); foes != nil && side != "" {
+			cands = foes.of(s, n, side, tick)
 		}
 
 		state := ai.StepBrain(&n.brain, ai.Archetype{
@@ -188,7 +194,7 @@ func (s *Server) stepNPCs(tick uint32) {
 			AttackRange:    arch.AttackRange,
 			AttackInterval: arch.AttackInterval,
 			AttackWindup:   arch.AttackWindup,
-		}, self, cands, s.losBetween, sim.DT)
+		}, self, cands, s.sees, sim.DT)
 
 		target, haveTarget := s.candidatePos(cands, n.brain.TargetID)
 
@@ -286,6 +292,7 @@ func (s *Server) stepNPCs(tick uint32) {
 			s.npcSwing(n, forwardOf(n.ent.Quat), *mw)
 		} else if dmg > 0 {
 			s.damagePlayer(n.brain.TargetID, s.npcStrike(arch, dmg, false), sim.ZoneTorso, n.ent.ID)
+			s.strikeRival(n, n.brain.TargetID, target, s.npcStrike(arch, dmg, false))
 		}
 	}
 }
@@ -455,6 +462,9 @@ func (s *Server) candidateVel(cands []ai.Candidate, id uint32) [3]float64 {
 	if c, ok := s.clients[id]; ok {
 		return [3]float64(c.entity.State.Vel)
 	}
+	if e := s.world.Ents[id]; e != nil { // a rival
+		return e.Vel
+	}
 	return [3]float64{}
 }
 
@@ -465,6 +475,16 @@ func (s *Server) candidateEye(id uint32) float64 {
 		return c.entity.State.EyeHeight()
 	}
 	return eyeHeightMeters
+}
+
+// sees is whether somebody at from sees somebody at to, both given by their feet. On a
+// planet with a world file it is from eye to eye: the ground there is uneven, and between
+// two pairs of feet is nearly always something.
+func (s *Server) sees(from, to [3]float64) bool {
+	if s.terrain.Fine != nil {
+		from, to = eyeOf(from, eyeHeightMeters), eyeOf(to, eyeHeightMeters)
+	}
+	return s.losBetween(from, to)
 }
 
 // losBetween reports line of sight between two world points.
@@ -562,9 +582,14 @@ func quatFromForward(facing [3]float64, pos [3]float64) [4]float64 {
 // A guard hurts only aggressors: its round (or swing) that lands on a
 // bystander does nothing. Playtest 2026-12-20: a guard firing at an
 // aggressor hit the player standing between them, inside the safe zone.
+// So it is with an NPC of a side and who is no foe of it (factions.go).
 func (s *Server) damagePlayer(victimID uint32, st sim.Strike, zone sim.Zone, attacker uint32) {
 	if n := s.npcOf(attacker); n != nil && n.arch.Guard {
 		if c := s.clients[victimID]; c == nil || !s.aggressor(c) {
+			return
+		}
+	} else if n != nil && s.sided && sideOf(n.ent.Def) != "" {
+		if c := s.clients[victimID]; c == nil || !s.foe(sideOf(n.ent.Def), c, s.safeAt([3]float64(c.entity.State.Pos))) {
 			return
 		}
 	}

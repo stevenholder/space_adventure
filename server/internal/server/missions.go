@@ -22,6 +22,7 @@ package server
 import (
 	"encoding/json"
 	"math"
+	"time"
 
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
@@ -104,10 +105,14 @@ func (s *Server) missionCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			return refuse("out_of_range")
 		}
 		var already bool
+		var wait time.Duration
 		c.ident.Mutate(func(p *store.Player) {
 			st := missionState(p, m.ID)
 			if st.Active {
 				already = true
+				return
+			}
+			if wait = missionWait(st, time.Now()); wait > 0 {
 				return
 			}
 			st.Active = true
@@ -115,6 +120,9 @@ func (s *Server) missionCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		})
 		if already {
 			return refuse("already_active")
+		}
+		if wait > 0 {
+			return reply(protocol.StatusRefused, encodeJSON(map[string]any{"reason": "cooldown", "ready_in": math.Ceil(wait.Seconds())}))
 		}
 		s.refreshScoutCache(c)
 		return reply(protocol.StatusOK, nil)
@@ -179,7 +187,7 @@ func (s *Server) missionCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			var took bool
 			member.ident.Mutate(func(p *store.Player) {
 				st := missionState(p, m.ID)
-				if st.Active {
+				if st.Active || missionWait(st, time.Now()) > 0 {
 					return
 				}
 				st.Active = true
@@ -226,10 +234,7 @@ func (s *Server) missionCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			}
 			// Instances of a unique item go whole, unworn first (Phase 29).
 			_ = sim.TakeItem(p, m.Item, m.Count)
-			st.Active = false
-			st.Count = 0
-			st.Done++
-			p.Credits += m.Reward
+			payMission(p, st, m)
 			credits = p.Credits
 		})
 		if status != "" {
@@ -293,6 +298,22 @@ func missionState(p *store.Player, id string) *store.MissionState {
 	return st
 }
 
+// payMission completes m for p, and starts its cooldown.
+func payMission(p *store.Player, st *store.MissionState, m defs.Mission) {
+	st.Active = false
+	st.Count = 0
+	st.Done++
+	p.Credits += m.Reward
+	if m.CooldownMinutes > 0 {
+		st.ReadyMs = time.Now().Add(time.Duration(m.CooldownMinutes) * time.Minute).UnixMilli()
+	}
+}
+
+// missionWait is how long until the mission can be taken again.
+func missionWait(st *store.MissionState, now time.Time) time.Duration {
+	return time.UnixMilli(st.ReadyMs).Sub(now)
+}
+
 func snapshotMissions(p *store.Player) map[string]*store.MissionState {
 	out := make(map[string]*store.MissionState, len(p.Missions))
 	for k, v := range p.Missions {
@@ -326,10 +347,7 @@ func (s *Server) missionKillCredit(members []*client, victimArch string) {
 				}
 				st.Count++
 				if st.Count >= m.Count {
-					st.Active = false
-					st.Count = 0
-					st.Done++
-					p.Credits += m.Reward
+					payMission(p, st, m)
 					completed = append(completed, m)
 				} else {
 					progressed = append(progressed, progressRow{m.ID, st.Count, m.Count})
@@ -436,10 +454,7 @@ func (s *Server) scoutSweep() {
 				if !ok || !st.Active {
 					return
 				}
-				st.Active = false
-				st.Count = 0
-				st.Done++
-				p.Credits += m.Reward
+				payMission(p, st, m)
 				done = true
 			})
 			if done {

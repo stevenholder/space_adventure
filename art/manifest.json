@@ -646,17 +646,6 @@
       "pbr": true
     },
     {
-      "id": "vehicle.truck.neutral.v1",
-      "file": "vehicles/truck.neutral.v1.glb",
-      "tris": 19042,
-      "license": "CC0",
-      "source": "tools/bpy/truck.py",
-      "description": "Freight Truck, 2 seats, six wheels, two cases of freight, unbranded. -Z forward, origin at ground, 8.0 m long, 3.2 m tall. Modelled inside and out; paint and wear are baked. Mounts: cockpit, seat.driver, seat.passenger.0. Wheels: wheel.fl, wheel.fr, wheel.ml, wheel.mr, wheel.rl, wheel.rr.",
-      "source_url": "tools/bpy/truck.py",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
       "id": "weapon.pulse",
       "file": "weapons/pulse.glb",
       "tris": 14852,
@@ -15643,7 +15632,7 @@
     {
       "id": "struct.assembly.station",
       "file": "structs/assembly_station.glb",
-      "tris": 13474,
+      "tris": 13498,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Field station: curved survey labs round a truck yard, with a jade core",
@@ -15677,7 +15666,7 @@
     {
       "id": "struct.assembly.station.lod1",
       "file": "structs/assembly_station.lod1.glb",
-      "tris": 3222,
+      "tris": 3227,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Field station: curved survey labs round a truck yard, with a jade core, from afar",
@@ -15707,7 +15696,7 @@
     {
       "id": "struct.assembly.tunnel",
       "file": "structs/assembly_tunnel.glb",
-      "tris": 6628,
+      "tris": 6652,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Glass tunnel: a barrel-vaulted growing house with a packing hall and a truck bay",
@@ -15738,7 +15727,7 @@
     {
       "id": "struct.assembly.tunnel.lod1",
       "file": "structs/assembly_tunnel.lod1.glb",
-      "tris": 1570,
+      "tris": 1574,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Glass tunnel: a barrel-vaulted growing house with a packing hall and a truck bay, from afar",
@@ -15766,7 +15755,7 @@
     {
       "id": "struct.assembly.pumphall",
       "file": "structs/assembly_pumphall.glb",
-      "tris": 8994,
+      "tris": 9018,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Pump hall: four great pumps under a white barrel vault, with galleries on both sides",
@@ -15796,7 +15785,7 @@
     {
       "id": "struct.assembly.pumphall.lod1",
       "file": "structs/assembly_pumphall.lod1.glb",
-      "tris": 2136,
+      "tris": 2139,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Pump hall: four great pumps under a white barrel vault, with galleries on both sides, from afar",
@@ -15823,7 +15812,7 @@
     {
       "id": "struct.assembly.archive",
       "file": "structs/assembly_archive.glb",
-      "tris": 13806,
+      "tris": 13842,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Seed archive: a domed drum of cold vaults between a loading wing and a study wing",
@@ -15857,7 +15846,7 @@
     {
       "id": "struct.assembly.archive.lod1",
       "file": "structs/assembly_archive.lod1.glb",
-      "tris": 3313,
+      "tris": 3321,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Seed archive: a domed drum of cold vaults between a loading wing and a study wing, from afar",
@@ -15888,7 +15877,7 @@
     {
       "id": "struct.assembly.nursery",
       "file": "structs/assembly_nursery.glb",
-      "tris": 7196,
+      "tris": 7208,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Nursery: four low vaults over seedling tables, with a potting hall and a truck bay",
@@ -15919,7 +15908,7 @@
     {
       "id": "struct.assembly.nursery.lod1",
       "file": "structs/assembly_nursery.lod1.glb",
-      "tris": 1710,
+      "tris": 1712,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Nursery: four low vaults over seedling tables, with a potting hall and a truck bay, from afar",
@@ -15947,7 +15936,7 @@
     {
       "id": "struct.assembly.terminal",
       "file": "structs/assembly_terminal.glb",
-      "tris": 4794,
+      "tris": 4818,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Terminal: a broad glazed vault on the square, where people wait for the shuttle",
@@ -15975,7 +15964,7 @@
     {
       "id": "struct.assembly.terminal.lod1",
       "file": "structs/assembly_terminal.lod1.glb",
-      "tris": 1109,
+      "tris": 1113,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Terminal: a broad glazed vault on the square, where people wait for the shuttle, from afar",
@@ -16003,7 +15992,7 @@
     {
       "id": "struct.assembly.home_a",
       "file": "structs/assembly_home_a.glb",
-      "tris": 6082,
+      "tris": 6106,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Canopy home: an S of two floors one can walk through, with a roof garden",
@@ -16034,7 +16023,7 @@
     {
       "id": "struct.assembly.home_a.lod1",
       "file": "structs/assembly_home_a.lod1.glb",
-      "tris": 1455,
+      "tris": 1459,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Canopy home: an S of two floors one can walk through, with a roof garden, from afar",
@@ -16227,7 +16216,7 @@
     {
       "id": "struct.assembly.observatory",
       "file": "structs/assembly_observatory.glb",
-      "tris": 15028,
+      "tris": 15088,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Great observatory: a saucer on a stem, a hall with a truck bay at its foot",
@@ -16258,7 +16247,7 @@
     {
       "id": "struct.assembly.observatory.lod1",
       "file": "structs/assembly_observatory.lod1.glb",
-      "tris": 3595,
+      "tris": 3604,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Great observatory: a saucer on a stem, a hall with a truck bay at its foot, from afar",
@@ -16406,7 +16395,7 @@
     {
       "id": "struct.assembly.arcade",
       "file": "structs/assembly_arcade.glb",
-      "tris": 4102,
+      "tris": 4114,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Gallery that curves round the square: shops under an arcade, a walk with planting on the roof",
@@ -16434,7 +16423,7 @@
     {
       "id": "struct.assembly.arcade.lod1",
       "file": "structs/assembly_arcade.lod1.glb",
-      "tris": 971,
+      "tris": 973,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Gallery that curves round the square: shops under an arcade, a walk with planting on the roof, from afar",
@@ -16532,7 +16521,7 @@
     {
       "id": "struct.assembly.aqueduct_head",
       "file": "structs/assembly_aqueduct_head.glb",
-      "tris": 2036,
+      "tris": 2060,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Head of the aqueduct: a stair up to its walk and a fall into a round pool",
@@ -16560,7 +16549,7 @@
     {
       "id": "struct.assembly.aqueduct_head.lod1",
       "file": "structs/assembly_aqueduct_head.lod1.glb",
-      "tris": 471,
+      "tris": 475,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Head of the aqueduct: a stair up to its walk and a fall into a round pool, from afar",
@@ -16595,9 +16584,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_concrete.jpg",
-        "tex/frontier_concrete_n.jpg",
-        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_sprigs.png"
       ]
     },
@@ -16611,9 +16600,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_concrete.jpg",
-        "tex/frontier_concrete_n.jpg",
-        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_sprigs.png"
       ]
     },
@@ -16627,9 +16616,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_concrete.jpg",
-        "tex/frontier_concrete_n.jpg",
-        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_sprigs.png"
       ]
     },
@@ -16643,9 +16632,9 @@
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
-        "tex/frontier_concrete.jpg",
-        "tex/frontier_concrete_n.jpg",
-        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_bark.jpg",
+        "tex/frontier_bark_n.jpg",
+        "tex/frontier_bark_r.jpg",
         "tex/frontier_sprigs.png"
       ]
     },
@@ -16758,7 +16747,7 @@
     {
       "id": "struct.assembly.bridge",
       "file": "structs/assembly_bridge.glb",
-      "tris": 9924,
+      "tris": 9948,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Intake bridge: 108 m of road and walkways over the river on three arches, with a service walk below",
@@ -16798,7 +16787,7 @@
     {
       "id": "struct.assembly.bridge.lod1",
       "file": "structs/assembly_bridge.lod1.glb",
-      "tris": 2336,
+      "tris": 2340,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Intake bridge: 108 m of road and walkways over the river on three arches, with a service walk below, from afar",
@@ -16835,7 +16824,7 @@
     {
       "id": "struct.assembly.basin",
       "file": "structs/assembly_basin.glb",
-      "tris": 1576,
+      "tris": 1588,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Clarifier basin: a round pool with a sweeping arm and a walk to its middle",
@@ -16904,7 +16893,7 @@
     {
       "id": "struct.assembly.steps",
       "file": "structs/assembly_steps.glb",
-      "tris": 1166,
+      "tris": 1190,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "Steps up a planted terrace, 4 m, with a landing half way",
@@ -20441,7 +20430,7 @@
     {
       "id": "struct.assembly.bridge_tall",
       "file": "structs/assembly_bridge_tall.glb",
-      "tris": 9300,
+      "tris": 9324,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "The same bridge on piers of 40 m, for a gorge",
@@ -20481,7 +20470,7 @@
     {
       "id": "struct.assembly.bridge_tall.lod1",
       "file": "structs/assembly_bridge_tall.lod1.glb",
-      "tris": 2175,
+      "tris": 2177,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "The same bridge on piers of 40 m, for a gorge, from afar",
@@ -22967,6 +22956,209 @@
         "tex/frontier_rock_n.jpg",
         "tex/frontier_rock_r.jpg"
       ]
+    },
+    {
+      "id": "struct.league.yardbig",
+      "file": "structs/league_yardbig.glb",
+      "tris": 316,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Working yard, twenty-four by twenty-four metres",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.verge",
+      "file": "structs/league_verge.glb",
+      "tris": 4024,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Verge: loose ground with a dry-stone wall, boulders and brush; low cover along a street",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.verge.lod1",
+      "file": "structs/league_verge.lod1.glb",
+      "tris": 964,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Verge: loose ground with a dry-stone wall, boulders and brush; low cover along a street, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.vergestock",
+      "file": "structs/league_vergestock.glb",
+      "tris": 3326,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Verge with stock: pipe lengths on bearers, stone cages, drums and spares left beside a street",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.vergestock.lod1",
+      "file": "structs/league_vergestock.lod1.glb",
+      "tris": 798,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Verge with stock: pipe lengths on bearers, stone cages, drums and spares left beside a street, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.ruts",
+      "file": "structs/league_ruts.glb",
+      "tris": 2158,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Track, twelve metres: two ruts, a gravel crown, stones thrown to its sides",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.ruts.lod1",
+      "file": "structs/league_ruts.lod1.glb",
+      "tris": 516,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Track, twelve metres: two ruts, a gravel crown, stones thrown to its sides, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.banner",
+      "file": "structs/league_banner.glb",
+      "tris": 78,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Banner: a tall pole with a long red cloth from its arm; whose place this is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.banner_long",
+      "file": "structs/league_banner_long.glb",
+      "tris": 54,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Banner to hang on a wall, eight metres long; whose place this is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "vehicle.truck.neutral.v1",
+      "file": "vehicles/truck.neutral.v1.glb",
+      "tris": 19042,
+      "license": "CC0",
+      "source": "tools/bpy/truck.py",
+      "description": "Freight Truck, 2 seats, six wheels, two cases of freight, unbranded. -Z forward, origin at ground, 8.0 m long, 3.2 m tall. Modelled inside and out; paint and wear are baked. Mounts: cockpit, seat.driver, seat.passenger.0. Wheels: wheel.fl, wheel.fr, wheel.ml, wheel.mr, wheel.rl, wheel.rr.",
+      "source_url": "tools/bpy/truck.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "struct.lift.v1",

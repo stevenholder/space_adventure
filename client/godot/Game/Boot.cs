@@ -9,6 +9,7 @@ using System;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Text;
 using Godot;
@@ -4364,6 +4365,33 @@ namespace SpaceAdventure.Game
                 var huntOffer = new MissionRow { count = 4, reward = 200 };
                 Check("Haven: accepted hunt shows credit and automatic payout", JournalView.HuntSub(huntOffer, 2, "Reload")
                     == "Reload\n2 / 4 credited • 200 CR paid automatically at 4 kills");
+            }
+            {
+                // The frontier's buildings stand where the server's solids of them do, near and far off.
+                var reg = new AssetRegistry(null);
+                foreach (string id in new[] { "struct.league.hopper", "struct.compact.portal", "struct.assembly.station" })
+                {
+                    string solids = reg.FileOf(id)?.Replace(".glb", ".solids.json");
+                    if (solids == null || !System.IO.File.Exists(solids)) { Check($"KitTown: {id} and its solids are there", false); continue; }
+                    var hard = new Aabb();
+                    foreach (var o in Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText(solids))["solids"])
+                    {
+                        float[] F(string k) => o[k].Select(x => (float)x).ToArray();
+                        float[] c = F("center"), h = F("half"), q = F("quat");
+                        var half = new Vector3(h[0], h[1], h[2]);
+                        Aabb one = new Transform3D(new Basis(new Quaternion(q[0], q[1], q[2], q[3])), new Vector3(c[0], c[1], c[2])) * new Aabb(-half, half * 2);
+                        hard = hard.Size == Vector3.Zero ? one : hard.Merge(one);
+                    }
+                    var stage = new Node3D();
+                    foreach (int _ in new KitTown(reg).Build(stage, new[] { new Prop { Asset = id, QuatW = 1, Scale = 1 } })) { }
+                    var drawn = stage.GetChildren().OfType<MultiMeshInstance3D>().Select(m => m.Multimesh.Mesh.GetAabb()).ToArray();
+                    int want = reg.Has(id + ".lod1") ? 2 : 1;
+                    // Both boxes have to reach further on the same side: turned about, they would be this far apart.
+                    float off = drawn.Length == 0 ? 99 : drawn.Max(b => new Vector2(b.GetCenter().X - hard.GetCenter().X, b.GetCenter().Z - hard.GetCenter().Z).Length());
+                    float lean = new Vector2(hard.GetCenter().X, hard.GetCenter().Z).Length();
+                    Check($"KitTown: {id} is drawn round its solids ({drawn.Length} meshes, {off:F1} m off, {2 * lean:F1} m if turned about)", drawn.Length == want && lean > 2 && off < lean / 2);
+                    stage.Free();
+                }
             }
             GD.Print(failed == 0 ? "OVERALL: PASS" : $"OVERALL: FAIL ({failed})");
             return failed == 0 ? 0 : 1;

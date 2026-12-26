@@ -135,6 +135,9 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
 | Kit tool | `art/tools/bpy/frontier_kit.py`, `frontier_tex.py`, `frontier_look.py`, `art/tools/solids.mjs` ([art/README.md](../art/README.md)) |
 | Nature | `flora.*`, `veg.*`: `art/tools/bpy/frontier_flora.py`, `art/nature/` ([art/README.md](../art/README.md) "The frontier's nature") |
 | Compact, League, Assembly | one kit and one capital each: `art/tools/bpy/frontier_<faction>.py`, `server/data/frontier/sites/<ID>.json` |
+| Regions (#546) | one faction's ten places each beside its capital: 4 towns, 2 depots, 2 camps, 2 outposts, as `sites/<ID>.json` |
+| Crossings (#546) | the nine places between two factions, the field kit `struct.common.*` and the bridges of the roads |
+| Discoveries (#546) | the 388 small places, written by one tool, and what stands along the roads |
 | War | factions (#120), supply, capture (#121), raids (#122), stores (#125) |
 
 A site file is the layout of one place, in metres east and north of its node in
@@ -142,3 +145,29 @@ A site file is the layout of one place, in metres east and north of its node in
 depth, height, yaw), `cut` (channels and gorges: `points` and `width`, or a `polygon`; `depth` is its floor and `water` its
 surface, metres over the node, no `water` leaves it dry), `roads`, `put` (`id`,
 east, north, yaw, height), `people` and `nodes`. Heights are metres over the node; what has none stands on the ground there.
+
+A small place (`research-01` and the like, `sites` in world.json) has a file of the same form. It has no
+height of its own: its middle must lie on a `level` pad of height 0, and heights are over that.
+
+### What a place may cost
+
+*Defaults.* Everything but a capital is open ground: no safe zone. The design sheets
+([visual/frontier](visual/frontier/START-HERE.md)) give the footprints; a road enters where the sheet's
+`links` say, and must stay open for a truck.
+
+| Place | Pieces | People | Guards among them | Resource nodes | It must have |
+|---|---|---|---|---|---|
+| Capital | 3,400 | 110 | 16 | 12 | what the live zones have |
+| Town | 900 | 40 | 10 | 6 | a hall with `capture`, 2 trucks' `bay`, stores (`stock.N`), a refinery or works, a landing pad, homes |
+| Depot | 350 | 16 | 6 | 2 | a store hall with `capture`, 3 `bay`, a fuel stand, a yard a convoy turns in |
+| Outpost | 300 | 18 | 14 | 1 | a bunker or keep with `capture`, walls with two gates and a way over, 1 `bay` |
+| Camp | 220 | 16 | 6 | 4 | a work site with `capture`, 1 `bay` |
+| Crossing | 450 | 18 | 12, of nobody | 3 | `capture`, 1 `bay`, cover on each way in, a way round for people on foot |
+| Small place | 60 | 5 | 2 | 1 or 2 | one thing worth stopping for |
+
+- **To fight in:** every `capture` can be reached by three ways, one of them over a roof or an upper floor
+  or under the ground; no gate or roof sees all three; from the last cover to the building is at
+  most 15 m. A place is attacked along its roads, so what defends it looks out along them.
+- **To work in:** a truck gets from the road to every `bay` and out again without turning on the spot. From
+  `bay` to `stock` to the machine is at most 40 m on foot. Civilians have a round with jobs (`people`), indoors too.
+- **To find:** each place has one shape that is known from 500 m off, and it differs from its neighbours'.

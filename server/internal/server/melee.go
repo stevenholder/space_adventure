@@ -122,9 +122,7 @@ func (s *Server) hitEntLocked(c *client, skill string, id uint32, point sim.Vec,
 	data := protocol.HitData(c.entity.ID, v3f32([3]float64(point)), uint16(dmg), uint16(e.Health), sim.HitFlags(false, struck))
 	s.broadcast(protocol.EncodeEvent(protocol.Event{EntityID: id, EventID: protocol.EventHit, Data: data}))
 	c.awardLocked(skill, int64(dmg)*s.reg.Awards.DamageXPPerPoint)
-	if n := s.npcOf(id); n != nil && n.arch.Guard {
-		s.markAggressor(c)
-	}
+	s.provoked(c, s.npcOf(id))
 	if e.Health > 0 {
 		return nil
 	}
@@ -185,13 +183,18 @@ func (s *Server) swing(c *client, f protocol.Fire, m defs.Melee, uid int64) {
 }
 
 // npcSwing lands an NPC's melee weapon on every living, on-foot player in
-// its arc (damagePlayer: armor, invulnerability, death). Caller holds s.mu.
+// its arc (damagePlayer: armor, invulnerability, death), and on its rivals. Caller holds s.mu.
 func (s *Server) npcSwing(n *npcAI, facing sim.Vec, m defs.Melee) {
 	pos := sim.Vec(n.ent.Pos)
 	up := terrain.Normalize(pos)
 	for _, b := range s.liveBodies() {
 		if _, _, ok := sim.InArc(pos, up, facing, m, b.Feet, b.Height, b.Radius); ok {
 			s.damagePlayer(b.ID, s.npcStrike(n.arch, m.Damage, false), sim.ZoneTorso, n.ent.ID)
+		}
+	}
+	if s.sided && sideOf(n.ent.Def) != "" {
+		for _, t := range sim.SwingTargets(s.world, n.ent.ID, pos, up, facing, m, s.entityDef) {
+			s.strikeRival(n, t.ID, t.Point, s.npcStrike(n.arch, m.Damage, false))
 		}
 	}
 }

@@ -395,7 +395,11 @@ func (s *Server) meshNews(ctx context.Context) {
 	}
 	for id, grants := range owed {
 		c := id.mesh.c
-		s.announceXP(c, c.creditXP(func() map[string]int64 { return id.mesh.takeGrants(grants) }))
+		s.announceXP(c, c.creditXP(func() map[string]int64 {
+			xp, standing := id.mesh.takeGrants(grants)
+			s.grantStanding(c, standing)
+			return xp
+		}))
 		s.mu.Lock()
 		here := s.clients[c.id] == c // else its join does it
 		s.mu.Unlock()
@@ -487,13 +491,14 @@ func (s *Server) meshCheck(ctx context.Context) {
 
 // meshXP is a grant's content.
 type meshXP struct {
-	XP map[string]int64 `json:"xp"`
+	XP       map[string]int64 `json:"xp"`
+	Standing map[string]int   `json:"standing,omitempty"` // changes (factions.go)
 }
 
-// takeGrants is the XP of the grants that are not on the sheet yet, and marks
+// takeGrants is the XP and the standing of the grants that are not on the sheet yet, and marks
 // them as on it; notes among them are kept for readNotes. Under identity.mu, together with the change to the sheet.
-func (ms *meshSession) takeGrants(grants []mesh.Grant) map[string]int64 {
-	sum := map[string]int64{}
+func (ms *meshSession) takeGrants(grants []mesh.Grant) (map[string]int64, map[string]int) {
+	sum, standing := map[string]int64{}, map[string]int{}
 	for _, g := range grants {
 		if ms.applied[g.ID] {
 			continue
@@ -502,7 +507,7 @@ func (ms *meshSession) takeGrants(grants []mesh.Grant) map[string]int64 {
 		var v meshXP
 		if json.Unmarshal([]byte(g.JSON), &note) == nil && len(note.Taken)+len(note.Alarm) > 0 {
 			ms.notes = append(ms.notes, g.JSON)
-		} else if err := json.Unmarshal([]byte(g.JSON), &v); err != nil || len(v.XP) == 0 {
+		} else if err := json.Unmarshal([]byte(g.JSON), &v); err != nil || len(v.XP)+len(v.Standing) == 0 {
 			log.Printf("mesh: grant %s is unreadable and stays: %v", g.ID, err)
 			continue
 		}
@@ -514,8 +519,11 @@ func (ms *meshSession) takeGrants(grants []mesh.Grant) map[string]int64 {
 		for skill, xp := range v.XP {
 			sum[skill] += xp
 		}
+		for faction, by := range v.Standing {
+			standing[faction] += by
+		}
 	}
-	return sum
+	return sum, standing
 }
 
 // meshDrop disconnects a character whose memory here is worth nothing any
@@ -620,8 +628,12 @@ func (s *Server) meshAttach(c *client, id *identity) {
 	if id.player.Skills.XP == nil {
 		id.player.Skills.XP = map[string]int64{}
 	}
-	for skill, xp := range id.mesh.takeGrants(c.taken.Inbox) {
-		id.player.Skills.XP[skill] += xp
+	xp, standing := id.mesh.takeGrants(c.taken.Inbox)
+	for skill, n := range xp {
+		id.player.Skills.XP[skill] += n
+	}
+	for faction, by := range standing {
+		shiftStanding(&id.player.Allegiance, faction, by)
 	}
 	s.mesh.idents[id.token] = id
 }
@@ -697,13 +709,36 @@ func (s *Server) meshForget(token string, id *identity) {
 // character ends its session first, after a full save. ErrHeld: it could not,
 // or the player was back at once each time.
 func (s *Server) EditCharacter(ctx context.Context, token, name, hair, skin, suit, bodyID string) error {
-	return editCharacter(ctx, s.mesh.db, func(ctx context.Context, at mesh.Route) error {
-		if at.HostUID == s.mesh.host.UID {
-			_, err := s.endSessions(ctx, &mesh.Call{Characters: []string{at.CharacterID}})
-			return err
+	return editCharacter(ctx, s.mesh.db, s.endAt, token, name, hair, skin, suit, bodyID)
+}
+
+// endAt is endSession, of a session here too.
+func (s *Server) endAt(ctx context.Context, at mesh.Route) error {
+	if at.HostUID == s.mesh.host.UID {
+		_, err := s.endSessions(ctx, &mesh.Call{Characters: []string{at.CharacterID}})
+		return err
+	}
+	return endSession(ctx, s.mesh.secret, at)
+}
+
+// EndSessions sends away who plays the characters of tokens, wherever that is,
+// after a full save.
+func (s *Server) EndSessions(ctx context.Context, tokens []string) {
+	if s.mesh != nil {
+		endAll(ctx, s.mesh.db, s.endAt, tokens)
+		return
+	}
+	var end []*client
+	s.mu.Lock()
+	for _, token := range tokens {
+		if c := s.seats[token]; c != nil {
+			end = append(end, c)
 		}
-		return endSession(ctx, s.mesh.secret, at)
-	}, token, name, hair, skin, suit, bodyID)
+	}
+	s.mu.Unlock()
+	for _, c := range end {
+		c.refuse()
+	}
 }
 
 // endSessions disconnects the characters of call after a full save, and
@@ -1139,7 +1174,7 @@ func (s *Server) meshSettle(key string, by *client) {
 		if strings.HasPrefix(token, "session:") || len(xp) == 0 {
 			continue
 		}
-		grants = append(grants, mesh.Grant{ID: rand.Text(), Token: token, JSON: string(encodeJSON(meshXP{xp}))})
+		grants = append(grants, mesh.Grant{ID: rand.Text(), Token: token, JSON: string(encodeJSON(meshXP{XP: xp}))})
 	}
 	s.meshWrite(row, []string{key}, grants) // kept and tried again if it fails
 	s.lookForNews()

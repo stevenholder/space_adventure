@@ -80,6 +80,7 @@ func runSite(args []string) error {
 		Created:         of.StartVehicles,
 		Online:          of.Online,
 		Edit:            of.EditCharacter,
+		End:             of.EndSessions,
 		Leave:           of.EndSessions, // no Kick: a host sees for itself that a character is no more
 	}
 	mux := http.NewServeMux()
