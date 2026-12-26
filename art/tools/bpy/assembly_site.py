@@ -1,9 +1,10 @@
 # Part of frontier_assembly.py: the bridge, the filter gardens, terraces, and the small things of a street.
 
 tarmac = fk.paint('Road deck', '8b8d8a', tex='tarmac')
-rock = fk.paint('Mossy rock', 'b9b6a6', .92, tex='tarmac', span=6)
+rock = fk.paint('Mossy rock', 'c4c0b0', tex='granite', span=5)
+bank_rock = fk.paint('Bank rock', '8f877f', tex='granite', span=5)       # as dark as the planet's own cliffs
 cast = fk.paint('Cast shell', 'f0eadb', .5)
-green = fk.paint('Rock moss', '5b7038', tex='leaves')
+green = fk.paint('Rock moss', '86a052', tex='leaves')
 foam = fk.paint('White water', 'dfeeea', .5, alpha=.82)
 steel = fk.paint('Gate steel', '2b7160', .55, .3, tex='plate')
 
@@ -704,7 +705,63 @@ def square():
 
 # ---- rock ----------------------------------------------------------------------------------------
 
-def stoneform(x, y, z, w, d, h, seed_=0, cuts=3, flat=.0, mossy=.62):
+def crusted(bm, base, covers, near=.2):
+    """A rock (triangles) into the piece: smooth but for its real edges, with moss or lichen that ends in a line
+    of its own and not along the triangles. covers: (finish, value(place, normal)): over 0 it grows, the first wins."""
+    bm.normal_update()
+    at = [(v.co.copy(), v.normal.copy()) for v in bm.verts]
+    tris, half = [tuple(v.index for v in f.verts) for f in bm.faces], {}
+
+    def between(i, j, t=.5):
+        k = (min(i, j), max(i, j), round(t if i < j else 1-t, 3))
+        if k not in half:
+            half[k] = len(at)
+            at.append((at[i][0].lerp(at[j][0], t), at[i][1].lerp(at[j][1], t).normalized()))
+        return half[k]
+    done_ = []
+    for color, value in covers:
+        rest, known = [], {}
+
+        def worth(i):
+            if i not in known:
+                known[i] = value(*at[i])
+            return known[i]
+
+        def split(t, deep):
+            long = max((at[a][0]-at[b][0]).length for a, b in zip(t, t[1:]+t[:1]))
+            v = [worth(i) for i in t]
+            if deep and long > near*2 and (min(v) < 0 < max(v) or min(map(abs, v)) < long*.12):
+                a, b, c = t
+                ab, bc, ca = between(a, b), between(b, c), between(c, a)
+                for q in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)):
+                    split(q, deep-1)
+                return
+            up = [x > 0 for x in v]
+            if all(up) or not any(up):
+                (done_ if up[0] else rest).append((color, t) if up[0] else t)
+                return
+            k = next(i for i in range(3) if up.count(up[i]) == 1)              # the corner that is alone
+            a, b, c = t[k], t[(k+1) % 3], t[(k+2) % 3]
+            p = between(a, b, min(.95, max(.05, worth(a)/(worth(a)-worth(b)))))
+            q = between(a, c, min(.95, max(.05, worth(a)/(worth(a)-worth(c)))))
+            for r in ((a, p, q),):
+                (done_ if up[k] else rest).append((color, r) if up[k] else r)
+            for r in ((p, b, c), (p, c, q)):
+                (rest if up[k] else done_).append(r if up[k] else (color, r))
+        for t in tris:
+            split(t, 1 if len(bm.faces) > 600 else 2)
+        tris = rest
+    corner = {}
+    for color, t in done_+[(base, t) for t in tris]:
+        for i in t:
+            if i not in corner:
+                corner[i] = fk.sk.bm.verts.new(at[i][0])
+        if len({*t}) == 3:
+            f = fk.sk.bm.faces.new([corner[i] for i in t])
+            f.material_index, f.smooth = list(fk.sk.materials).index(color), True
+
+
+def stoneform(x, y, z, w, d, h, seed_=0, cuts=3, mossy=.62, base=None):
     """A boulder: a ball squared off, roughened, faceted; moss on what looks up."""
     import bmesh
     from mathutils import noise
@@ -719,11 +776,7 @@ def stoneform(x, y, z, w, d, h, seed_=0, cuts=3, flat=.0, mossy=.62):
         p *= 1+n
         p.z = max(p.z, -.75)
         v.co = Vector((x+p.x*w/2, y+p.y*d/2, z+p.z*h/2))
-    bm.normal_update()
-    for f in bm.faces:
-        c = f.calc_center_median()
-        up = f.normal.z+noise.noise(c*.6+o)*.35
-        face([v.co for v in f.verts], green if up > mossy else rock, f.normal)
+    crusted(bm, base or rock, [(green, lambda q, n: n.z-mossy+.02+.4*noise.noise(q*.6+o)+.2*noise.noise(q*2.3+o))])
     bm.free()
 
 
@@ -745,13 +798,13 @@ def rock_b():
         plant(x, y, -.05, .5, ('fern', 'bough')[x > 0], 2)
 
 
-@piece('Falls: a ledge of rock over which water drops 14 m', 5000)
+@piece('Falls: a ledge of rock over which water drops 14 m', 7500)
 def falls():
     # The lip is at 0, behind it (-Y) the land; the river runs in front, 14 m down.
     rows = ((-2.2, -1.6, 13, 5, 4.4, 5), (0, -1.0, 6, 5, 3.0, 6), (-5.4, .4, 4.6, 4.4, 9, 7), (5.6, .4, 4.8, 4.6, 8, 8), (-3.4, 1.0, 3.2, 3.6, 5, 9))
     for i, (x, y, z, w, d, h, s) in enumerate(((0, -2.6, -4.2, 13, 5.5, 9, 5), (-5.6, -.6, -8.6, 6, 5.4, 12, 6), (5.8, -.8, -9.2, 6, 5, 12, 7),
                                                (0, -1.6, -11.2, 9, 5, 9, 8), (-3.2, 1.8, -13.4, 3.6, 3.2, 4, 9), (3.6, 2.1, -13.6, 3.2, 3, 3.6, 10))):
-        stoneform(x, y, z, w, d, h, s, 3 if i < 4 else 2, mossy=.72)
+        stoneform(x, y, z, w, d, h, s, 3 if i < 4 else 2, mossy=.72, base=bank_rock)
         solid(x, y, z-.2, w*.8, d*.8, h*.92)
     w = 3.1
     line = [(-3.6, .34), (-.6, .3), (.3, .1), (.75, -.9), (1.15, -4), (1.5, -8), (1.9, -13.4)]
@@ -772,10 +825,10 @@ def falls():
         plant(x*1.1, y+.5, z-.2, .6, 'fern', 3)
 
 
-@piece('A ledge of mossy rock for a river bank, 10 m long, 12 m high', 3000)
+@piece('A ledge of mossy rock for a river bank, 10 m long, 12 m high', 4000)
 def crag():
     for x, y, z, w, d, h, s in ((-2.4, -1.6, -5.2, 8, 6, 12.6, 11), (3.2, -1.2, -7, 6.4, 5.4, 11, 12), (.6, 1.4, -10.4, 5.4, 4, 6.4, 13)):
-        stoneform(x, y, z, w, d, h, s, 3 if s < 13 else 2, mossy=.66)
+        stoneform(x, y, z, w, d, h, s, 3 if s < 13 else 2, mossy=.66, base=bank_rock)
         solid(x, y, z-.2, w*.8, d*.8, h*.92)
     for x, y, z in ((-3, -.6, .5), (3, -.8, -2.0), (.8, 1.6, -7.6)):
         tuft(x, y, z, .9)
