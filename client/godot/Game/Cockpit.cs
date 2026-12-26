@@ -247,7 +247,7 @@ namespace SpaceAdventure.Game
     /// <summary>What every display draws with: its colours and its lettering.</summary>
     internal abstract partial class InstrumentFace : Control
     {
-        protected static readonly Color Back = new(0.018f, 0.026f, 0.036f), Line = new(0.17f, 0.21f, 0.25f), Dim = new(0.50f, 0.56f, 0.60f), Ink = new(0.95f, 0.96f, 0.93f);
+        protected static readonly Color Back = new(GameUI.Base), Line = new(GameUI.Edge), Dim = new(GameUI.Soft), Ink = new(GameUI.Paper);
         protected static Font Face => Styles.Display ?? ThemeDB.FallbackFont;
 
         /// <summary>Text with its capitals centred on `mid`; `align` -1 starts at x, 0 is centred on it, 1 ends there.</summary>

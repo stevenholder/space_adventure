@@ -11,7 +11,7 @@ namespace SpaceAdventure.Game.UI
         private readonly Character _character;
 
         public SkillsView(Control root, SkillSheet sheet, Character character)
-            : base(root, "Skills & unlocks", 1260, .09f, category: "C H A R A C T E R    /    PROGRESSION")
+            : base(root, "Skills & unlocks", 1330, .09f, category: "C H A R A C T E R    /    PROGRESSION")
         {
             _sheet = sheet;
             _character = character;
@@ -73,7 +73,7 @@ namespace SpaceAdventure.Game.UI
         }
         private static readonly Color Paper = new(FrontierPanel.White), Ice = new(FrontierPanel.Cyan);
 
-        private static Label Copy(VBoxContainer column, string text, Color color, int size = 17)
+        private static Label Copy(VBoxContainer column, string text, Color color, int size = 18)
         {
             var label = FrontierPanel.Label(text,size,color);
             label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -127,7 +127,7 @@ namespace SpaceAdventure.Game.UI
                 "See batches needed (×) or the required skill. Choose a recipe to open the Handbook.",Styles.Dust,16);
             var recipes = _character.Defs.Recipes.Where(r => spec.Items.Contains(Proficiency.Product(r)))
                 .OrderBy(r => !CraftRules.Qualified(r,_sheet.Level)).ThenBy(r => r.Level).ThenBy(r => r.Name);
-            var scroll = new ScrollContainer { CustomMinimumSize = new(415,174), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            var scroll = new ScrollContainer { CustomMinimumSize = new(0,174), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             right.AddChild(scroll);
             var rows = Styles.Column(5);
             scroll.AddChild(Styles.Grow(rows));
@@ -167,9 +167,9 @@ namespace SpaceAdventure.Game.UI
             int auto = Proficiency.Focus(tree,level);
             var chosen = tree.Find(n => n.Level == focus) ?? tree.Find(n => n.Level == auto);
 
-            var layout = Styles.Row(24);
+            var layout = Styles.Row(16);
             body.AddChild(layout);
-            var list = Column(layout,244);
+            var list = Column(layout,272);
             list.AddThemeConstantOverride("separation",4);
             void Group(string name, params string[] ids)
             {
@@ -178,15 +178,9 @@ namespace SpaceAdventure.Game.UI
                 {
                     var skill = defs.Skills.Find(s => s.Id == id);
                     if (skill == null) continue;
-                    var b = FrontierPanel.Button("  " + skill.Name,selected == id,() => SelectSkill(id));
-                    b.Alignment = HorizontalAlignment.Left;
-                    var badge = FrontierPanel.Label(_sheet.Level(id).ToString("00"),16,
-                        selected == id ? new Color("081925") : Ice);
-                    badge.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-                    badge.OffsetRight = -14;
-                    badge.HorizontalAlignment = HorizontalAlignment.Right;
-                    badge.MouseFilter = Control.MouseFilterEnum.Ignore;
-                    b.AddChild(badge);
+                    var b = GameUI.Entry(skill.Name,_sheet.Level(id).ToString("00"),selected == id,()=>SelectSkill(id));
+                    b.CustomMinimumSize=new(0,42);
+                    b.AddThemeFontSizeOverride("font_size",17);
                     list.AddChild(b);
                 }
             }
@@ -208,14 +202,15 @@ namespace SpaceAdventure.Game.UI
             }
 
             var middle = Column(layout,490);
+            var summary = GameUI.Card(middle,12,GameUI.Ice);
             var title = Styles.Row(8);
-            middle.AddChild(title);
-            title.AddChild(Styles.Grow(FrontierPanel.Label(sk.Name,29,Paper)));
-            title.AddChild(FrontierPanel.Label($"LEVEL   {level} / 99",18,Styles.Amber));
-            var (bar,fill) = Styles.Bar(Styles.Shield,9);
+            summary.AddChild(title);
+            Styles.Grow(GameUI.Text(title,sk.Name,GameUI.Paper,25,true));
+            GameUI.Text(title,$"LV  {level} / 99",GameUI.Gold,19);
+            var (bar,fill) = Styles.Bar(Styles.Shield,11);
             Styles.SetFill(fill,max ? 1 : (float)(xp-floor)/(next-floor));
-            middle.AddChild(bar);
-            Copy(middle,max ? $"{xp:N0} XP   /   Maximum level" :
+            summary.AddChild(bar);
+            Copy(summary,max ? $"{xp:N0} XP   /   Maximum level" :
                 $"{xp:N0} XP total     •     {next-xp:N0} XP to level {level+1}",Styles.Dust);
             middle.AddChild(FrontierPanel.Heading("Unlock tree"));
             var path = Styles.Column(0);
@@ -236,24 +231,18 @@ namespace SpaceAdventure.Game.UI
                     CustomMinimumSize = new(46,55), MouseFilter = Control.MouseFilterEnum.Ignore
                 });
                 string text = node.Level == 1 && !node.Unlock ? "Base proficiency" : node.Unlock || node.Level == 99 ? node.Summary : Proficiency.Gain(defs,selected,node.Level);
-                var button = FrontierPanel.Button("  " + text,active,() => { focus = node.Level; RefreshSelection(); });
-                button.Alignment = HorizontalAlignment.Left;
+                string state = earned ? "OPEN" : upcoming ? "NEXT" : node.Unlock ? "LOCKED" : "GOAL";
+                var button = GameUI.Entry(text,state,active,() => { focus=node.Level; RefreshSelection(); });
+                button.AddThemeFontSizeOverride("font_size",17);
                 button.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
                 button.CustomMinimumSize = new(384,43);
                 button.ClipText = true;
                 button.TooltipText = $"{node.Cost:N0} total XP  •  {text}";
-                var state = FrontierPanel.Label(earned ? "OPEN" : upcoming ? "NEXT" : node.Unlock ? "LOCKED" : "GOAL",15,
-                    active ? new Color("081925") : earned ? Ice : Styles.Dust);
-                state.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-                state.OffsetRight = -12;
-                state.HorizontalAlignment = HorizontalAlignment.Right;
-                state.MouseFilter = Control.MouseFilterEnum.Ignore;
-                button.AddChild(state);
                 row.AddChild(button);
             }
             Copy(middle,"Choose a level to preview its rewards.",Styles.Dust,16);
 
-            var right = Column(layout,415);
+            var right = GameUI.Card(layout,14);
             right.AddChild(FrontierPanel.Heading("Current proficiency"));
             if (spec != null)
             {
@@ -280,6 +269,7 @@ namespace SpaceAdventure.Game.UI
                     SynergyText(sy,_sheet.SynergyBonus(sy)),false,() => SelectSkill(partner)));
             }
             right.AddChild(Styles.Gap(5));
+            right = GameUI.Card(right,10,GameUI.Gold);
             right.AddChild(FrontierPanel.Heading($"Level {chosen.Level}   /   " +
                 (chosen.Level <= level ? "Unlocked" : $"{chosen.Cost-xp:N0} XP remaining")));
             if (spec != null)
@@ -327,7 +317,7 @@ namespace SpaceAdventure.Game.UI
             if (chosen.Recipes.Count != 0 || chosen.Sources.Count != 0)
             {
                 if (chosen.Recipes.Count != 0) Copy(right,"Select a recipe to plan it in the Handbook.",Styles.Dust,16);
-                var scroll = new ScrollContainer { CustomMinimumSize = new(415,chosen.Recipes.Count + chosen.Sources.Count <= 2 ? 112 : 226), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+                var scroll = new ScrollContainer { CustomMinimumSize = new(0,chosen.Recipes.Count + chosen.Sources.Count <= 2 ? 112 : 226), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
                 right.AddChild(scroll);
                 var rewards = Styles.Column(6);
                 scroll.AddChild(Styles.Grow(rewards));

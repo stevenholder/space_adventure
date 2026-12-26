@@ -17,7 +17,7 @@ namespace SpaceAdventure.Game.UI
         {
             var layer = new CanvasLayer { Name = "UI", Layer = 100 };
             parent.AddChild(layer);
-            Root = new Control { Name = "root", MouseFilter = Control.MouseFilterEnum.Ignore };
+            Root = new Control { Name = "root", MouseFilter = Control.MouseFilterEnum.Ignore, Theme = GameUI.Theme() };
             Root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             layer.AddChild(Root);
             GD.Print($"ui: attached ({(Styles.Display != null ? "display font" : "fallback font")})");

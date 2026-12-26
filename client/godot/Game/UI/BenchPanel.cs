@@ -246,8 +246,8 @@ namespace SpaceAdventure.Game.UI
             var top = Styles.Row(10);
             AddChild(top);
             string title = Full ? Station : "Queue";
-            Styles.Grow(WorkshopUI.Text(top,$"{title}    {working} / {limit}",WorkshopUI.Paper,Full ? 23 : 19));
-            WorkshopUI.Text(top,$"{stored} ready to take",stored>0 ? WorkshopUI.Good : WorkshopUI.Soft);
+            Styles.Grow(GameUI.Text(top,$"{title}    {working} / {limit}",GameUI.Paper,Full ? 23 : 19));
+            GameUI.Text(top,$"{stored} ready to take",stored>0 ? GameUI.Good : GameUI.Soft);
             if (!Full)
             {
                 var take = FrontierPanel.Button("Take all",stored>0,Take);
@@ -256,7 +256,7 @@ namespace SpaceAdventure.Game.UI
             }
             if (all.Count == 0)
             {
-                WorkshopUI.Text(this,Full ? $"Visit a {Station} to start an order." : "Queue a recipe below. Finished items wait here.",WorkshopUI.Soft,17);
+                GameUI.Text(this,Full ? $"Visit a {Station} to start an order." : "Queue a recipe below. Finished items wait here.",GameUI.Soft,17);
                 return;
             }
             var scroll = new ScrollContainer {
@@ -279,16 +279,16 @@ namespace SpaceAdventure.Game.UI
                     Item=recipe == null ? "" : Net.Defs.DisplayId(recipe.Output.Item,recipe.Output.Skin),Qty=count });
                 var info = Styles.Column(4);
                 row.AddChild(Styles.Grow(info));
-                var name = WorkshopUI.Text(info,recipe?.Name ?? order.Recipe);
+                var name = GameUI.Text(info,recipe?.Name ?? order.Recipe);
                 name.ClipText = true;
                 name.TooltipText = name.Text;
-                WorkshopUI.Text(row,$"× {count}",WorkshopUI.Paper);
-                if (order.Ready) WorkshopUI.Text(row,"Ready",WorkshopUI.Good);
+                GameUI.Text(row,$"× {count}",GameUI.Paper);
+                if (order.Ready) GameUI.Text(row,"Ready",GameUI.Good);
                 else
                 {
                     bool running = timers.Count == 0;
-                    WorkshopUI.Text(row,running ? "Running" : $"Waiting  {timers.Count}",running ? WorkshopUI.Gold : WorkshopUI.Soft,17);
-                    var clock = WorkshopUI.Text(row,Time(order.Left),WorkshopUI.Ice);
+                    GameUI.Text(row,running ? "Running" : $"Waiting  {timers.Count}",running ? GameUI.Gold : GameUI.Soft,17);
+                    var clock = GameUI.Text(row,Time(order.Left),GameUI.Ice);
                     clock.CustomMinimumSize = new(66,0);
                     var (bar,fill) = Styles.Bar(Styles.Amber,6);
                     info.AddChild(bar);

@@ -1,5 +1,10 @@
 # Roadmap
 
+**Shared game UI (defaults chosen, open to review).** Playtest reading
+health against bright skies, finding rebound vehicle keys, comparing shop
+prices, finishing a tracked job and planning an unlock from Skills.
+Check long labels and large counters at smaller window sizes.
+
 **Personal tabs (defaults chosen, open to review).** B opens Backpack.
 Eight labeled icon tabs on the right switch the main view. Inventory search, sorting
 and comparison pins last until the panel closes. Playtest finding worn

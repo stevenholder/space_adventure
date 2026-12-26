@@ -15,9 +15,9 @@ public partial class FrontierHud : Control
         int Hits, bool Reloaded, string Status, string MoveKeys, string BagKey, string JournalKey);
 
     private Frame frame;
-    private static readonly Color Glass = new("081925ec"), Edge = new("a2c6d48a"),
-        Gold = new("ffc061"), White = new("fffdf2"), Muted = new("c2d3db"),
-        Cyan = new("87e3fa"), Rail = new("455461"), Ink = new("071521");
+    private static readonly Color Glass = new(GameUI.Base+"f5"), Edge = new("6687a4"),
+        Gold = new(GameUI.Gold), White = new(GameUI.Paper), Muted = new(GameUI.Soft),
+        Cyan = new(GameUI.Ice), Rail = new(GameUI.Trough), Ink = new(GameUI.Base);
     private static readonly string[] Directions = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
     private static readonly string[] Steps = { "Recover parts", "Craft the pistol", "Equip the pistol", "Qualify at the range" };
     private Font font;
@@ -26,13 +26,13 @@ public partial class FrontierHud : Control
     public static StyleBoxFlat Surface(bool stripe = true)
     {
         var box = new StyleBoxFlat {
-            BgColor = new Color("091c2af7"), BorderColor = stripe ? Gold : Edge,
+            BgColor = new Color(GameUI.Base+"fc"), BorderColor = stripe ? Gold : Edge,
             ContentMarginLeft = 22, ContentMarginRight = 22,
             ContentMarginTop = 16, ContentMarginBottom = 16,
             CornerRadiusTopRight = 12, CornerRadiusBottomLeft = 12, CornerDetail = 1
         };
-        if (stripe) box.BorderWidthLeft = 4;
-        else box.SetBorderWidthAll(1);
+        box.SetBorderWidthAll(1);
+        if (stripe) { box.BorderWidthLeft = 4; box.BorderWidthRight = box.BorderWidthTop = box.BorderWidthBottom = 0; }
         return box;
     }
 
@@ -75,9 +75,17 @@ public partial class FrontierHud : Control
 
     private void Bar(float x, float y, float width, int count, int filled, Color color)
     {
+        if (count <= 0) return;
+        // XP and production goals can have thousands of units.
+        if (count > width / 8)
+        {
+            DrawRect(new(x,y,width,8),Rail);
+            DrawRect(new(x,y,width*Mathf.Clamp((float)filled/count,0,1),8),color);
+            return;
+        }
         float unit = width / count;
         for (int i = 0; i < count; ++i)
-            DrawRect(new(x+i*unit,y,unit-3,7), i < filled ? color : Rail);
+            DrawRect(new(x+i*unit,y,unit-3,8), i < filled ? color : Rail);
     }
 
     private float Keycap(float x, float y, string key, bool primary)

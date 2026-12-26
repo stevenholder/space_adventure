@@ -359,14 +359,14 @@ namespace SpaceAdventure.Game.UI
 
             // Queue and picker.
             var lower = Styles.Row(16);
-            var jobs = WorkshopUI.Card(lower,12);
+            var jobs = GameUI.Card(lower,12);
             jobs.GetParent<Control>().SizeFlagsHorizontal = Control.SizeFlags.Fill;
             jobs.AddChild(QueueColumn());
-            WorkshopUI.Card(lower,12).AddChild(PickerColumn(defs));
+            GameUI.Card(lower,12).AddChild(PickerColumn(defs));
             body.AddChild(lower);
             body.AddChild(Styles.Gap(4));
-            if (!string.IsNullOrEmpty(Status)) WorkshopUI.Text(body,Status,WorkshopUI.Gold);
-            WorkshopUI.Text(body,"Right-click to move stacks. Counts show input storage / job cost before linked supplies. Jobs continue while away. Reopen to receive XP.",WorkshopUI.Soft,17,true);
+            if (!string.IsNullOrEmpty(Status)) GameUI.Text(body,Status,GameUI.Gold);
+            GameUI.Text(body,"Right-click to move stacks. Counts show input storage / job cost before linked supplies. Jobs continue while away. Reopen to receive XP.",GameUI.Soft,17,true);
         }
 
         private ItemStack Dropped(string item, int n, long uid, int grade) => uid != 0
@@ -492,9 +492,9 @@ namespace SpaceAdventure.Game.UI
                 row.AddChild(new ItemSlot { Defs=defs,Icons=_icons,Static=true,Locker=true,CellSize=50,
                     Item=Proficiency.Product(r),Qty=Qty*r.Output.Qty });
                 var text = Styles.Column(3);
-                WorkshopUI.Text(text,$"{r.Name}   /   {CraftRules.Seconds(r.Seconds*Qty)} base",WorkshopUI.Paper,18,true);
+                GameUI.Text(text,$"{r.Name}   /   {CraftRules.Seconds(r.Seconds*Qty)} base",GameUI.Paper,18,true);
                 bool enough = r.Inputs.TrueForAll(i=>GradeRules.Held(State.In,i.Item)>=i.Qty*Qty);
-                WorkshopUI.Text(text,InputsText(defs,r),enough ? WorkshopUI.Good : WorkshopUI.Short,17,true);
+                GameUI.Text(text,InputsText(defs,r),enough ? GameUI.Good : GameUI.Short,17,true);
                 row.AddChild(Styles.Grow(text));
                 row.AddChild(FrontierPanel.Label(CraftRules.Requirements(defs,r), 16, locked ? Styles.Danger : Styles.Amber));
                 if (OnTree != null) row.AddChild(FrontierPanel.Button("Tree", false, () => OnTree(r)));

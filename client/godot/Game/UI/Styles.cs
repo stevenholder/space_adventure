@@ -18,16 +18,15 @@ namespace SpaceAdventure.Game.UI
 {
     public static class Styles
     {
-        // ---- palette (GDD table, verbatim) ---------------------------------
-        public static readonly Color Ink = Color.FromHtml("#10131A");
-        public static readonly Color Slate = Color.FromHtml("#1B2029");
-        public static readonly Color Steel = Color.FromHtml("#2A3140");
-        public static readonly Color Cream = Color.FromHtml("#E8E2D0");
-        public static readonly Color Dust = Color.FromHtml("#9AA08E");
-        public static readonly Color Amber = Color.FromHtml("#FFAE19");
+        public static readonly Color Ink = new(GameUI.Base);
+        public static readonly Color Slate = new(GameUI.Raised);
+        public static readonly Color Steel = new(GameUI.Trough);
+        public static readonly Color Cream = new(GameUI.Paper);
+        public static readonly Color Dust = new(GameUI.Soft);
+        public static readonly Color Amber = new(GameUI.Gold);
         public static readonly Color Danger = Color.FromHtml("#FF4A3D");
-        public static readonly Color Shield = Color.FromHtml("#3FC1FF");
-        public static readonly Color Good = Color.FromHtml("#7FD18A");
+        public static readonly Color Shield = new(GameUI.Ice);
+        public static readonly Color Good = new(GameUI.Good);
 
         /// <summary>Rarity ramp; unknown renders as common (C64).</summary>
         public static Color Rarity(string tier) => tier switch
@@ -119,8 +118,8 @@ namespace SpaceAdventure.Game.UI
         public static Label Display_(string text, int size, Color color)
         {
             var l = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore };
-            if (Display != null) l.AddThemeFontOverride("font", Display);
-            l.AddThemeFontSizeOverride("font_size", size);
+            if (size >= 22 && Display != null) l.AddThemeFontOverride("font", Display);
+            l.AddThemeFontSizeOverride("font_size", Math.Max(14,size));
             l.AddThemeColorOverride("font_color", color);
             l.VerticalAlignment = VerticalAlignment.Center;
             return l;
@@ -210,8 +209,7 @@ namespace SpaceAdventure.Game.UI
         public static Button Button(string text, bool danger, Action onPressed)
         {
             var b = new Button { Text = text };
-            if (Display != null) b.AddThemeFontOverride("font", Display);
-            b.AddThemeFontSizeOverride("font_size", 12);
+            b.AddThemeFontSizeOverride("font_size", GameUI.Caption);
             b.AddThemeColorOverride("font_color", Ink);
             b.AddThemeColorOverride("font_hover_color", Ink);
             b.AddThemeColorOverride("font_pressed_color", Ink);
@@ -397,7 +395,7 @@ namespace SpaceAdventure.Game.UI
     // Shared by the locker and the field terminals. Keep unrelated overlays on their own theme.
     internal static class FrontierPanel
     {
-        internal const string Gold = "ffc061", Cyan = "87e3fa", White = "fffdf2", Muted = "b3c9d6";
+        internal const string Gold = GameUI.Gold, Cyan = GameUI.Ice, White = GameUI.Paper, Muted = GameUI.Soft;
         internal static StyleBoxFlat Surface(string fill, string border, int pad)
         {
             var box = new StyleBoxFlat {
@@ -412,12 +410,12 @@ namespace SpaceAdventure.Game.UI
         internal static Button Button(string text, bool primary, Action press)
         {
             var b = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
-            b.AddThemeFontSizeOverride("font_size", 16);
-            b.AddThemeStyleboxOverride("normal", Surface(primary ? Gold : "142f40", primary ? Gold : "426072", 9));
-            b.AddThemeStyleboxOverride("hover", Surface(primary ? "ffda98" : "21495c", primary ? White : Cyan, 9));
+            b.AddThemeFontSizeOverride("font_size", 17);
+            b.AddThemeStyleboxOverride("normal", Surface(primary ? Gold : GameUI.Raised, primary ? Gold : GameUI.Edge, 9));
+            b.AddThemeStyleboxOverride("hover", Surface(primary ? "ffda98" : GameUI.Trough, primary ? White : Cyan, 9));
             b.AddThemeStyleboxOverride("pressed", Surface(Cyan, White, 9));
             b.AddThemeStyleboxOverride("disabled", Surface("0d2535", "2f495a", 9));
-            b.AddThemeColorOverride("font_disabled_color", new Color("8aabbc"));
+            b.AddThemeColorOverride("font_disabled_color", new Color("aabfce"));
             b.AddThemeColorOverride("font_color", new Color(primary ? "081925" : White));
             b.AddThemeColorOverride("font_hover_color", new Color(primary ? "081925" : White));
             b.AddThemeColorOverride("font_pressed_color", new Color("081925"));
@@ -428,7 +426,7 @@ namespace SpaceAdventure.Game.UI
 
         internal static Label Label(string value, int size, Color color)
         {
-            var label = FrontierHud.Line(value, Math.Max(15, size));
+            var label = FrontierHud.Line(value, Math.Max(GameUI.Caption, size));
             label.AddThemeColorOverride("font_color", color == Styles.Dust ? new Color(Muted) :
                 color == Styles.Danger ? new Color("ff9583") : color == Styles.Amber ? new Color(Gold) : color);
             return label;
@@ -437,7 +435,7 @@ namespace SpaceAdventure.Game.UI
         internal static VBoxContainer Heading(string title)
         {
             var col = Styles.Column(6);
-            col.AddChild(Label(title.ToUpperInvariant(), 17, new Color(Cyan)));
+            col.AddChild(Label(title.ToUpperInvariant(), GameUI.Body, new Color(Cyan)));
             col.AddChild(new ColorRect { Color = new Color("365464"), CustomMinimumSize = new(0,1) });
             return col;
         }
@@ -445,7 +443,7 @@ namespace SpaceAdventure.Game.UI
         internal static PanelContainer Card(Color accent, Control icon, string title, string sub, params Control[] actions)
         {
             var card = new PanelContainer();
-            var skin = Surface("112b3b", "2c4c5e", 12);
+            var skin = Surface(GameUI.Raised, GameUI.Edge, 12);
             skin.BorderWidthLeft = 3;
             skin.BorderColor = new Color(accent, .65f);
             skin.BorderWidthRight = skin.BorderWidthTop = skin.BorderWidthBottom = 0;
@@ -466,7 +464,7 @@ namespace SpaceAdventure.Game.UI
             info.AddChild(name);
             if (!string.IsNullOrEmpty(sub))
             {
-                var desc = Label(sub, 16, new Color(Muted));
+                var desc = Label(sub, 17, new Color(Muted));
                 desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                 info.AddChild(desc);
             }

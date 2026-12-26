@@ -15,7 +15,7 @@ public sealed partial class CraftList
         var controls = Styles.Row(8);
         body.AddChild(controls);
         var search = new LineEdit { Text=_query,PlaceholderText="Find a recipe or ingredient",MaxLength=60 };
-        WorkshopUI.Search(search);
+        GameUI.Search(search);
         controls.AddChild(Styles.Grow(search));
         var tabs = Styles.Row(8);
         controls.AddChild(tabs);
@@ -24,12 +24,12 @@ public sealed partial class CraftList
         var list = Styles.Column(6);
         list.CustomMinimumSize = new(408,0);
         split.AddChild(list);
-        var totals = WorkshopUI.Text(list,"",WorkshopUI.Ice);
+        var totals = GameUI.Text(list,"",GameUI.Ice);
         var scroll = new ScrollContainer { CustomMinimumSize=new(408,598),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled };
         list.AddChild(scroll);
         var names = Styles.Column(5);
         scroll.AddChild(Styles.Grow(names));
-        var detail = WorkshopUI.Card(split,16);
+        var detail = GameUI.Card(split,16);
         void Clear(Control container)
         {
             foreach (Node child in container.GetChildren()) { container.RemoveChild(child); child.QueueFree(); }
@@ -43,7 +43,7 @@ public sealed partial class CraftList
             Toggle("By hand",!ShowAll,()=>ShowAll=false);
             Toggle("All stations",ShowAll,()=>ShowAll=true);
             Toggle("Ready only",_readyOnly,()=>_readyOnly=!_readyOnly);
-            WorkshopUI.Text(tabs,"   Spend grade",WorkshopUI.Soft,17);
+            GameUI.Text(tabs,"   Spend grade",GameUI.Soft,17);
             Toggle("Lowest",Pick!="high",()=>Pick="low");
             Toggle("Highest",Pick=="high",()=>Pick="high");
 
@@ -59,15 +59,15 @@ public sealed partial class CraftList
             var recipe = rows.Find(r=>r.Id==_selection) ?? rows.FirstOrDefault();
             if (recipe == null)
             {
-                WorkshopUI.Text(detail,"No matching recipes",WorkshopUI.Paper,24);
-                WorkshopUI.Text(detail,"Clear the search and Ready only filter to see missing materials and unlocks.",WorkshopUI.Soft,19,true);
+                GameUI.Text(detail,"No matching recipes",GameUI.Paper,24);
+                GameUI.Text(detail,"Clear the search and Ready only filter to see missing materials and unlocks.",GameUI.Soft,19,true);
                 detail.AddChild(FrontierPanel.Button("Show recipes",true,()=> { _readyOnly=false; _query=search.Text=""; Draw(true); }));
                 return;
             }
             _selection = recipe.Id;
             foreach (var r in rows)
             {
-                var entry = WorkshopUI.Entry(r.Name,WorkshopUI.Status(Verdict(r)),r==recipe,()=> {
+                var entry = GameUI.Entry(r.Name,WorkshopUI.Status(Verdict(r)),r==recipe,()=> {
                     _selection=r.Id; Draw();
                 },_icons?.Get(Proficiency.Product(r)));
                 names.AddChild(entry);
@@ -84,16 +84,16 @@ public sealed partial class CraftList
             header.AddChild(new ItemSlot { Defs=data, Icons=_icons, Item=output, Qty=qty*recipe.Output.Qty, CellSize=78, Static=true, Locker=true });
             var title = Styles.Column(4);
             header.AddChild(Styles.Grow(title));
-            WorkshopUI.Text(title,recipe.Name,WorkshopUI.Paper,26,true);
-            WorkshopUI.Text(title,CraftRules.Requirements(data,recipe),WorkshopUI.Ice,18,true);
+            GameUI.Text(title,recipe.Name,GameUI.Paper,26,true);
+            GameUI.Text(title,CraftRules.Requirements(data,recipe),GameUI.Ice,18,true);
             var summary = Styles.Row(8);
             detail.AddChild(summary);
-            WorkshopUI.Tile(summary,"Output",$"× {recipe.Output.Qty*qty}",WorkshopUI.Good);
-            WorkshopUI.Tile(summary,"Base time",CraftRules.Seconds(recipe.Seconds*qty));
-            WorkshopUI.Tile(summary,"Skill XP",$"+{recipe.XP*qty}",WorkshopUI.Gold);
-            WorkshopUI.Tile(summary,"Made at",WorkshopPlan.Where(recipe),WorkshopUI.Ice);
+            GameUI.Tile(summary,"Output",$"× {recipe.Output.Qty*qty}",GameUI.Good);
+            GameUI.Tile(summary,"Base time",CraftRules.Seconds(recipe.Seconds*qty));
+            GameUI.Tile(summary,"Skill XP",$"+{recipe.XP*qty}",GameUI.Gold);
+            GameUI.Tile(summary,"Made at",WorkshopPlan.Where(recipe),GameUI.Ice);
             var desc = data.Vehicle(recipe.Output.Vehicle)?.Desc ?? data.Item(recipe.Output.Item)?.Desc;
-            if (!string.IsNullOrEmpty(desc)) WorkshopUI.Text(detail,desc,WorkshopUI.Soft,18,true).MaxLinesVisible=2;
+            if (!string.IsNullOrEmpty(desc)) GameUI.Text(detail,desc,GameUI.Soft,18,true).MaxLinesVisible=2;
             detail.AddChild(FrontierPanel.Heading("Materials    /    Have vs need"));
             var materials = new ScrollContainer { CustomMinimumSize=new(0,182),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
                 SizeFlagsVertical=Control.SizeFlags.ExpandFill };
@@ -109,7 +109,7 @@ public sealed partial class CraftList
             string note = !check.Ok ? check.MissingMaterials ? "Open a material guide or pin the project in the handbook." : check.Reason :
                 !hand ? "Ingredients ready. Visit " + WorkshopPlan.Where(recipe) + " to produce this." :
                 CraftRules.WeightNote(data,recipe,qty,_character.Gear.Kg,_character.Gear.Cap);
-            WorkshopUI.Text(detail,note.Length==0 ? "Ready to craft by hand" : note,check.Ok ? WorkshopUI.Good : WorkshopUI.Gold,18,true);
+            GameUI.Text(detail,note.Length==0 ? "Ready to craft by hand" : note,check.Ok ? GameUI.Good : GameUI.Gold,18,true);
 
             var actions = Styles.Row(8);
             detail.AddChild(actions);
@@ -124,7 +124,7 @@ public sealed partial class CraftList
                 actions.AddChild(btn);
             }
             Quantity("−",qty-1);
-            WorkshopUI.Text(actions,qty==1 ? "1 batch" : $"{qty} batches");
+            GameUI.Text(actions,qty==1 ? "1 batch" : $"{qty} batches");
             Quantity("+",qty+1);
             Quantity("Max",Math.Min(CraftRules.MaxQty,recipe.Inputs.Select(i=>Held(i.Item)/Math.Max(1,i.Qty)).DefaultIfEmpty(1).Min()));
             actions.AddChild(Styles.Grow(new Control()));
