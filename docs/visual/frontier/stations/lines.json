@@ -1,0 +1,197 @@
+[
+  {
+    "id": "CS",
+    "name": "Breakwater Watch",
+    "owner": "compact",
+    "station": "conflict.compact",
+    "origin": [
+      0,
+      6000,
+      0
+    ],
+    "altitude": 1000,
+    "port": "Haven Lock",
+    "zone": "watch",
+    "ground": [
+      -34,
+      60
+    ],
+    "vehicle": "ship.shuttle.rivet",
+    "passengers": 6,
+    "flight": 60,
+    "stand": [
+      60,
+      60
+    ],
+    "offset": 0,
+    "pad": 1,
+    "pads": [
+      [
+        -20,
+        6
+      ],
+      [
+        0,
+        6
+      ],
+      [
+        20,
+        6
+      ],
+      [
+        -10,
+        -6
+      ],
+      [
+        10,
+        -6
+      ]
+    ],
+    "arrival": [
+      0,
+      -17
+    ],
+    "kiosk": [
+      3.6,
+      -12.6
+    ],
+    "overflow": [
+      0,
+      -7.5
+    ],
+    "crew": [
+      "Rescue desk",
+      "Account for cold cases at the wall. Leave the ramp foot clear for returning medics."
+    ]
+  },
+  {
+    "id": "LS",
+    "name": "Kiln Crossing",
+    "owner": "league",
+    "station": "conflict.league",
+    "origin": [
+      5196.1524,
+      -3000,
+      0
+    ],
+    "altitude": 1000,
+    "port": "Red Trestle",
+    "zone": "crossing",
+    "ground": [
+      -34,
+      60
+    ],
+    "vehicle": "ship.shuttle.switchback",
+    "passengers": 6,
+    "flight": 60,
+    "stand": [
+      60,
+      60
+    ],
+    "offset": 80,
+    "pad": 1,
+    "pads": [
+      [
+        -20,
+        6
+      ],
+      [
+        0,
+        6
+      ],
+      [
+        20,
+        6
+      ],
+      [
+        -10,
+        -6
+      ],
+      [
+        10,
+        -6
+      ]
+    ],
+    "arrival": [
+      0,
+      -17
+    ],
+    "kiosk": [
+      3.6,
+      -12.6
+    ],
+    "overflow": [
+      0,
+      -7.5
+    ],
+    "crew": [
+      "Returns clerk",
+      "Match the incoming shift to the cage count. Keep the ore racks outside pad access."
+    ]
+  },
+  {
+    "id": "AS",
+    "name": "Canopy Vigil",
+    "owner": "assembly",
+    "station": "conflict.assembly",
+    "origin": [
+      -5196.1524,
+      -3000,
+      0
+    ],
+    "altitude": 1000,
+    "port": "Rainwell",
+    "zone": "vigil",
+    "ground": [
+      -34,
+      60
+    ],
+    "vehicle": "ship.shuttle.lumen",
+    "passengers": 6,
+    "flight": 60,
+    "stand": [
+      60,
+      60
+    ],
+    "offset": 160,
+    "pad": 1,
+    "pads": [
+      [
+        -20,
+        6
+      ],
+      [
+        0,
+        6
+      ],
+      [
+        20,
+        6
+      ],
+      [
+        -10,
+        -6
+      ],
+      [
+        10,
+        -6
+      ]
+    ],
+    "arrival": [
+      0,
+      -17
+    ],
+    "kiosk": [
+      3.6,
+      -12.6
+    ],
+    "overflow": [
+      0,
+      -7.5
+    ],
+    "crew": [
+      "Sample desk",
+      "Separate returned trays from sealed samples. Keep waiting staff beside the rear wall."
+    ]
+  }
+]
