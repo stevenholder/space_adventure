@@ -24,6 +24,7 @@ type pull struct {
 	at         Vec // metres
 	h          float64
 	near, away float64
+	fall       Vec // how the ground rises there, metres to a metre
 }
 
 // bed is a flat piece of ground, a road's or a pad's, with slopes around it.
@@ -113,7 +114,7 @@ func (g *gen) macro(d Vec) nature {
 		}
 		k := 1 - s/q.away
 		k = k * k / (s*s + 3000)
-		sum += k * q.h
+		sum += k * (q.h + q.fall.Dot(p.Sub(q.at))*math.Min(1, 60/(s+1)))
 		weight += k
 		u := math.Max(.02, (s-q.near)/(q.away-q.near))
 		u *= u * u
@@ -272,7 +273,7 @@ func (g *gen) dug(d Vec) (top, water float64) {
 func (g *gen) addPull(at Vec, h, near, away float64) {
 	p := metres(at)
 	g.pullIndex.add(len(g.pulls), p, p, away)
-	g.pulls = append(g.pulls, pull{p, h, near, away})
+	g.pulls = append(g.pulls, pull{at: p, h: h, near: near, away: away})
 }
 
 func (g *gen) addBed(b bed, r float64) {
@@ -599,6 +600,11 @@ func (g *gen) makeSites() {
 				for no := -r; no <= r; no += r / 3 {
 					if math.Hypot(e, no) <= r*1.01 {
 						g.addPull(f.At(e, no), n.Height, 40, 320)
+						if l != nil {
+							q := &g.pulls[len(g.pulls)-1]
+							q.h += l.Fall[0]*e + l.Fall[1]*no
+							q.fall = f.East.Scale(l.Fall[0]).Add(f.North.Scale(l.Fall[1]))
+						}
 					}
 				}
 			}

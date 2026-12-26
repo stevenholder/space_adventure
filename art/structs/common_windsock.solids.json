@@ -1,0 +1,8 @@
+{
+ "id": "struct.common.windsock",
+ "solids": [
+  {"kind": "box", "center": [0.0, -0.15, 0.0], "half": [0.4, 0.45, 0.4], "quat": [0.0, 0.0, 0.0, 1.0]},
+  {"kind": "box", "center": [0.0, 3.5, 0.0], "half": [0.1, 3.5, 0.1], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

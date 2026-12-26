@@ -9,7 +9,7 @@ import fs from "node:fs";
 import { Town, along, turn } from "./town.mjs";
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")).map(([k, v]) => [k, v ?? true]));
-const FLOOR = /[.](apron|loadmarks|landing|bridge_still|bridge_still_west|bridge_still_east|deck_\w+|gallery\w*|bridge\d+|truss\d+|end\d+|walk|walk_end|ropewalk|ropewalk_end)$/;
+const FLOOR = /[.](apron|loadmarks|landing|bridge_still|bridge_still_west|bridge_still_east|deck_\w+|gallery\w*|bridge\d+|truss\d+|end\d+|walk|walk_end|ice_cave|ropewalk|ropewalk_end)$/;
 
 export class Crossing extends Town {
   constructor(id, opts = {}) {
@@ -26,9 +26,10 @@ export class Crossing extends Town {
   height(e, n) { return this.ground ? this.ground(e, n) : super.height(e, n); }
   /** A road of the network: the generator lays it, trucks come in by it. */
   net(width, points) { this.known(width, points); this.lines.at(-1).main = true; return points; }
-  /** Puts it there if it fits; what does not is told at the end. */
+  /** Puts it there, or up to 3 m beside it where it fits; what does not is told at the end. */
   want(id, e, n, yaw = 0, h, gap = 0.15, road = 0.3) {
-    const p = this.tryAdd(id, e, n, yaw, h ?? this.height(e, n), gap, road);
+    let p = null;
+    for (const d of gap < 0 ? [0] : [0, 0.8, 1.6, 2.4, 3.2]) for (const a of d ? [0, 45, 90, 135, 180, 225, 270, 315] : [0]) { const [x, z] = turn(a, 0, d); p ??= this.tryAdd(id, e + x, n + z, yaw, h ?? this.height(e + x, n + z), gap, road); }
     if (!p) this.missed.push(`${id} at ${e} ${n}`);
     return p;
   }
@@ -37,6 +38,15 @@ export class Crossing extends Town {
     for (let i = 0; i + 1 < points.length; i++) {
       const [a, b] = [points[i], points[i + 1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d / long)), yaw = Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI;
       for (let k = 0; k < n; k++) { const q = (k + 0.5) / n; this.want(id, a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, yaw + face, h, -0.12); }
+    }
+  }
+  /** Rocks, drifts and the like over the open ground: `most` of the ids, `room` metres apart, off what else is there. where(e, n) says where. */
+  scatter(ids, most, { room = 9, reach = 180, road = 1.2, where = () => true } = {}) {
+    for (let i = 0, k = 0; i < most * 80 && k < most; i++) {
+      const r = reach * Math.sqrt(this.rnd()), a = 2 * Math.PI * this.rnd(), e = r * Math.sin(a), n = r * Math.cos(a);
+      if (!where(e, n) || this.planted.some((q) => Math.hypot(q[0] - e, q[1] - n) < room) || this.put.some((q) => this.isFloor(q) && Math.hypot(q.east - e, q.north - n) < 13)) continue;
+      const h = this.height(e, n), tilt = Math.max(...[[3, 0], [-3, 0], [0, 3], [0, -3]].map(([x, y]) => Math.abs(this.height(e + x, n + y) - h)));
+      if (tilt < 1.6 && this.tryAdd(this.pick(ids), e, n, Math.floor(this.rnd() * 360), h - tilt * 0.4, 1.2, road)) { this.planted.push([e, n]); k++; }
     }
   }
   /** Things at the edge of a road: every `step` metres, `off` beyond its edge, on the sides given. */
