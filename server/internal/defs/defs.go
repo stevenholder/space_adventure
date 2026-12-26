@@ -626,6 +626,9 @@ type ResidentJob struct {
 	Stop   int        `json:"stop"`
 	Action string     `json:"action"`
 	Face   [3]float64 `json:"face"`
+	// When is what it takes to do it, in a place of the supply war: "raw" or "supply" in its store, or "work" while
+	// the place works (war.War.Works). Until then they stand there. "" is always.
+	When string `json:"when,omitempty"`
 }
 
 // ZoneProp is one piece of visual dressing authored in a zone's local tangent
@@ -858,7 +861,7 @@ func load(fsys fs.FS) (*Registry, error) {
 	if err != nil {
 		return nil, err
 	}
-	reg, err := loadWorld(fsys, world)
+	reg, err := loadWorldWithZones(fsys, world, addSoutheast)
 	if err != nil {
 		return nil, err
 	}
@@ -958,6 +961,12 @@ func (o overlay) Open(name string) (fs.File, error) {
 }
 
 func loadWorld(fsys, world fs.FS) (*Registry, error) {
+	return loadWorldWithZones(fsys, world, nil)
+}
+
+// Add generated zones before auditing security and caching the login frame.
+// Test worlds can share Haven's planet id without sharing its settlements.
+func loadWorldWithZones(fsys, world fs.FS, addZones func(*Registry)) (*Registry, error) {
 	raw, err := fs.ReadFile(fsys, "items.json")
 	if err != nil {
 		return nil, fmt.Errorf("defs: read items.json: %w", err)
@@ -1166,6 +1175,13 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 	// quartermaster and the dispatcher hand out work.
 	vex := reg.NPCs["npc.quartermaster"]
 	reg.NPCs["npc.mira"] = NPC{ID: "npc.mira", Name: "Shopkeeper Mira", Asset: "char.player.f", Kind: "shop", Verb: "Trade with", Stock: vex.Stock}
+	// Reuse the Port shop, including its per-character purchase limits.
+	shop := reg.NPCs["npc.mira"]
+	shop.ID, shop.Name = "npc.nera", "Market keeper Nera"
+	reg.NPCs[shop.ID] = shop
+	if addZones != nil {
+		addZones(reg)
+	}
 	for _, id := range []string{"npc.quartermaster", "npc.dispatcher"} {
 		board := reg.NPCs[id]
 		board.Kind, board.Stock = "board", nil

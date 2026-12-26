@@ -255,7 +255,7 @@ namespace SpaceAdventure.Game
             EntityType.Npc => v.Label switch
             {
                 "npc.quartermaster" => "board",
-                "npc.mira" => "shop",
+                "npc.mira" or "npc.nera" => "shop",
                 "npc.dispatcher" => "board",
                 "npc.workbench" => "bench",
                 "npc.forge" => "bench",
@@ -283,7 +283,7 @@ namespace SpaceAdventure.Game
         private static string MapLabel(EntityView v) => v.Type switch
         {
             EntityType.Player => v.Label,
-            EntityType.Npc => v.Label switch { "npc.quartermaster" => "Quartermaster", "npc.mira" => "Shopkeeper Mira", "npc.dispatcher" => "Dispatcher", "npc.workbench" => "Workbench", "npc.forge" => "Forge", "npc.bank" => "Bank", _ => "" },
+            EntityType.Npc => v.Label switch { "npc.quartermaster" => "Quartermaster", "npc.mira" => "Shopkeeper Mira", "npc.nera" => "Market keeper Nera", "npc.dispatcher" => "Dispatcher", "npc.workbench" => "Workbench", "npc.forge" => "Forge", "npc.bank" => "Bank", _ => "" },
             EntityType.Structure when v.Def == "bag.body" => string.IsNullOrEmpty(v.Label) ? "Bag" : $"{v.Label}'s bag",
             EntityType.Node => v.Label.Contains("copper") ? "Copper" : "",
             _ => "",

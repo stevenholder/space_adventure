@@ -7,18 +7,21 @@ import (
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
+	"space-adventure/server/internal/war"
 )
 
 // Routes and occupations are authoritative. Tools and parcels are cosmetic,
 // with no inventory, crafting, trade or combat transactions.
 type resident struct {
+	deckRadius                      float64 // absolute radius of a level boardwalk over uneven terrain
 	ent                             *sim.Ent
 	steer                           ai.Steerer
 	stops                           [][3]float64
 	next, direction, pause, stalled int
 	jobs                            map[int]defs.ResidentJob
 	job                             defs.ResidentJob
-	carrying                        bool
+	carrying, waits                 bool
+	place                           string // in the supply war
 }
 
 func newResident(e *sim.Ent, route [][3]float64, jobs map[int]defs.ResidentJob) resident {
@@ -50,8 +53,40 @@ func (r *resident) craneShift(tick uint32) (depart, finish, phase int, ok bool) 
 	}
 }
 
-func (r *resident) arrive(tick uint32) {
+// canDo is whether what a job takes is there (defs.ResidentJob.When). Nothing of it is used up: what
+// people carry about is only to look at. Under s.mu.
+func (s *Server) canDo(r *resident) bool {
+	if r.job.When == "" || s.war == nil {
+		return true
+	}
+	p := s.war.Find(r.place)
+	if p < 0 {
+		return true
+	}
+	switch r.job.When {
+	case "raw":
+		return s.war.Places[p].Stock[war.Raw] >= 1
+	case "supply":
+		return s.war.Places[p].Stock[war.Supply] >= 1
+	}
+	return s.war.Works(p)
+}
+
+func (s *Server) arrive(r *resident) {
 	r.job = r.jobs[r.next]
+	s.perform(r)
+}
+
+// perform does the job they stand at, or waits there for what it takes.
+func (s *Server) perform(r *resident) {
+	if r.waits = !s.canDo(r); r.waits {
+		r.pause = ticksOf(3)
+		return
+	}
+	r.do(s.tickNo)
+}
+
+func (r *resident) do(tick uint32) {
 	r.pause = ticksOf(.5 + .23*float64((int(r.ent.ID)+r.next)%6))
 	switch r.job.Action {
 	case "load":
@@ -110,6 +145,20 @@ func (s *Server) stepResidents() {
 	for i := range s.residents {
 		r := &s.residents[i]
 		e := r.ent
+		// Boardwalk jobs are cosmetic. Use the Frontier wake range without
+		// suspending timed Port work, service interactions or persistent freight.
+		if r.deckRadius > 0 && (s.tickNo == 1 || s.tickNo%sightEvery == 0) {
+			e.Asleep = true
+			for _, c := range s.list {
+				if distSq(e.Pos, c.entity.State.Pos) < wakeIn*wakeIn {
+					e.Asleep = false
+					break
+				}
+			}
+			if e.Asleep {
+				e.Vel = [3]float64{}
+			}
+		}
 		if e.Asleep {
 			continue
 		}
@@ -119,7 +168,9 @@ func (s *Server) stepResidents() {
 			}
 			r.pause--
 			e.Vel = [3]float64{}
-			if r.pause == 0 {
+			if r.pause == 0 && r.waits {
+				s.perform(r)
+			} else if r.pause == 0 {
 				switch r.job.Action {
 				case "load", "shop":
 					r.carrying = true
@@ -148,6 +199,9 @@ func (s *Server) stepResidents() {
 		goal := r.stops[r.next]
 		before := vecDist(e.Pos, goal)
 		r.steer.Pos = e.Pos
+		if r.deckRadius > 0 {
+			r.steer.DeckOffset = r.deckRadius - s.terrain.SampleRadius(terrain.Normalize(e.Pos))
+		}
 		s.walk(&r.steer, e.ID, goal)
 		e.Pos, e.Vel = r.steer.Pos, r.steer.Vel
 		e.Quat = quatFromForward(r.steer.Facing, e.Pos)
@@ -158,7 +212,7 @@ func (s *Server) stepResidents() {
 			r.stalled = 0
 		}
 		if after < .09 {
-			r.arrive(s.tickNo)
+			s.arrive(r)
 		} else if r.stalled >= ticksOf(2) {
 			r.direction = -r.direction
 			r.pause = ticksOf(.6)

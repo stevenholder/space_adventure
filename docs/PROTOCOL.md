@@ -161,7 +161,9 @@ Constants:
   the bare def; a public one, which stays nobody's whoever drives it,
   says which kind after a second NUL: `vehicle.rover\0\0shared` (the world rover)
   or `ship.v1\0\0loaner` (the station's, without a hold) or
-  `ship.shuttle\0\0ferry` (the scheduled shuttle, which nobody flies but its crew). The public rover has a
+  `ship.shuttle\0\0ferry` (the scheduled shuttle, which nobody flies but its crew) or
+  `ship.lift.rivet\0\0freight` (a cargo ship of [INTERPLANETARY](INTERPLANETARY.md), which nobody boards; it stands
+  at its berth, open, while the row's engines-off flag is set, and closes for 3 s before it leaves). The public rover has a
   shared cargo hold anyone may `chest_put` / `chest_take` (not persisted).
 - `action_mask` bits: `0x0001` sprint, `0x0002` jump (mode 0); `0x0004`
   boost (mode 1, Phase 5); `0x0008` aim (mode 0, Phase 28): aiming down
@@ -1251,7 +1253,8 @@ one. When the owner changes, `despawn` and
   they have one. It is no piece of clothing, and a client that does not know it hangs nothing.
 - Event `0x0021` `load`: `u16 supply | u16 raw`, the cases of freight in the hold of the vehicle
   `entity_id`. To everybody who sees it, right after its `spawn` if there are any, and within 0.3 s of
-  every change; `0, 0` is an empty one. What else is in the hold is not told. Visual only: a client
+  every change; `0, 0` is an empty one. For a truck of the supply war that is being loaded it counts up, over the
+  45 s before it leaves, though its hold has them all. What else is in the hold is not told. Visual only: a client
   that does not know it draws an empty bed.
 - Event `0x001D` `drag`, to everybody in the place and to who joins: `entity_id`
   drags the player in `data`, `u32 target`; 0: it has let go.

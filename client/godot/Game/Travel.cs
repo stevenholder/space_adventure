@@ -135,7 +135,7 @@ public partial class Boot
         _stationWork = Work().GetEnumerator();
     }
 
-    private string TravelUrl(string url) => url + (url.Contains('?') ? "&" : "?") + "mesh=1&delta=1&queue=1&pack=1&war=1";
+    private string TravelUrl(string url) => url + (url.Contains('?') ? "&" : "?") + "mesh=1&delta=1&queue=1&pack=1&war=1&freight=1";
 
     /// <summary>Looks at a frame before the game does. True: it was for here.</summary>
     private bool TravelFrame(Net.Frame frame)
@@ -411,7 +411,7 @@ public partial class Boot
         }
         return id == "haven"
             ? HavenCoast.Install(_planet, _drawnField, _environment.Environment, _sun, _net.WorldSeed,
-                HavenGrove.Create(_assets, _drawnField, _net.WorldSeed, _rocks.Colliders))
+                HavenGrove.Create(_assets, _drawnField, _net.WorldSeed, _rocks.Colliders), _character.Defs.Security.Any(s=>s.Zone=="south00"), _assets)
             : WorldLook.Install(id, _planet, _drawnField, _environment.Environment, _sun, _net.WorldSeed, _character.Defs, _drawn, _assets);
     }
 

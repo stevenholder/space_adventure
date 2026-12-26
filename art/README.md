@@ -642,7 +642,10 @@ along the piece's front; `Channel water` is still, and falls where it is steep; 
 own water and has to lie at the height of the lake beside it. Another kit's water joins by a line in the table `Waters`.
 Parts that turn are drawn inside `with fk.moving('turn', 'z', x, y, z, 40):` (degrees a second; also `swing`, to and fro,
 and `step`, a row of things on a belt). They must have no solid, because the server's solids stand still: the kit tool
-stops if one has.
+stops if one has. With `work=True` they turn only while the place works, and what is drawn inside
+`with fk.stocked('supply', 3):` (or `'raw'`, `'work'`) is there only while the place has three cases
+([docs/FRONTIER-WAR.md](../docs/FRONTIER-WAR.md) "A yard shows its store"). `tools/sites/yards.mjs` puts
+stillages into a site.
 
 - `tools/sites/A0.py` writes the Assembly's capital (`server/data/frontier/sites/A0.json`) and
   `python3 tools/sites/layout.py A0` checks a layout: nothing overlaps, no door, bay, road or route is

@@ -31,9 +31,10 @@ type SeatBank struct {
 
 // What the spawn row of a vehicle says that is nobody's and stays so.
 const (
-	PublicShared = "shared" // with a hold for everybody
-	PublicLoaner = "loaner" // without one
-	PublicFerry  = "ferry"  // the scheduled shuttle: nobody flies it but its crew
+	PublicShared  = "shared"  // with a hold for everybody
+	PublicLoaner  = "loaner"  // without one
+	PublicFerry   = "ferry"   // the scheduled shuttle: nobody flies it but its crew
+	PublicFreight = "freight" // a ship of the freight between the worlds: nor does anybody board it
 )
 
 // Crew is how many seats there are.

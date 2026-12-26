@@ -3,6 +3,7 @@ in the finishes and with the helpers of frontier_compact.py. struct.compact.<pie
 
 Blender 4.5 -b --python art/tools/bpy/compact_places.py -- [piece ...]      (all, or those named)
 """
+import contextlib
 import math
 import sys
 from pathlib import Path
@@ -1347,7 +1348,12 @@ def loom():
         with fine():
             box(x+s*.7, 13.18, 2.1, .5, .04, .5, screen)
     for y, z, r in drums:
-        fk.sk.tube([(X0-.4, y, z), (X1+.4, y, z)], r, warp if r > .52 else steel, 16, smooth=True)
+        with fk.moving('turn', 'x', (X0+X1)/2, y, z, 14/r, work=True):          # it stands still without fibre
+            fk.sk.tube([(X0-.4, y, z), (X1+.4, y, z)], r, warp if r > .52 else steel, 16, smooth=True)
+            with fine():
+                for s, x in ((-1, X0-1.27), (1, X1+1.27)):
+                    for a in (0, 60, 120):
+                        box(x, y, z, .05, r*1.5, .12, ochre, 0, a)
         solid((X0+X1)/2, y, z, X1-X0, 1.6*r, 1.6*r)
     def tangent(i, j, a, b):
         (y0, z0, r0), (y1, z1, r1) = drums[i], drums[j]
@@ -1506,7 +1512,13 @@ def small_loom(x, y, z, seed=0):
         box(x+k*1.5, y, z+.95, .16, 2, 1.9, wood)
         box(x+k*1.5, y, z+.1, .26, 2.2, .2, wood)
     for yy, zz, r, c in ((-.8, 1.1, .3, warp), (.8, .9, .26, (warp, yarn, coral)[seed % 3]), (0, 1.86, .1, steel)):
-        fk.sk.tube([(x-1.45, y+yy, z+zz), (x+1.45, y+yy, z+zz)], r, c, 12, smooth=True)
+        with fk.moving('turn', 'x', x, y+yy, z+zz, 9/r, work=True) if r > .2 else contextlib.nullcontext():
+            fk.sk.tube([(x-1.45, y+yy, z+zz), (x+1.45, y+yy, z+zz)], r, c, 12, smooth=True)
+            if r > .2:
+                with fine():
+                    for k in sides:
+                        for a in (0, 90):
+                            box(x+k*1.61, y+yy, z+zz, .05, r*1.7, .07, ochre, 0, a)
     sheet([(y-.8, z+1.4), (y, z+1.3), (y+.8, z+1.16)], x-1.2, x+1.2, (warp, yarn, coral)[seed % 3])
     box(x, y, z+1.62, 2.8, .12, .3, wood)
     solid(x, y, z+.95, 3.3, 2, 1.9)

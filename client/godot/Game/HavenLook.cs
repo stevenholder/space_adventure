@@ -11,6 +11,7 @@ internal sealed record HavenLook(string Hair, string Dye, string Skin, string Ja
     public static HavenLook For(string role) => role switch
     {
         "npc.quartermaster" => new("sweep","746357","04","255857","43332b","efa442",1.14f,1.14f,1.33f,.81f,true),
+        "npc.nera" => new("waves","452622","05","22645b","473b32","e7bb6c",1.1f,1.08f,1.22f,.85f),
         "npc.mira" => new("crop","713920","03","4e396e","352838","fec660",.96f,1.04f,1.28f,.93f),
         "npc.dispatcher" => new("high_bun","241919","06","cb6432","2a4053","f2e3bc",.91f,.96f,1.3f,1.05f),
         "npc.haven.stevedore" => new("crop","5b3421","04","a8402c","334054","ffc36c",1.05f,1.02f,1.36f,.95f),

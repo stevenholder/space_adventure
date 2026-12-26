@@ -273,6 +273,7 @@ namespace SpaceAdventure.Game
                 // test against the crate, and the prompt offered to talk to it
                 // instead of picking the loot up.
                 if (v.Dead) continue;
+                if (v.PublicKind == CargoBody.Kind) continue; // nobody boards those
                 if (v.Type == EntityType.Ship && _character.Defs.Vehicle(v.Label) is { Crew: > 0 } cabin)
                 {
                     LookForSeat(v, cabin, eye, look, ref best);
@@ -332,6 +333,7 @@ namespace SpaceAdventure.Game
                     EntityType.Node => NodePrompt(v),
                     EntityType.Npc when v.Label is "npc.quartermaster" or "npc.dispatcher" =>
                         $"{InteractKey}  ·  View missions with {Nice(v.Label)}",
+                    EntityType.Npc when v.Label == "npc.nera" => $"{InteractKey}  ·  Trade with Nera",
                     EntityType.Npc when v.Label == "npc.mira" => $"{InteractKey}  ·  Trade with Mira",
                     EntityType.Structure => StructurePrompt(InteractKey, _character.Defs, v.Def, v.Label, IsMine(v), v.SitePct, yours: v.Label != "" && v.Label == _views.LabelOf(_selfId)),
                     _ => $"{InteractKey}  ·  {Verb(v.Label)} {Nice(v.Label)}",

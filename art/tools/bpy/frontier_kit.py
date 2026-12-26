@@ -134,12 +134,12 @@ def mark(name):
 
 
 @contextlib.contextmanager
-def moving(how, axis, x, y, z, much):
+def moving(how, axis, x, y, z, much, work=False):
     """What is drawn inside moves in the client (KitMoves.cs), so it must have no solid. how: 'turn', much degrees a
     second round the axis through x y z; 'swing', much degrees to and fro; 'step', much centimetres a second along the
-    axis and back again after x metres, for things in a row on a belt."""
+    axis and back again after x metres, for things in a row on a belt. work: only while its place has work (KitMoves.cs)."""
     hard = len(_solids)
-    with mark('go_'+'_'.join([how, axis]+[f'{v:g}' for v in (round(x, 3), round(y, 3), round(z, 3), much)])):
+    with mark(('work_' if work else 'go_')+'_'.join([how, axis]+[f'{v:g}' for v in (round(x, 3), round(y, 3), round(z, 3), much)])):
         yield
     if len(_solids) > hard:
         raise ValueError(f'{how} at {x} {y} {z}: what moves has a solid, and the server would leave it where it is')
@@ -156,6 +156,18 @@ def part(name, x=0., y=0., z=0.):
 def glow(x, y, z, color='ffcf94', reach=9., power=1.):
     """A lamp that lights what is round it, without a shadow. The lamp itself is drawn beside it."""
     _empties.append((f'light_{len(_empties)}_{color}_{reach:g}_{power:g}', x, y, z))
+
+
+@contextlib.contextmanager
+def stocked(good, n):
+    """What is drawn inside is the n-th case (from 1) of what the place has in store: 'supply', 'raw', or 'work' for what
+    lies there while the place works. The client shows as many as the server says there are (KitMoves.cs), so it has no
+    solid: give what holds them one."""
+    hard = len(_solids)
+    with mark(f'stock_{good}_{n}'):
+        yield
+    if len(_solids) > hard:
+        raise ValueError(f'{good} {n}: a case that comes and goes has a solid, and the server would leave it there')
 
 
 @contextlib.contextmanager
@@ -772,7 +784,9 @@ def export(key, text, lod=None):
     """Write art/structs/<kit>_<key>.glb, its solids and, over 2,000 triangles, <key>.lod1; start anew."""
     objs, tris = [], 0
     global _part
-    for name, bm in [('part.'+_part if _part else 'body', sk.bm)]+[(k if k.startswith('go_') else 'mark.'+k, b) for k, b in _marks.items()]:
+    if any(k.startswith(('stock_raw', 'stock_supply')) for k in _marks) and not all(k.startswith(('stock_', 'go_', 'work_')) for k in _marks):
+        raise ValueError(f'{key}: a piece shows whose it is or what is in store, not both (KitFlags.cs)')
+    for name, bm in [('part.'+_part if _part else 'body', sk.bm)]+[(k if k.startswith(('go_', 'work_', 'stock_')) else 'mark.'+k, b) for k, b in _marks.items()]:
         if not bm.faces:
             continue
         bm.normal_update()

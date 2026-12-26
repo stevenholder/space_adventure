@@ -54,6 +54,9 @@ type vehicle struct {
 	// temp goes when it has been empty and off a pad for a minute, and has no
 	// row: a loaner, or what a guest without a token left behind.
 	temp bool
+	// rail is the kind of one that flies by itself and is nobody's to fly:
+	// sim.PublicFerry or PublicFreight.
+	rail string
 	// session: its owner has no row either, a guest without a token.
 	session bool
 
@@ -132,6 +135,9 @@ func (s *Server) addVehicle(v *vehicle) *vehicle {
 		s.vehicles = map[string]*vehicle{}
 	}
 	s.vehicles[v.ID] = v
+	if s.ferryOf(v) != nil { // stood here, or come over the border with its riders
+		v.rail = sim.PublicFerry
+	}
 	return v
 }
 
@@ -476,8 +482,8 @@ func (s *Server) stand(v *vehicle, id uint32, pos sim.Vec, quat sim.Quat) *sim.E
 		if v.temp {
 			b.Public = sim.PublicLoaner
 		}
-		if s.ferryOf(v) != nil {
-			b.Public = sim.PublicFerry
+		if v.rail != "" {
+			b.Public = v.rail
 			e.Data.(*sim.ShipState).Rail = true
 		}
 	}
@@ -519,7 +525,7 @@ func (s *Server) sweepVehicles(tick uint32) {
 		if v.gone && v.dirty && !v.handed && now.Sub(v.saved) >= vehicleRetry {
 			s.saveSoon(v) // its row could not be dropped
 		}
-		if v.gone || v.handed || v.busy() || v.convoy != nil || s.ferryOf(v) != nil {
+		if v.gone || v.handed || v.busy() || v.convoy != nil || v.rail != "" {
 			continue
 		}
 		v.look()

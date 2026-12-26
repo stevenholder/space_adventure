@@ -63,7 +63,8 @@ internal sealed class KitTown
 
     private sealed class Model
     {
-        internal bool Flag, Moves;
+        internal bool Flag, Moves, Store;
+        internal int Raw, Supply; // how many cases of each it has room for
         internal readonly Skin[] Skins = { new(), new(), new(), new() }; // solid, leaves, glass, lake
         internal Aabb Box;
         internal ArrayMesh Mesh;
@@ -97,7 +98,7 @@ internal sealed class KitTown
     private readonly AssetRegistry _assets;
     private readonly Dictionary<string, int> _sheets = new(); // by file name
     private ShaderMaterial[] _paints, _flags, _moving, _both;
-    /// <summary>The flags of this town, which follow who holds the place.</summary>
+    /// <summary>What of this town follows who holds the place and what it has in store.</summary>
     internal readonly KitFlags Flags = new();
 
     internal KitTown(AssetRegistry assets) => _assets = assets;
@@ -151,6 +152,9 @@ internal sealed class KitTown
             if (called.StartsWith("part.")) model.Part = called[5..];
             Vector4 going = KitMoves.Going((string)node["name"]) ?? default;
             model.Moves |= going != default;
+            var needs = KitMoves.Needs(going);
+            model.Store |= needs.Store;
+            (model.Raw, model.Supply) = (Math.Max(model.Raw, needs.Raw), Math.Max(model.Supply, needs.Supply));
             foreach (JToken part in doc["meshes"][(int)node["mesh"]]["primitives"])
             {
                 if (marks.Gone.Contains(part)) continue; // the shader draws whose it is
@@ -320,9 +324,10 @@ internal sealed class KitTown
             if (!models.TryGetValue(stand.Key.Asset, out Model near)) continue;
             Transform3D[] spots = stand.Select(p => new Transform3D(Frame.BasisOf(new Quat(p.QuatX, p.QuatY, p.QuatZ, p.QuatW)), Frame.ToGodot(new Vec3(p.PosX, p.PosY, p.PosZ)))).ToArray();
             Vector3 middle = spots.Aggregate(Vector3.Zero, (a, t) => a + t.Origin) / spots.Length;
-            Color built = KitFlags.Built(stand.Key.Asset);
-            float[] Rows(bool flag)
+            float[] Rows(Model model)
             {
+                bool flag = model.Flag || model.Store;
+                Color built = KitFlags.Built(stand.Key.Asset, model.Flag, model.Raw, model.Supply);
                 int n = flag ? 16 : 12;
                 var rows = new float[spots.Length * n];
                 for (int i = 0; i < spots.Length; i++)
@@ -333,7 +338,7 @@ internal sealed class KitTown
                     {
                         rows[i * n + k * 4] = b.X[k]; rows[i * n + k * 4 + 1] = b.Y[k]; rows[i * n + k * 4 + 2] = b.Z[k]; rows[i * n + k * 4 + 3] = o[k];
                     }
-                    if (flag) (rows[i * n + 12], rows[i * n + 13], rows[i * n + 14]) = (built.R, built.G, built.B);
+                    if (flag) (rows[i * n + 12], rows[i * n + 13], rows[i * n + 14], rows[i * n + 15]) = (built.R, built.G, built.B, built.A);
                 }
                 return rows;
             }
@@ -342,8 +347,8 @@ internal sealed class KitTown
             Model far = models.GetValueOrDefault(stand.Key.Asset + ".lod1");
             void Stand(Model model, float from, float to)
             {
-                var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = model.Flag, Mesh = model.Mesh, InstanceCount = spots.Length, Buffer = Rows(model.Flag) };
-                if (model.Flag && !stand.Key.Asset.Contains(".wild.")) Flags.Stand(many, spots, stand.Key.Asset);
+                var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = model.Flag || model.Store, Mesh = model.Mesh, InstanceCount = spots.Length, Buffer = Rows(model) };
+                if ((model.Flag || model.Store) && !stand.Key.Asset.Contains(".wild.")) Flags.Stand(many, spots, stand.Key.Asset, model.Flag, model.Store, model.Raw, model.Supply);
                 root.AddChild(new MultiMeshInstance3D
                 {
                     Multimesh = many, Position = middle, VisibilityRangeBegin = from, VisibilityRangeEnd = to,

@@ -1486,6 +1486,7 @@ namespace SpaceAdventure.Game
             else _fps.PlaceCamera(_predictor.Smooth.Pos);
             EmoteFrame();
             FerryFrame((float)delta);
+            CargoFrame((float)delta);
             _views.PlaceSeated();   // after the vehicle you drive has moved
             _views.TurnWheels();
             ScoutFrame((float)delta); // Scout.cs
@@ -2231,6 +2232,9 @@ namespace SpaceAdventure.Game
                 }
                 case Msg.War:
                     OnWar(WarMsg.Read(frame.Reader));
+                    break;
+                case Msg.Freight:
+                    _lots.Apply(LotsMsg.Read(frame.Reader));
                     break;
                 case Msg.SeatResult:
                 {
@@ -4619,7 +4623,7 @@ namespace SpaceAdventure.Game
                 // What a kit script marks to turn (KitMoves.cs) is a name; one that does not read would only stand still.
                 string where = System.IO.Path.GetDirectoryName(reg.FileOf("struct.assembly.basin") ?? "");
                 var going = System.IO.Directory.Exists(where) ? System.IO.Directory.GetFiles(where, "*.glb")
-                    .SelectMany(f => KitTown.Header(System.IO.File.ReadAllBytes(f), out _)["nodes"].Select(n => (string)n["name"] ?? "")).Where(n => n.StartsWith("go_")).ToArray() : System.Array.Empty<string>();
+                    .SelectMany(f => KitTown.Header(System.IO.File.ReadAllBytes(f), out _)["nodes"].Select(n => (string)n["name"] ?? "")).Where(n => n.StartsWith("go_") || n.StartsWith("work_") || n.StartsWith("stock_")).ToArray() : System.Array.Empty<string>();
                 Check($"KitMoves: every part that is to move reads ({going.Length})", going.Length > 0 && going.All(n => KitMoves.Going(n) != null));
                 Check("KitMoves: axes and metres are turned as the model is", KitMoves.Going("go_turn_z_1_2_3_40") == new Vector4(-1, 3, 2, 3540)
                     && KitMoves.Going("go_step_x_2.1_0_0_25") == new Vector4(2.1f, 0, 0, 7525) && KitMoves.Going("mark.flag") == null);
