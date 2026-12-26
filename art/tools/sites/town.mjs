@@ -45,9 +45,11 @@ export function bend(pts, times = 2) {
 
 export class Town {
   /** floor: ids (without the faction) that are ground to walk and drive on. r: half the size of the map. */
-  constructor(id, kit, { r = 400, floor = [] } = {}) {
-    Object.assign(this, { id, kit, r, n: Math.round(2 * r / CELL), floor: new Set(floor), level: [], cut: [], roads: [], put: [], people: [], nodes: [], keep: [], lines: [] });
+  constructor(id, kit, { r = 400, floor = [], seed = 7 } = {}) {
+    Object.assign(this, { id, kit, r, n: Math.round(2 * r / CELL), floor: new Set(floor), level: [], cut: [], roads: [], put: [], people: [], nodes: [], marks: [], join: [], keep: [], lines: [], seed, planted: [] });
   }
+  rnd() { return (this.seed = (this.seed * 16807) % 2147483647) / 2147483647; }
+  pick(l) { return l[Math.floor(this.rnd() * l.length)]; }
   full(id) { return id.startsWith("struct.") ? id : `struct.${this.kit}.${id}`; }
   pad(e0, n0, e1, n1, h) { this.level.push({ east: r2((e0 + e1) / 2), north: r2((n0 + n1) / 2), width: r2(e1 - e0), depth: r2(n1 - n0), height: h, yaw: 0 }); }
   road(width, pts, soft = 2) { const points = bend(pts, soft); this.roads.push({ width, points }); this.lines.push({ width, points }); return points; }
@@ -229,11 +231,107 @@ export class Town {
     }
   }
 
+  // ---- what a place outside the capitals needs (docs/FRONTIER.md "Who does what") ----------------------------
+
+  /** The roads of the network through this place, as the generator runs them: known here, the wide ones lead trucks in. */
+  network() {
+    const data = path.resolve(art, "../server/data/frontier"), at = JSON.parse(fs.readFileSync(path.join(data, "layouts.json")))[this.id], ways = JSON.parse(fs.readFileSync(path.join(data, "world.json"))).edges;
+    const all = [];
+    for (const [to, pts] of Object.entries(at.links)) {
+      const type = ways.find((w) => (w.a === this.id && w.b === to) || (w.b === this.id && w.a === to))?.type, width = { road: 12, track: 7 }[type] ?? 2.5;
+      this.lines.push({ width, points: pts.map((p) => [...p, 0]), main: width > 5, to });
+      const edge = [pts[0], pts.at(-1)].sort((a, b) => Math.hypot(...b) - Math.hypot(...a))[0];
+      all.push({ to, type, east: edge[0], north: edge[1] });
+    }
+    return all;
+  }
+  /** The true ground, from heights.mjs; without the file what the pads say. */
+  read(file) {
+    if (!file) return (this.ground = (e, n) => this.height(e, n));
+    const raw = fs.readFileSync(file), g = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), n = Math.sqrt(g.length), step = 800 / (n - 1);
+    return (this.ground = (e, z) => { const x = Math.min(n - 1.001, Math.max(0, (e + 400) / step)), y = Math.min(n - 1.001, Math.max(0, (z + 400) / step)), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j; return (g[j * n + i] * (1 - a) + g[j * n + i + 1] * a) * (1 - b) + (g[(j + 1) * n + i] * (1 - a) + g[(j + 1) * n + i + 1] * a) * b; });
+  }
+  onAnyPad(e, n, by = 0) { return this.level.some((l) => on(l, e, n, by)); }
+  /** Where the ground is: a pad's height on one, else what heights.mjs measured. */
+  top(e, n) { return this.onAnyPad(e, n) ? this.height(e, n) : r2(this.ground(e, n)); }
+  /** Stands it on the ground, where nothing is in its way; says so when it finds no room. */
+  set(id, e, n, yaw = 0, { gap = 0.3, road = 0.4, sink = 0, must = true } = {}) {
+    let p = null;                                        // it moves aside a little where something stands
+    for (const [a, b] of [[0, 0], ...[0.7, 1.4, 2.1, 3].flatMap((d) => [0, 45, 90, 135, 180, 225, 270, 315].map((q) => turn(q, 0, d)))]) if ((p = this.tryAdd(id, e + a, n + b, yaw, this.top(e + a, n + b) - sink, gap, road))) break;
+    if (!p && must) (this.missed ??= []).push(`${id} at ${r2(e)} ${r2(n)}`);
+    return p;
+  }
+  /** Tiles of floor over a rectangle, a hand lower than the buildings' own floors. */
+  tiles(id, size, e0, n0, e1, n1, h = 0) { for (let e = e0 + size / 2; e < e1; e += size) for (let n = n0 + size / 2; n < n1; n += size) this.add(id, e, n, 0, h - 0.03); }
+  /**
+   * What is left over grows, thickest away from the middle: rows of [ids, room, how many]; where(e, n) says where not.
+   * It stays off floors, roads, doors and what is too steep.
+   */
+  green(rows, { reach = 120, where = () => true, edge = 0 } = {}) {
+    const floors = this.put.filter((p) => this.isFloor(p)).map((p) => [p, { yard: 8, paving: 8, paving_small: 4, pad: 13, quay: 6 }[p.id.split(".").at(-1)] ?? 6]);
+    const flat = (e, n, by) => { const h = [[0, 0], [by, 0], [-by, 0], [0, by], [0, -by]].map(([a, b]) => this.ground(e + a, n + b)); return Math.max(...h) - Math.min(...h) < by * 0.9; };
+    for (const [ids, room, most] of rows) for (let i = 0, k = 0; i < most * 60 && k < most; i++) {
+      const r = reach * Math.sqrt(edge + (1 - edge) * this.rnd()), a = 2 * Math.PI * this.rnd(), e = r * Math.sin(a), n = r * Math.cos(a);
+      if (!where(e, n) || this.toRoad(e, n) < room || !flat(e, n, room + 1) || floors.some(([p, q]) => Math.abs(p.east - e) < q + room && Math.abs(p.north - n) < q + room)) continue;
+      if (this.planted.some((q) => Math.hypot(q[0] - e, q[1] - n) < q[2] + room) || this.keep.some((q) => q.r && Math.hypot(e - q.e, n - q.n) < room + q.r)) continue;
+      const h = r2(this.ground(e, n) - 0.05), near = { id: this.full("planter_tree"), yaw: 0, height: h };
+      if (!(room > 3 ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]] : [[0, 0]]).every(([a, b]) => this.fits({ ...near, east: e + a * room * 0.75, north: n + b * room * 0.75 }, 0.3, 0.6))) continue;
+      this.add(this.pick(ids), e, n, Math.floor(this.rnd() * 360), h);
+      this.planted.push([e, n, room]);
+      k++;
+    }
+  }
+  /** Whoever works stands where the pieces say so: to and fro at a machine, still up a floor. trade: { piece: [names] }. */
+  staff(trade, prefix, most = 99) {
+    let k = 0;
+    for (const p of [...this.put]) for (const [i, q] of this.points(p, "work").entries()) {
+      const who = trade[p.id.split(".").at(-1)];
+      if (!who || !who[i] || k >= most) continue;
+      k++;
+      const [x, z] = turn(q.yaw, 0, 1.4), back = [30, -30, 60, -60, 90, -90, 150, 180].flatMap((a) => [3, 2].map((d) => turn(q.yaw + 180 + a, 0, d))).map(([a, b]) => [q.east + a, q.north + b]).find((b) => this.clear([q.east, q.north], b));
+      if (Math.abs(q.height - p.height) > 0.3 || !back) this.person(prefix + who[i], [[q.east, q.north, q.height]], null, r2(((q.yaw % 360) + 360) % 360));
+      else this.person(prefix + who[i], [[...back, q.height], [q.east, q.north, q.height]], [{ stop: 0, action: "service", face: [q.east + x, q.north + z, q.height] }]);
+    }
+    return k;
+  }
+  /** People on their way, there and back, with something to do at the ends: [name, [[e, n]...]]. */
+  walks(list, prefix) {
+    const act = { porter: "deliver", loader: "deliver", stevedore: "deliver", courier: "deliver", handler: "deliver", trader: "shop", ranger: "watch" };
+    for (const [who, way] of list) {
+      const ok = [];                                     // each stop moves aside a little where something stands
+      for (const [e, n] of way) {
+        const q = [[0, 0], ...[0.6, 1.2, 1.8].flatMap((d) => [0, 45, 90, 135, 180, 225, 270, 315].map((a) => turn(a, 0, d)))].map(([a, b]) => [e + a, n + b]).find((q) => this.clear(ok.at(-1) ?? q, q));
+        if (q) ok.push(q);
+      }
+      if (ok.length < way.length) { (this.missed ??= []).push(`the walk of ${who} at ${way[0]}`); continue; }
+      const top = ([e, n]) => [e, n, this.m.g[this.m.at(e, n)]], last = ok.length - 2, a = act[who] ?? "service";
+      this.person(prefix + who, ok.map(top), [...(a === "deliver" && last ? [{ stop: 0, action: "load", face: top(ok[0]) }] : []), { stop: last, action: a, face: top([ok.at(-1)[0] + 0.7, ok.at(-1)[1] + 1.2]) }]);
+    }
+  }
+  /** The garrison (docs/FRONTIER-WAR.md): no rounds, no jobs. [guard|gunner, east, north, yaw, height over the node]. */
+  garrison(list) { for (const [who, e, n, yaw, h] of list) this.person(`npc.${this.kit}.${who}`, [[e, n, h ?? this.m.g[this.m.at(e, n)]]], null, yaw); }
+  /** A named spot of a place: `capture`, `counter`, in a capital `recruit` and `store`; from a piece's point, moved by dx dz. */
+  mark(id, at, dx = 0, dz = 0) { this.marks.push({ id, east: r2(at.east + dx), north: r2(at.north + dz), height: r2(at.height) }); }
+  the(id, name, i = 0) { const p = this.put.filter((q) => q.id === this.full(id))[i], [head] = name.split("."); return this.points(p, head).find((q) => q.name === name); }
+
+  /** Checks, says what there is, and writes it when all is well. */
+  finish(notes, start, force) {
+    const bad = [...(this.missed ?? []).map((q) => `no room for ${q}`), ...this.check(this.ground, start)], kinds = {};
+    for (const e of ["capture", "counter"]) if (!this.marks.some((q) => q.id === e)) bad.push(`no mark ${e}`);
+    bad.slice(0, 80).forEach((b) => console.error("FAIL", b));
+    for (const p of this.put) kinds[p.id.split(".").at(-1)] = (kinds[p.id.split(".").at(-1)] ?? 0) + 1;
+    console.log(Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", "));
+    const armed = this.people.filter((p) => /[.](guard|gunner)$/.test(p.def) && !/haven/.test(p.def)).length;
+    console.log(`${this.id}: ${this.put.length} pieces, ${this.people.length - armed} people, ${armed} guards, ${this.nodes.length} nodes, ${bad.length} problems`);
+    if (!bad.length || force) this.save(notes);
+    return bad.length ? 1 : 0;
+  }
+
   save(notes) {
     const line = (v) => " " + JSON.stringify(v), list = (k) => `"${k}": [\n${this[k].map(line).join(",\n")}\n]`;
     const put = this.put.map(({ with: _, ...p }) => p);
     fs.mkdirSync(out, { recursive: true });
-    fs.writeFileSync(path.join(out, `${this.id}.json`), `{\n"id": "${this.id}",\n"made_by": "${notes}",\n${["level", "cut", "roads"].map(list).join(",\n")},\n"put": [\n${put.map(line).join(",\n")}\n],\n${["people", "nodes"].map(list).join(",\n")}\n}\n`);
+    fs.writeFileSync(path.join(out, `${this.id}.json`), `{\n"id": "${this.id}",\n"made_by": "${notes}",\n${["level", "cut", "roads"].map(list).join(",\n")},\n"put": [\n${put.map(line).join(",\n")}\n],\n${[...["join", "marks"].filter((k) => this[k].length), "people", "nodes"].map(list).join(",\n")}\n}\n`);
     return put.length;
   }
 }
