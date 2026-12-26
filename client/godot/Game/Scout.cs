@@ -29,7 +29,8 @@ namespace SpaceAdventure.Game
                 Vec3 at = Frame.Where(v.Root.GlobalPosition);
                 TerrainField under = _terrain.At(at);
                 bool ours = Piloting && v.Id == _seatVehicle && _ship.Ready;
-                EntityView pilot = _views.All.FirstOrDefault(b => b.ParentId == v.Id && b.Seat == 1);
+                EntityView pilot = null;
+                foreach (EntityView b in _views.All) if (b.ParentId == v.Id && b.Seat == 1) { pilot = b; break; }
                 var feed = new ScoutFeed
                 {
                     Ours = ours, Pilot = pilot?.Root?.Visible == true ? pilot.Model : null, Taken = pilot != null || v.Id == _seatVehicle,
@@ -167,6 +168,8 @@ namespace SpaceAdventure.Game
     internal sealed partial class ScoutBody : Node3D
     {
         private const string Id = "scout-body";
+        private static readonly NodePath Path = Id;
+        private static readonly StringName Light = "light";
         private const double Refresh = 1 / 20.0;
         /// <summary>How far down the pilot looks, radians: the lower edge of the screens is 37 degrees under the eye, that of the view 30.</summary>
         internal const float Tilt = .14f;
@@ -186,7 +189,7 @@ namespace SpaceAdventure.Game
 
         internal static ScoutBody Of(EntityView v, Sfx sfx)
         {
-            if (v.Root.GetNodeOrNull<ScoutBody>(Id) is { } old)
+            if (v.Root.GetNodeOrNull<ScoutBody>(Path) is { } old)
             {
                 if (old._model == v.Model) return old;
                 old.Name = "scout-body-gone";
@@ -199,7 +202,7 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>Whether this ship's own instruments are on: then the HUD leaves speed and height to them.</summary>
-        internal static bool Showing(EntityView v) => v?.Root?.GetNodeOrNull<ScoutBody>(Id) is { _lit: true, _row: not null };
+        internal static bool Showing(EntityView v) => v?.Root?.GetNodeOrNull<ScoutBody>(Path) is { _lit: true, _row: not null };
 
         /// <summary>The rig's: what stands how.</summary>
         internal string Describe() => $"gear {_gear:0.00}, canopy {_canopy:0.00}, power {_power:0.00}, hands {Hands}";
@@ -283,8 +286,8 @@ namespace SpaceAdventure.Game
             float want = (float)(feed.Off ? 0 : feed.Ours ? .22 + .78 * Math.Max(Math.Abs(feed.Flown.Thrust), .5 * Math.Abs(feed.Flown.Lift)) * (feed.Flown.Boost ? 1 : .7) : ScoutRules.PowerSeen(feed.Taken, speed));
             _power = _seen ? Mathf.MoveToward(_power, want, dt * 1.6f) : want;
             float lift = feed.Taken && !feed.Off && aloft && double.IsFinite(feed.Ground) ? 1 - Mathf.Max(0, _gear) : 0;
-            foreach (var (paint, lamp) in _engines) { paint.SetShaderParameter("light", _power); lamp.LightEnergy = _power * 1.8f; }
-            foreach (var (paint, lamp) in _lifts) { paint.SetShaderParameter("light", lift * .8f); lamp.LightEnergy = lift; }
+            foreach (var (paint, lamp) in _engines) { paint.SetShaderParameter(Light, _power); lamp.LightEnergy = _power * 1.8f; }
+            foreach (var (paint, lamp) in _lifts) { paint.SetShaderParameter(Light, lift * .8f); lamp.LightEnergy = lift; }
 
             if (_hum != null && (!feed.Taken && _power <= 0 || _humOurs != feed.Ours)) { Sfx.Stop(_hum, .8f); _hum = null; }
             if (_hum == null && feed.Taken)
@@ -321,10 +324,11 @@ namespace SpaceAdventure.Game
             if (feed.Ours != _lit) { _lit = feed.Ours; _row?.Light(_lit); _glass?.Light(_lit); _next = 0; }
             if (!_lit || Clock.Now < _next) return;
             _next = Clock.Now + Refresh;
-            Vec3 nose = Frame.ToSim(lies.Basis.Z.Normalized()), top = Frame.ToSim(lies.Basis.Y.Normalized());
-            FlightReading read = FlightDeckRules.Read(pos, _vel, nose, top, double.NaN, null, 0);
+            // As the planet counts that is drawn: at its border no needle leaps.
+            Vec3 here = Frame.Native(pos), nose = Frame.ToSim(lies.Basis.Z.Normalized()), top = Frame.ToSim(lies.Basis.Y.Normalized());
+            FlightReading read = FlightDeckRules.Read(here, Quat.Rotate(Frame.Turn, _vel), nose, top, double.NaN, null, 0);
             (read.Ground, read.Climb, read.Altitude) = (feed.Ground, climb, pos.Length - feed.Datum);
-            if (feed.Mark is { } mark) FlightDeckRules.Toward(ref read, pos, nose, mark);
+            if (feed.Mark is { } mark) FlightDeckRules.Toward(ref read, here, nose, Frame.Native(mark));
             foreach (FlightDisplay d in new[] { _row, _glass })
             {
                 if (d == null) continue;

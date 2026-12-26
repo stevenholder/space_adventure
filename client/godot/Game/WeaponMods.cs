@@ -2,7 +2,7 @@
 // C246): fitted attachment meshes on a gun model, wherever a gun is drawn —
 // the first-person gun, the local body's shadow gun, other players' guns,
 // the sheet doll's and the gunsmith's. Boot.Phase32 reconciles every frame:
-// each gun node carries the comma list it is fitted with (FittedMeta), and a
+// each gun node carries the comma list it is fitted with (FittedKey), and a
 // gun whose wanted list differs is refitted, so a new gun node, a gunsmith
 // change or another player's `equipped` tail all land the same way.
 //
@@ -25,7 +25,7 @@ namespace SpaceAdventure.Game
 {
     public static class WeaponMods
     {
-        public const string FittedMeta = "p32_fitted", AttMeta = "p32_att", SlotMeta = "p32_slot";
+        public static readonly StringName AttMeta = "p32_att", SlotMeta = "p32_slot";
 
         /// <summary>The gun empty a slot's attachment sits on (the art contract).</summary>
         public static string SocketOf(string slot) => slot switch
@@ -63,7 +63,8 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>The comma list a gun node is fitted with, or null when never fitted.</summary>
-        public static string FittedKey(Node3D gun) => gun != null && gun.HasMeta(FittedMeta) ? (string)gun.GetMeta(FittedMeta) : null;
+        public static string FittedKey(Node3D gun) => gun != null && Fits.TryGetValue(gun, out string key) ? key : null;
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Node3D, string> Fits = new(); // asked of every gun in every frame
 
         /// <summary>The attachment holders fitted to a gun.</summary>
         public static IEnumerable<Node3D> Attachments(Node3D gun)
@@ -92,12 +93,19 @@ namespace SpaceAdventure.Game
             if (gun == null || !GodotObject.IsInstanceValid(gun) || assets == null) return false;
             string key = ids == null ? "" : string.Join(",", ids);
             if (FittedKey(gun) == key) return false;
+            Refit(assets, defs, gun, ids, style, key);
+            return true;
+        }
+
+        // Apart from Fit, which everybody with a gun asks in every frame.
+        private static void Refit(AssetRegistry assets, Defs defs, Node3D gun, IReadOnlyList<string> ids, Action<Node3D> style, string key)
+        {
             foreach (Node3D old in new List<Node3D>(Attachments(gun))) { gun.RemoveChild(old); old.QueueFree(); }
-            gun.SetMeta(FittedMeta, key);
+            Fits.AddOrUpdate(gun, key);
             // The gun's own sights make way for a fitted optic.
             var irons = AssetRegistry.FindNode(gun, "irons");
             if (irons != null) irons.Visible = true;
-            if (ids == null) return true;
+            if (ids == null) return;
             foreach (string id in ids)
             {
                 string slot = SlotOf(defs, id);
@@ -119,7 +127,6 @@ namespace SpaceAdventure.Game
                     style?.Invoke(att);
                 });
             }
-            return true;
         }
 
         /// <summary>The fitted optic's sight line (rear → objective) in the gun's own frame.</summary>

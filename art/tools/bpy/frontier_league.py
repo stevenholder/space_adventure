@@ -438,7 +438,7 @@ def foundry():
         beam((cx-1+s*1.75, 10.2, 8.7), (cx-1+s*1.75, 10.2, 5.6), .22, .5, dark)
     beam((cx-3, 10.2, 8.7), (cx+1, 10.2, 8.7), .4, .5, ochre)
     lathe(cx-1, 10.2, [(.7, 4.2), (1.25, 4.5), (1.6, 7.3), (1.75, 7.35), (1.75, 7.6)], dark, 16)
-    lathe(cx-1, 10.2, [(1.45, 7.62), (1.45, 7.66)], hot, 14, False)
+    lathe(cx-1, 10.2, [(1.6, 7.5), (1.6, 7.54)], ink, 14, False)
     for z in (5.2, 6.5):
         lathe(cx-1, 10.2, [(1.62, z), (1.68, z+.25)], rust, 16, False)
     solid(cx-1, 10.2, 5.9, 3, 3, 3.4)
@@ -451,20 +451,25 @@ def foundry():
         with fine():
             pipe([(cx+4.4*s, -11+4.4*c, 5.6), (cx+5.8*s, -11+5.8*c, 5.6), (cx+5.8*s, -11+5.8*c, 1)], .28, ochre, 7)
     beam((cx, -6.6, 2.5), (cx, -5, 2.1), 1.1, .4, dark)
-    beam((cx, -6.6, 2.72), (cx, -4.9, 2.32), .7, .1, hot)
-    beam((cx, -4.75, 2.4), (cx, -4.6, .9), .55, .22, hot)
+    with fk.stocked('work', 1):                            # the metal runs while the capital works
+        lathe(cx-1, 10.2, [(1.45, 7.62), (1.45, 7.66)], hot, 14, False)
+        beam((cx, -6.6, 2.72), (cx, -4.9, 2.32), .7, .1, hot)
+        beam((cx, -4.75, 2.4), (cx, -4.6, .9), .55, .22, hot)
     for x, y, w, d in ((cx, 0, 1.6, 10.4), (cx-6, 1, 10.4, 1.6), (cx+6, 1, 10.4, 1.6)):      # runners: low cover
         w0, d0 = (w, d) if w < d else (w-1.8, d)
         off = 0 if w < d else (-.9 if x < cx else .9)
         block(x+off, y, 0, .92, w0, d0, soot)
-        box(x+off, y, .96, w0-.7, d0-.7, .12, hot)
+        box(x+off, y, .93, w0-.7, d0-.7, .06, dark)
+        with fk.stocked('work', 1):
+            box(x+off, y, .96, w0-.7, d0-.7, .12, hot)
     for i in range(3):
         for s in sides:
             y, x = 5.6+i*3.4, cx+s*(5+(i % 2)*1.6)
             if s > 0 and i:                                # a truck stands here
                 continue
             block(x, y, 0, 1.2+.8*(i % 2), 2.2, 1.7, rust)
-            box(x, y, 1.23+.8*(i % 2), 1.5, 1, .06, ember if (i+s) % 3 else hot)
+            with fk.stocked('work', 1):
+                box(x, y, 1.23+.8*(i % 2), 1.5, 1, .06, ember if (i+s) % 3 else hot)
     for x in (-6.4, 20.6):                                 # reheating hearths against the back wall
         block(x, -18.2, 0, 3.6, 5.2, 2.6, soot)
         box(x, -16.86, 1.7, 3.8, .1, 2.2, ember)
@@ -676,7 +681,8 @@ def lift():
     rail([(6.3, 53.3), (6.3, 55.3), (-6.3, 55.3), (-6.3, 53.3)], f, ochre)
     for s in sides:
         beam((s*4, 53, f-2.2), (s*4, 55.2, f-.3), .25, .25, iron)
-        lathe_x(s*1.7, 42.5, f+4.4, 2.4, .7, ochre)        # the sheaves
+        with fk.moving('turn', 'x', 0, 42.5, f+4.4, 26*s, work=True):
+            lathe_x(s*1.7, 42.5, f+4.4, 2.4, .7, ochre)    # the sheaves: one skip up, one down
         block(s*5.4, 45, f, f+1.7, 2, 3, dark)
         box(s*5.4, 45, f+2, 1.2, 1.8, .6, ochre)
     beam((-5, 42.5, f+4.4), (5, 42.5, f+4.4), .4, .4, dark)
@@ -1017,7 +1023,7 @@ def shop():
     slashes(-4.5, 10.05, 6.05, .6, 0, bone)
     letters('PATTERN SHOP', 7.4, 10.05, 5.2, .9, 0, bone)
     place(lathebed, 0, .8, .08, 90)
-    place(hammer, 10.3, .6, .08, 90)
+    hammering(10.3, .6, .08, 90, 38)
     place(drill, 9.8, -2.7, .08)
     glow(5.6, (-6, 2), (6, 2), (0, 6.5), drop=.6)
     glow(3.7, (-7, -6), (6, -7), drop=.3)
@@ -1091,7 +1097,7 @@ def loft():
     slashes(9, 8.1, 8, .5)
     letters('LOFT', -8.6, 8.05, 3.9, .8, 0, rust)
     place(lathebed, -8.6, 3.4, .08, 90)
-    place(hammer, 2.4, -3.2, .08)
+    hammering(2.4, -3.2, .08, 0, 36)
     glow(4.8, (-5, 0), (5, 1), (4, -6.5), drop=.4)
     glow(9, (-5, -3), (-5, 4), (5, 2), drop=.6)
     point('bay', 4.5, 4.6)
@@ -1228,8 +1234,17 @@ def mill():
             for i in range(int((b-a)/2)):
                 bar((a+1+i*2, y-1.3, .72), (a+1+i*2, y+1.3, .72), .2, ochre if i % 3 == 0 else dark, 5)
         box((a+b)/2, y, .4, b-a, 2.4, .1, ink)
-    box(-3, y, .97, 8, 1.7, .14, hot)
-    box(10, y, .96, 8.6, 1.7, .1, ember)
+    box(-3, y, .97, 8, 1.7, .14, rust)
+    box(10, y, .96, 8.6, 1.7, .1, rust)
+    with fk.stocked('work', 1):                                  # the plate is hot while the mill has work
+        box(-3, y, .98, 8.02, 1.72, .14, hot)
+        box(10, y, .97, 8.62, 1.72, .1, ember)
+        box(-22.42, y, 1.5, .1, 2.8, 1.4, hot)
+    with fk.moving('step', 'x', 2, 0, 0, 60, work=True):         # and runs through the stands, scale on it
+        for a, n, z in ((-6.7, 3, 1.055), (6., 3, 1.025)):
+            for i in range(n):
+                box(a+i*2, y+.2*(i % 2), z, .3, 1.3, .012, soot)
+                box(a+.8+i*2, y-.3, z, .16, .7, .012, dark)
     box(22.4, y, .95, 6, 1.7, .08, rust)
     for i, x in enumerate((-8.6, 4, 16)):
         for s in sides:
@@ -1237,16 +1252,26 @@ def mill():
             box(x, y+s*2.1, 4.7, 1.4, .9, .6, dark)
             lathe(x, y+s*2.1, [(.35, 5), (.35, 5.8)], ochre, 10, False)
         block(x, y, 3.3, 4.4, 1.7, 3.2, iron)
-        for z, c in ((.72, dark), (1.32, dark), (2.1, dark), (2.8, dark)):
-            bar((x, y-1.6, z), (x, y+1.6, z), .34 if z in (2.1,) else .28, c, 10)
+        for z, r in ((.72, .28), (1.32, .28), (2.1, .34), (2.8, .28)):
+            if z not in (1.32, 2.1):
+                bar((x, y-1.6, z), (x, y+1.6, z), r, dark, 10)
+                continue
+            with fk.moving('turn', 'y', x, 0, z, -120 if z < 2 else 100, work=True):
+                bar((x, y-1.6, z), (x, y+1.6, z), r, dark, 12)
+                for a in (0, 90):                                # keys that show it turns
+                    box(x, y, z, .09, 3.1, 2*r+.03, iron, roll=a)
         block(x, y-4.6, 0, 1.9, 2.4, 2.6, cream)                 # its motor
-        bar((x, y-3.3, 1.2), (x, y-2.6, 1.2), .25, ochre, 8)
+        with fk.moving('turn', 'y', x, 0, 1.2, -120, work=True):  # and the flywheel between them
+            bar((x, y-3.3, 1.2), (x, y-2.6, 1.2), .25, ochre, 8)
+            fk.sk.tube([(x, y-3.1, 1.2), (x, y-2.86, 1.2)], .92, rust, 18)
+            for a in (0, 60, 120):
+                box(x, y-2.98, 1.2, .16, .3, 1.7, ochre, roll=a)
         with fine():
             for j in range(5):
                 box(x, y-5.7+j*.45, 1.95, 2, .12, .14, dark)
         box(x+1.02, y+2.1, 2.6, .06, .5, .5, lit)
     block(-25, y, 0, 4.6, 5, 6.4, soot)                          # the reheating furnace at its head
-    box(-22.46, y, 1.5, .1, 2.8, 1.4, hot)
+    box(-22.46, y, 1.5, .1, 2.8, 1.4, ink)
     box(-22.4, y, 2.5, .3, 3.6, .4, iron)
     for q in (-1.6, 1.6):
         lathe(-25, y+q, [(.8, 4.6), (.7, h+1)], rust, 10, False)
@@ -1289,7 +1314,7 @@ def mill():
     slashes(-32, 16.05, 7.4, 1, 0, bone, rust)
     place(lathebed, 0, -9.2, .08)
     place(lathebed, 6, -9.2, .08)
-    place(hammer, -22, -9.6, .08)
+    hammering(-22, -9.6, .08, 0, 40)
     for x in (-20, -4, 12, 28):
         glow(8, (x, 8), (x, -7), w=3.4, drop=1)
     glow(3.9, (-32, 11), (-32, -11), (-32.4, -3), drop=.35)
@@ -1532,9 +1557,9 @@ def pump():
     for x in (-1, 4.4):
         lathe(x, 1.6, [(1.9, h+.3), (1.7, h+1.4), (1.95, h+2.2)], cream, 16, hard=True)
         lathe(x, 1.6, [(1.7, h+2.2), (1.7, h+2.24)], ink, 16, False)
-        with fine():
+        with fk.moving('turn', 'z', x, 1.6, 0, 110, work=True):
             for i in range(3):
-                box(x, 1.6, h+2.3, 3.4, .2, .06, ochre, i*60)
+                box(x, 1.6, h+2.3, 3.3, .3, .06, ochre, i*60)
     for y, r in ((-3.6, .4), (-2.5, .3), (4.4, .4)):
         pipe([(-8.6, y, -.4), (-8.6, y, 3.6), (-7.9, y, 3.6)], r, ochre, 8)
     lantern(-4.6, 6, 3.4)
@@ -2381,6 +2406,11 @@ def transfer():
     tier(0, 0, 10.4, 11.4, 6.8, 6.8, 4.6, 4.6, roof, hard=False)
     tier(0, 0, 2.4, 5, 1.2, 1.2, 3.4, 3.4, rust)
     heap(0, 0, 0, 2, 1.6, ore, 4)
+    for i, (down, speed) in enumerate(((.95, 260), (1.05, 330), (.9, 290))):         # what falls onto it
+        with fk.moving('step', 'z', down, 0, 0, -speed, work=True):
+            for j in range(3):
+                a = (i*3+j)*2.4
+                box(.42*math.cos(a)*(j+1)/3, .42*math.sin(a)*(j+1)/3, 1.45+j*down/9, .2, .17, .15, (ore, earth)[j % 2], a*40, 20)
     solid(0, 0, .5, 2.6, 2.6, 1)
     unit(1.6, 1.6, 11, 1.2, 1.2, .8, hard=False)
 
@@ -3047,14 +3077,25 @@ def lathebed():
         box(0, 0, .5, 1.8, .5, .06, dark)
 
 
+def hammering(x, y, z, turn, speed):
+    """A power hammer that goes up and falls while its place works, with something hot under it."""
+    place(lambda: hammer(False), x, y, z, turn)
+    q = Vector((x, y, 0))+fk._turned(turn) @ Vector((0, .5, 0))
+    with fk.moving('step', 'z', .42, 0, 0, speed, work=True):
+        box(q.x, q.y, z+1.77, .5, .5, 1.28, dark, turn)
+    with fk.stocked('work', 1):
+        box(q.x, q.y, z+1.05, .5, .24, .12, hot, turn)
+
+
 @piece('Power hammer')
-def hammer():
+def hammer(ram=True):
     block(0, 0, 0, .5, 1.6, 1.8, conc)
     box(0, -.45, 1.7, .9, .8, 2.4, leafy, bevel=.06)
     box(0, .1, 2.7, .8, 1.4, .7, leafy, bevel=.06)
-    box(0, .5, 1.9, .5, .5, 1, dark)
+    if ram:
+        box(0, .5, 1.9, .5, .5, 1, dark)
+        box(0, .5, 1.05, .5, .24, .12, hot)
     box(0, .5, .75, .8, .8, .5, dark)
-    box(0, .5, 1.05, .5, .24, .12, hot)
     solid(0, 0, 1.6, 1.2, 1.8, 3.2)
     with fine():
         lathe_x(.6, -.3, 2.8, .55, .12, ochre, 14)

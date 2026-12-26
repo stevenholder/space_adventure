@@ -38,18 +38,36 @@ internal static class KitMoves
     /// go_turn_z_x_y_z_40: 40 degrees a second round the upright through x y z.
     /// go_swing_z_x_y_z_70: 70 degrees to and fro. go_step_x_0.42_0_0_20: 20 cm a second
     /// along x and back again after .42 m, for things in a row on a belt.
+    /// work_... is the same, but only while the place has work (WarState.Works).
+    /// stock_raw_3 is the third case of the raw freight in store, stock_supply_ of the supplies, and
+    /// stock_work_1 lies there while the place works: drawn when there are as many (KitFlags.cs).
     /// Metres and axes as in the kit's scripts (art/tools/bpy/frontier_kit.py, "moving").
     /// </summary>
     internal static Vector4? Going(string node)
     {
         string[] s = (node ?? "").Split('_');
-        if (s.Length != 7 || s[0] != "go") return null;
+        if (s.Length == 3 && s[0] == "stock")
+        {
+            int good = Array.IndexOf(Goods, s[1]);
+            return good >= 0 && int.TryParse(s[2], NumberStyles.None, CultureInfo.InvariantCulture, out int n) && n is > 0 and < 1000 ? new Vector4(0, 0, 0, Stock + good * 1000 + n) : null;
+        }
+        if (s.Length != 7 || s[0] != "go" && s[0] != "work") return null;
         int how = Array.IndexOf(Hows, s[1]), axis = "xyz".IndexOf(s[2], StringComparison.Ordinal);
         if (how < 0 || axis < 0) return null;
         float F(int i) => float.Parse(s[i], CultureInfo.InvariantCulture);
         float x = F(3), y = F(4), z = F(5), much = Math.Clamp(F(6), -499, 499);
         // A model's own metres: x to its left, y up, z to its front (KitTown turns the file about).
-        return new Vector4(how == 2 ? x : -x, z, y, (how * 3 + axis + 1) * 1000 + 500 + much);
+        return new Vector4(how == 2 ? x : -x, z, y, (how * 3 + axis + 1) * 1000 + 500 + much + (s[0] == "work" ? Work : 0));
+    }
+
+    private const int Work = 10000, Stock = 20000; // on top of a code, for the shader below
+    private static readonly string[] Goods = { "raw", "supply", "work" };
+
+    /// <summary>Whether a code depends on what the place has, and which case of raw freight or supplies it is: the shader reads both from the copy.</summary>
+    internal static (bool Store, int Raw, int Supply) Needs(Vector4 going)
+    {
+        int code = (int)going.W, n = code % 1000;
+        return code < Work ? default : (true, code / 1000 == Stock / 1000 ? n : 0, code / 1000 == Stock / 1000 + 1 ? n : 0);
     }
 
     private static readonly string[] Hows = { "turn", "swing", "step" };
@@ -102,13 +120,17 @@ internal static class KitMoves
 
     // A corner's own sum: where it turns round, and 1000 for the way of it + 500 + how much.
     private const string Turning = """
-        if(CUSTOM2.w>.5){
-            float code=floor(CUSTOM2.w/1000.)-1., much=mod(CUSTOM2.w,1000.)-500., way=floor(code/3.);
+        if(CUSTOM2.w>19999.5){
+            float good=floor(CUSTOM2.w/1000.)-20., have=good<.5?INSTANCE_CUSTOM.x:good<1.5?INSTANCE_CUSTOM.y:INSTANCE_CUSTOM.w;
+            if(mod(CUSTOM2.w,1000.)>have+.5) VERTEX=vec3(0.);  // all its corners in one point: nothing
+        }else if(CUSTOM2.w>.5){
+            float now=CUSTOM2.w>9999.5?TIME*INSTANCE_CUSTOM.w:TIME;
+            float code=mod(floor(CUSTOM2.w/1000.),10.)-1., much=mod(CUSTOM2.w,1000.)-500., way=floor(code/3.);
             int axis=int(code-way*3.+.5);
             vec3 u=axis==0?vec3(-1.,0.,0.):axis==1?vec3(0.,0.,1.):vec3(0.,1.,0.);
-            if(way>1.5) VERTEX+=u*mod(TIME*much*.01,max(CUSTOM2.x,.01));
+            if(way>1.5) VERTEX+=u*mod(now*much*.01,max(CUSTOM2.x,.01));
             else{
-                float a=radians(way<.5?mod(TIME*much,360.):much*sin(TIME*.11)), s=sin(a), c=cos(a);
+                float a=radians(way<.5?mod(now*much,360.):much*sin(now*.11)), s=sin(a), c=cos(a);
                 vec3 v=VERTEX-CUSTOM2.xyz;
                 VERTEX=CUSTOM2.xyz+v*c+cross(u,v)*s+u*dot(u,v)*(1.-c);
                 NORMAL=NORMAL*c+cross(u,NORMAL)*s+u*dot(u,NORMAL)*(1.-c);

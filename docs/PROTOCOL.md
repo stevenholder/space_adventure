@@ -1253,8 +1253,14 @@ one. When the owner changes, `despawn` and
   they have one. It is no piece of clothing, and a client that does not know it hangs nothing.
 - Event `0x0021` `load`: `u16 supply | u16 raw`, the cases of freight in the hold of the vehicle
   `entity_id`. To everybody who sees it, right after its `spawn` if there are any, and within 0.3 s of
-  every change; `0, 0` is an empty one. What else is in the hold is not told. Visual only: a client
+  every change; `0, 0` is an empty one. For a truck of the supply war that is being loaded it counts up, over the
+  45 s before it leaves, though its hold has them all. What else is in the hold is not told. Visual only: a client
   that does not know it draws an empty bed.
+- Event `0x0022` `clock` (#742): `{"at":1798272000.25}`, the servers' Unix seconds, to each player
+  on joining and on arriving in another place, before the rows, and every 60 s. A planet of
+  `defs.system` with `"day":{"length":5400,"pole":[x,y,z]}` stands by it as
+  [SOLAR-SYSTEM](SOLAR-SYSTEM.md) "How a place turns" says. A client that does not know it sees
+  every planet stand still, and is out of place at a border of one that turns.
 - Event `0x001D` `drag`, to everybody in the place and to who joins: `entity_id`
   drags the player in `data`, `u32 target`; 0: it has let go.
 - Event `0x001C` `act`, to everybody in the place: `entity_id` does something its row

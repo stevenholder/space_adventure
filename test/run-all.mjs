@@ -111,6 +111,7 @@ const TESTS = [
   { name: 't65', file: 't65-shown-actions.mjs', mode: 'bare', start: STD + ',mat.scrap=30', min: 4 },
   { name: 't70', file: 't70-factions.mjs', mode: 'self', min: 6 },
   { name: 't72', file: 't72-frontier-war.mjs', mode: 'self', min: 10 },
+  { name: 't73', file: 't73-first-evening.mjs', mode: 'self', min: 30 },
   { name: 't74', file: 't74-freight.mjs', mode: 'self', min: 8 },
   { name: 't75', file: 't75-first-cells.mjs', mode: 'self', min: 6 },
   { name: 't68', file: 't68-moves.mjs', mode: 'bare', start: 'ammo.cell=120,weapon.pulse=1', min: 15, world: TEST },
@@ -128,7 +129,7 @@ const TESTS = [
   { name: 't67', file: 't67-arrival-line.mjs', mode: 'bare', start: STD, space: true, limits: { places: { space: { cap: 1, reserve: 0 } } }, min: 9 },
   { name: 't61', file: 't61-body-build.mjs', mode: 'self', min: 3 },
   // The same with the real client; needs the editor.
-  ...(process.env.GODOT ? [{ name: 't54', file: 't54-client-crossing.mjs', mode: 'bare', start: STD, min: 10, space: true },
+  ...(process.env.GODOT ? [...['a', 'b', 'c'].map((PART) => ({ name: `t54-${PART}`, file: 't54-client-crossing.mjs', mode: 'bare', start: STD, env: { PART }, min: 6, space: true })),
     { name: 't54-conflict', file: 't54-client-crossing.mjs', mode: 'bare', start: STD, min: 10, space: true, world: 'conflict', env: { PART: 'ab' } }] : []),
 ]
 

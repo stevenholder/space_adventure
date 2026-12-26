@@ -262,6 +262,11 @@ func topFace(c *protocol.Collider, p, up Vec) (n, top Vec, ok bool) {
 	return n, center.Add(n.Scale(half[axis])), true
 }
 
+// topSlack, m: what a collider's float32 loses on a planet. A centre 4 km out is right to a
+// quarter of a millimetre, so two floors that join leave a crack; and a quaternion's rounding
+// puts the top of a block 16 m tall some micrometres off. Feet must not fall through either.
+const topSlack = 1e-3
+
 // overTop: p, a point on the plane of c's top face, lies within the face.
 func overTop(c *protocol.Collider, p Vec) bool { return nearTop(c, p, 0) }
 
@@ -270,7 +275,7 @@ func nearTop(c *protocol.Collider, p Vec, beyond float64) bool {
 	d := p.Sub(Vec{float64(c.Center[0]), float64(c.Center[1]), float64(c.Center[2])})
 	l := Rotate(Quat{-float64(c.Quat[0]), -float64(c.Quat[1]), -float64(c.Quat[2]), float64(c.Quat[3])}, d)
 	for i := range l {
-		if math.Abs(l[i]) > float64(c.Half[i])+beyond+1e-6 {
+		if math.Abs(l[i]) > float64(c.Half[i])+beyond+topSlack {
 			return false
 		}
 	}

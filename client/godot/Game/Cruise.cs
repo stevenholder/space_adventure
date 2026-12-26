@@ -96,7 +96,7 @@ public partial class Boot
         if (aboard)
         {
             at = Frame.Where(ours.Root.GlobalPosition);
-            nose = Frame.ToSim(ours.Root.GlobalBasis.Z.Normalized());
+            nose = Frame.Sense(ours.Root.GlobalBasis.Z.Normalized());
             if (Piloting && _ship.Ready)
             {
                 cruising = _ship.State.Cruising;
@@ -136,7 +136,7 @@ public partial class Boot
             GetViewport().GetCamera3D(), target is { } g ? g.At : null);
 
         // ---- the light: past the canopy, and at the engines of every ship that charges or cruises
-        _streaks.Fly(_camera.GlobalPosition, Frame.ToGodot(nose), aboard ? (float)speed : 0, dt);
+        _streaks.Fly(_camera.GlobalPosition, Frame.Way(nose), aboard ? (float)speed : 0, dt);
         foreach (EntityView v in _views.All)
             if (v.Type == EntityType.Ship && v.Root != null) EngineGlow.Tend(v, dt, v == ours && Piloting ? cruising : v.Cruising, v == ours && Piloting ? charge > 0 : v.Charging, _sfx, v == ours);
 
@@ -175,7 +175,7 @@ internal partial class CruiseView : Control
         if (now.Hidden || eye == null) return;
         if (at is Vec3 where)
         {
-            Vector3 way = Frame.ToGodot((where - Frame.Where(eye.GlobalPosition)).Normalized()) * 100;
+            Vector3 way = Frame.Way((where - Frame.Where(eye.GlobalPosition)).Normalized()) * 100;
             (_inView, _mark) = Place(eye.GlobalTransform.AffineInverse().Basis * way, eye.UnprojectPosition(eye.GlobalPosition + way), Size);
             _size = (float)(now.Radius / Math.Max(1, now.Distance)) * Size.Y / (2 * Mathf.Tan(Mathf.DegToRad(eye.Fov) / 2));
         }
@@ -311,6 +311,8 @@ internal partial class CruiseStreaks : Node3D
 internal partial class EngineGlow : Node3D
 {
     private const string Id = "cruise-glow";
+    private static readonly NodePath Path = Id;
+    private static readonly StringName Light = "light";
     private const float Hear = 160;
     private readonly ShaderMaterial _paint = HavenCoast.Paint(Glow);
     private readonly OmniLight3D _lamp = new() { LightColor = new Color("8fdcff"), OmniRange = 14, LightEnergy = 0, ShadowEnabled = false, Position = new Vector3(0, 1.8f, -4.8f) };
@@ -332,7 +334,7 @@ internal partial class EngineGlow : Node3D
 
     internal static void Tend(EntityView v, float dt, bool cruising, bool charging, Sfx sfx, bool ours)
     {
-        var glow = v.Root.GetNodeOrNull<EngineGlow>(Id);
+        var glow = v.Root.GetNodeOrNull<EngineGlow>(Path);
         if (glow == null)
         {
             if (!cruising && !charging) return;
@@ -350,7 +352,7 @@ internal partial class EngineGlow : Node3D
         }
         glow._charging = charging;
         glow._cruising = cruising;
-        glow._paint.SetShaderParameter("light", glow._light);
+        glow._paint.SetShaderParameter(Light, glow._light);
         glow._lamp.LightEnergy = glow._light * 3;
         if (glow._light < .01f && want == 0) glow.QueueFree();
     }

@@ -21,7 +21,9 @@ type Transfer struct {
 	ID     string            `json:"id"`
 	Phase  string            `json:"phase"`
 	Place  string            `json:"place,omitempty"`
-	Offset *[3]float64       `json:"offset,omitempty"` // new position = old + offset
+	Offset *[3]float64       `json:"offset,omitempty"` // new position = turn·old + offset
+	Turn   *[4]float64       `json:"turn,omitempty"`   // x, y, z, w; absent: not turned
+	Spin   *[3]float64       `json:"spin,omitempty"`   // rad/s: new velocity = turn·old + spin × (position − the planet's middle)
 	IDs    map[uint32]uint32 `json:"ids,omitempty"`    // entity ids, old to new
 	Reason string            `json:"reason,omitempty"`
 }

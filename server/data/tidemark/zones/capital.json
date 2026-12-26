@@ -450,7 +450,32 @@
     {"asset": "struct.tidemark.wall", "pos": [-137.172, 0, 131.468], "yaw": 313.784},
     {"asset": "struct.tidemark.wall", "pos": [-125.528, 0, 142.628], "yaw": 318.649},
     {"asset": "struct.tidemark.wall", "pos": [-112.98, 0, 152.759], "yaw": 323.514},
-    {"asset": "struct.tidemark.wall", "pos": [-70.843, 0, 176.299], "yaw": 338.108}
+    {"asset": "struct.tidemark.wall", "pos": [-70.843, 0, 176.299], "yaw": 338.108},
+    {"asset": "struct.compact.quay_road", "pos": [62.634, 0, -233.754], "yaw": 165},
+    {"asset": "struct.compact.quay_road", "pos": [78.787, 0, -228.815], "yaw": 161},
+    {"asset": "struct.compact.quay_road", "pos": [94.557, 0, -222.762], "yaw": 157},
+    {"asset": "struct.compact.quay_road", "pos": [109.866, 0, -215.624], "yaw": 153},
+    {"asset": "struct.compact.quay_road", "pos": [124.639, 0, -207.434], "yaw": 149},
+    {"asset": "struct.compact.quay_road", "pos": [138.805, 0, -198.235], "yaw": 145},
+    {"asset": "struct.compact.quay_road", "pos": [152.296, 0, -188.069], "yaw": 141},
+    {"asset": "struct.compact.quay_road", "pos": [165.044, 0, -176.988], "yaw": 137},
+    {"asset": "struct.compact.quay_road", "pos": [176.988, 0, -165.044], "yaw": 133},
+    {"asset": "struct.compact.quay_road", "pos": [188.069, 0, -152.296], "yaw": 129},
+    {"asset": "struct.compact.quay_road", "pos": [198.235, 0, -138.805], "yaw": 125},
+    {"asset": "struct.compact.quay_road", "pos": [207.434, 0, -124.639], "yaw": 121},
+    {"asset": "struct.compact.quay_road_out", "pos": [215.624, 0, -109.866], "yaw": 117},
+    {"asset": "struct.compact.quay_road_out", "pos": [222.762, 0, -94.557], "yaw": 113},
+    {"asset": "struct.compact.quay_road", "pos": [228.815, 0, -78.787], "yaw": 109},
+    {"asset": "struct.compact.quay_road", "pos": [233.754, 0, -62.634], "yaw": 105},
+    {"asset": "struct.compact.quay_road_out", "pos": [237.554, 0, -46.176], "yaw": 101},
+    {"asset": "struct.compact.quay_road_in", "pos": [240.196, 0, -29.492], "yaw": 97},
+    {"asset": "struct.tidemark.street", "pos": [156, 0, -30], "yaw": 90},
+    {"asset": "struct.tidemark.street", "pos": [168, 0, -30], "yaw": 90},
+    {"asset": "struct.tidemark.street", "pos": [180, 0, -30], "yaw": 90},
+    {"asset": "struct.tidemark.street", "pos": [192, 0, -30], "yaw": 90},
+    {"asset": "struct.tidemark.street", "pos": [204, 0, -30], "yaw": 90},
+    {"asset": "struct.tidemark.street", "pos": [216, 0, -30], "yaw": 90},
+    {"asset": "struct.tidemark.street", "pos": [228, 0, -30], "yaw": 90}
   ],
   "colliders": [
     {"kind": "box", "pos": [17, 16, -114], "half": [7.4, 17.5, 8.6], "yaw": 0},
@@ -672,5 +697,140 @@
     {"kind": "box", "pos": [-125.66, 1.6, 142.778], "half": [8, 3.2, 2.2], "yaw": 318.649},
     {"kind": "box", "pos": [-113.099, 1.6, 152.92], "half": [8, 3.2, 2.2], "yaw": 323.514},
     {"kind": "box", "pos": [-70.917, 1.6, 176.484], "half": [8, 3.2, 2.2], "yaw": 338.108}
+  ],
+  "yards": [
+    {
+      "id": "outer_quay",
+      "pos": [256.29, 0, -78.356],
+      "yaw": 107,
+      "put": [
+        {"asset": "struct.compact.quay_hall", "at": [0, 0, 0]},
+        {"asset": "struct.compact.quay_jetty", "at": [0, 0, 0]},
+        {"asset": "struct.compact.quay_pad", "at": [0, 0, 0]},
+        {"asset": "struct.compact.quay_fit", "at": [0, 0, 0]},
+        {"asset": "struct.compact.quay_apron", "at": [0, 0, 0]},
+        {"asset": "struct.compact.quay_platform", "at": [0, 0, 2]},
+        {"asset": "struct.compact.quay_leaf", "at": [0, 4, 24]},
+        {"asset": "struct.compact.quay_door", "at": [-4, 6, 18.35]},
+        {"asset": "struct.compact.quay_door", "at": [4, 6, 18.35], "yaw": 180},
+        {"asset": "struct.compact.quay_gate", "at": [8.75, 0.08, 8]},
+        {"asset": "struct.compact.quay_gate", "at": [8.75, 0.08, 1]},
+        {"asset": "struct.compact.quay_gate", "at": [8.75, 0.08, -6]},
+        {"asset": "struct.compact.quay_gate", "at": [-8.75, 0.08, 0.8]},
+        {"asset": "struct.compact.container", "at": [-47.6, -0.76, 4.5], "yaw": 90},
+        {"asset": "struct.compact.container_pale", "at": [-47.6, -0.77, 11], "yaw": 90},
+        {"asset": "struct.compact.container_pale", "at": [47.6, -0.76, 5], "yaw": 90},
+        {"asset": "struct.compact.container", "at": [47.5, 1.9, 5.3], "yaw": 86},
+        {"asset": "struct.compact.container", "at": [44.2, -0.7, 9.5], "yaw": 12},
+        {"asset": "struct.compact.truck", "at": [45.4, -0.7, -9.4]},
+        {"asset": "struct.compact.cart", "at": [-23.6, 0.08, -14.9]},
+        {"asset": "struct.compact.cart", "at": [-31.3, 0.08, 6.6], "yaw": 90}
+      ],
+      "people": [
+        {
+          "type": "npc",
+          "def": "npc.haven.planner",
+          "pos": [-24.6, 0.08, 3.4],
+          "yaw": 0,
+          "route": [[-29.2, 0.08, 9.6], [-27.8, 0.08, 7.4], [-24.6, 0.08, 3.4]],
+          "jobs": [
+            {"stop": 0, "action": "watch", "face": [-29.2, 0.08, 11]},
+            {"stop": 1, "action": "service", "face": [-27.8, 0.08, 6]},
+            {"stop": 2, "action": "service", "face": [-24.6, 0.08, 2]}
+          ]
+        },
+        {
+          "type": "npc",
+          "def": "npc.haven.runner",
+          "pos": [-21.7, 0.08, -14.6],
+          "yaw": 0,
+          "route": [[-27.4, 0.08, -11], [-27.2, 0.08, -2.2], [-19, 0.08, -2.2], [-18.7, 0.08, 1.2], [-16.6, 0.08, -3.5], [-16.6, 0.08, -13.2], [-21.7, 0.08, -14.6]],
+          "jobs": [
+            {"stop": 0, "action": "watch", "face": [-28, 0.08, -19]},
+            {"stop": 1, "action": "signal", "face": [-26, 0.08, -0.6]},
+            {"stop": 3, "action": "service", "face": [-16.5, 0.08, 1.2], "when": "lift"},
+            {"stop": 6, "action": "service", "face": [-23.4, 0.08, -14.6]}
+          ]
+        },
+        {
+          "type": "npc",
+          "def": "npc.haven.fitter",
+          "pos": [-21.5, 0.08, -10.8],
+          "yaw": 0,
+          "route": [[-26.4, 0.08, -10.8], [-26.4, 0.08, -7.4], [-21.5, 0.08, -7.4], [-26.4, 0.08, -7.4], [-26.4, 0.08, -10.8], [-21.5, 0.08, -10.8]],
+          "jobs": [{"stop": 2, "action": "service", "face": [-21.5, 0.08, -8.7]}, {"stop": 5, "action": "service", "face": [-21.5, 0.08, -9.6]}]
+        },
+        {
+          "type": "npc",
+          "def": "npc.haven.porter",
+          "pos": [-32.6, 0.08, -8.8],
+          "yaw": 0,
+          "route": [[-29.4, 0.08, -3.4], [-26.6, 0.08, -2], [-29.4, 0.08, -3.4], [-32.4, 0.08, -5.6], [-32.6, 0.08, -8.8]],
+          "jobs": [
+            {"stop": 1, "action": "deliver", "face": [-26, 0.08, -0.6]},
+            {"stop": 3, "action": "watch", "face": [-34.6, 0.08, -5.6]},
+            {"stop": 4, "action": "load", "face": [-34.6, 0.08, -8.8]}
+          ]
+        },
+        {
+          "type": "npc",
+          "def": "npc.haven.rigger",
+          "pos": [15.4, 0.08, -9.6],
+          "yaw": 0,
+          "route": [[17.2, 0.08, -6.4], [19.2, 0.08, -2], [19.2, 0.08, 14.2], [15, 0.08, 15.4], [19.2, 0.08, 14.2], [19.2, 0.08, -2], [17.2, 0.08, -6.4], [15.4, 0.08, -9.6]],
+          "jobs": [{"stop": 3, "action": "service", "face": [15, 0.08, 16.9]}, {"stop": 7, "action": "service", "face": [15.4, 0.08, -11.4]}]
+        },
+        {
+          "type": "npc",
+          "def": "npc.haven.controller",
+          "pos": [15.9, 6, 4.4],
+          "yaw": 0,
+          "route": [[16.6, 6, 6.4], [15.9, 6, 8.4], [15.9, 6, 4.4]],
+          "jobs": [{"stop": 1, "action": "watch", "face": [0, 6, 4]}, {"stop": 2, "action": "service", "face": [14.8, 6, 4.4], "when": "lift"}]
+        },
+        {
+          "type": "npc",
+          "def": "npc.haven.yardmaster",
+          "pos": [20.4, 6, 9.6],
+          "yaw": 0,
+          "route": [[25.6, 6, 9.6], [25.6, 6, 3], [20.4, 6, 9.6]],
+          "jobs": [
+            {"stop": 0, "action": "service", "face": [25.6, 6, 11]},
+            {"stop": 1, "action": "watch", "face": [26, 6, -20]},
+            {"stop": 2, "action": "watch", "face": [0, 6, 6]}
+          ]
+        },
+        {
+          "type": "npc",
+          "def": "npc.haven.courier",
+          "pos": [-12.3, 6, 7.2],
+          "yaw": 0,
+          "route": [[-12.8, 6, 9.4], [-12.3, 6, 13.6], [-12.8, 6, 9.4], [-12.3, 6, 7.2]],
+          "jobs": [{"stop": 1, "action": "watch", "face": [0, 6, 10]}, {"stop": 3, "action": "meet", "face": [0, 6, 6]}]
+        },
+        {
+          "type": "npc",
+          "def": "npc.haven.custodian",
+          "pos": [-12.3, 6, 8.7],
+          "yaw": 0,
+          "route": [[-12.8, 6, 9.9], [-17, 6, 9.9], [-17, 6, 14], [-17, 6, 9.9], [-12.8, 6, 9.9], [-12.3, 6, 8.7]],
+          "jobs": [{"stop": 2, "action": "watch", "face": [-10, 6, 14]}, {"stop": 5, "action": "meet", "face": [0, 6, 6]}]
+        },
+        {
+          "type": "npc",
+          "def": "npc.haven.marshal",
+          "pos": [23.6, 4, 40],
+          "yaw": 0,
+          "route": [[23.6, 4, 58], [31, 4, 58], [31, 4, 40], [23.6, 4, 40]],
+          "jobs": [
+            {"stop": 0, "action": "watch", "face": [0, 4, 64]},
+            {"stop": 1, "action": "watch", "face": [60, 4, 60]},
+            {"stop": 3, "action": "signal", "face": [0, 4, 50], "when": "lift"}
+          ]
+        }
+      ]
+    },
+    {"id": "coil_house_road", "pos": [52.791, 0, -236.172], "yaw": 257.4, "put": [{"asset": "struct.compact.quay_road_end", "at": [0, 0, 0]}]},
+    {"id": "outer_quay_sign", "pos": [205, 0, -39.5], "yaw": 270, "put": [{"asset": "struct.compact.quay_sign", "at": [0, 0, 0]}]}
   ]
 }

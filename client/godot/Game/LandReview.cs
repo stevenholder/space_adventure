@@ -3,7 +3,7 @@
 //   ... --resolution 1600x900 -- -landReview f.pack -landViews views.txt -landShots dir [-landStay]
 // -landSolids draws the world's solids over it as red wire: what the server has walls of.
 // A line of views.txt: name longitude latitude metres-over-the-ground course pitch [field of view].
-// @20 for the metres is 20 over the sea. A line "hold L4 compact" gives a place to another from there on ("hold L4": to nobody). With -landStay the window stays and takes the list again whenever the file changes, until a line says quit.
+// @20 for the metres is 20 over the sea. A line "hold L4 compact" gives a place to another from there on ("hold L4": to nobody), and "hold L4 league 100 50" with 100 of raw freight and 50 of supply in store, once a line "rules" and war.json on one line said what a place holds. With -landStay the window stays and takes the list again whenever the file changes, until a line says quit.
 
 using System;
 using System.Collections.Generic;
@@ -102,6 +102,7 @@ internal sealed partial class LandReview : Node3D
             string[] a = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (a.Length == 0 || a[0].StartsWith('#')) continue;
             if (a[0] == "quit") { _quit = true; continue; }
+            if (a[0] == "rules") { _views.Enqueue(default(View) with { Hold = new[] { a[0], line[line.IndexOf('{')..] } }); continue; }
             if (a[0] == "hold") { _views.Enqueue(default(View) with { Hold = a }); continue; }
             double F(int i, double d) => a.Length > i ? double.Parse(a[i], CultureInfo.InvariantCulture) : d;
             bool sea = a.Length > 3 && a[3].StartsWith('@');
@@ -132,7 +133,9 @@ internal sealed partial class LandReview : Node3D
             }
             if (next.Hold is { } hold)
             {
-                _war.Apply(new WarMsg { Places = new() { [hold[1]] = new WarPlaceRow { Owner = hold.Length > 2 ? hold[2] : "" } } }, 0);
+                if (hold[0] == "rules") { _war.Apply(new WarMsg { Full = true, Rules = Newtonsoft.Json.JsonConvert.DeserializeObject<WarRules>(hold[1]) }, 0); return; }
+                double Has(int i) => hold.Length > i ? double.Parse(hold[i], CultureInfo.InvariantCulture) : 0;
+                _war.Apply(new WarMsg { Places = new() { [hold[1]] = new WarPlaceRow { Owner = hold.Length > 2 ? hold[2] : "", Raw = Has(3), Supply = Has(4) } } }, 0);
                 return;
             }
             _now = next;

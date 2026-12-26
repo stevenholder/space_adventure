@@ -22,7 +22,7 @@ Rebuild with `node docs/visual/haven/fit.cjs` and check offsets with `node docs/
 
 ## H1 shared contract
 
-Author sites with fit.cjs. Project district arc offsets through the Sluice midpoint, then convert to unit game directions. Local site X increases **west**, Z north. Use centre-to-centre spherical segments, widths in metres. The shared generated JSON under server/internal/terrain is embedded by both builds. Sites carry unit direction and local components with centre, full size, and collision kind. Use ComposeZone with a fixed datum offset for multi-level work and split walkable surfaces into small treads. Render the same local tangent transforms. Use existing NPC definitions and job routes. No new message, persistent row or authority.
+Author sites with fit.cjs. Project district arc offsets through the Sluice midpoint, then convert to unit game directions. Local site X increases **west**, Z north. Use centre-to-centre spherical segments, widths in metres. The shared generated JSON under server/internal/terrain is embedded by both builds. Sites carry unit direction and local components with centre, full size, and collision kind. Use ComposeZone with a fixed datum offset for multi-level work and split walkable surfaces into small treads. Render the same local tangent transforms. Use existing NPC definitions and job routes. An optional district NPC yaw uses ZoneEntity degrees from local north. For example, 180 faces south across the shop counter. No new message, persistent row or authority.
 
 ## Build and edit
 
@@ -33,6 +33,29 @@ Author sites with fit.cjs. Project district arc offsets through the Sluice midpo
 5. Run `npm --prefix art test`, the client self-test and, from server, `go test ./internal/server -run 'Haven|Southeast|Reedmarket'`. Check the entrance from each road, the opposing flight of stairs, and both ends of a stopped truck. Debug arguments `-sluiceHeld` and `-sluiceDry` independently preview changed signage and interrupted flow. Neither changes a server rule.
 
 ## Field pictures
+
+### Reedmarket trade counter
+
+These first-person views show the connected client with a test character placed in the market. The rebuilt stall leaves a clear sightline between the two produce trays. Its 90 cm counter and the posts use the solids exported by Blender.
+
+| Original stall | Current customer view |
+| --- | --- |
+| ![Nera facing away](field/reedmarket-live.webp) | ![Nera behind the scales](field/reedmarket-after.webp) |
+
+### Canopy approach and Lantern shore
+
+The nine field plots follow the long leg of the Port road. In `HavenRegion.PlanFields`, measure from its first bend toward Canopy. The field centres are 30 m either side of that arc. Keep the headlands free of trees. The Blender grass, flower, reed and fern assets use the existing Frontier flora library. These plants are decorative and grant no harvesting rewards.
+
+`InLane` tests the short arc between each pair of road points and includes a margin for the size of the plant. The coast pass removes obstructing stands with their crowns. The inlet pass searches outward from the water until the sampled terrain reaches the shallows. Leave the flatboat landing clear.
+
+These Godot views isolate terrain and vegetation using the client height grid, without settlement props, actors or HUD. The cab view uses a 2.7 m camera.
+
+| Meadow at eye level | From the road |
+| --- | --- |
+| ![Field edge](field/cropeye.webp) | ![Canopy road](field/cropcab.webp) |
+| ![Port road fields](field/cropair.webp) | ![Lantern inlet](field/fenbank.webp) |
+
+### Regional survey at H1
 
 Static scenery in the Godot client, without HUD or actors. Camera elevations are representative. The cab views use the driver eye height without a vehicle interior.
 
@@ -60,9 +83,12 @@ and the tower crown still need work before the final art pass.
 - [x] Reach the market, bench, homes, survey hall, both posts and high observation platform.
 - [x] Check six worker routes and suspend distant shifts. Keep service NPCs available.
 - [x] Inspect the five district sites in the engine and record driver, eye and aerial examples.
-- [ ] Record unassisted training and skip timings and two simultaneous live arrivals.
+- [x] Connect two players at the port and compare terrain, definitions, props and collision.
+- [x] Verify the shop listing from the customer side of the Reedmarket counter.
+- [ ] Record unassisted training and skip timings.
 - [ ] Check a populated save for structures under changed slopes, new buildings or lanes.
 - [ ] Check passing traffic, high-speed turns and emergency access with human drivers.
 - [ ] Compare tick, bandwidth, memory and GPU frame budgets at zero, one and two observers.
-- [ ] Finish the eight-region biome palette, agricultural transitions, drains, animated water, interactive doors and civilian dressing. Existing Haven weather and light remain in use.
-- [ ] H2–H4 trials, dispatch, persistent deliveries, damage and cooperative recovery are separate.
+- [x] Plant the Port road farm belt, sample wetland reeds from the shore and test clearance on both road shoulders.
+- [ ] Finish the eight-region biome palette, drains, animated water, interactive doors and civilian dressing. Existing Haven weather and light remain in use.
+- [ ] H2â€“H4 trials, dispatch, persistent deliveries, damage and cooperative recovery are separate.

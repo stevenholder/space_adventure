@@ -61,6 +61,8 @@ const BUDGETS = [
   [/^ship\.scout(\.|$)/, 40000],   // flown in first person
   [/^ship\.lift\..*\.lod1$/, 10000],
   [/^ship\.lift\./, 40000],         // 36 by 44 m, its hold walked through; the measures are in freighters.mjs
+  [/^ship\.carrier\..*\.lod1$/, 15000],
+  [/^ship\.carrier\./, 60000],      // 28 by 176 m, the largest thing that moves; the same tool
   [/^ship\./, 15000],
   [/^vehicle\./, 40000], // baked from an HD source: 26k body, four 2.6k wheels, sat in
   [/^weapon\.sidearm$/, 14000], // baked from an HD source; held 40 cm from the eye
@@ -81,7 +83,7 @@ const BUDGETS = [
   // The frontier's kits (docs/FRONTIER.md "The building kit"); tools/solids.mjs holds small props to
   // 3,000 and a lod1 to a quarter. Landmarks are named, one line for each faction.
   [/^struct\.(compact|league|assembly|common)\..*\.lod1$/, 7500],
-  [/^struct\.compact\.(gate|market|lock|citadel|hall|desal|coldstore|coldhall|rescuehall|bargeshed|boathouse|loom)$/, 30000],
+  [/^struct\.compact\.(gate|market|lock|citadel|hall|desal|coldstore|coldhall|rescuehall|bargeshed|boathouse|loom|quay_hall)$/, 30000],
   [/^struct\.assembly\.(observatory|bridge|bridge_tall|seedvault|calyx|weir|turbines|market)$/, 30000],
   [/^struct\.league\.(foundry|lift|viaduct|mill)$/, 30000],
   [/^struct\.(compact|league|assembly|common)\./, 14000],
@@ -92,7 +94,7 @@ const BUDGETS = [
   [/^struct\.haven\./, 25000], // Haven Port as shipped (#282, #329): the market 24,756, the apron 14,712
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k
   [/^struct\.home\..*\.lod1$/, 7500],     // a home station's pier and annex: one of each at a station
-  [/^struct\.home\.\w+_(pier|annex)$/, 60000],
+  [/^struct\.home\.\w+_(pier|annex)$/, 95000],
   [/^struct\.home\./, 14000],
   [/^struct\./, 1500],
   [/^prop\.dock$/, 3000], // the 6 m dock pad + gantry (Phase 24), composed of MegaKit pieces

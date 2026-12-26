@@ -32,6 +32,7 @@ SLOPE = 34.                             # stairs; the most is 35
 sides = (-1, 1)
 G = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0)))   # Blender -> the game's frame
 _kit, _solids, _points, _pits, _marks, _paints, _rows = '', [], [], [], {}, {}, []
+_empties, _part = [], ''   # what is only a place in the file: lamps, the end of a part's way
 _fine = 0
 SOURCE = None   # the script that makes the pieces, where it is not frontier_<kit>.py
 
@@ -133,15 +134,40 @@ def mark(name):
 
 
 @contextlib.contextmanager
-def moving(how, axis, x, y, z, much):
+def moving(how, axis, x, y, z, much, work=False):
     """What is drawn inside moves in the client (KitMoves.cs), so it must have no solid. how: 'turn', much degrees a
     second round the axis through x y z; 'swing', much degrees to and fro; 'step', much centimetres a second along the
-    axis and back again after x metres, for things in a row on a belt."""
+    axis and back again after x metres, for things in a row on a belt. work: only while its place has work (KitMoves.cs)."""
     hard = len(_solids)
-    with mark('go_'+'_'.join([how, axis]+[f'{v:g}' for v in (round(x, 3), round(y, 3), round(z, 3), much)])):
+    with mark(('work_' if work else 'go_')+'_'.join([how, axis]+[f'{v:g}' for v in (round(x, 3), round(y, 3), round(z, 3), much)])):
         yield
     if len(_solids) > hard:
         raise ValueError(f'{how} at {x} {y} {z}: what moves has a solid, and the server would leave it where it is')
+
+
+def part(name, x=0., y=0., z=0.):
+    """The whole piece is a part that moves, and x y z is the end of its way from where it stands. Its node is
+    part.<name>, with an empty part.<name>.end; the client gives it a node of its own (KitTown.cs)."""
+    global _part
+    _part = name
+    _empties.append((f'part.{name}.end', x, y, z))
+
+
+def glow(x, y, z, color='ffcf94', reach=9., power=1.):
+    """A lamp that lights what is round it, without a shadow. The lamp itself is drawn beside it."""
+    _empties.append((f'light_{len(_empties)}_{color}_{reach:g}_{power:g}', x, y, z))
+
+
+@contextlib.contextmanager
+def stocked(good, n):
+    """What is drawn inside is the n-th case (from 1) of what the place has in store: 'supply', 'raw', or 'work' for what
+    lies there while the place works. The client shows as many as the server says there are (KitMoves.cs), so it has no
+    solid: give what holds them one."""
+    hard = len(_solids)
+    with mark(f'stock_{good}_{n}'):
+        yield
+    if len(_solids) > hard:
+        raise ValueError(f'{good} {n}: a case that comes and goes has a solid, and the server would leave it there')
 
 
 @contextlib.contextmanager
@@ -757,7 +783,10 @@ def _row(key, file, tris, tex, text, **more):
 def export(key, text, lod=None):
     """Write art/structs/<kit>_<key>.glb, its solids and, over 2,000 triangles, <key>.lod1; start anew."""
     objs, tris = [], 0
-    for name, bm in [('body', sk.bm)]+[(k if k.startswith('go_') else 'mark.'+k, b) for k, b in _marks.items()]:
+    global _part
+    if any(k.startswith(('stock_raw', 'stock_supply')) for k in _marks) and not all(k.startswith(('stock_', 'go_', 'work_')) for k in _marks):
+        raise ValueError(f'{key}: a piece shows whose it is or what is in store, not both (KitFlags.cs)')
+    for name, bm in [('part.'+_part if _part else 'body', sk.bm)]+[(k if k.startswith(('go_', 'work_', 'stock_')) else 'mark.'+k, b) for k, b in _marks.items()]:
         if not bm.faces:
             continue
         bm.normal_update()
@@ -766,7 +795,15 @@ def export(key, text, lod=None):
         tris += len(bm.faces)
         objs.append(_object(name, bm))
     file = f'structs/{_kit}_{key}'
-    _row(key, file+'.glb', tris, _write(sk.art/(file+'.glb'), objs), text)
+    marks = []
+    for name, *at in _empties:
+        o = bpy.data.objects.new(name, None)
+        o.location = at
+        bpy.context.collection.objects.link(o)
+        marks.append(o)
+    _row(key, file+'.glb', tris, _write(sk.art/(file+'.glb'), objs+marks), text)
+    for o in marks:
+        bpy.data.objects.remove(o)
     doc = dict(id=f'struct.{_kit}.{key}', solids=list(_solids), points=list(_points))
     keys = ('solids', 'points')
     if _pits:
@@ -818,6 +855,8 @@ def export(key, text, lod=None):
     _solids.clear()
     _points.clear()
     _pits.clear()
+    _empties.clear()
+    _part = ''
 
 
 def done():

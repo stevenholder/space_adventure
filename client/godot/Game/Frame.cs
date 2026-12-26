@@ -34,14 +34,47 @@ namespace SpaceAdventure.Game
         /// <summary>The point of the place that is drawn at zero. Boot.MoveOrigin alone sets it, with all that is drawn.</summary>
         public static Vec3 Origin;
 
+        /// <summary>The servers' time in this frame, Unix seconds (SkyClock).</summary>
+        public static double Time;
+
+        // The picture has the axes of the planet that is drawn, always: its
+        // ground, its houses and its shaders never see it turn. In its own place
+        // those are the place's axes. In open space they are not, and there
+        // every position, direction and attitude goes through these.
+
+        /// <summary>From the place's axes to the picture's. Boot.TurnFrame alone sets these two.</summary>
+        public static Quat Turn = Quat.Identity;
+
+        /// <summary>The middle of the planet that is drawn, as the place counts.</summary>
+        public static Vec3 Home;
+
         /// <summary>Where a point of the place is drawn.</summary>
-        public static Vector3 Draw(Vec3 pos) => ToGodot(pos - Origin);
+        public static Vector3 Draw(Vec3 pos) => ToGodot(Quat.Rotate(Turn, pos - Origin));
 
         /// <summary>The point of the place that is drawn here.</summary>
-        public static Vec3 Where(Vector3 drawn) => ToSim(drawn) + Origin;
+        public static Vec3 Where(Vector3 drawn) => Quat.Rotate(Turn.Back, ToSim(drawn)) + Origin;
+
+        /// <summary>A direction of the place, or a velocity, as it is drawn.</summary>
+        public static Vector3 Way(Vec3 v) => ToGodot(Quat.Rotate(Turn, v));
+
+        /// <summary>A drawn direction as the place says it.</summary>
+        public static Vec3 Sense(Vector3 drawn) => Quat.Rotate(Turn.Back, ToSim(drawn));
+
+        /// <summary>An attitude in the place as it is drawn.</summary>
+        public static Basis Lies(Quat q) => BasisOf(Turn * q);
+
+        /// <summary>A drawn attitude as the place says it.</summary>
+        public static Quat Attitude(Basis drawn)
+        {
+            Quaternion q = drawn.GetRotationQuaternion();
+            return Turn.Back * new Quat(q.X, q.Y, q.Z, q.W);
+        }
+
+        /// <summary>A point of the place as the drawn planet counts: from its middle, along its axes. In its own place the same.</summary>
+        public static Vec3 Native(Vec3 pos) => Quat.Rotate(Turn, pos - Home);
 
         /// <summary>Which way is up at a drawn point: away from the middle of the place.</summary>
-        public static Vector3 Up(Vector3 drawn) => ToGodot(Where(drawn).Normalized());
+        public static Vector3 Up(Vector3 drawn) => Way(Where(drawn).Normalized());
 
         /// <summary>A drawn node in the place's own coordinates, for the map and what is told apart by its site.</summary>
         public static Vector3 Site(Node3D node) => ToGodot(Where(node.GlobalPosition));

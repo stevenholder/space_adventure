@@ -242,6 +242,7 @@ namespace SpaceAdventure.Net
         public const ushort Lift = 0x001E; // a port's lift moves entity_id: LiftNote (docs/HANGARS.md)
         public const ushort Port = 0x001F; // the line of a port's lifts: PortNote
         public const ushort Standing = 0x0020; // our own {faction,rank,standing:{faction:n},left}, on joining and on change (docs/FRONTIER-WAR.md)
+        public const ushort Clock = 0x0022; // the servers' time: {at}, Unix seconds (docs/SOLAR-SYSTEM.md)
         public const ushort Load = 0x0021; // the cases of freight in a vehicle's hold: LoadEvent
         public const ushort Drag = 0x001D; // u32 target, 0: let go. entity_id drags it (docs/MOVES.md)
     }
@@ -643,8 +644,12 @@ namespace SpaceAdventure.Net
         [JsonProperty("id")] public string Id;
         [JsonProperty("phase")] public string Phase;
         [JsonProperty("place")] public string Place;
-        /// <summary>New position = old + offset, x y z. Doubles: places lie far apart.</summary>
+        /// <summary>New position = turn·old + offset, x y z. Doubles: places lie far apart.</summary>
         [JsonProperty("offset")] public double[] Offset;
+        /// <summary>x y z w; null: neither place turns.</summary>
+        [JsonProperty("turn")] public double[] Turn;
+        /// <summary>rad/s: new velocity = turn·old + spin × (position − the planet's middle).</summary>
+        [JsonProperty("spin")] public double[] Spin;
         /// <summary>Entity ids of all that travelled, old to new.</summary>
         [JsonProperty("ids")] public Dictionary<uint, uint> Ids;
         [JsonProperty("reason")] public string Reason;
@@ -855,9 +860,10 @@ namespace SpaceAdventure.Net
                 throw new WireException($"transfer: {e.Message}");
             }
             if (t == null || string.IsNullOrEmpty(t.Phase)) throw new WireException("transfer: no phase");
-            if (t.Phase == Net.Transfer.Arrive && (t.Offset == null || t.Offset.Length != 3 || t.Ids == null))
+            if (t.Phase == Net.Transfer.Arrive && (t.Offset == null || t.Offset.Length != 3 || t.Ids == null
+                || t.Turn is { Length: not 4 } || t.Spin is { Length: not 3 } || (t.Turn == null) != (t.Spin == null)))
             {
-                throw new WireException("transfer: an arrival without its offset or ids");
+                throw new WireException("transfer: an arrival without its offset or ids, or half a turn");
             }
             return t;
         }

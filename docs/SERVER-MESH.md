@@ -71,9 +71,10 @@ D4 depends on the relay's cost; see "Baseline".
 
 One coordinate system covers the whole system. Each place has a fixed **origin**
 in it (metres, 64-bit) and simulates in its own local coordinates, so the
-position on the wire stays small and exact. Places do not rotate or move.
-Changing place is a shift by the difference of two origins, and nothing else.
-(Planets are about to turn: [SOLAR-SYSTEM](SOLAR-SYSTEM.md) "A border that turns".)
+position on the wire stays small and exact. A place's coordinates are fixed to its
+ground. A planet with a `day` turns, and changing place is then a rotation and a
+shift ([SOLAR-SYSTEM](SOLAR-SYSTEM.md) "A border that turns"); without one it is a
+shift by the difference of two origins.
 
 `server/data/system.json` holds the origins, radii and borders,
 and reaches the client in `defs`. The client draws every planet at its true
@@ -453,7 +454,7 @@ types are reserved:
 
 | Type | Name | Dir | Body |
 |---|---|---|---|
-| `0x0015` | `transfer` | S→C | JSON `{"id","phase","place","offset":[x,y,z],"ids":{old:new},"reason"}`, each field only where named below |
+| `0x0015` | `transfer` | S→C | JSON `{"id","phase","place","offset":[x,y,z],"turn":[x,y,z,w],"spin":[x,y,z],"ids":{old:new},"reason"}`, each field only where named below |
 | `0x0016` | `transfer_ready` | C→S | JSON `{"id"}` |
 | `0x0017` | `place_data` | S→C | `u16 type` \| the payload of that message (`terrain`, `colliders` or `props`), for the place in the latest `approach` |
 
@@ -464,7 +465,7 @@ There is no departure command. Flying is the command.
 | `approach` | `place` is reserved; its `place_data` follows | builds it in the background, out of sight or in the distance |
 | `cancel` | the ship turned away | drops what it built |
 | `hold` | the source has frozen the ship | shows nothing. It keeps predicting and sending `input`, keeps the inputs not yet acknowledged, and sends no `fire` or `cmd` |
-| `arrive` | the destination owns it | shifts its world by `offset`, renames the entities in `ids` (everyone and everything that travelled, and mirrored neighbours), drops every other old entity, puts up the built place, shows the place's name, sends `transfer_ready` |
+| `arrive` | the destination owns it | turns its world by `turn` and shifts it by `offset` (`turn` and `spin` only where a planet turns: [SOLAR-SYSTEM](SOLAR-SYSTEM.md)), renames the entities in `ids` (everyone and everything that travelled, and mirrored neighbours), drops every other old entity, puts up the built place, shows the place's name, sends `transfer_ready` |
 | `refused` | nothing moved | goes on; shows `reason`: `full`, `unavailable`, `downed`, `owner` (the ship's owner is not aboard), `closed` (a planet nobody has built yet), `hot` (the sun) |
 
 - `arrive` is followed on the **same socket** by the normal join frames without
@@ -740,9 +741,8 @@ crossings. A server that runs alone ignores that.
 - Signed in out there, it draws a smooth ball until the terrain comes ahead.
 - Buildings, people and models of the place are put up one after the other
   while the ship flies on. All at once they stopped the picture for 1.6 s.
-- An `offset` other than zero is reported and not applied: every place has the
-  same origin today, and the simulation wants its planet at zero. A second
-  planet needs that first.
+- The ship, its inputs on the way and the camera go through `turn`, `offset` and
+  `spin` together, so nothing in the picture moves (`Crossing`, `Frame`).
 
 `make harness-mesh ARGS="--gateway t54"` with `GODOT` set flies the real client,
 headless.

@@ -13363,13 +13363,16 @@
     {
       "id": "struct.reed.stall",
       "file": "structs/reed_stall.glb",
-      "tris": 1224,
+      "tris": 1384,
       "license": "CC0",
       "source": "tools/bpy/haven_works.py",
-      "description": "Produce under a striped awning, in three wooden trays",
+      "description": "Reedmarket counter with striped canvas, scales and two trays of produce",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_cloth.jpg",
+        "tex/frontier_cloth_n.jpg",
+        "tex/frontier_cloth_r.jpg",
         "tex/frontier_plate.jpg",
         "tex/frontier_plate_n.jpg",
         "tex/frontier_plate_r.jpg",
@@ -13626,13 +13629,16 @@
     {
       "id": "struct.home.tidemark_pier",
       "file": "structs/home_tidemark_pier.glb",
-      "tris": 16532,
+      "tris": 92808,
       "license": "CC0",
       "source": "tools/bpy/home_stations.py",
-      "description": "Export pier of Tidemark Station, 64 x 86 m: the origin store with a lane 16 m wide and 10 m high from the lift shuttle to the freighter",
+      "description": "Export pier of Tidemark Station, 64 x 86 m: the origin store with a lane 16 m wide and 10 m high from the lift shuttle to the freighter, the berth outside",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_cloth.jpg",
+        "tex/frontier_cloth_n.jpg",
+        "tex/frontier_cloth_r.jpg",
         "tex/frontier_plaster.jpg",
         "tex/frontier_plaster_n.jpg",
         "tex/frontier_plaster_r.jpg",
@@ -13645,6 +13651,9 @@
         "tex/frontier_steel.jpg",
         "tex/frontier_steel_n.jpg",
         "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg",
         "tex/frontier_tread.jpg",
         "tex/frontier_tread_n.jpg",
         "tex/frontier_tread_r.jpg"
@@ -13653,10 +13662,10 @@
     {
       "id": "struct.home.tidemark_pier.lod1",
       "file": "structs/home_tidemark_pier.lod1.glb",
-      "tris": 3964,
+      "tris": 7309,
       "license": "CC0",
       "source": "tools/bpy/home_stations.py",
-      "description": "Export pier of Tidemark Station, 64 x 86 m: the origin store with a lane 16 m wide and 10 m high from the lift shuttle to the freighter, from afar",
+      "description": "Export pier of Tidemark Station, 64 x 86 m: the origin store with a lane 16 m wide and 10 m high from the lift shuttle to the freighter, the berth outside, from afar",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
@@ -13714,6 +13723,114 @@
         "tex/frontier_ribs.jpg",
         "tex/frontier_ribs_n.jpg",
         "tex/frontier_ribs_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.home.collar1",
+      "file": "structs/home_collar1.glb",
+      "tris": 660,
+      "license": "CC0",
+      "source": "tools/bpy/home_stations.py",
+      "description": "Collar of the freighter's berth, first ring: slides 2.5 m out towards the ship",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.home.collar2",
+      "file": "structs/home_collar2.glb",
+      "tris": 768,
+      "license": "CC0",
+      "source": "tools/bpy/home_stations.py",
+      "description": "Collar of the freighter's berth, second ring with the seal: slides 5 m out and touches the ship",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.home.clamp",
+      "file": "structs/home_clamp.glb",
+      "tris": 344,
+      "license": "CC0",
+      "source": "tools/bpy/home_stations.py",
+      "description": "Clamp of the freighter's berth: slides 3.5 m out and holds the ship's side",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.home.crane",
+      "file": "structs/home_crane.glb",
+      "tris": 750,
+      "license": "CC0",
+      "source": "tools/bpy/home_stations.py",
+      "description": "Crane of the pier, its bridge: spans one side of the store and runs along it",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.home.trolley",
+      "file": "structs/home_trolley.glb",
+      "tris": 160,
+      "license": "CC0",
+      "source": "tools/bpy/home_stations.py",
+      "description": "Crane of the pier, its trolley: runs across on the bridge",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.home.hook",
+      "file": "structs/home_hook.glb",
+      "tris": 332,
+      "license": "CC0",
+      "source": "tools/bpy/home_stations.py",
+      "description": "Crane of the pier, its hook with the spreader for a lot: comes down 7 m",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.home.cradle",
+      "file": "structs/home_cradle.glb",
+      "tris": 1680,
+      "license": "CC0",
+      "source": "tools/bpy/home_stations.py",
+      "description": "Cradle for one heavy piece, 11.6 x 23.6 m: it slides along the lane and into the heavy bay",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
       ]
     },
     {
@@ -18527,7 +18644,7 @@
     {
       "id": "struct.league.foundry",
       "file": "structs/league_foundry.glb",
-      "tris": 15408,
+      "tris": 15496,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Foundry: a casting hall with an open mouth, its ladle over the pour, a melt tower and a control block",
@@ -18563,7 +18680,7 @@
     {
       "id": "struct.league.foundry.lod1",
       "file": "structs/league_foundry.lod1.glb",
-      "tris": 3696,
+      "tris": 3716,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Foundry: a casting hall with an open mouth, its ladle over the pour, a melt tower and a control block, from afar",
@@ -18635,7 +18752,7 @@
     {
       "id": "struct.league.lift.lod1",
       "file": "structs/league_lift.lod1.glb",
-      "tris": 3932,
+      "tris": 3930,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Ore lift: a red truss that carries skips up out of the rift, a head house over a truck lane, from afar",
@@ -18767,7 +18884,7 @@
     {
       "id": "struct.league.shop.lod1",
       "file": "structs/league_shop.lod1.glb",
-      "tris": 1990,
+      "tris": 1988,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Pattern shop: a sawtooth hall with a truck door, two floors behind it and a roof to hold, from afar",
@@ -18956,7 +19073,7 @@
     {
       "id": "struct.league.mill",
       "file": "structs/league_mill.glb",
-      "tris": 16976,
+      "tris": 17660,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Rolling mill: a sawtooth hall of 72 m, three stands on a roller line, two cranes, offices and a gallery",
@@ -18995,7 +19112,7 @@
     {
       "id": "struct.league.mill.lod1",
       "file": "structs/league_mill.lod1.glb",
-      "tris": 4074,
+      "tris": 4222,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Rolling mill: a sawtooth hall of 72 m, three stands on a roller line, two cranes, offices and a gallery, from afar",
@@ -19217,7 +19334,7 @@
     {
       "id": "struct.league.pump.lod1",
       "file": "structs/league_pump.lod1.glb",
-      "tris": 948,
+      "tris": 943,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Pump house: the quench pumps, a pipe hall with a catwalk and fans on the roof, from afar",
@@ -20046,7 +20163,7 @@
     {
       "id": "struct.league.transfer",
       "file": "structs/league_transfer.glb",
-      "tris": 935,
+      "tris": 1043,
       "license": "CC0",
       "source": "tools/bpy/frontier_league.py",
       "description": "Transfer house: belts meet in it, 11 m",
@@ -23155,7 +23272,7 @@
       "tris": 92,
       "license": "CC0",
       "source": "tools/bpy/frontier_compact.py",
-      "description": "Pavement inside the loop road, 7.5 degrees; its origin is the middle of the ring",
+      "description": "Pavement inside the loop road, 7.5 degrees, 122.6 m from the middle of the ring",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
@@ -23176,7 +23293,7 @@
       "tris": 92,
       "license": "CC0",
       "source": "tools/bpy/frontier_compact.py",
-      "description": "Pavement outside the loop road, 7.5 degrees; its origin is the middle of the ring",
+      "description": "Pavement outside the loop road, 7.5 degrees, 139.4 m from the middle of the ring",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
@@ -24907,7 +25024,7 @@
     {
       "id": "struct.league.slanthoist",
       "file": "structs/league_slanthoist.glb",
-      "tris": 10603,
+      "tris": 10723,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Slant hoist: a red frame that leans over its winding hall, skips on the long slope, a head house at the top",
@@ -24949,7 +25066,7 @@
     {
       "id": "struct.league.slanthoist.lod1",
       "file": "structs/league_slanthoist.lod1.glb",
-      "tris": 2544,
+      "tris": 2570,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Slant hoist: a red frame that leans over its winding hall, skips on the long slope, a head house at the top, from afar",
@@ -25051,7 +25168,7 @@
     {
       "id": "struct.league.beltlong",
       "file": "structs/league_beltlong.glb",
-      "tris": 2026,
+      "tris": 2314,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Long conveyor: sixty metres that climb from nine metres to seventeen on three trestles",
@@ -25081,7 +25198,7 @@
     {
       "id": "struct.league.beltlong.lod1",
       "file": "structs/league_beltlong.lod1.glb",
-      "tris": 466,
+      "tris": 551,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Long conveyor: sixty metres that climb from nine metres to seventeen on three trestles, from afar",
@@ -25749,7 +25866,7 @@
     {
       "id": "struct.league.engineshed",
       "file": "structs/league_engineshed.glb",
-      "tris": 9684,
+      "tris": 9972,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Engine shed: an open hall for ship engines, two red arms leaning out over the yard with one on the hook",
@@ -25785,7 +25902,7 @@
     {
       "id": "struct.league.engineshed.lod1",
       "file": "structs/league_engineshed.lod1.glb",
-      "tris": 2306,
+      "tris": 2370,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Engine shed: an open hall for ship engines, two red arms leaning out over the yard with one on the hook, from afar",
@@ -25821,7 +25938,7 @@
     {
       "id": "struct.league.forgehall",
       "file": "structs/league_forgehall.glb",
-      "tris": 5517,
+      "tris": 5529,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Forge hall: sooted walls, three stacks, a furnace mouth glowing in a red frame",
@@ -25857,7 +25974,7 @@
     {
       "id": "struct.league.forgehall.lod1",
       "file": "structs/league_forgehall.lod1.glb",
-      "tris": 1324,
+      "tris": 1314,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Forge hall: sooted walls, three stacks, a furnace mouth glowing in a red frame, from afar",
@@ -29944,7 +30061,7 @@
     {
       "id": "struct.compact.loom",
       "file": "structs/compact_loom.glb",
-      "tris": 22643,
+      "tris": 23363,
       "license": "CC0",
       "source": "tools/bpy/compact_places.py",
       "description": "Loom hall of Sailbank, 50 x 40 m, 19 m to the dome: the great loom in its open mouth, a dye works beside it, galleries, a way over the roof",
@@ -29989,7 +30106,7 @@
     {
       "id": "struct.compact.loom.lod1",
       "file": "structs/compact_loom.lod1.glb",
-      "tris": 5428,
+      "tris": 5582,
       "license": "CC0",
       "source": "tools/bpy/compact_places.py",
       "description": "Loom hall of Sailbank, 50 x 40 m, 19 m to the dome: the great loom in its open mouth, a dye works beside it, galleries, a way over the roof, from afar",
@@ -34117,7 +34234,7 @@
     {
       "id": "struct.compact.coldhall",
       "file": "structs/compact_coldhall.glb",
-      "tris": 25177,
+      "tris": 26113,
       "license": "CC0",
       "source": "tools/bpy/compact_west.py",
       "description": "Cold hall of Rime Bay, 58 x 38 m, 13 m to the crown of its vault: three truck bays, the cold room behind them full of racks and ice, on its roof a deck with the office, a door out of it to the ice stair, a walk along the crown",
@@ -34159,7 +34276,7 @@
     {
       "id": "struct.compact.coldhall.lod1",
       "file": "structs/compact_coldhall.lod1.glb",
-      "tris": 6040,
+      "tris": 6265,
       "license": "CC0",
       "source": "tools/bpy/compact_west.py",
       "description": "Cold hall of Rime Bay, 58 x 38 m, 13 m to the crown of its vault: three truck bays, the cold room behind them full of racks and ice, on its roof a deck with the office, a door out of it to the ice stair, a walk along the crown, from afar",
@@ -43222,17 +43339,17 @@
     {
       "id": "struct.common.chalk_face",
       "file": "structs/common_chalk_face.glb",
-      "tris": 1884,
+      "tris": 854,
       "license": "CC0",
       "source": "tools/bpy/crossings_league.py",
-      "description": "Quarry face of Chalk Pass, 16 m long: sawn chalk in two lifts, 14 m, with a bench between them",
+      "description": "Quarry face of Chalk Pass, 16 m long: broken chalk in two lifts, 14 m, a bench between them and rubble at its foot",
       "author": "Space Adventure",
       "pbr": true
     },
     {
       "id": "struct.common.chalk_step",
       "file": "structs/common_chalk_step.glb",
-      "tris": 1512,
+      "tris": 1068,
       "license": "CC0",
       "source": "tools/bpy/crossings_league.py",
       "description": "Quarry face of Chalk Pass, 16 m long, in three lifts",
@@ -43242,7 +43359,7 @@
     {
       "id": "struct.common.chalk_end",
       "file": "structs/common_chalk_end.glb",
-      "tris": 1032,
+      "tris": 471,
       "license": "CC0",
       "source": "tools/bpy/crossings_league.py",
       "description": "Quarry face of Chalk Pass, 8 m long: closes a gap",
@@ -43339,10 +43456,10 @@
     {
       "id": "struct.common.salt_pan",
       "file": "structs/common_salt_pan.glb",
-      "tris": 1680,
+      "tris": 2038,
       "license": "CC0",
       "source": "tools/bpy/crossings_league.py",
-      "description": "A stretch of salt pan, 20 by 16 m: white crust cracked into plates, thin at the edge",
+      "description": "A stretch of salt pan, 20 by 16 m: a dull crust in plates of every size, thin and torn at the edge, gone into the dust there",
       "author": "Space Adventure",
       "pbr": true
     },
@@ -45086,7 +45203,7 @@
     {
       "id": "ship.lift.rivet",
       "file": "ships/lift_rivet.glb",
-      "tris": 31552,
+      "tris": 31556,
       "license": "CC0",
       "source": "tools/bpy/freighters.py",
       "description": "The home lift by Rivet Works, flown for the Breakwater Compact (docs/INTERPLANETARY.md). -Z forward, origin on the floor of the hold. Nodes: part.door.1 to 5 (the stern, the lowest leaf first) and part.gear.1 to 4, each with part.<name>.end where it goes; engine.0 to engine.5 at the lift engines, which blow along their own +Z; lamp.*.",
@@ -45110,7 +45227,7 @@
     {
       "id": "ship.lift.rivet.lod1",
       "file": "ships/lift_rivet.lod1.glb",
-      "tris": 7202,
+      "tris": 7206,
       "license": "CC0",
       "source": "tools/bpy/freighters.py",
       "description": "The home lift by Rivet Works, flown for the Breakwater Compact (docs/INTERPLANETARY.md). -Z forward, origin on the floor of the hold. Nodes: part.door.1 to 5 (the stern, the lowest leaf first) and part.gear.1 to 4, each with part.<name>.end where it goes; engine.0 to engine.5 at the lift engines, which blow along their own +Z; lamp.*, from afar.",
@@ -45130,6 +45247,698 @@
         "tex/frontier_tread_n.jpg",
         "tex/frontier_tread_r.jpg"
       ]
+    },
+    {
+      "id": "struct.common.stillage_supply",
+      "file": "structs/common_stillage_supply.glb",
+      "tris": 2508,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 16 cases of supplies: shows how full the store of its place is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_supply.lod1",
+      "file": "structs/common_stillage_supply.lod1.glb",
+      "tris": 540,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 16 cases of supplies: shows how full the store of its place is, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_supply_3",
+      "file": "structs/common_stillage_supply_3.glb",
+      "tris": 7260,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 48 cases of supplies, 4.2 m: shows how full the store of its place is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_supply_3.lod1",
+      "file": "structs/common_stillage_supply_3.lod1.glb",
+      "tris": 1428,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 48 cases of supplies, 4.2 m: shows how full the store of its place is, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_raw",
+      "file": "structs/common_stillage_raw.glb",
+      "tris": 2252,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 16 cases of raw freight: shows how full the store of its place is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_raw.lod1",
+      "file": "structs/common_stillage_raw.lod1.glb",
+      "tris": 510,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 16 cases of raw freight: shows how full the store of its place is, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_raw_3",
+      "file": "structs/common_stillage_raw_3.glb",
+      "tris": 6492,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 48 cases of raw freight, 4.2 m: shows how full the store of its place is",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.stillage_raw_3.lod1",
+      "file": "structs/common_stillage_raw_3.lod1.glb",
+      "tris": 1484,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stillage for 48 cases of raw freight, 4.2 m: shows how full the store of its place is, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "ship.carrier.rivet",
+      "file": "ships/carrier_rivet.glb",
+      "tris": 56812,
+      "license": "CC0",
+      "source": "tools/bpy/freighters.py",
+      "description": "The line freighter Sounding by Rivet Works, flown for the Breakwater Compact (docs/INTERPLANETARY.md). -Z forward, origin on the floor of the hold. Nodes: part.hatch.l.1 and 2 (-X in the game), part.hatch.r.1 and 2 (+X), the leaf towards the nose first, each with part.<name>.end where it goes; engine.0 to engine.3 at the exhausts, which blow along their own +Z; lamp.*.",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_ribs.jpg",
+        "tex/frontier_ribs_n.jpg",
+        "tex/frontier_ribs_r.jpg",
+        "tex/frontier_rooms.jpg",
+        "tex/frontier_rooms_n.jpg",
+        "tex/frontier_rooms_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "ship.carrier.rivet.lod1",
+      "file": "ships/carrier_rivet.lod1.glb",
+      "tris": 13816,
+      "license": "CC0",
+      "source": "tools/bpy/freighters.py",
+      "description": "The line freighter Sounding by Rivet Works, flown for the Breakwater Compact (docs/INTERPLANETARY.md). -Z forward, origin on the floor of the hold. Nodes: part.hatch.l.1 and 2 (-X in the game), part.hatch.r.1 and 2 (+X), the leaf towards the nose first, each with part.<name>.end where it goes; engine.0 to engine.3 at the exhausts, which blow along their own +Z; lamp.*, from afar.",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_ribs.jpg",
+        "tex/frontier_ribs_n.jpg",
+        "tex/frontier_ribs_r.jpg",
+        "tex/frontier_rooms.jpg",
+        "tex/frontier_rooms_n.jpg",
+        "tex/frontier_rooms_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_hall",
+      "file": "structs/compact_quay_hall.glb",
+      "tris": 21024,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Outer Quay, the dispatch hall of Lantern Reach: carts below, the hoist in the nave, galleries at 6 m on both sides",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plaster.jpg",
+        "tex/frontier_plaster_n.jpg",
+        "tex/frontier_plaster_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_ribs.jpg",
+        "tex/frontier_ribs_n.jpg",
+        "tex/frontier_ribs_r.jpg",
+        "tex/frontier_slabs.jpg",
+        "tex/frontier_slabs_n.jpg",
+        "tex/frontier_slabs_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_hall.lod1",
+      "file": "structs/compact_quay_hall.lod1.glb",
+      "tris": 5044,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Outer Quay, the dispatch hall of Lantern Reach: carts below, the hoist in the nave, galleries at 6 m on both sides, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plaster.jpg",
+        "tex/frontier_plaster_n.jpg",
+        "tex/frontier_plaster_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_ribs.jpg",
+        "tex/frontier_ribs_n.jpg",
+        "tex/frontier_ribs_r.jpg",
+        "tex/frontier_slabs.jpg",
+        "tex/frontier_slabs_n.jpg",
+        "tex/frontier_slabs_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_pad",
+      "file": "structs/compact_quay_pad.glb",
+      "tris": 8816,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Landing deck of Outer Quay, 72 x 70 m on marine piles, 4 m over the shore; its origin is the hall's",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_pad.lod1",
+      "file": "structs/compact_quay_pad.lod1.glb",
+      "tris": 2114,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Landing deck of Outer Quay, 72 x 70 m on marine piles, 4 m over the shore; its origin is the hall's, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_jetty",
+      "file": "structs/compact_quay_jetty.glb",
+      "tris": 1084,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "From the hall to the landing deck of Outer Quay: the fixed root of the bridge, its rails, a walk on each side; its origin is the hall's",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_platform",
+      "file": "structs/compact_quay_platform.glb",
+      "tris": 3884,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Platform of the hoist, 16 x 28 m, down; it rises 5.67 m",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.compact.quay_platform.lod1",
+      "file": "structs/compact_quay_platform.lod1.glb",
+      "tris": 44,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Platform of the hoist, 16 x 28 m, down; it rises 5.67 m, from afar",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.compact.quay_leaf",
+      "file": "structs/compact_quay_leaf.glb",
+      "tris": 1080,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Leaf of the bridge, 16 x 12 m, in under its root; it runs 12 m out",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_gate",
+      "file": "structs/compact_quay_gate.glb",
+      "tris": 180,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Gate of the hoist's shaft, 3.4 m, shut; it rises 2.4 m",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.compact.quay_door",
+      "file": "structs/compact_quay_door.glb",
+      "tris": 200,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Storm door of the hoist's mouth, one leaf of two, 8 x 10 m, shut; it runs 8.2 m aside",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_road",
+      "file": "structs/compact_quay_road.glb",
+      "tris": 204,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Haul road round a home capital, 4 degrees of a ring of 242 m, 10 m wide; +Y is outwards",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_road_out",
+      "file": "structs/compact_quay_road_out.glb",
+      "tris": 120,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Haul road, open outwards: before the gates of a yard",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_road_in",
+      "file": "structs/compact_quay_road_in.glb",
+      "tris": 36,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Haul road, open on both sides: where a street of the city meets it",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_road_end",
+      "file": "structs/compact_quay_road_end.glb",
+      "tris": 660,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "End of the haul road before Coil House: a barrier across it, and its board",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_sign",
+      "file": "structs/compact_quay_sign.glb",
+      "tris": 1132,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Way sign at the edge of Lantern Reach: Outer Quay one way, Coil House the other",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_fit",
+      "file": "structs/compact_quay_fit.glb",
+      "tris": 8615,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "What stands in Outer Quay's hall: lot racks, benches, chargers, floor marks, lamps; its origin is the hall's",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plaster.jpg",
+        "tex/frontier_plaster_n.jpg",
+        "tex/frontier_plaster_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_fit.lod1",
+      "file": "structs/compact_quay_fit.lod1.glb",
+      "tris": 2066,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "What stands in Outer Quay's hall: lot racks, benches, chargers, floor marks, lamps; its origin is the hall's, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plaster.jpg",
+        "tex/frontier_plaster_n.jpg",
+        "tex/frontier_plaster_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_apron",
+      "file": "structs/compact_quay_apron.glb",
+      "tris": 6839,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Apron of Outer Quay between the haul road and the hall, and on both sides of it: truck bays, kerbs, fence, masts; its origin is the hall's",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.compact.quay_apron.lod1",
+      "file": "structs/compact_quay_apron.lod1.glb",
+      "tris": 1640,
+      "license": "CC0",
+      "source": "tools/bpy/compact_quay.py",
+      "description": "Apron of Outer Quay between the haul road and the hall, and on both sides of it: truck bays, kerbs, fence, masts; its origin is the hall's, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.chalk_rough",
+      "file": "structs/common_chalk_rough.glb",
+      "tris": 854,
+      "license": "CC0",
+      "source": "tools/bpy/crossings_league.py",
+      "description": "Quarry face of Chalk Pass, 16 m long, split by a chute: rough, with much rubble",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.common.gorge_a",
+      "file": "structs/common_gorge_a.glb",
+      "tris": 730,
+      "license": "CC0",
+      "source": "tools/bpy/crossings_league.py",
+      "description": "A buttress in the wall of Spindle's gorge, 26 m wide and 15 m high, in broken layers",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.gorge_b",
+      "file": "structs/common_gorge_b.glb",
+      "tris": 430,
+      "license": "CC0",
+      "source": "tools/bpy/crossings_league.py",
+      "description": "Two ribs of rock in the wall of the gorge, 18 m wide and 11 m high",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.gorge_c",
+      "file": "structs/common_gorge_c.glb",
+      "tris": 240,
+      "license": "CC0",
+      "source": "tools/bpy/crossings_league.py",
+      "description": "A ledge of rock in the wall of the gorge, 12 m wide and 6 m high",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.gorge_rim",
+      "file": "structs/common_gorge_rim.glb",
+      "tris": 410,
+      "license": "CC0",
+      "source": "tools/bpy/crossings_league.py",
+      "description": "The rim of the gorge breaks off, 22 m wide and 5 m high",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.salt_pan.lod1",
+      "file": "structs/common_salt_pan.lod1.glb",
+      "tris": 489,
+      "license": "CC0",
+      "source": "tools/bpy/crossings_league.py",
+      "description": "A stretch of salt pan, 20 by 16 m: a dull crust in plates of every size, thin and torn at the edge, gone into the dust there, from afar",
+      "author": "Space Adventure",
+      "pbr": true
     }
   ],
   "palettes": {

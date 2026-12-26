@@ -203,17 +203,17 @@ func TestPack(t *testing.T) {
 	t.Log(count)
 }
 
-// A place with "frost" lies in snow, and that changes no colour and no tree of any other place.
+// A place with "frost" lies in snow and one with "rust" in red dust, and that changes no colour and no tree of any other place.
 func TestFrostStaysHome(t *testing.T) {
 	t.Parallel()
 	g, _ := made()
 	bare := *g
-	bare.frosts = nil
-	if len(g.frosts) == 0 {
-		t.Fatal("no place has frost")
+	bare.frosts, bare.rusts = nil, nil
+	if len(g.frosts) == 0 || len(g.rusts) == 0 {
+		t.Fatal("no place has frost, or none has rust")
 	}
 	home := func(d Vec) bool {
-		for _, f := range g.frosts {
+		for _, f := range slices.Concat(g.frosts, g.rusts) {
 			if f.at.Sub(metres(d)).Len() < f.r+260 {
 				return true
 			}
@@ -226,7 +226,7 @@ func TestFrostStaysHome(t *testing.T) {
 		d := terrain.Normalize(terrain.DirOf(i/n/n, 2*float64(i%n)/latticeN-1, 2*float64(i/n%n)/latticeN-1))
 		for k := range 3 {
 			if j := k*terrain.NumFaces*n*n + i; with[j] != without[j] {
-				if changed++; k != 2 || !home(d) {
+				if changed++; !home(d) {
 					t.Fatalf("frost changes the land %.0f m from its place", g.frosts[0].at.Sub(metres(d)).Len())
 				}
 			}

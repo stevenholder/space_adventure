@@ -23,6 +23,7 @@ import (
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
+	"space-adventure/server/internal/terrain"
 )
 
 // Haven and space on two hosts with a gateway in front, and one pilot who
@@ -54,6 +55,8 @@ func startSector(t *testing.T, st *store.Store, place string, o MeshOptions) *se
 		t.Fatal(err)
 	}
 	*s.reg.PlaceByID("space") = defs.Place{ID: "space", Name: "Space", Origin: spaceAt}
+	// Haven turns, nine times as fast as it will: its border moves at 30 m/s.
+	s.reg.PlaceByID("haven").Day = &defs.Day{Length: 600, Pole: terrain.Normalize(terrain.Vec{0, .6, -.8})}
 	if place == "space" && len(s.ferries.lines) != 0 {
 		t.Fatal("open space flies Haven's shuttles")
 	}
@@ -539,11 +542,14 @@ func TestTravelThereAndBack(t *testing.T) {
 				}
 			}
 		}
-		if tr.Offset == nil || sim.Vec(*tr.Offset) != want {
-			t.Fatalf("offset %v, want %v", tr.Offset, want)
+		if tr.Offset == nil || tr.Turn == nil || tr.Spin == nil || math.Abs(sim.Vec(*tr.Offset).Len()-want.Len()) > 1e-6 {
+			t.Fatalf("offset %v, turn %v, spin %v, want %v and both", tr.Offset, tr.Turn, tr.Spin, want)
+		}
+		if s := sim.Vec(*tr.Spin).Len(); math.Abs(s-2*math.Pi/600) > 1e-9 {
+			t.Errorf("a spin of %v", s)
 		}
 		// One path: no jump longer than the ship flew while it was held.
-		if jump := f.path[k].Sub(f.path[k-1].Add(want)).Len(); jump > 80*0.5 {
+		if jump := f.path[k].Sub(sim.Rotate(*tr.Turn, f.path[k-1]).Add(*tr.Offset)).Len(); jump > 80*0.5 {
 			t.Errorf("the ship jumped %.1f m", jump)
 		} else {
 			t.Logf("across the border in one step of %.1f m", jump)

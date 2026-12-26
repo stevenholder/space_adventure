@@ -37,15 +37,22 @@ internal sealed record SkyBody(string Id, string Owner, string Text, Color Tint,
 
 internal partial class SolarSystem : Node3D
 {
+    private static readonly StringName Solid = "solid", Strength = "strength", LimbName = "limb", Air = "air", Sun = "sun"; // set in every frame
     private const float Near = 6000, Far = 9500; // drawn at its true distance up to Near, never beyond Far
     private const float GroundFrom = 6000, GroundTo = 7200; // where Haven's terrain gives way to its ball
 
-    private sealed record Body(PlaceDef Place, Vec3 At, MeshInstance3D Ball, ShaderMaterial Paint, MeshInstance3D Glow);
+    private sealed record Body(PlaceDef Place, MeshInstance3D Ball, ShaderMaterial Paint, MeshInstance3D Glow)
+    {
+        internal Vec3 At => Place.Middle;
+    }
     private readonly List<Body> _bodies = new();
     private readonly Body _sun;
     private Body _home; // whose ground is drawn
     private readonly Tags _tags = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
-    private readonly List<(StationDef Def, Vec3 At, PlaceDef Over)> _stations = new(); // Over is null for one in open space
+    private readonly List<(StationDef Def, PlaceDef Of)> _stations = new();
+
+    /// <summary>Where a station is now: it goes round with its planet, over one spot of it.</summary>
+    private static Vec3 Now((StationDef Def, PlaceDef Of) s) => s.Of.InSystem(At(s.Def.Pos), Frame.Time);
     private bool _away;
 
     /// <summary>The body chosen on the map: its tag is drawn brighter.</summary>
@@ -73,13 +80,13 @@ internal partial class SolarSystem : Node3D
             var ball = Mesh(new SphereMesh { Radius = 1, Height = 2, RadialSegments = 96, Rings = 48 }, paint);
             MeshInstance3D glow = star ? Mesh(new QuadMesh { Size = new(2, 2) }, HavenCoast.Paint(Corona)) : null;
             if (star) glow.MaterialOverride.RenderPriority = -1; // behind its own disc
-            var body = new Body(p, At(p.Origin), ball, paint, glow);
+            var body = new Body(p, ball, paint, glow);
             _bodies.Add(body);
             if (star) _sun = body;
             if (p.Id == "haven") _home = body;
         }
         foreach (PlaceDef p in places)
-            foreach (StationDef s in p.Stations) _stations.Add((s, At(p.Origin) + At(s.Pos), p.Space ? null : p));
+            foreach (StationDef s in p.Stations) _stations.Add((s, p));
         hud.AddChild(_tags);
         hud.MoveChild(_tags, 0);
         _tags.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -102,7 +109,7 @@ internal partial class SolarSystem : Node3D
             if (_bodies.Find(b => b.Place.Id == Chosen) is { } b) return (b.Place.Name, b.At, b.Place.Radius, b.Place.Enter, SkyBody.Of(Chosen).Ink);
             // A cruise ends at the border of the planet a station is over.
             return _stations.Find(s => s.Def.Id == Chosen) is { Def: not null } st
-                ? (st.Def.Name, st.At, 60, st.Over == null ? CruiseRules.Station : st.Over.Enter + CruiseRules.Clear, new Color("fff0cf")) : null;
+                ? (st.Def.Name, Now(st), 60, st.Of.Space ? CruiseRules.Station : st.Of.Enter + CruiseRules.Clear, new Color("fff0cf")) : null;
         }
     }
 
@@ -114,36 +121,39 @@ internal partial class SolarSystem : Node3D
     /// <summary>
     /// Per frame. air is 1 under a planet's sky and 0 in space (Boot.AirAt).
     /// ground is the terrain of the planet that is drawn, light the one sunlight there is.
-    /// Everything in here counts from open space's middle, whatever place we are in.
+    /// Everything in here counts as the system does, whatever place we are in, and
+    /// is drawn along the axes of drawnOf, as all of the picture is (Frame.Turn).
     /// </summary>
     internal void Look(Camera3D eye, float air, Node3D ground, DirectionalLight3D light, bool tags, PlaceDef here, PlaceDef drawnOf)
     {
         if (drawnOf != null && _home?.Place.Id != drawnOf.Id) { _home = _bodies.Find(b => b.Place.Id == drawnOf.Id); _away = true; }
         if (eye == null) return;
         Vector3 drawn = eye.GlobalPosition;
-        Vec3 from = Frame.Where(drawn) + (here == null ? Vec3.Zero : At(here.Origin)); // in 64 bits: these are far away
+        Vec3 from = here?.InSystem(Frame.Where(drawn), Frame.Time) ?? Frame.Where(drawn); // in 64 bits: these are far away
+        Quat axes = drawnOf == null ? Quat.Identity : drawnOf.Turn(Frame.Time).Back;
+        Vector3 Drawing(Vec3 v) => Frame.ToGodot(Quat.Rotate(axes, v));
         foreach (Body b in _bodies)
         {
-            Vector3 way = Frame.ToGodot(b.At - from);
+            Vector3 way = Drawing(b.At - from);
             float d = way.Length();
             if (d < 1) continue;
             float k = Drawn(d) / d, size = (float)b.Place.Radius * k;
             float solid = b == _home ? Mathf.SmoothStep(GroundFrom, GroundTo, d) : 1;
             if (solid < 1) { k *= .9f; size *= .9f; } // as large, but clear of the terrain it fades over
             b.Ball.Visible = solid > 0 && (b != _sun || air < 1); // by day the sky draws the sun
-            b.Ball.GlobalTransform = new Transform3D(Basis.FromScale(Vector3.One * size), drawn + way * k);
-            b.Paint.SetShaderParameter("solid", b == _sun ? 1 - air : solid);
+            b.Ball.GlobalTransform = new Transform3D(Frame.BasisOf(axes * b.Place.Turn(Frame.Time)).Scaled(Vector3.One * size), drawn + way * k);
+            b.Paint.SetShaderParameter(Solid, b == _sun ? 1 - air : solid);
             if (b.Glow != null)
             {
                 b.Glow.Visible = b.Ball.Visible;
                 Basis face = eye.GlobalBasis.Orthonormalized();
                 b.Glow.GlobalTransform = new Transform3D(face.Scaled(Vector3.One * size * 6), drawn + way * k);
-                ((ShaderMaterial)b.Glow.MaterialOverride).SetShaderParameter("strength", 1 - air);
-                ((ShaderMaterial)b.Glow.MaterialOverride).SetShaderParameter("limb", Limb((float)b.Place.Radius, d));
+                ((ShaderMaterial)b.Glow.MaterialOverride).SetShaderParameter(Strength, 1 - air);
+                ((ShaderMaterial)b.Glow.MaterialOverride).SetShaderParameter(LimbName, Limb((float)b.Place.Radius, d));
                 continue;
             }
-            b.Paint.SetShaderParameter("air", air);
-            if (_sun != null) b.Paint.SetShaderParameter("sun", Frame.ToGodot((_sun.At - b.At).Normalized()));
+            b.Paint.SetShaderParameter(Air, air);
+            if (_sun != null) b.Paint.SetShaderParameter(Sun, Frame.ToGodot(Quat.Rotate(b.Place.Turn(Frame.Time).Back, (_sun.At - b.At).Normalized()))); // along its own axes
         }
 
         // Out here the terrain is a speck that the depth buffer cannot sort,
@@ -152,9 +162,9 @@ internal partial class SolarSystem : Node3D
         if (ground != null) ground.Visible = !away;
         if (_sun != null && light != null && _home != null && (away || _away || _home.Place.Id != "haven"))
         {
-            Vector3 way = Frame.ToGodot((_sun.At - (away ? from : _home.At)).Normalized());
+            Vector3 way = Drawing((_sun.At - (away ? from : _home.At)).Normalized());
             if (!away && _home.Place.Id != "haven")
-                way = WorldLook.Sunlight(way, Frame.ToGodot((from - _home.At).Normalized()), air, ground);
+                way = WorldLook.Sunlight(way, Drawing((from - _home.At).Normalized()), air, ground);
             light.LookAtFromPosition(Vector3.Zero, -way, Mathf.Abs(way.Y) > .99f ? Vector3.Right : Vector3.Up);
         }
         _away = away;
@@ -164,14 +174,14 @@ internal partial class SolarSystem : Node3D
         {
             foreach (Body b in _bodies)
                 Tag(b.Place.Name, b.At, (float)b.Place.Radius, SkyBody.Of(b.Place.Id).Ink, b.Place.Id == Chosen);
-            foreach (var (def, at, over) in _stations)
-                if (over == null || (at - from).Length < 30000) Tag(def.Name, at, 60, new("fff0cf"), def.Id == Chosen);
+            foreach (var s in _stations)
+                if (s.Of.Space || (Now(s) - from).Length < 30000) Tag(s.Def.Name, Now(s), 60, new("fff0cf"), s.Def.Id == Chosen);
         }
         _tags.QueueRedraw();
 
         void Tag(string name, Vec3 at, float radius, Color ink, bool chosen)
         {
-            Vector3 way = Frame.ToGodot(at - from);
+            Vector3 way = Drawing(at - from);
             float d = way.Length();
             // Beside you it needs no name, and behind Haven it is not seen.
             if (d < radius * 2.2f + 300 || eye.IsPositionBehind(drawn + way / d) || Hidden(from, at)) return;

@@ -13,15 +13,19 @@ namespace SpaceAdventure.Game;
 
 internal static class WorldLook
 {
-    /// <summary>The colours of one planet. City is how far out its streets reach; Sea 0 for a dry one.</summary>
+    private static readonly StringName SunWay = "sun_way"; // set in every frame
+    private static readonly NodePath LandPath = "Land";
+
+    /// <summary>The colours of one planet. City is how far out its streets reach; Sea 0 for a dry one. Quay is the
+    /// angle of its launch yard, Road the one where the haul road begins (docs/visual/homes/launch); 0 for none.</summary>
     private sealed record Kind(string Low, string High, string Rock, string Vein, string Yard, string Shore,
         string Zenith, string Haze, string Fog, float FogDensity, float City, float Sea, string Deep, string Shoal,
-        string Plant, string Bloom, float Tall, int Plants);
+        string Plant, string Bloom, float Tall, int Plants, float Quay = 0, float Road = 0);
 
     private static readonly Dictionary<string, Kind> Kinds = new()
     {
         ["tidemark"] = new("4d6a35", "8b8a45", "3f444b", "23272d", "74767a", "8f8a76", "2a5f9e", "b9d2df", "9dbfd2", .0017f, 205, 1498.8f, "0b3f63", "2f98a0",
-            "7f8f3a", "e0c04a", .5f, 7000),
+            "7f8f3a", "e0c04a", .5f, 7000, 343, 285),
         ["cinderbank"] = new("a8623c", "c98c4e", "7a3626", "3c2a2b", "8a6b55", "a8623c", "2f6db0", "ecc9a2", "d9ab84", .0015f, 205, 0, "", "",
             "a99a4a", "c8402a", .55f, 4200),
         ["ilex"] = new("33602b", "6f8f3b", "5b5a55", "39433c", "a39a80", "b5a67c", "2b74a6", "cfe6d2", "a9cfc0", .0016f, 212, 1498.8f, "0f5a5c", "4fc0ad",
@@ -240,10 +244,21 @@ internal static class WorldLook
             way = sun.Lerp(day, air);
             way = way.Length() < .05f ? day : way.Normalized();
         }
-        _sky?.SetShaderParameter("sun_way", way);
-        _sea?.SetShaderParameter("sun_way", way);
-        ground?.GetNodeOrNull<Land>("Land")?.Sunlight(way);
+        _sky?.SetShaderParameter(SunWay, way);
+        _sea?.SetShaderParameter(SunWay, way);
+        ground?.GetNodeOrNull<Land>(LandPath)?.Sunlight(way);
         return way;
+    }
+
+    /// <summary>Whether a point east and north of a home capital is in its launch yard or on the way there
+    /// (tools/gen_worlds.py): nothing grows through a floor or a road.</summary>
+    private static bool Trodden(Kind k, double e, double n)
+    {
+        double r = Math.Sqrt(e * e + n * n), angle = (Math.Atan2(n, e) * 180 / Math.PI + 360) % 360;
+        double q = (angle - k.Quay) * Math.PI / 180, v = r * Math.Cos(q) - 268, u = r * Math.Sin(q);
+        return v > -30 && v < 102 && Math.Abs(u) < 42
+            || r > 233 && r < 249 && angle > k.Road - 5 && angle < 356
+            || Math.Abs(n + 30) < 7 && e > 0 && r < 240;
     }
 
     /// <summary>Tufts and flowers around the cities, thinner with the distance. Nobody stops at one.</summary>
@@ -260,6 +275,7 @@ internal static class WorldLook
                 double a = rand() * Math.Tau, r = k.City - 12 + 330 * Math.Pow(rand(), 1.6);
                 Vec3 dir = (up * Math.Cos(r / ground.Datum) + (east * Math.Cos(a) + north * Math.Sin(a)) * Math.Sin(r / ground.Datum)).Normalized();
                 double size = (.6 + .9 * rand()) * k.Tall, turn = rand() * Math.Tau;
+                if (k.Quay != 0 && Trodden(k, r * Math.Cos(a), r * Math.Sin(a))) continue;
                 double at = ground.SampleRadius(dir);
                 if (at < ground.Datum - .4 || ground.Slope(dir) > .5) continue;
                 Vector3 y = Frame.ToGodot(dir), x = y.Cross(new Vector3((float)Math.Cos(turn), .3f, (float)Math.Sin(turn))).Normalized();

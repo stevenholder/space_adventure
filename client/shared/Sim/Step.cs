@@ -235,7 +235,7 @@ namespace SpaceAdventure.Sim
             {
                 if (c.Kind == ColliderKind.Box)
                 {
-                    if (!Collide.TopFace(c, s.Pos, up, out Vec3 face, out Vec3 top) || Vec3.Dot(face, up) < Math.Cos(TerrainField.MaxSlope) || Vec3.Dot(s.Vel, up) > .1) continue;
+                    if (!Collide.TopFace(c, s.Pos, up, out Vec3 face, out Vec3 top) || Vec3.Dot(face, up) < Math.Cos(TerrainField.MaxSlope) || Math.Min(Vec3.Dot(s.Vel, up), Vec3.Dot(s.Vel, face)) > .1) continue;
                     double h = Vec3.Dot(top - s.Pos, face);
                     if (h <= best) continue;
                     if (walked)
@@ -253,7 +253,7 @@ namespace SpaceAdventure.Sim
                 if (Vec3.Dot(d,d) > 9) continue;
                 var q = c.Rot;
                 Vec3 p = Quat.Rotate(new Quat(-q.X,-q.Y,-q.Z,q.W),d);
-                if (Math.Abs(p.X)>c.Half.X || Math.Abs(p.Z)>c.Half.Z) continue;
+                if (Math.Abs(p.X)>c.Half.X+Collide.TopSlack || Math.Abs(p.Z)>c.Half.Z+Collide.TopSlack) continue;
                 Vec3 n = Quat.Rotate(q,new Vec3(0,1,0));
                 double dy = c.Half.Y-p.Y;
                 if (dy<=best || Vec3.Dot(s.Vel,n)>.1) continue;

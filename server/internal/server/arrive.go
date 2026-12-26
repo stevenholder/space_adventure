@@ -427,7 +427,7 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		c.ident.mesh.crew = came // before anybody can save one of them
 		c.ident.start()
 		arrive := protocol.EncodeTransfer(protocol.Transfer{ID: transfer, Phase: protocol.PhaseArrive, Place: s.mesh.place.ID,
-			Offset: (*[3]float64)(&snap.Offset), IDs: ids})
+			Offset: (*[3]float64)(&snap.Offset), Turn: (*[4]float64)(snap.Turn), Spin: (*[3]float64)(snap.Spin), IDs: ids})
 		c.send(msg{replay: append(append([][]byte{arrive}, s.worldFrames(c)...), lookFrames(c.entity)...)})
 		s.publish(c)
 	}
@@ -486,7 +486,7 @@ func (s *Server) arriveIn(snap *shipSnapshot) *vehicle {
 // and of every ship. Under s.mu.
 func (s *Server) openSpace() sim.Vec {
 	p := s.firstPlanet()
-	over := shift(p, s.mesh.here).Add(sim.Vec{0, p.Leave + 200, 0})
+	over := sim.NewCrossing(p, s.mesh.here, s.unix()).Pos(sim.Vec{0, p.Leave + 200, 0})
 	for n := 0; ; n++ { // side by side, further and further out
 		at := over.Add(sim.Vec{float64(n%5-2) * 40, 0, float64(n/5) * 40})
 		if !slices.ContainsFunc(s.worldEnts, func(e *sim.Ent) bool { return sim.Vec(e.Pos).Sub(at).Len() < 30 }) {

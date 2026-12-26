@@ -121,10 +121,22 @@ namespace SpaceAdventure.Game.UI
         public static string Name(Key k)
         {
             if (k == Key.None) return "—";
+            // The HUD asks for a dozen in every frame; they change only with the keyboard's layout.
+            int layout = Headless ? -1 : DisplayServer.KeyboardGetCurrentLayout();
+            if (layout != _layout) { _layout = layout; Printed.Clear(); }
+            return Printed.TryGetValue(k, out string name) ? name : Printed[k] = Print(k);
+        }
+
+        private static int _layout = -2;
+        private static readonly bool Headless = DisplayServer.GetName() == "headless";
+        private static readonly Dictionary<Key, string> Printed = new();
+
+        private static string Print(Key k)
+        {
             Key shown = Key.None;
             // The headless display server has no keyboard: the call logs an
             // ERROR line (it does not throw), and godot-cli fails a run on one.
-            if (DisplayServer.GetName() != "headless")
+            if (!Headless)
                 try { shown = DisplayServer.KeyboardGetKeycodeFromPhysical(k); } catch (Exception) { }
             if (shown == Key.None) shown = k;
             string s = OS.GetKeycodeString(shown);

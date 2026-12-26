@@ -75,8 +75,15 @@ namespace SpaceAdventure.Game
 
         public void Reset() => _has = false;
 
-        /// <summary>Everything is counted from another point now: nothing moved.</summary>
-        public void Shift(Vec3 by) { _prev += by; _cur += by; Pos += by; }
+        /// <summary>Everything is counted from another point and along other axes now: nothing moved.</summary>
+        public void Cross(Crossing by)
+        {
+            _prev = by.Pos(_prev); _cur = by.Pos(_cur); Pos = by.Pos(Pos);
+            _err = Quat.Rotate(by.Turn, _err);
+            // The offset is before the pose: err·rot turned as a whole is turn·err·turn⁻¹ · turn·rot.
+            _errQ = by.Turn * _errQ * by.Turn.Back;
+            _prevQ = by.Turn * _prevQ; _curQ = by.Turn * _curQ; Rot = by.Turn * Rot;
+        }
 
         private void Teleport(Vec3 pos, Quat q)
         {

@@ -145,6 +145,7 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
 - **Ids:** `struct.<compact|league|assembly>.<piece>`; what all share is `struct.common.<piece>`,
   and what the small places need `struct.wild.<piece>`.
 - **Frame:** 1 unit is 1 m; origin on the ground in the middle of the footprint; the front is +Z in the game.
+  A piece is flat and the ground is round: 120 m from its origin it hangs 1.5 m over it.
 - **Solids come from the model.** The Blender script marks them as it builds, and the export writes
   `art/structs/<file>.solids.json` beside the model: `solids` (`kind` box or tread, `center`, `half`,
   `quat`) and `points` (`name`, `pos`, `yaw` in degrees, as in a zone file). Nobody types a collider. A doorway is a gap, never a box.
@@ -156,6 +157,10 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
   takes the owner's colour and emblem. In `mark.awning`, cloth in a faction's colour takes the owner's. Where
   nobody holds the place all of them are grey with a hollow diamond. A sign that says what a house is (a clinic's
   cross, a name) goes outside a mark, or in one without a plate in a faction's colour.
+- **Stores and work:** nodes `stock_raw_N`, `stock_supply_N` and `stock_work_N` are the N-th case of what the
+  place has, and drawn when it has that many; `work_*` moves only while the place works
+  ([FRONTIER-WAR.md](FRONTIER-WAR.md) "A yard shows its store"). None of them has a solid. A piece with raw or
+  supply cases has no `mark.*`.
 - **Work buildings are enterable:** two ways in on foot at least, an upper level or a way to the roof,
   a truck bay, and no spot that sees every door. About a third of the homes are enterable.
 - **Budgets:** building 14,000 triangles, landmark 30,000, small prop 3,000, with a `lod1` (a
@@ -183,7 +188,7 @@ A site file is the layout of one place, in metres east and north of its node in
 [world.json](visual/frontier/world.json): `level` (the pads that are levelled: east, north, width,
 depth, height, yaw; `slope` is how steep the ground runs from its edge, .65 if left out), `cut` (channels and gorges: `points` and `width`, or a `polygon`; `depth` is its floor and `water` its
 surface, metres over the node, no `water` leaves it dry; `wall` is how steep its sides rise, 2.5 if left out), `frost` (optional: metres round the node
-where the ground is snow all year and the trees are spruce, with 150 m to thin out), `roads`, `put` (`id`,
+where the ground is snow all year and the trees are spruce, with 150 m to thin out), `rust` (the same for the red ground, red cliffs and dry trees of the League), `roads`, `put` (`id`,
 east, north, yaw, height), `people` and `nodes`. Heights are metres over the node; what has none stands on the ground there.
 East and north are measured at the node's height, not at the sea's, for the ground as for the pieces: 400 m over a node 58 m high are 4.6 m less at the sea.
 No tree or rock of the land grows within 7 m of a piece.

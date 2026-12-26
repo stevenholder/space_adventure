@@ -102,6 +102,7 @@ internal sealed record HavenLook(string Hair, string Dye, string Skin, string Ja
             }
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,data,flags:source.SurfaceGetFormat(i)&Mesh.ArrayFormat.FlagUse8BoneWeights);
             mesh.SurfaceSetMaterial(i,source.SurfaceGetMaterial(i));
+            AssetRegistry.Keep(mesh,i,data);
         }
         return mesh;
     }

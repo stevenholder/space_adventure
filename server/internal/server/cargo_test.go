@@ -51,7 +51,7 @@ func (s *Server) cargoStep(faction string, run freight.Run, sec float64) {
 }
 
 // The lift is at the yard until it is sent, at the station when it is due, stands
-// there while it is unloaded, and is home when its way back is over; it comes to
+// there while it is unloaded, and at home while it is loaded; it comes to
 // nothing solid on the way, and never jumps.
 func TestCargoLift(t *testing.T) {
 	for _, w := range []string{"tidemark", "cinderbank", "ilex"} {
@@ -97,6 +97,10 @@ func TestCargoLift(t *testing.T) {
 				s.cargoStep(f, run, 6)
 				if !stands() || at().Sub(berth).Len() > .01 {
 					t.Errorf("%s: it does not wait to be unloaded", w)
+				}
+				s.cargoStep(f, run, 46)
+				if !stands() || at().Sub(home).Len() > .01 {
+					t.Errorf("%s: it does not wait to be loaded", w)
 				}
 			}
 		}
@@ -160,7 +164,7 @@ func TestCargoFreighter(t *testing.T) {
 			home, there string
 		}{
 			{out, 0, "stands", ""}, {out, 1, "flies", ""}, {out, 39, "flies", ""}, {out, 41, "", ""}, {out, 259, "", ""}, {out, 261, "", "flies"}, {out, 300, "", "flies"},
-			{back, 0, "", "stands"}, {back, 59, "", "stands"}, {back, 61, "", "flies"}, {back, 101, "", ""}, {back, 259, "", ""}, {back, 261, "flies", ""}, {back, 300, "flies", ""},
+			{back, 0, "", "stands"}, {back, 59, "", "stands"}, {back, 61, "", "flies"}, {back, 101, "", ""}, {back, 184, "", ""}, {back, 186, "flies", ""}, {back, 224, "flies", ""}, {back, 226, "stands", ""}, {back, 300, "stands", ""},
 		} {
 			for _, h := range []struct {
 				s    *Server
@@ -187,7 +191,7 @@ func TestCargoFreighter(t *testing.T) {
 			ship     *cargoShip
 			run      freight.Run
 			from, to float64
-		}{{home, berth, out, 0, 39.9}, {there, pier, out, 260.1, 300}, {there, pier, back, 0, 99.9}, {home, berth, back, 260.1, 300}} {
+		}{{home, berth, out, 0, 39.9}, {there, pier, out, 260.1, 300}, {there, pier, back, 0, 99.9}, {home, berth, back, 185.1, 300}} {
 			h.s.mu.Lock()
 			solids, last := h.ship.st.Colliders(), sim.Vec{}
 			for sec := h.from; sec <= h.to+.001; sec += .1 {

@@ -12,6 +12,7 @@
 //
 // Commands (args are space separated):
 //   shot <name>                 save <dir>/<name>.png and a `pt: state` line
+//   perf <name> <s> [deg/s] [max fps] / part <what> on|off / census / whole / pair   where a frame's time goes (Boot.Perf.cs)
 //   state                       log credits, carry, bag, worn, health, notice
 //   wait <s>                    let time pass
 //   waitchannel [max]           wait for a channel, or for a table's whole queue and take it all
@@ -122,6 +123,13 @@ namespace SpaceAdventure.Game
             if (_terrain.At(_predictor.State.Pos).Deck is { } deck) return Frame.Draw(deck.At(x, y, z));
             double r = _terrain.Datum;
             return Frame.Draw(new Vec3(x, Math.Sqrt(r * r - x * x - z * z), z).Normalized() * (r + y));
+        }
+
+        /// <summary>A spot of a place, east and north of its middle as in its site file, up from where our feet are.</summary>
+        private Vector3 PtSite(string place, double east, double north, double up)
+        {
+            Vec3 m = _war.Places[place].Dir, n = new Vec3(0, 0, 1).RejectFrom(m).Normalized(), e = Vec3.Cross(m, n);
+            return Frame.Draw((m * _war.Datum + e * east + n * north).Normalized() * (_predictor.State.Pos.Length + up));
         }
 
         private (int All, int Over, double Most) _corrections;
@@ -386,6 +394,11 @@ namespace SpaceAdventure.Game
                     GD.Print($"pt: scale {a[1]}, {Engine.GetFramesPerSecond()} fps");
                     break;
                 case "state": GD.Print($"pt: state {PtState()}"); break;
+                case "perf": await PtPerf(a[1], F(a[2]), a.Length > 3 ? F(a[3]) : 0, a.Length > 4 ? int.Parse(a[4]) : 0); break; // Boot.Perf.cs
+                case "part": PtPart(a[1], a[2] == "on"); await Wait(.5); break;
+                case "census": PtCensus(); break;
+                case "whole": OneBody.Off = a[1] == "none"; OneBody.Always = a[1] == "auto" ? null : a[1] == "on"; break;
+                case "pair": await PtPair(a[1], F(a[2]), a[3]); break;
                 case "note": GD.Print($"pt: note {rest}"); break;
                 case "wait": await Wait(F(a[1])); break;
                 case "waitchannel":
@@ -1052,8 +1065,8 @@ namespace SpaceAdventure.Game
                     GD.Print($"pt: to {a[1]} {a[2]}: at {PtHere()}");
                     break;
                 }
-                case "look": // look <x> <y> <z>: at that point of the same frame
-                    _fps.FaceToward(Eye, PtSpot(F(a[1]), F(a[2]), F(a[3])));
+                case "look": // look <x> <y> <z>: at that point of the same frame; look <place> <east> <north> <up>: as its site file has it, up from our feet
+                    _fps.FaceToward(Eye, a.Length == 5 ? PtSite(a[1], F(a[2]), F(a[3]), F(a[4])) : PtSpot(F(a[1]), F(a[2]), F(a[3])));
                     await Wait(0.3);
                     GD.Print($"pt: look: '{_interact.Prompt}' from {PtHere()}");
                     break;

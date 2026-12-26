@@ -11,7 +11,7 @@
  */
 import { writeFileSync } from 'node:fs'
 import { MSG, SEAT, OP, ACTION, TYPE_SHIP, encodeBoard, frame, norm3, len3, dot3 } from './lib/wire.mjs'
-import { play, until, flyAlong, sleep, sub, skyward } from './lib/pilot.mjs'
+import { play, until, flyAlong, sleep, sub, skyward, turnOf } from './lib/pilot.mjs'
 
 const evidence = { checks: [], crossings: [] }
 let fails = 0
@@ -64,6 +64,18 @@ await sleep(600)
 check('approach, hold, arrive', a.phases.map((p) => p.phase).join() === 'approach,hold,arrive', a.phases.map((p) => p.phase + (p.reason ? ':' + p.reason : '')).join())
 check('the new place came ahead: no ground', a.place.join() === 'colliders,props', a.place.join())
 let r = crossed(0)
+// docs/SOLAR-SYSTEM.md "A border that turns": out by how Haven stands, back by the opposite.
+const haven = a.defs.system.find((p) => p.id === 'haven')
+const turned = (c, n, way) => {
+  const at = phase('arrive', n)
+  if (!at) return { ok: false, detail: 'it did not arrive' }
+  const was = turnOf(haven, c.clock() - (performance.now() - at.at) / 1000), q = at.turn ?? [0, 0, 0, 1]
+  const off = 2 * Math.acos(Math.min(1, Math.abs(q[3] * was[3] + way * (q[0] * was[0] + q[1] * was[1] + q[2] * was[2])))) * 180 / Math.PI
+  return { ok: off < 0.1 && !at.turn === !haven.day && !at.spin === !haven.day, detail: haven.day ? `${off.toFixed(3)} degrees off, spin ${at.spin}` : 'it stands still' }
+}
+check('both hosts tell the same time', Math.abs(a.clock() - watcher.clock()) < 0.3, `${(a.clock() - watcher.clock()).toFixed(3)} s apart`)
+let t = turned(a, 0, 1)
+check('it is turned as Haven is', t.ok, t.detail)
 check('one flight: no step longer than the ship flies in a few ticks', r && r.largest_step_m < 20, JSON.stringify(r))
 check('held for less than half a second', r && r.held_ms < 500)
 check('still in the ship, in space', a.ship() && len3(a.ship().pos) > 2750, a.ship() && `${len3(a.ship().pos).toFixed(0)} m`)
@@ -73,7 +85,7 @@ const beyond = () => len3(watcher.ents.get(ship)?.pos ?? [0, 0, 0])
 check('Haven still sees it, on the other side', watcher.spawns.has(ship) && await until(() => beyond() > 2860, 3000), `${beyond().toFixed(0)} m`)
 
 // ---- the line breaks in space --------------------------------------------
-const last = a.path.at(-1), first = { phases: a.phases, acks: a.acks }
+const last = a.ship().pos, first = { phases: a.phases, acks: a.acks }
 const backwards = (acks) => acks.some((x, i) => i && ((x - acks[i - 1]) << 16 >> 16) < 0)
 check('acknowledged inputs only rise', !backwards(first.acks))
 a.steer = () => [[0, 0, 0, 0], 0]
@@ -91,6 +103,8 @@ await until(() => phase('arrive', 0), 60000)
 await sleep(600)
 check('back to Haven the same way', a.phases.map((p) => p.phase).join() === 'approach,hold,arrive', a.phases.map((p) => p.phase + (p.reason ? ':' + p.reason : '')).join())
 check('its ground came ahead', a.place.join() === 'terrain,colliders,props', a.place.join())
+t = turned(a, 0, -1)
+check('and turned back', t.ok, t.detail)
 r = crossed(0)
 check('one flight back', r && r.largest_step_m < 20 && r.held_ms < 500, JSON.stringify(r))
 check('the same bag again', (await invOf(a)) === before)

@@ -28,9 +28,10 @@ namespace SpaceAdventure.Game
         /// flag names the Unity player took (-serverUrl, -token, -quitAfter …)
         /// work unchanged: `SpaceAdventure -- -serverUrl ws://…`.
         /// </summary>
+        private static readonly string[] Said = OS.GetCmdlineUserArgs(); // the engine makes a new list each time, and some are asked every frame
         internal static string Arg(string name)
         {
-            string[] argv = OS.GetCmdlineUserArgs();
+            string[] argv = Said;
             for (int i = 0; i < argv.Length - 1; i++)
             {
                 if (argv[i] == name) return argv[i + 1];
@@ -42,7 +43,7 @@ namespace SpaceAdventure.Game
         private readonly List<(string slot, string asset)> _rigWorn = new List<(string, string)>();
         private string _rigBody;   // -rigBody <asset>: applied once the registry has a body
 
-        private static bool Flag(string name) => Array.IndexOf(OS.GetCmdlineUserArgs(), name) >= 0;
+        private static bool Flag(string name) => Array.IndexOf(Said, name) >= 0;
 
         /// <summary>
         /// Server URL. C45 requires this to come from config rather than being
@@ -1152,8 +1153,9 @@ namespace SpaceAdventure.Game
             // review artifact for C60 (test/out/ui/) and the only eyes a
             // headless agent has.
             if (Arg("-rigFerry") is string ferryShots) _ = RigFerry(ferryShots).ContinueWith(t => GD.PrintErr($"ferry: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Shuttle.cs
+            if (Arg("-cityViews") is string cityViews) _ = RigCityViews(cityViews, Arg("-cityShots")).ContinueWith(t => GD.PrintErr($"city views: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // CityViews.cs
             if (Arg("-rigScout") is string scoutShots) _ = RigScout(scoutShots).ContinueWith(t => GD.PrintErr($"scout: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Scout.cs
-            if (Arg("-rigTravel") is string outside) _ = RigTravel(double.Parse(outside, CultureInfo.InvariantCulture)); // Travel.cs
+            if (Arg("-rigTravel") is string outside) _ = RigTravel(double.Parse(outside, CultureInfo.InvariantCulture)).ContinueWith(t => GD.PrintErr($"travel: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Travel.cs
             string shot = Arg("-uiShot");
             if (shot != null && fakeChars != null) _ = SaveSelectShot(shot);
             else if (shot != null) _ = SaveUiShot(shot);
@@ -1169,6 +1171,7 @@ namespace SpaceAdventure.Game
             if (!WorldFiles.Finish(5000) || !Land.Finish(5000)) GD.Print("quit: still at work on the land");
             // The self-test leaves at the worst moment: much garbage just found, none of it cleaned up.
             if (Flag("-selftest")) GC.Collect(2, GCCollectionMode.Forced, true);
+            OneBody.Free();
             AssetRegistry.FreeFirsts();
             StopCollecting();
         }
@@ -1247,10 +1250,12 @@ namespace SpaceAdventure.Game
         // Where the code's time goes, longest first, for framestats.
         private readonly Dictionary<string, double> _lap = new();
         private ulong _lapAt;
+        private readonly Dictionary<string, ulong> _lapNow = new(); // this frame's, for Boot.Perf.cs
         private void Lap(string what)
         {
             ulong now = Time.GetTicksUsec();
             if (what != null) _lap[what] = _lap.GetValueOrDefault(what) * .95 + (now - _lapAt) * .05 / 1000;
+            if (what != null) _lapNow[what] = now - _lapAt;
             _lapAt = now;
         }
         private string _laps => string.Join(", ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Take(System.Linq.Enumerable.OrderByDescending(_lap, l => l.Value), 6), l => $"{l.Key} {l.Value:F1}"));
@@ -1384,6 +1389,7 @@ namespace SpaceAdventure.Game
             // The pilot's mouse steers the ship, never the view (GDD:
             // hull-fixed camera). Accumulate the raw delta for SendTick.
             bool captured = Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Captured;
+            TurnFrame();
             MoveOrigin(Frame.OriginFor(Frame.Where(_camera.GlobalPosition)));
             bool piloting = Piloting;
             _fps.MouseLookEnabled = captured && !piloting;
@@ -1400,13 +1406,13 @@ namespace SpaceAdventure.Game
             }
             // A passenger of a ship looks about in its cabin. At a border the
             // ship is unknown for a moment: the cabin stays as it was.
-            if (_seat <= 1 || SeatKind == EntityType.Vehicle) _fps.Ride(null, Frame.ToGodot(upPos.Normalized()));
+            if (_seat <= 1 || SeatKind == EntityType.Vehicle) _fps.Ride(null, Frame.Way(upPos.Normalized()));
             else if (SeatKind == EntityType.Ship && _views.TryGet(_seatVehicle, out EntityView cabin) && cabin.Root != null)
-                _fps.Ride(cabin.Root.GlobalBasis, Frame.ToGodot(upPos.Normalized()));
+                _fps.Ride(cabin.Root.GlobalBasis, Frame.Way(upPos.Normalized()));
             _fps.RecoilEnabled = _seat == 0;
             // On a station's deck the view is level with its floor and walls: at the far end
             // of a pier (docs/WORLDS.md "Stations") the planet's own up leans 4 degrees from theirs.
-            _fps.Level = _seat == 0 && _terrain.At(upPos).Deck is { } under ? Frame.ToGodot(under.Up) : null;
+            _fps.Level = _seat == 0 && _terrain.At(upPos).Deck is { } under ? Frame.Way(under.Up) : null;
             LocalInput li = _fps.Sample(upPos.Normalized(), state.Facing);
             RigInput(ref li);
             MovesInput(ref li);
@@ -1439,7 +1445,7 @@ namespace SpaceAdventure.Game
                 float eyeHeight = (float)Sim.Move.Eye(state);   // the server measures from there
                 eye += Frame.Up(eye) * eyeHeight;
                 _interact._selfId = _net.EntityId;
-                _interact.Update(eye, Frame.ToGodot(li.Look), eyeHeight);
+                _interact.Update(eye, Frame.Way(li.Look), eyeHeight);
             }
             // An NPC's panel closes when you walk away from the NPC (GDD
             // `ui_close_dist`): the shop and the bench are somebody's counter.
@@ -1473,7 +1479,7 @@ namespace SpaceAdventure.Game
             ArmsFrame(); // Boot.Arms: downed bodies' clips; the rig's third-person stand-in (-uiThird)
             _timeline.OneWaySeconds = _net.RttMs > 0 ? _net.RttMs / 2000.0 : 0.0;
             Lap("moves");
-            _views.Render(_timeline, _net.EntityId, _camera);
+            if (!_perfNoPeople) _views.Render(_timeline, _net.EntityId, _camera);
             Lap("bodies");
             _structures.Hoist?.Pose(_timeline.RenderSeconds);
             _structures.Conveyor?.Pose(_timeline.RenderSeconds);
@@ -1548,7 +1554,7 @@ namespace SpaceAdventure.Game
             float clear = _rigLowered ? 0f
                 : _seat == 0 ? ViewModel.Blocked(_camera.GlobalPosition, -_camera.GlobalBasis.Z, ViewModel.Reach, _colliders, _terrain)
                 : float.PositiveInfinity;
-            _viewModel.Tick(_fps.LookDelta, (float)body.Vel.Length, (float)delta, aiming, clear, Frame.ToGodot(body.Vel),
+            _viewModel.Tick(_fps.LookDelta, (float)body.Vel.Length, (float)delta, aiming, clear, Frame.Way(body.Vel),
                 _seat == 0 && !body.Grounded && !body.Swims ? (float)Vec3.Dot(body.Vel, body.Pos.Normalized()) : null);
             // Footsteps: one per stride while on foot and on the ground.
             if (_seat == 0 && body.Grounded && !body.Swims && body.Vel.Length > 0.5 && !Sim.Move.Dashing(body.Move))
@@ -1676,7 +1682,7 @@ namespace SpaceAdventure.Game
                 RenderSmoother sm = ship ? _ship.Smooth : _rover.Smooth;
                 Vec3 p = sm.Pos;
                 Quat q = sm.Rot;
-                hull = haveView && !InSpace ? EntityViews.Stood(vv, p, q, _terrain, _floors) : new Transform3D(Frame.BasisOf(q), Frame.Draw(p));
+                hull = haveView && !InSpace ? EntityViews.Stood(vv, p, q, _terrain, _floors) : new Transform3D(Frame.Lies(q), Frame.Draw(p));
                 if (haveView) vv.Root.GlobalTransform = hull;
             }
             else if (haveView)
@@ -2199,6 +2205,9 @@ namespace SpaceAdventure.Game
                         case EventId.Standing:
                             OnStanding(ev.Data);
                             break;
+                        case EventId.Clock:
+                            OnClock(WireReader.Utf8.GetString(ev.Data));
+                            break;
                         case EventId.Ferry:
                             OnFerry(WireReader.Utf8.GetString(ev.Data));
                             break;
@@ -2558,13 +2567,13 @@ namespace SpaceAdventure.Game
             if (_logHavenWalk) LogHavenWalk();
             List<(string, double)> bearings = markers.ConvertAll(m => (m.Name, Bearing.To(me.Pos, me.Facing, m.At)));
             _markAt = markers.Count > 0 ? markers[0].At : null;
-            _hudView.SetMarkers(bearings, Bearing.Cardinals(me.Pos, me.Facing));
+            _hudView.SetMarkers(bearings, Bearing.Cardinals(Frame.Native(me.Pos), Frame.ToSim(Frame.Way(me.Facing))));
             // The dashboard of the vehicle we sit in points at the same one target.
             _views.Dash = new DashFeed
             {
                 Speed = SeatKind == EntityType.Vehicle && _seat == 1 && _rover.Ready ? _rover.State.Vel.Length : double.NaN,
                 Marker = markers.Count > 0 ? markers[0].Name : "", Bearing = markers.Count > 0 ? bearings[0].Item2 : 0,
-                Facing = Frame.ToGodot(me.Facing),
+                Facing = Frame.Way(me.Facing),
             };
 
             // The shop view mirrors Interaction's state: stock arriving opens
@@ -2658,11 +2667,11 @@ namespace SpaceAdventure.Game
 
             if (_map.Open && _character.Defs?.Planet != null)
             {
-                _map.Guide(HavenStops(), Frame.ToGodot(Viewer.Pos - MiddleOf(_drawn)), (float)(_drawn?.Radius ?? _character.Defs.Planet.Radius), _character.Defs.Places,
-                    Frame.ToGodot(Viewer.Pos + (_here == null ? Vec3.Zero : SolarSystem.At(_here.Origin))), _drawn, _structures);
+                _map.Guide(HavenStops(), Frame.ToGodot(Frame.Native(Viewer.Pos)), (float)(_drawn?.Radius ?? _character.Defs.Planet.Radius), _character.Defs.Places,
+                    Frame.ToGodot(_here?.InSystem(Viewer.Pos, Frame.Time) ?? Viewer.Pos), _drawn, _structures);
                 _map.Garage(OwnRows(myPos));
             }
-            _map.Draw(_drawnField ?? _terrain, Frame.ToGodot(me.Facing), MapMarkers(), WarSpot());
+            _map.Draw(_drawnField ?? _terrain, Frame.Way(me.Facing), MapMarkers(), WarSpot());
         }
 
         /// <summary>What stands still in the place: terrain, buildings, rocks, the station. Inside it, the place's own coordinates.</summary>
@@ -2675,15 +2684,15 @@ namespace SpaceAdventure.Game
         private void MoveOrigin(Vec3 to)
         {
             if ((to - Frame.Origin).Length == 0) return;
-            Vector3 by = Frame.ToGodot(Frame.Origin - to);
+            Vector3 by = Frame.Way(Frame.Origin - to);
             Frame.Origin = to;
-            foreach (Node child in GetChildren())
-                if (child is Node3D node && node != _scenery && node is not DirectionalLight3D && !_stations.Exists(s => s.Node == node)) node.Position += by;
+            foreach (Node3D node in Loose()) node.Position += by;
             PlaceScenery();
             _views?.Moved(by);
         }
 
         private readonly List<Sim.Collider> _moving = new List<Sim.Collider>();
+        private Sim.Collider[] _solid = Array.Empty<Sim.Collider>();
         private Sim.Collider[] _propColliders = Array.Empty<Sim.Collider>();
 
         /// <summary>
@@ -2722,13 +2731,14 @@ namespace SpaceAdventure.Game
                 else if ((v.Type == EntityType.Player || v.Type == EntityType.Npc) && !v.Dead && v.ParentId == 0)
                     _moving.Add(Sim.Collide.BodyCollider(pos, v.Type == EntityType.Npc ? _views.Defs.Npc(v.Label).Radius : Sim.Collide.BodyRadius));
             }
-            return _moving.ToArray();
+            if (_solid.Length != _moving.Count) _solid = new Sim.Collider[_moving.Count];
+            _moving.CopyTo(_solid);   // the predictors read it until the next call, no longer
+            return _solid;
         }
 
         private void AddHull(List<Sim.Collider> to, EntityView v)
         {
-            Quaternion q = v.Root.GlobalBasis.GetRotationQuaternion();
-            _views.Defs.Vehicle(v.Label)?.AddColliders(to, Frame.Where(v.Root.GlobalPosition), new Quat(q.X, q.Y, q.Z, q.W));
+            _views.Defs.Vehicle(v.Label)?.AddColliders(to, Frame.Where(v.Root.GlobalPosition), Frame.Attitude(v.Root.GlobalBasis));
         }
 
         /// <summary>
@@ -2738,7 +2748,7 @@ namespace SpaceAdventure.Game
         /// with it (playtest 2026-10-02).
         /// </summary>
         private (Vec3 Pos, Vec3 Facing) Viewer =>
-            (Frame.Where(_camera.GlobalPosition), Frame.ToSim(-_camera.GlobalBasis.Z));
+            (Frame.Where(_camera.GlobalPosition), Frame.Sense(-_camera.GlobalBasis.Z));
 
         /// <summary>The seat readout: rover speed and role, or the ship's speed, altitude, regime, role.</summary>
         private void UpdateFlightReadout()
@@ -3750,6 +3760,16 @@ namespace SpaceAdventure.Game
             EntityViews.Dress(reg, x => x, b, worn, drawn, nodes);
             Check("worn: boots off again, the suit is still olive", Named(b, "suit").TrueForAll(x => x.m is BaseMaterial3D bm && Shows(bm.AlbedoColor, bm.AlbedoTexture, olive)));
 
+            // From afar somebody is one mesh (OneBody.cs): as large as they are, and all they wear is in it.
+            string shapes = OneBody.ShapesWrong();
+            Check($"one body: the plain shapes are as the engine's{(shapes == null ? "" : ": " + shapes)}", shapes == null);
+            var bare = OneBody.Try(new EntityView { Type = EntityType.Npc, Label = "bare", Model = b });
+            worn["back"] = "pack.scout"; worn["head"] = "armor.helmet.scout";
+            EntityViews.Dress(reg, x => x, b, worn, drawn, nodes);
+            var packed = OneBody.Try(new EntityView { Type = EntityType.Npc, Label = "packed", Model = b });
+            Check($"one body: {bare} bare, {packed} with a pack and a helmet", bare.had > 1000 && bare.left < bare.had && bare.box.Size.Y is > 1.6f and < 2 && bare.box.Position.Y is > -.05f and < .05f
+                && packed.had > bare.had + 500 && packed.box.Size.Z > bare.box.Size.Z + .08f && packed.box.End.Y > bare.box.End.Y);
+
             // The first-person twin: the shader's `albedo` uniform carries the tint.
             Node3D fp = Load("char.player");
             ViewModel.FpOverride(fp);
@@ -4349,6 +4369,7 @@ namespace SpaceAdventure.Game
             WarChecks(Check); // the supply war, Boot.War.cs
             HavenAtlas.SelfCheck(Check);
             HavenGrove.SelfCheck(Check);
+            HavenRegion.SelfCheck(Check);
             HangarLift.SelfCheck(Check);
             PlaytestChecks(Check); // the 2026-12-20 playtest fixes, Boot.Playtest.cs
             StructureChecks(Check);
@@ -4606,10 +4627,23 @@ namespace SpaceAdventure.Game
                     Check($"KitTown: {id} is drawn round its solids ({drawn.Length} meshes, {off:F1} m off, {2 * lean:F1} m if turned about)", drawn.Length == want && lean > 2 && off < lean / 2);
                     stage.Free();
                 }
+                // What moves in a launch yard is a node of its own, with the end of its way (docs/INTERPLANETARY.md).
+                foreach (var (id, name, end) in new[] { ("quay_platform", "hoist", new Vector3(0, 5.67f, 0)), ("quay_leaf", "bridge", new Vector3(0, 0, 12)),
+                    ("quay_door", "door", new Vector3(-8.2f, 0, 0)), ("quay_gate", "gate", new Vector3(0, 2.4f, 0)) })
+                {
+                    var stage = new Node3D();
+                    var town = new KitTown(reg);
+                    foreach (int _ in town.Build(stage, new[] { new Prop { Asset = "struct.compact." + id, QuatY = 1, Scale = 1 } })) { }
+                    KitTown.Part part = town.Parts.Count == 1 ? town.Parts[0] : null;
+                    part?.Go(1);
+                    Check($"KitTown: {id} is the part {name} and goes {end}", part?.Name == name && part.End.DistanceTo(end) < .01f
+                        && part.Node.Position.DistanceTo(new Vector3(-end.X, end.Y, -end.Z)) < .01f && stage.GetChildCount() == 1);
+                    stage.Free();
+                }
                 // What a kit script marks to turn (KitMoves.cs) is a name; one that does not read would only stand still.
                 string where = System.IO.Path.GetDirectoryName(reg.FileOf("struct.assembly.basin") ?? "");
                 var going = System.IO.Directory.Exists(where) ? System.IO.Directory.GetFiles(where, "*.glb")
-                    .SelectMany(f => KitTown.Header(System.IO.File.ReadAllBytes(f), out _)["nodes"].Select(n => (string)n["name"] ?? "")).Where(n => n.StartsWith("go_")).ToArray() : System.Array.Empty<string>();
+                    .SelectMany(f => KitTown.Header(System.IO.File.ReadAllBytes(f), out _)["nodes"].Select(n => (string)n["name"] ?? "")).Where(n => n.StartsWith("go_") || n.StartsWith("work_") || n.StartsWith("stock_")).ToArray() : System.Array.Empty<string>();
                 Check($"KitMoves: every part that is to move reads ({going.Length})", going.Length > 0 && going.All(n => KitMoves.Going(n) != null));
                 Check("KitMoves: axes and metres are turned as the model is", KitMoves.Going("go_turn_z_1_2_3_40") == new Vector4(-1, 3, 2, 3540)
                     && KitMoves.Going("go_step_x_2.1_0_0_25") == new Vector4(2.1f, 0, 0, 7525) && KitMoves.Going("mark.flag") == null);

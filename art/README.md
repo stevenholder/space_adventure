@@ -642,7 +642,13 @@ along the piece's front; `Channel water` is still, and falls where it is steep; 
 own water and has to lie at the height of the lake beside it. Another kit's water joins by a line in the table `Waters`.
 Parts that turn are drawn inside `with fk.moving('turn', 'z', x, y, z, 40):` (degrees a second; also `swing`, to and fro,
 and `step`, a row of things on a belt). They must have no solid, because the server's solids stand still: the kit tool
-stops if one has.
+stops if one has. With `work=True` they turn only while the place works, and what is drawn inside
+`with fk.stocked('supply', 3):` (or `'raw'`, `'work'`) is there only while the place has three cases
+([docs/FRONTIER-WAR.md](../docs/FRONTIER-WAR.md) "A yard shows its store"). `tools/sites/yards.mjs` puts
+stillages into a site.
+
+Nobody may stand in a wall or a crate: `go test -run TestPeopleStandFree ./internal/defs` in `server/` looks at every
+spot of everybody in every place. In a small place `tools/sites/places.mjs --people` moves them out.
 
 - `tools/sites/A0.py` writes the Assembly's capital (`server/data/frontier/sites/A0.json`) and
   `python3 tools/sites/layout.py A0` checks a layout: nothing overlaps, no door, bay, road or route is
@@ -658,8 +664,9 @@ stops if one has.
   draws there), `set` (moves a piece aside up to 3 m or reports it), `tiles`, `green`, `staff`, `walks`, `garrison`
   and `mark` (docs/FRONTIER-WAR.md "In a site's file"), `finish`. Their own buildings are in
   `tools/bpy/compact_places.py [-- piece ...]` (Beacon, Buoy, Sailbank), `tools/bpy/compact_west.py`
-  (Davit, Breakers, Rime Bay) and `tools/bpy/compact_coast.py` (Low Wharf, Bell Sound, Kelp, Moraine), on top of
-  the kit in `frontier_compact.py`.
+  (Davit, Breakers, Rime Bay), `tools/bpy/compact_coast.py` (Low Wharf, Bell Sound, Kelp, Moraine) and
+  `tools/bpy/compact_quay.py` (Outer Quay, the launch yard of the home capital: hall, deck, bridge, what moves in it,
+  the haul road), on top of the kit in `frontier_compact.py`.
 - `tools/bpy/frontier_league.py [-- piece ...]` is the Kiln League's kit: 84 pieces from a foundry hall to a
   bench. A decorated `def` is a piece, its text the description; `place(lathebed, x, y, z, turn)` puts a
   small piece into a building as furniture. The basin, steps and retaining walls are made for terraces of
@@ -944,20 +951,21 @@ the same way: `--maker default|switchback|rivet|lumen`, `--draft`, `--fast`. It 
 paints of the frontier's kits, so on the shared sheets in `art/tex` and not on a bake: the ships are up to 176 m long.
 
 ```sh
-LD_LIBRARY_PATH=/usr/lib/wsl/lib blender -b --python-exit-code 1 --python art/tools/bpy/freighters.py -- lift_rivet
+LD_LIBRARY_PATH=/usr/lib/wsl/lib blender -b --python-exit-code 1 --python art/tools/bpy/freighters.py -- lift_rivet carrier_rivet
 ```
 
 It writes `ships/<name>.glb`, `ships/<name>.lod1.glb` (the same nodes, about a quarter of the triangles) and both manifest
-rows (`ship.lift.rivet`, `ship.lift.rivet.lod1`). `--look <folder>` also renders quick pictures. Every moving part is a
+rows (`ship.lift.rivet`, `ship.lift.rivet.lod1`, and so for `ship.carrier.rivet`, the Sounding). `--look <folder>` also renders quick pictures. Every moving part is a
 node `part.<name>` with an empty `part.<name>.end` beside it: move the node from the one transform to the other in a
 straight line. Nothing touches on the way. `engine.<n>` blow along their own +Z, as the shuttles'. `lamp.hold.<n>` are where
 lights for the hold belong; the review scene puts an `OmniLight3D` of range 15 and energy 1.1 at each.
 
 `tools/freighters.mjs` (in `npm test`; `-v` prints the measures) holds the files against the contract: the envelope, the
 way in, the hold and every position with its load, with the parts at rest and at their ends, and that the solids in
-`server/data/vehicles.json` stand where the walls, the floor and the bulkheads are.
+`server/data/vehicles.json` stand where the walls, the floor and the bulkheads are. It also looks at the hull with some
+thousand rays, out of the hold and in from 300 m: none may meet the back of a face, for there one sees through the ship.
 
-Judge it in the client: `-shuttleCapture /absolute/folder -shuttle ship.lift.rivet`.
+Judge it in the client: `-shuttleCapture /absolute/folder -shuttle ship.lift.rivet` (or `ship.carrier.rivet`).
 
 ## The freight truck
 

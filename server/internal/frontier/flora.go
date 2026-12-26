@@ -165,6 +165,7 @@ func (g *gen) grow(f *terrain.Fine) []Plant {
 
 // habitat is what grows at d, h metres over the sea, and how likely.
 func (g *gen) habitat(d Vec, h float64, l land) (kind int, chance float64) {
+	l = g.redden(d, l)
 	wood := smooth(-.05, .35, noise(d, 340, 41)+.45*noise(d, 120, 42)) // 1 inside a wood, 0 on the meadows
 	pick := (hash(int64(d[0]*1e6), int64(d[1]*1e6), int64(d[2]*1e6), 43) + 1) / 2
 	stones := .010 + .07*smooth(.2, .55, noise(d, 150, 44))

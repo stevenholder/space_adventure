@@ -44,7 +44,7 @@
 ],
 "people": [
  {"def":"npc.haven.breaker","east":-3.41,"north":27.72,"yaw":249},
- {"def":"npc.haven.sorter","east":-12.95,"north":27.13,"yaw":214,"route":[[-12.25,38.25],[-13.95,39.28],[-12.25,38.25],[-12.95,27.13]],"jobs":[{"stop":1,"action":"deliver","face":[-14.91,38.26]},{"stop":3,"action":"load","face":[-13.5,26.3]}]}
+ {"def":"npc.haven.sorter","east":-12.73,"north":27.26,"yaw":214,"route":[[-12.25,38.25],[-13.95,39.28],[-12.25,38.25],[-12.73,27.26]],"jobs":[{"stop":1,"action":"deliver","face":[-14.91,38.26]},{"stop":3,"action":"load","face":[-13.5,26.3]}]}
 ],
 "nodes": [
  {"def":"node.wreck","east":7.48,"north":14.2,"grade":3},

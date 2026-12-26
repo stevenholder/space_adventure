@@ -86,7 +86,8 @@ await wait(() => st.id && st.ents.size > 1)
 // The seeded ship spawns on the tick after the join burst; world ids only
 // grow, so the newest type-2 id is this fresh token's.
 await sleep(1000)
-const shipIds = () => [...st.spawns].filter(([, v]) => v.type === 2).map(([id]) => id)
+// Somebody's: the public ships of the port and of its station have no owner.
+const shipIds = () => [...st.spawns].filter(([, v]) => v.type === 2 && v.data.split('\0')[1]).map(([id]) => id)
 const shipId = await wait(() => shipIds().length ? Math.max(...shipIds()) : 0, 3000)
 if (!shipId) { console.log('FAIL: no owned ship spawned (does SA_START include ship.v1=1?)'); process.exit(1) }
 console.log(`setup: token ${token}, ship ${shipId}`)

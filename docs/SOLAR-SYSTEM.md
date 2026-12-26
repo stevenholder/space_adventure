@@ -17,7 +17,7 @@ the same sky from the same second.
 
 - A host takes it from the clock its shuttles already keep (`ferries.at`): it
   runs with the ticks and is led back to the real time.
-- A client is told by the event `clock` (`0x0021`, JSON `{"at": seconds}`) when it
+- A client is told by the event `clock` (`0x0022`, JSON `{"at": seconds}`) when it
   joins, when it arrives in another place, and every 60 s. In between it counts
   on by itself. It never asks its own computer what time it is.
 
@@ -70,7 +70,8 @@ A crossing was a shift by the difference of two origins. Between a place that
 turns and one that does not it is also a rotation:
 
 - **The host that hands over** works out position, velocity and attitude for the
-  other place, by its clock at the tick of the freeze, as it did the shift.
+  other place, by its clock in the moment it writes them down for the other host,
+  which goes on from exactly there.
 - **`transfer` phase `arrive`** has beside `offset` the fields `turn`, a quaternion
   `[x, y, z, w]`, and `spin`, a vector in rad/s, each only if it is not nothing:
 
@@ -91,8 +92,10 @@ rule above says.
 ## The sky
 
 In a place that turns the sun, the stars and the other worlds are drawn turned
-back by `R`. In space the planets are drawn turned by it, ground and stations
-included.
+back by `R`. In space it is the same picture: the client always draws along the axes of
+the planet whose ground it shows, and turns the ships and the sky into them
+(`Frame.Turn`). So a planet's ground, houses and shaders never notice that it
+turns, and on the crossing nothing drawn is moved.
 
 | | Rule |
 |---|---|
@@ -149,7 +152,7 @@ distance between two worlds.** Ask for where a place is, with the time.
 |---|---|---|
 | S1 | This contract | here |
 | S2 | Haven Station in Haven's place, with the migration | here |
-| S3 | `clock`, `day`, the border that turns, in the server, the client and the harness; no place turns yet | |
+| S3 | `clock`, `day`, the border that turns, in the server, the client and the harness; no place turns yet | here |
 | S4 | Haven's sky, moon, light and lamps; Haven gets its `day` and the system its `year` | |
 | S5 | Flashlight and headlights | |
 | S6 | The other four worlds get their skies and their `day` | |

@@ -3,7 +3,7 @@
  * (docs/SERVER-MESH.md "A crossing"): t53, t55, t56, t58 and t59.
  */
 import { MSG, OP, EVENT, ACTION, SEAT, decodeEvent, PROTOCOL_VERSION, encodeInput, encodeBoard, encodeCmd, frame,
-  decodeSnapshot, SnapshotTable, decodeSpawn, decodeSeatResult, decodeCmdResult, quatRotate, norm3, len3, dot3, TYPE_SHIP } from './wire.mjs'
+  decodeSnapshot, SnapshotTable, decodeSpawn, decodeSeatResult, decodeCmdResult, quatRotate, quatMul, norm3, len3, dot3, TYPE_SHIP } from './wire.mjs'
 
 const url = `ws://127.0.0.1:${process.env.SA_PORT ?? 18300}/ws`
 const NAMES = { 0x000a: 'terrain', 0x0012: 'colliders', 0x0013: 'props' }
@@ -11,6 +11,13 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 export const sub = (a, b) => a.map((x, i) => x - b[i])
 export const add = (a, b) => a.map((x, i) => x + b[i])
 const conj = (q) => [-q[0], -q[1], -q[2], q[3]]
+
+/** From the axes of a place of `defs` to the system's, t in the servers' Unix seconds (docs/SOLAR-SYSTEM.md). */
+export function turnOf (place, t) {
+  if (!place?.day) return [0, 0, 0, 1]
+  const n = t / place.day.length, half = Math.PI * (n - Math.floor(n))
+  return [...place.day.pole.map((x) => x * Math.sin(half)), Math.cos(half)]
+}
 
 function hello (name, token) {
   const n = Buffer.from(name), t = Buffer.from(token), b = Buffer.alloc(10 + n.length + t.length)
@@ -25,9 +32,10 @@ export function play (name, token, query = '?mesh=1&delta=1') {
   ws.binaryType = 'arraybuffer'
   const table = new SnapshotTable()
   const c = { ws, hellos: 0, id: 0, ents: new Map(), spawns: new Map(), phases: [], ferries: {}, place: [], party: [], accepts: false, results: new Map(), seats: [], seq: 0, cmds: 0,
-    acks: [], vehicles: null, taken: [], alarms: [], ends: [], queues: [], lifts: [], ports: [], chat: [], pongs: 0, defs: null, path: [], closed: null, origin: [0, 0, 0], steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0, waited: 0 }
+    acks: [], vehicles: null, taken: [], alarms: [], ends: [], queues: [], lifts: [], ports: [], chat: [], pongs: 0, defs: null, path: [], closed: null, back: { turn: [0, 0, 0, 1], offset: [0, 0, 0] }, told: null, steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0, waited: 0 }
   c.me = () => c.ents.get(c.id)
   c.ship = () => c.ents.get(c.me()?.parentId ?? 0)
+  c.clock = () => c.told.at + (performance.now() - c.told.when) / 1000 // the servers' time
   ws.addEventListener('open', () => ws.send(hello(name, token)))
   ws.addEventListener('close', (e) => { c.closed = e.code; clearInterval(c.timer) })
   ws.addEventListener('message', (ev) => {
@@ -48,13 +56,16 @@ export function play (name, token, query = '?mesh=1&delta=1') {
       const t = JSON.parse(p.toString())
       c.phases.push({ ...t, at: performance.now(), path: c.path.length })
       if (t.phase === 'arrive') {
-        c.id = t.ids[c.id]; c.origin = sub(c.origin, t.offset); c.spawns.clear(); c.ents.clear()
+        c.id = t.ids[c.id]; c.spawns.clear(); c.ents.clear()
+        const turn = quatMul(c.back.turn, conj(t.turn ?? [0, 0, 0, 1])) // here to there undone, then as before
+        c.back = { turn, offset: sub(c.back.offset, quatRotate(turn, t.offset)) }
         ws.send(frame(MSG.TRANSFER_READY, Buffer.from(JSON.stringify({ id: t.id }))))
       }
     }
     if (typ === MSG.EVENT) {
       const e = decodeEvent(p)
       c.onEvent?.(e)
+      if (e.eventId === EVENT.CLOCK) c.told = { ...JSON.parse(Buffer.from(e.data).toString()), when: performance.now() }
       if (e.eventId === 0x0009) c.party = JSON.parse(Buffer.from(e.data).toString()).members
       if (e.eventId === EVENT.VEHICLES) c.vehicles = JSON.parse(Buffer.from(e.data).toString())
       if (e.eventId === EVENT.VEHICLE_ALARM) c.alarms.push(JSON.parse(Buffer.from(e.data).toString()))
@@ -73,7 +84,7 @@ export function play (name, token, query = '?mesh=1&delta=1') {
       const s = typ === MSG.SNAPSHOT ? decodeSnapshot(p) : table.apply(p)
       if (!s.entities) return // it builds on one we do not have
       c.ents = new Map(s.entities.map((e) => [e.id, e])); c.acks.push(s.ackSeq); c.tick = s.tick
-      if (c.ship()) c.path.push(add(c.ship().pos, c.origin)) // in the coordinates it began in
+      if (c.ship()) c.path.push(add(quatRotate(c.back.turn, c.ship().pos), c.back.offset)) // in the coordinates it began in
     }
   })
   c.timer = setInterval(() => {

@@ -132,7 +132,8 @@ await wait(() => a.id && a.ents.size > 1)
 // it cannot be told apart by arrival; world ids only grow, and nobody
 // joined after this token, so MY ship is the newest type-2 id.
 await sleep(1000)
-const shipIds = () => [...a.spawns].filter(([, v]) => v.type === 2).map(([id]) => id)
+// Somebody's: the public ships of the port and of its station have no owner.
+const shipIds = () => [...a.spawns].filter(([, v]) => v.type === 2 && v.data.split('\0')[1]).map(([id]) => id)
 const shipId = await wait(() => shipIds().length ? Math.max(...shipIds()) : 0, 3000)
 check('C33 the owned ship (SA_START ship.v1=1) spawned on join', !!shipId, `id ${shipId} of ${shipIds().length} ship(s)`)
 if (!shipId) { console.log('OVERALL: FAIL'); process.exit(1) }

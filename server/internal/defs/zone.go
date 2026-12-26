@@ -19,6 +19,10 @@ type Placement struct {
 	Grade int
 	Route [][3]float64
 	Jobs  map[int]ResidentJob
+	Place string // whose people they are: Zone.Place
+	// Floor is the point of the plane they walk on that is nearest to the planet's middle: in a yard (yard.go).
+	// Without one they follow the ground.
+	Floor [3]float64
 }
 
 // vec3 helpers — the composition below follows docs/GDD.md "Static
@@ -237,13 +241,13 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 	}
 
 	placements = make([]Placement, 0, len(z.Entities))
-	for _, e := range z.Entities {
+	settle := func(e ZoneEntity, worldTransform func([3]float64, float64) ([3]float64, quat)) error {
 		pos, q := worldTransform(e.Pos, e.Yaw)
 		var route [][3]float64
 		for _, stop := range e.Route {
 			for _, v := range stop {
 				if !isFinite(v) && v != onGround {
-					return nil, nil, nil, fmt.Errorf("zone %s: non-finite stop for %s", z.ID, e.Def)
+					return fmt.Errorf("zone %s: non-finite stop for %s", z.ID, e.Def)
 				}
 			}
 			dest, _ := worldTransform(stop, 0)
@@ -256,16 +260,16 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 		for _, job := range e.Jobs {
 			_, dup := jobs[job.Stop]
 			if dup || job.Stop < 0 || job.Stop >= len(route) {
-				return nil, nil, nil, fmt.Errorf("zone %s: invalid activity stop for %s", z.ID, e.Def)
+				return fmt.Errorf("zone %s: invalid activity stop for %s", z.ID, e.Def)
 			}
 			switch job.Action {
 			case "load", "deliver", "shop", "forge", "service", "signal", "watch", "meet", "operate", "repair":
 			default:
-				return nil, nil, nil, fmt.Errorf("unknown resident action %q", job.Action)
+				return fmt.Errorf("unknown resident action %q", job.Action)
 			}
 			for _, v := range job.Face {
 				if !isFinite(v) && v != onGround {
-					return nil, nil, nil, fmt.Errorf("invalid activity target for %s", e.Def)
+					return fmt.Errorf("invalid activity target for %s", e.Def)
 				}
 			}
 			job.Face, _ = worldTransform(job.Face, 0)
@@ -279,7 +283,14 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 			Grade: nodeGrade(z, e),
 			Route: route,
 			Jobs:  jobs,
+			Place: z.Place,
 		})
+		return nil
+	}
+	for _, e := range z.Entities {
+		if err := settle(e, worldTransform); err != nil {
+			return nil, nil, nil, err
+		}
 	}
 
 	// Props ride the same worldTransform as colliders and entities, so a prop
@@ -301,13 +312,31 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 		})
 	}
 
-	for _, p := range z.Pieces {
-		pos, q := worldTransform(p.Pos, p.Yaw)
+	stand := func(p Piece, pos [3]float64, q quat) {
 		cs, prop := p.stand(pos, q)
 		colliders, props = append(colliders, cs...), append(props, prop)
 		for _, m := range p.Points {
-			turned := quatMul(q, quatFromAxisAngle([3]float64{0, 1, 0}, m.Yaw*math.Pi/180))
+			turned := quatMul(q, turnY(m.Yaw))
 			placements = append(placements, Placement{Type: MarkEntity, Def: m.Name, Pos: vAdd(pos, q.turn(m.Pos)), Quat: [4]float64(turned)})
+		}
+	}
+	for _, p := range z.Pieces {
+		pos, q := worldTransform(p.Pos, p.Yaw)
+		stand(p, pos, q)
+	}
+	for _, y := range z.Yards {
+		pos, q := worldTransform(y.Pos, y.Yaw)
+		for _, p := range y.Put {
+			stand(p.piece, vAdd(pos, q.turn(p.At)), quatMul(q, turnY(p.Yaw)))
+		}
+		for _, e := range y.People {
+			if err := settle(e, func(p [3]float64, yaw float64) ([3]float64, quat) {
+				return vAdd(pos, q.turn(p)), quatMul(q, turnY(yaw))
+			}); err != nil {
+				return nil, nil, nil, err
+			}
+			who := &placements[len(placements)-1]
+			who.Floor = vAdd(pos, q.turn([3]float64{0, e.Pos[1], 0}))
 		}
 	}
 

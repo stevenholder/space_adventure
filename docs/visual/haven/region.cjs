@@ -79,8 +79,9 @@ function mast(e,n,h){
  for(const y of [h-3,h-1])drum(e,n,y,3,.32,chalk)
  drum(e,n,h,1,.7,amber)
 }
-function person(def,e,n,to,height=0){
+function person(def,e,n,to,height=0,yaw=0){
  const p={def:'npc.'+def,pos:[-e,height,n]}
+ if(yaw)p.yaw=yaw
  if(to)p.route=[[-to[0],height,to[1]]]
  site.people.push(p)
 }
@@ -219,8 +220,7 @@ for(let i=-6;i<=6;i++){
  }
 }
 for(const e of [-31,-25,-19,-13])for(const n of [2,12]){
- part(e,n,1,4,1.45,1.6,cedar,'box','collision')
- model('struct.reed.stall',e,n,.24,1,n>7?180:0)
+ kit('reed_stall',e,n,.24,n>7?2:0)
 }
 floor(3,-9,.24,10,5,cedar)
 hall(27,15,'repair')
@@ -250,7 +250,7 @@ for(let j=0;j<4;j++){
 }
 for(const e of [16,21])part(e,-6,1.7,.3,3.4,.3,iron)
 trim(18.5,-6,3.45,6,.32,3,amber)
-person('nera',-31,10,null,.24)
+person('nera',-31,13.1,null,.24,180)
 person('haven.trader',-25,4,[-17,4],.24)
 person('workbench',25,18)
 person('haven.tech',30,14,[30,19])

@@ -13,6 +13,16 @@ namespace SpaceAdventure.Sim
 
         public static readonly Quat Identity = new Quat(0, 0, 0, 1);
 
+        /// <summary>The rotation back.</summary>
+        public Quat Back => new Quat(-X, -Y, -Z, W);
+
+        /// <summary>First b, then a.</summary>
+        public static Quat operator *(Quat a, Quat b) => new Quat(
+            a.W * b.X + a.X * b.W + a.Y * b.Z - a.Z * b.Y,
+            a.W * b.Y - a.X * b.Z + a.Y * b.W + a.Z * b.X,
+            a.W * b.Z + a.X * b.Y - a.Y * b.X + a.Z * b.W,
+            a.W * b.W - a.X * b.X - a.Y * b.Y - a.Z * b.Z);
+
         /// <summary>Apply q to v.</summary>
         public static Vec3 Rotate(Quat q, Vec3 v)
         {

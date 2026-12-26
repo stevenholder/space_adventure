@@ -444,6 +444,7 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 				if z.Even && z.Level != nil && z.Planet == "haven" {
 					r.deckRadius = terrain.Vec(p.Pos).Len()
 				}
+				r.place, r.floor = p.Place, p.Floor
 				// Civilian routes stay on the same deck as their authored spawn.
 				r.steer.DeckOffset = terrain.Vec(p.Pos).Len() - radiusFn(terrain.Normalize(p.Pos))
 				residents = append(residents, r)
@@ -1626,6 +1627,7 @@ func (s *Server) joinFrames(c *client) [][]byte {
 // worldFrames is everyone and everything in the world that c is told of, c last. Under s.mu.
 func (s *Server) worldFrames(c *client) (frames [][]byte) {
 	c.sees, c.lookedFrom = nil, c.entity.State.Pos
+	frames = append(frames, s.clockFrame())
 	for _, e := range s.worldEnts {
 		if s.inSight(c, e) {
 			frames = s.entFrames(frames, e)
