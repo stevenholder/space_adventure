@@ -49,7 +49,7 @@ little-endian. An unknown section is skipped.
 |---|---|
 | `ground` | `f64 datum`, `f64 low`, `f64 high`, `u16 n`, `u16 block`, `u16 sub`, `u32 count`; then 6 squares of (n+1)^2; then `count` x (`u32 block's number`, a square of (block x sub + 1)^2) |
 | `water` | 6 squares of (n+1)^2, coded as the ground: how high the water stands, 0 for none |
-| `cover` | 6 x (n+1)^2 `u8`: how wet the land is, then as many: how red (League) |
+| `cover` | 6 x (n+1)^2 `u8`: how wet the land is, then as many: how red (League), then as many: how cold |
 | `flora` | `u32 count`, then for all of them `u16 u`, `u16 v`, `u8 face`, `u8 kind`, `u8 yaw`, `u8 size`, one list after the other: trees and rocks |
 | `colliders` | `u32 count`, then the rows of `colliders` |
 | `props` | `u32 count`, then the rows of `props` |
@@ -141,4 +141,4 @@ A site file is the layout of one place, in metres east and north of its node in
 [world.json](visual/frontier/world.json): `level` (the pads that are levelled: east, north, width,
 depth, height, yaw), `cut` (channels and gorges: `points` and `width`, or a `polygon`; `depth` is its floor and `water` its
 surface, metres over the node, no `water` leaves it dry), `roads`, `put` (`id`,
-east, north, yaw, height), `people` and `nodes`.
+east, north, yaw, height), `people` and `nodes`. Heights are metres over the node; what has none stands on the ground there.

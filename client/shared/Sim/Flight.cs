@@ -22,6 +22,10 @@ namespace SpaceAdventure.Sim
         public const double AngvelTau = 0.15;
 
         public const double SpaceHeight = 110.0; // above the datum
+
+        /// <summary>How far from the planet's middle space begins: over the highest mountains of a world file.</summary>
+        public static double SpaceLine(TerrainField t) => t.Fine != null ? t.Fine.High + 40 : t.Datum + SpaceHeight;
+
         public const double SpaceHyst = 10.0;
         public const double LandSpeedMax = 8.0;
         public const double BounceK = 0.3;
@@ -184,8 +188,8 @@ namespace SpaceAdventure.Sim
 
             // Space regime, hysteresis on the radius.
             if (t.Deck != null) s.Space = false; // over a deck it flies as over a planet, and lands
-            else if (pos.Length >= t.Datum + FlightRules.SpaceHeight + FlightRules.SpaceHyst / 2) s.Space = true;
-            else if (pos.Length <= t.Datum + FlightRules.SpaceHeight - FlightRules.SpaceHyst / 2) s.Space = false;
+            else if (pos.Length >= FlightRules.SpaceLine(t) + FlightRules.SpaceHyst / 2) s.Space = true;
+            else if (pos.Length <= FlightRules.SpaceLine(t) - FlightRules.SpaceHyst / 2) s.Space = false;
 
             s.Pos = pos;
             s.Vel = vel;

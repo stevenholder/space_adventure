@@ -58,6 +58,17 @@ func TestRoadsCanBeDriven(t *testing.T) {
 	g, f := made()
 	field := terrain.WithFine(f, 1, Radius, Radius)
 	onBridge := func(id string, d Vec) bool {
+		for site, s := range g.Sites { // a city brings its own
+			if g.node[site] == nil {
+				continue
+			}
+			f := g.frame(site)
+			for _, p := range s.Put {
+				if (strings.Contains(p.ID, "bridge") || strings.Contains(p.ID, "viaduct")) && arc(d, f.At(p.East, p.North)) < 66 {
+					return true
+				}
+			}
+		}
 		for _, b := range g.Bridges {
 			if b.Way == id {
 				if s, _ := toLine(metres(d), metres(b.A.Dir), metres(b.B.Dir)); s < 14 {

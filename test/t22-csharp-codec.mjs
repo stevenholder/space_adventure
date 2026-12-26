@@ -92,6 +92,7 @@ check('S->C transfer (refused)', decoded[11],
 check('S->C queue (a place)', decoded[12], 'queue for=place place=haven position=3 of=12 seconds=260')
 check('S->C queue (the game)', decoded[13], 'queue_game for=game place=- position=1 of=2 seconds=0')
 check('S->C place_data (props)', decoded[14], 'place_data type=19 asset=prop.dish')
+check('S->C pack', decoded[15], 'pack place=frontier sha=0a0a0a bytes=21743394')
 // #486: the same three frames through both readers, C#'s and the harness's.
 const OWN = '7:0.1,0.2,0.3/0,0,0,1/0,0,0/300,1,88,0,0'
 const SNAPS = [
@@ -104,7 +105,7 @@ const F = (v) => String(+(v + 0).toFixed(3)).replace(/^-0$/, '0')
 const frames = Object.fromEntries(readFileSync(goHex, 'utf8').trim().split('\n').map((l) => l.trim().split(' ')))
 SNAPS.forEach((want, i) => {
   const name = want.split(' ')[0]
-  check(`S->C ${name} (C#)`, decoded[15 + i], want)
+  check(`S->C ${name} (C#)`, decoded[16 + i], want)
   const s = table.apply(Buffer.from(frames[name], 'hex').subarray(2))
   const rows = s.entities && [s.entities[0], ...s.entities.slice(1).sort((a, b) => a.id - b.id)]
   check(`S->C ${name} (harness)`, rows ? `${name} tick=${s.tick} ack=${s.ackSeq} ` + rows.map((e) =>
