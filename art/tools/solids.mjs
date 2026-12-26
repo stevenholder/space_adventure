@@ -8,10 +8,13 @@
  * stairs steeper than 35 degrees; a tread too long for the server; a work building (one with a bay) with
  * fewer than two doors, or with a spot under its roof that sees every way in; a missing or heavy lod1.
  *
- * Usage: node tools/solids.mjs [id ...] [--floor=4.2] | --selftest        (from art/)
+ * The server cannot read art/: --write puts them all into server/data/frontier/solids/<kit>.json, and a
+ * run without it fails when those are not the models'.
+ *
+ * Usage: node tools/solids.mjs [id ...] [--floor=4.2] [--write] | --selftest        (from art/)
  * --floor draws where a body can walk at that height: . yes, o it fits but cannot get there, # no.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -200,6 +203,7 @@ if (!process.argv.includes("--selftest")) {
   const byId = new Map(rows.map((r) => [r.id, r])), want = process.argv.slice(2).filter((a) => !a.startsWith("--"));
   const floor = process.argv.find((a) => a.startsWith("--floor="))?.slice(8) ?? null;
   let bad = 0, n = 0, total = 0;
+  const kits = {};
   for (const row of rows) {
     if (row.id.endsWith(".lod1") || (want.length && !want.includes(row.id))) continue;
     const file = path.join(art, row.file.replace(/\.glb$/, ".solids.json")), found = [];
@@ -209,6 +213,10 @@ if (!process.argv.includes("--selftest")) {
       doc = JSON.parse(readFileSync(file, "utf8"));
       if (doc.id !== row.id) found.push(`its solids file says ${doc.id}`);
       found.push(...problems(doc, floor && +floor));
+      const r = (v) => +v.toFixed(3);
+      (kits[row.id.split(".")[1]] ??= []).push(` ${JSON.stringify(row.id)}: ${JSON.stringify({
+        solids: doc.solids.map((s) => [+(s.kind === "tread"), ...s.center.map(r), ...s.half.map(r), ...s.quat.map((v) => +v.toFixed(5))]),
+        points: doc.points.map((p) => ({ name: p.name, pos: p.pos.map(r), yaw: r(p.yaw) })) })}`);
       total += doc.solids.length;
       const flat = doc.solids.map(prepare), wide = Math.max(...[0, 2].map((i) => Math.max(...flat.map((s) => s.hi[i])) - Math.min(...flat.map((s) => s.lo[i]))));
       if (wide < 4 && row.tris > SMALL) found.push(`${row.tris} triangles for a prop ${wide.toFixed(1)} m wide, ${SMALL} at most`);
@@ -218,6 +226,15 @@ if (!process.argv.includes("--selftest")) {
     if (far && far.tris > row.tris / 4) found.push(`lod1 has ${far.tris} triangles, more than a quarter of ${row.tris}`);
     n++;
     for (const p of found) { bad++; console.error(`FAIL ${row.id}: ${p}`); }
+  }
+  if (!want.length) {
+    const dir = path.join(art, "../server/data/frontier/solids");
+    if (process.argv.includes("--write")) mkdirSync(dir, { recursive: true });
+    for (const [kit, lines] of Object.entries(kits)) {
+      const file = path.join(dir, `${kit}.json`), text = `{\n${lines.sort().join(",\n")}\n}\n`;
+      if (process.argv.includes("--write")) writeFileSync(file, text);
+      else if (!existsSync(file) || readFileSync(file, "utf8") !== text) { bad++; console.error(`FAIL ${kit}: the server has other solids: run node tools/solids.mjs --write`); }
+    }
   }
   console.log(`solids: ${n} pieces, ${total} solids, ${bad} problem(s)`);
   if (bad) process.exit(1);

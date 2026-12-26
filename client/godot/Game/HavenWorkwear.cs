@@ -53,6 +53,8 @@ internal static class HavenWorkwear
             if(names==null || mi.Mesh is not ArrayMesh source) continue;
             int index=System.Array.IndexOf(names,"skin");
             if(index<0 || mi.GetActiveMaterial(index) is not BaseMaterial3D skin) continue;
+            mi.Mesh=AssetRegistry.Cut(source,$"work {part} {sleeve} {cargo} {female}",()=>
+            {
             var mesh=new ArrayMesh();
             for(int i=0;i<source.GetSurfaceCount();i++)
             {
@@ -87,7 +89,8 @@ internal static class HavenWorkwear
                 mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,data,flags:source.SurfaceGetFormat(i)&Mesh.ArrayFormat.FlagUse8BoneWeights);
                 mesh.SurfaceSetMaterial(i,source.SurfaceGetMaterial(i));
             }
-            mi.Mesh=mesh;
+            return mesh;
+            });
             var cloth=new ShaderMaterial {Shader=Fabric};
             cloth.SetShaderParameter("base",Look.Value(part=="legs" || sleeve<=.4f ? dark : jacket));
             cloth.SetShaderParameter("edge",Look.Value(trim));

@@ -22977,6 +22977,206 @@
       "description": "Vehicle lift: hatch, shaft, platform and guard rails",
       "author": "Space Adventure",
       "pbr": true
+    },
+    {
+      "id": "tex.ground.asphalt",
+      "file": "tex/ground_asphalt.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, asphalt: colour",
+      "source_url": "https://ambientcg.com/a/Asphalt025C",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.asphalt.d",
+      "file": "tex/ground_asphalt_d.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, asphalt: normal and height",
+      "source_url": "https://ambientcg.com/a/Asphalt025C",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.cliff",
+      "file": "tex/ground_cliff.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, cliff: colour",
+      "source_url": "https://ambientcg.com/a/Rock030",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.cliff.d",
+      "file": "tex/ground_cliff_d.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, cliff: normal and height",
+      "source_url": "https://ambientcg.com/a/Rock030",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.gravel",
+      "file": "tex/ground_gravel.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, gravel: colour",
+      "source_url": "https://ambientcg.com/a/Gravel023",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.gravel.d",
+      "file": "tex/ground_gravel_d.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, gravel: normal and height",
+      "source_url": "https://ambientcg.com/a/Gravel023",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.litter",
+      "file": "tex/ground_litter.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, litter: colour",
+      "source_url": "https://ambientcg.com/a/Ground048",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.litter.d",
+      "file": "tex/ground_litter_d.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, litter: normal and height",
+      "source_url": "https://ambientcg.com/a/Ground048",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.moss",
+      "file": "tex/ground_moss.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, moss: colour",
+      "source_url": "https://ambientcg.com/a/Ground037",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.moss.d",
+      "file": "tex/ground_moss_d.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, moss: normal and height",
+      "source_url": "https://ambientcg.com/a/Ground037",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.red",
+      "file": "tex/ground_red.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, red: colour",
+      "source_url": "https://ambientcg.com/a/Ground067",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.red.d",
+      "file": "tex/ground_red_d.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, red: normal and height",
+      "source_url": "https://ambientcg.com/a/Ground067",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.rock",
+      "file": "tex/ground_rock.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, rock: colour",
+      "source_url": "https://ambientcg.com/a/Rock051",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.rock.d",
+      "file": "tex/ground_rock_d.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, rock: normal and height",
+      "source_url": "https://ambientcg.com/a/Rock051",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.sand",
+      "file": "tex/ground_sand.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, sand: colour",
+      "source_url": "https://ambientcg.com/a/Ground080",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.sand.d",
+      "file": "tex/ground_sand_d.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, sand: normal and height",
+      "source_url": "https://ambientcg.com/a/Ground080",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.snow",
+      "file": "tex/ground_snow.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, snow: colour",
+      "source_url": "https://ambientcg.com/a/Snow006",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.snow.d",
+      "file": "tex/ground_snow_d.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, snow: normal and height",
+      "source_url": "https://ambientcg.com/a/Snow006",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.steppe",
+      "file": "tex/ground_steppe.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, steppe: colour",
+      "source_url": "https://ambientcg.com/a/Grass004",
+      "author": "ambientCG"
+    },
+    {
+      "id": "tex.ground.steppe.d",
+      "file": "tex/ground_steppe_d.webp",
+      "tris": 0,
+      "license": "CC0",
+      "source": "tools/ground_tex.mjs",
+      "description": "Ground of the contested frontier, steppe: normal and height",
+      "source_url": "https://ambientcg.com/a/Grass004",
+      "author": "ambientCG"
     }
   ],
   "palettes": {

@@ -619,6 +619,44 @@ namespace SpaceAdventure.Game
             return sb.ToString().TrimEnd();
         }
 
+        // One of each model that nobody changes. The next is a copy of it, which shares
+        // its meshes and clips: a person's clips alone take 150 ms to make.
+        private static readonly Dictionary<GltfState, Node> Firsts = new();
+
+        private static Node Generate(GltfState state)
+        {
+            if (!Firsts.TryGetValue(state, out Node first))
+            {
+                first = GenerateFirst(state);
+                if (first == null) return null;
+                Firsts[state] = first;
+            }
+            Node scene = first.Duplicate();
+            ArmTwist.Fit(scene);   // the arms' twist bones, where a skeleton has them
+            return scene;
+        }
+
+        /// <summary>Makes the first of a model that has been read, so that the next one to come into sight is only a copy.</summary>
+        internal void MakeFirst(string assetId)
+        {
+            assetId = BodyBuild.Asset(assetId);
+            if (_loaded.TryGetValue(assetId, out GltfState state) && state != null && !Firsts.ContainsKey(state)) Generate(state)?.Free();
+        }
+
+        private static readonly Dictionary<(Mesh, string), ArrayMesh> Cuts = new();
+
+        /// <summary>A mesh made from another one, the first time; `how` says all it depends on.</summary>
+        internal static ArrayMesh Cut(Mesh source, string how, Func<ArrayMesh> make) =>
+            Cuts.TryGetValue((source, how), out ArrayMesh cut) ? cut : Cuts[(source, how)] = make();
+
+        /// <summary>Before the game goes: what is in no tree is freed by nobody else.</summary>
+        internal static void FreeFirsts()
+        {
+            foreach (Node first in Firsts.Values) first.Free();
+            Firsts.Clear();
+            Cuts.Clear();
+        }
+
         /// <summary>
         /// A fresh scene from a parsed state. GenerateScene hands back
         /// ImporterMeshInstance3D nodes — the import pipeline's placeholder,
@@ -626,7 +664,7 @@ namespace SpaceAdventure.Game
         /// the same name at the same spot in the tree, which keeps every
         /// AnimationPlayer track path valid.
         /// </summary>
-        private static Node Generate(GltfState state)
+        private static Node GenerateFirst(GltfState state)
         {
             // removeImmutableTracks: false. The default drops every track that
             // never leaves the rest pose, so a clip no longer says where those
@@ -665,7 +703,6 @@ namespace SpaceAdventure.Game
                 parent.MoveChild(mi, at);
                 imi.Free();
             }
-            ArmTwist.Fit(scene);   // the arms' twist bones, where a skeleton has them
             return scene;
         }
 
@@ -766,6 +803,8 @@ namespace SpaceAdventure.Game
     {
         public Skeleton3D Source;
         public Skeleton3D Target;
+        /// <summary>The wearer moved: copy. Someone far off moves in steps (EntityViews.InRange).</summary>
+        internal bool Due = true;
         private int[] _from;   // target bone -> source bone, by name (a body with twist bones has them mid-list)
 
         /// <summary>Every bone of `piece` is in `wearer` by name (a 53-bone piece fits a body that adds twist bones).</summary>
@@ -817,6 +856,7 @@ namespace SpaceAdventure.Game
 
         public override void _Process(double delta)
         {
+            if (!Due) return;
             // Both ends are checked: at teardown (the selftest's quit, a scene
             // change) either skeleton can be freed before this node is.
             if (Source == null || Target == null || !IsInstanceValid(Source) || !IsInstanceValid(Target)) return;

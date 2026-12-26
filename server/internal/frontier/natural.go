@@ -13,6 +13,11 @@ type nature struct {
 
 const far = 1e9
 
+// peaks stand where a place needs mountains to be seen from it.
+var peaks = []struct{ lon, lat, reach, h float64 }{
+	{73, 9, 620, 330}, {61, 29, 760, 420}, {48, 13, 560, 300}, {76, 21, 700, 380}, // around Stillwater
+}
+
 // natural is the ground in direction d. open is how far mountains may rise: 0
 // beside a road, 1 away from it.
 func (g *gen) natural(d Vec, open float64) (n nature) {
@@ -25,11 +30,29 @@ func (g *gen) natural(d Vec, open float64) (n nature) {
 	} else {
 		in := smooth(20, 500, s)
 		n.h = 26*(1-math.Exp(-s/420)) + math.Min(2, s*.05)
-		n.h += in * (15*noise(d, 520, 1) + 9*noise(d, 230, 2) + 3.6*noise(d, 105, 3))
+		// Eye level sees 140 m on a planet this small: without hills there is only sky.
+		k := lerp(1, 2.8, open)
+		n.h += in * (15*noise(d, 520, 1) + 11*k*noise(d, 260, 2) + 4.2*k*noise(d, 110, 3))
+		// Here and there the rock stands out of them in long ribs.
+		if rib := in * open * smooth(.05, .5, noise(d, 900, 9)); rib > 0 {
+			r := ridge(d, 340, 10)
+			n.h += rib * (58*r*r + 16*ridge(d, 120, 12))
+			n.rough = .5 * rib
+		}
 		n.h = math.Max(n.h, math.Min(2, s*.05))
-		m := smooth(.40, 1.05, n.mountain) * smooth(60, 900, s) * open
-		n.rough = m
-		n.h += m * (330 + 210*ridge(d, 760, 4) + 90*ridge(d, 310, 5) + 34*ridge(d, 130, 6) - 60)
+		// The map's mountains, and ranges of their own between the roads.
+		m := math.Max(smooth(.34, .92, n.mountain), .8*smooth(.02, .42, noise(d, 1300, 13))) * smooth(60, 700, s) * open
+		n.rough = math.Max(n.rough, m)
+		a, b, c := ridge(d, 700, 4), ridge(d, 290, 5), ridge(d, 120, 6)
+		for _, k := range peaks {
+			// Neither a cone nor a table: its foot wanders, and gullies run down it.
+			if q := arc(d, Dir(k.lon, k.lat)) / k.reach * (1 + .28*noise(d, 420, 14) + .12*noise(d, 170, 15)); q < 1 {
+				p := (1 - q) * smooth(1, .7, q)
+				n.h += open * k.h * p * (.72 + .5*a + .42*b*(.4+p) + .16*c)
+				n.rough = math.Max(n.rough, open*(1-q))
+			}
+		}
+		n.h += m * (70 + 330*a + 190*b*(.4+a) + 60*c*(.3+b))
 		if n.red > .35 { // the League's land is a stair of mesas
 			const step = 17.0
 			f, t := math.Modf(n.h / step)

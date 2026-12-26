@@ -1,0 +1,194 @@
+package defs
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"math"
+	"path"
+	"slices"
+	"strings"
+
+	"space-adventure/server/internal/frontier"
+	"space-adventure/server/internal/terrain"
+)
+
+// A site file (docs/FRONTIER.md "Who does what") lays out one place of the
+// frontier. Its ground is internal/frontier's; what stands on it and who lives
+// there becomes a Zone here, so everything that knows zones knows it.
+
+// Piece is one kit piece: a model and what is solid of it, in one frame.
+type Piece struct {
+	Asset  string
+	Pos    [3]float64 // as a ZoneProp's
+	Yaw    float64
+	Solids []PieceSolid
+}
+
+// PieceSolid is a solid in its piece's own frame.
+type PieceSolid struct {
+	Kind   string
+	Center [3]float64
+	Half   [3]float64
+	Quat   [4]float64
+}
+
+// PiecePoint is a named spot of a piece: door, bay, stock.N, post.N, work.N, capture, spawn, roof.
+type PiecePoint struct {
+	Name string     `json:"name"`
+	Pos  [3]float64 `json:"pos"`
+	Yaw  float64    `json:"yaw"`
+}
+
+// Kit is what is solid of every piece, and its points, by id. The art pipeline
+// writes it (art/tools/solids.mjs --write), one file a kit.
+type Kit map[string]struct {
+	Solids [][]float64  `json:"solids"` // 0 box or 1 tread, middle, half, quaternion: eleven numbers
+	Points []PiecePoint `json:"points"`
+}
+
+type siteFile struct {
+	Put []struct {
+		ID               string
+		East, North, Yaw float64
+		Height           *float64 // metres over the node; without one it stands on the ground
+	}
+	People []struct {
+		Def              string
+		East, North, Yaw float64
+		Height           *float64
+		Route            [][]float64
+		Jobs             []struct {
+			Stop   int
+			Action string
+			Face   []float64
+		}
+	}
+	Nodes []struct {
+		Def         string
+		East, North float64
+		Grade       int
+	}
+}
+
+// onGround marks the height of what stands on the terrain, whatever it is there.
+var onGround = math.Inf(-1)
+
+// loadSites turns world's site files into zones. A zone file at the same spot
+// keeps its id, its security and its colliderless rest; its buildings and people go.
+func loadSites(world fs.FS, reg *Registry) error {
+	files, err := fs.Glob(world, "sites/*.json")
+	if err != nil || len(files) == 0 {
+		return err
+	}
+	plan, err := frontier.Load(world)
+	if err != nil {
+		return err
+	}
+	kit := Kit{}
+	kits, err := fs.Glob(world, "solids/*.json")
+	if err != nil {
+		return err
+	}
+	for _, name := range kits {
+		var k Kit
+		if err := readJSON(world, name, &k); err != nil {
+			return err
+		}
+		for id, p := range k {
+			kit[id] = p
+		}
+	}
+	for _, name := range files {
+		id := strings.TrimSuffix(path.Base(name), ".json")
+		var s siteFile
+		if err := readJSON(world, name, &s); err != nil {
+			return err
+		}
+		i := slices.IndexFunc(plan.Nodes, func(n frontier.Node) bool { return n.ID == id })
+		if i < 0 {
+			continue // one of the small places: its height is the generator's
+		}
+		n := plan.Nodes[i]
+		up := frontier.Dir(n.Lon, n.Lat)
+		level := reg.Planet.Radius + n.Height
+		z := Zone{ID: strings.ToLower(id), OriginDir: up, Planet: reg.Planet.ID}
+		for _, have := range reg.Zones {
+			if o := terrain.Normalize(terrain.Vec(have.OriginDir)); o.Dot(up) > math.Cos(60/reg.Planet.Radius) {
+				z = have
+				z.Colliders, z.Props, z.Entities, z.Layout = nil, nil, nil, nil
+			}
+		}
+		z.Level = &level
+		at := func(e, n float64, h *float64) [3]float64 {
+			if h == nil {
+				return [3]float64{e, onGround, n}
+			}
+			return [3]float64{e, *h, n}
+		}
+		spot := func(p []float64) ([3]float64, error) {
+			switch len(p) {
+			case 2:
+				return at(p[0], p[1], nil), nil
+			case 3:
+				return at(p[0], p[1], &p[2]), nil
+			}
+			return [3]float64{}, fmt.Errorf("defs: %s: a spot with %d numbers", name, len(p))
+		}
+		for _, p := range s.Put {
+			k, ok := kit[p.ID]
+			if !ok {
+				return fmt.Errorf("defs: %s: no solids of %q: run node tools/solids.mjs --write in art/", name, p.ID)
+			}
+			piece := Piece{Asset: p.ID, Pos: at(p.East, p.North, p.Height), Yaw: p.Yaw}
+			for _, r := range k.Solids {
+				if len(r) != 11 {
+					return fmt.Errorf("defs: %s: a solid of %d numbers", p.ID, len(r))
+				}
+				kind := "box"
+				if r[0] == 1 {
+					kind = "tread"
+				}
+				piece.Solids = append(piece.Solids, PieceSolid{kind, [3]float64(r[1:4]), [3]float64(r[4:7]), [4]float64(r[7:11])})
+			}
+			z.Pieces = append(z.Pieces, piece)
+		}
+		for _, p := range s.People {
+			e := ZoneEntity{Type: "npc", Def: p.Def, Pos: at(p.East, p.North, p.Height), Yaw: p.Yaw}
+			for _, r := range p.Route {
+				q, err := spot(r)
+				if err != nil {
+					return err
+				}
+				e.Route = append(e.Route, q)
+			}
+			for _, j := range p.Jobs {
+				q, err := spot(j.Face)
+				if err != nil {
+					return err
+				}
+				if j.Stop < len(e.Route) { // one who stands still has no stop to work at
+					e.Jobs = append(e.Jobs, ResidentJob{Stop: j.Stop, Action: j.Action, Face: q})
+				}
+			}
+			z.Entities = append(z.Entities, e)
+		}
+		for _, p := range s.Nodes {
+			z.Entities = append(z.Entities, ZoneEntity{Type: "node", Def: p.Def, Pos: at(p.East, p.North, nil), Grade: p.Grade})
+		}
+		reg.Zones[z.ID] = z
+	}
+	return nil
+}
+
+func readJSON(fsys fs.FS, name string, v any) error {
+	raw, err := fs.ReadFile(fsys, name)
+	if err == nil {
+		err = json.Unmarshal(raw, v)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("defs: %s: %w", name, err)
+	}
+	return err
+}

@@ -106,6 +106,14 @@ namespace SpaceAdventure.Game
             Crane=null;
             if (props == null) yield break;
 
+            // The frontier's towns come by the thousand.
+            Prop[] town = System.Array.FindAll(props, p => KitTown.Has(p.Asset) && _assets.Has(p.Asset));
+            if (town.Length > 0)
+            {
+                foreach (int step in new KitTown(_assets).Build(_propRoot, town)) yield return step;
+                props = System.Array.FindAll(props, p => !KitTown.Has(p.Asset));
+            }
+
             bool haven = System.Array.Exists(props, part => part.Asset=="haven.port");
             var port = haven && _assets.Has("struct.haven.gateway") ? new HavenPort() : null;
             // The capitals and outposts of the other planets come by the hundred.

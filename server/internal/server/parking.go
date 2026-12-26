@@ -153,7 +153,7 @@ func (s *Server) parkNear(def *defs.Vehicle, at sim.Vec, quat sim.Quat, taken []
 
 // isSpace is whether pos is where a ship is in open space.
 func (s *Server) isSpace(pos sim.Vec) bool {
-	return s.terrain.At(pos).Deck == nil && pos.Len() >= s.terrain.Datum()+sim.SpaceHeight
+	return s.terrain.At(pos).Deck == nil && pos.Len() >= sim.SpaceLine(s.terrain)
 }
 
 // padAxes is how a ship stands on a pad of st: level, nose to its north.

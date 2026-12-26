@@ -73,7 +73,11 @@ internal sealed record HavenLook(string Hair, string Dye, string Skin, string Ja
     // hairline and neck seam fixed, along with the original skinning weights.
     private void ShapeFace(MeshInstance3D head)
     {
-        if(head.Mesh is not ArrayMesh source) return;
+        if(head.Mesh is ArrayMesh source) head.Mesh=AssetRegistry.Cut(source,$"face {Jaw} {Nose}",()=>Shaped(source));
+    }
+
+    private ArrayMesh Shaped(ArrayMesh source)
+    {
         var mesh=new ArrayMesh();
         for(int i=0;i<source.GetSurfaceCount();i++)
         {
@@ -98,7 +102,7 @@ internal sealed record HavenLook(string Hair, string Dye, string Skin, string Ja
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,data,flags:source.SurfaceGetFormat(i)&Mesh.ArrayFormat.FlagUse8BoneWeights);
             mesh.SurfaceSetMaterial(i,source.SurfaceGetMaterial(i));
         }
-        head.Mesh=mesh;
+        return mesh;
     }
 
     public void Finish(EntityView v)

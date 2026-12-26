@@ -387,6 +387,11 @@ internal static class HavenCoast
     {
         env.BackgroundMode = Godot.Environment.BGMode.Sky;
         env.BackgroundEnergyMultiplier = .94f;
+        // WorldLook.Over has its own.
+        env.TonemapMode = Godot.Environment.ToneMapper.Linear;
+        env.TonemapExposure = env.TonemapWhite = 1;
+        env.SsaoEnabled = false;
+        env.FogAerialPerspective = env.FogSunScatter = 0;
         ShaderMaterial sky = Paint(Atmosphere);
         if (env.Sky?.SkyMaterial is PanoramaSkyMaterial night) sky.SetShaderParameter("stars", night.Panorama);
         else if (env.Sky?.SkyMaterial is ShaderMaterial old) sky.SetShaderParameter("stars", old.GetShaderParameter("stars"));
