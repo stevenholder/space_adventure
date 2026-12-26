@@ -17,7 +17,6 @@ internal static class Daylight
     // Heights of the sun, as sines.
     private const float Up = .174f, Down = -.208f; // 10 degrees over the horizon and 12 under it: from full day to full night
     private const float SunGone = -.02f, MoonOn = -.05f; // between the two nobody casts a shadow, and the light changes sides
-    internal const float LampsOn = .07f; // 4 degrees
 
     private static readonly StringName KeyWay = "key_way", KeyLight = "key_light", SkyLight = "sky_light";
     private static bool _known;
@@ -77,7 +76,7 @@ internal static class Daylight
         Color Mix(Color night, Color noon, Color red, float much) => night.Lerp(noon, day).Lerp(red, dusk * much);
         Color sky = Mix(new Color(.085f, .12f, .2f), Colors.White, new Color(.74f, .5f, .5f), .7f);
         return new Shine(moon, energy, moon ? MoonTint : Low.Lerp(Noon, Mathf.SmoothStep(0, .28f, high)),
-            Mix(AmbientNight, AmbientDay, AmbientDusk, .6f), Mathf.Lerp(.17f, .32f, day), Mix(FogNight, FogDay, FogDusk, .75f), new Vector3(sky.R, sky.G, sky.B));
+            Mix(AmbientNight, AmbientDay, AmbientDusk, .6f), Mathf.Lerp(.21f, .32f, day), Mix(FogNight, FogDay, FogDusk, .75f), new Vector3(sky.R, sky.G, sky.B));
     }
 
     /// <summary>

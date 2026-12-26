@@ -25,7 +25,7 @@ the same sky from the same second.
 
 `system.json` gives a planet `"day": {"length": 5400, "pole": [x, y, z]}`: seconds
 for a full turn, and the axis, which it turns about by the right hand. A place
-without `day` stands still, as all of them do until their slice switches it on.
+without `day` stands still, as the other four worlds do until their slice switches it on.
 Open space never turns.
 
 A place's coordinates are fixed to its ground. **Nothing on a planet moves
@@ -106,7 +106,7 @@ turns, and on the crossing nothing drawn is moved.
 | The moon | is drawn, no place: nobody flies there. It stands opposite the sun, 20 degrees aside, so it comes up as the sun goes down and every night has one |
 | Moonlight | the one light that casts shadows takes the moon's side when the sun is down. At night a person is seen at 40 m on open ground without a lamp |
 | Fog, water, clouds | take their colour from the same height of the sun |
-| Lamps and windows | come on as the sun goes below 4 degrees, and off again there |
+| Lamps and windows | are lit day and night, as before; at night one sees by them |
 | Inside | halls, stations and hangars with their own light do not change |
 
 The paintings to match are in [Haven's atmosphere](visual/haven/atmosphere/README.md).
@@ -126,7 +126,7 @@ slice that builds it. No battery, no item, on from the start.
 **Together, for now.** All planets take the same year, so the distances between
 them, the trips and the freight stay as they are. The system's coordinates go round
 with them, and what is seen of it is that the stars drift: `"year": {"length":
-2592000, "pole": [0, 1, 0]}` in `system.json`, 30 days. A day is counted by the sun,
+2592000, "pole": [0, 1, 0]}` on the row `space` of `system.json`, 30 days. A day is counted by the sun,
 so noon does not wander through the year.
 
 ### Later: orbits of their own
@@ -153,7 +153,7 @@ distance between two worlds.** Ask for where a place is, with the time.
 | S1 | This contract | here |
 | S2 | Haven Station in Haven's place, with the migration | here |
 | S3 | `clock`, `day`, the border that turns, in the server, the client and the harness; no place turns yet | here |
-| S4 | Haven's sky, moon, light and lamps; Haven gets its `day` and the system its `year` | |
+| S4 | Haven's sky, moon, light and lamps; Haven gets its `day` and the system its `year` | here |
 | S5 | Flashlight and headlights | |
 | S6 | The other four worlds get their skies and their `day` | |
 
