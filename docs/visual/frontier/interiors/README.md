@@ -27,6 +27,8 @@ Give each resident a stable ID, berth and job. Advance assignments offscreen. On
 
 ## Home-world freight to the surface
 
+Use the [six ship plans](../fleet/README.md) and [transfer gallery](../fleet/index.html) for broadside loading and stern delivery. Recess the last 6 m of the pier around the ferry stern. Leave the transfer path straight for full-length cradles.
+
 Use the freight plan alongside the public plan. Both share local axes. The freight sheet isolates the side extension. All sizes below are proposed blockout allowances, subject to measured ship bounds and mass ratings.
 
 - **Dock.** Reserve a 180 × 28 m broadside carrier envelope centred at (X, −126), X = +96 for CS and AS, −96 for LS. Approach from negative Z. Match its side hatch to the station collar at (X, −112). Lock relative motion, confirm the seal and equalize before opening. A 36 × 6 m restricted crew bridge joins the annex to the pier. Keep public traffic out.

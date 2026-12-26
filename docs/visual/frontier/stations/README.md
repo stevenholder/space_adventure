@@ -1,5 +1,7 @@
 # Frontier orbital stations • Passenger operations
 
+For independent cargo operations see the [freighter and heavy shuttle handoff](../fleet/README.md).
+
 Continue from the passenger deck into the [proposed station interiors](../interiors/README.md). The [shift gallery](../interiors/index.html) follows these line offsets. Passenger access takes priority over every ambient activity.
 
 [Offline timetable and deck guide](index.html) · [Line records](lines.json) · [Existing exterior and interior studies](../capitals/README.md) · [Shuttle rules](../../../SHUTTLE.md)
