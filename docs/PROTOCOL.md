@@ -464,7 +464,8 @@ solid). ANYONE opens it with `chest_take` (peek) and takes from it with
 `chest_take`; `chest_put` into it is `wrong_station`. Emptied, it
 despawns; unlooted, it expires after 300 s. Not persisted across a restart.
 A death in a safe zone drops nothing. Credits are never dropped. Quitting
-while downed in contested space drops the bag too.
+while downed in contested space drops the bag too. Quitting in a fight (GDD
+"Death and the bag") leaves the body for 10 s, as a lost connection does.
 
 **The bank.** `npc.bank` (an NPC row, verb `Open`) in each safe zone is a
 chest: `chest_put` / `chest_take` / peek with `{"structure": <the bank's
