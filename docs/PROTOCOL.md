@@ -1159,7 +1159,7 @@ one. When the owner changes, `despawn` and
   `[{"id","name","place","main","zone","station","pads","kiosks"}]`, a spot being
   `{"no","at":[x,z],"height","yaw"}` ([HANGARS](HANGARS.md) "Ports and pads").
 - Cmd `0x002A` `vehicle_fetch` and `0x002B` `vehicle_store`, events `0x001E` `lift` and
-  `0x001F` `port`: [HANGARS](HANGARS.md) "Wire". Reserved; no server does them yet.
+  `0x001F` `port`: [HANGARS](HANGARS.md) "Wire".
 - Event `0x001D` `drag`, to everybody in the place and to who joins: `entity_id`
   drags the player in `data`, `u32 target`; 0: it has let go.
 - Event `0x001C` `act`, to everybody in the place: `entity_id` does something its row
