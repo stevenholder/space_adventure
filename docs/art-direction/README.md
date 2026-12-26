@@ -14,6 +14,8 @@ Open the galleries with the neighboring folders intact. For HUD image export and
 
 Explore the [faction-neutral collection](Faction-Neutral-v1/README.md) for shared equipment, armor, weapons, ships, vehicles, civilian buildings and the story of a spare crate handle.
 
+Explore the [Mercenary Company](Mercenary-Company-v1/README.md) for field equipment, guard armor, weapons, ships, vehicles, duty stations and a dispute over who pays for a late relief crew.
+
 Explore the [Traders’ League](Traders-League-v1/README.md) for merchant equipment, escort armor, weapons, ships, vehicles, markets and a dispute over the last space on a delivery cart.
 
 Explore the [Miners’ Union](Miners-Union-v1/README.md) for field equipment, rescue armor, weapons, mining ships, vehicles, work sites and a dispute over the weight of an empty truck.
