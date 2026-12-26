@@ -1,9 +1,8 @@
 # Hangars: storing vehicles at a port
 
 **Contract for [#518](https://github.com/stevenholder/space_adventure/issues/518).
-Built so far: the screen of one's vehicles, to look at and pin; the lift as a model that
-moves; ports in the data and the record; the server's rules. The client's part (H4) is
-being built.** It builds on
+Built so far: H1 to H4, at Haven Port and Haven Station. The other ports (H5) and the load
+test (H6) are open.** It builds on
 [VEHICLES](VEHICLES.md), whose rules hold wherever this says nothing.
 
 **Decided by the owner (2026-12-25):**
@@ -47,13 +46,18 @@ Your vehicles                                             HAVEN PORT • kiosk
   within the port. The button says TAKE OUT for a stored one and STORE for one that
   stands there. For the rest it is grey and says where the vehicle is.
 - While one waits the button is LEAVE THE LINE, with the place in it.
+- When a lift starts the tab closes, for the lift is the thing to see. A refusal stays in
+  the tab, in plain words.
+- **From the driver's seat**, on a pad with a lift, the line over the controls says
+  "hold O to store it here, pad 02". The key is under Controls as *store your vehicle*.
 - The tab says "You own no vehicle. A dock makes them." to who has none.
 
 ### The kiosk
 
 A post with a screen by the pads. The screen is there to read: the name of the port, each
 pad with what is happening on it ("02 • Kade's Lumen Scout coming up", "free"), and how
-many wait. Its only prompt is F.
+many wait. Its only prompt is F, within 3 m; from farther off it has an icon with the
+name of the port.
 
 ### The lift
 
@@ -66,7 +70,9 @@ The same for ships and ground vehicles, 8 s each way:
 | 6.5 to 8 | it locks, the lamps turn green-blue, the rails go down | |
 
 The leaves are shut over an empty pad. Under a parked vehicle the plate is up and is the
-floor. A ship on the lift has its gear down, canopy shut and engines off.
+floor. When it has driven or flown off, the plate goes down empty and the leaves shut
+over it (*default*: after a second with nobody and nothing on the pad, in 1.8 s). That is
+only seen: nobody is stopped by it, and each client does it by its own clock. A ship on the lift has its gear down, canopy shut and engines off.
 
 ## Rules
 
