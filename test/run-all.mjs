@@ -126,7 +126,7 @@ const TESTS = [
   { name: 't67', file: 't67-arrival-line.mjs', mode: 'bare', start: STD, space: true, limits: { places: { space: { cap: 1, reserve: 0 } } }, min: 9 },
   { name: 't61', file: 't61-body-build.mjs', mode: 'self', min: 3 },
   // The same with the real client; needs the editor.
-  ...(process.env.GODOT ? [{ name: 't54', file: 't54-client-crossing.mjs', mode: 'bare', start: STD, min: 10, space: true }] : []),
+  ...(process.env.GODOT ? ['a', 'b', 'c'].map((PART) => ({ name: `t54-${PART}`, file: 't54-client-crossing.mjs', mode: 'bare', start: STD, env: { PART }, min: 6, space: true })) : []),
 ]
 
 // ---- arguments ---------------------------------------------------------

@@ -83,7 +83,7 @@ const beyond = () => len3(watcher.ents.get(ship)?.pos ?? [0, 0, 0])
 check('Haven still sees it, on the other side', watcher.spawns.has(ship) && await until(() => beyond() > 2860, 3000), `${beyond().toFixed(0)} m`)
 
 // ---- the line breaks in space --------------------------------------------
-const last = a.path.at(-1), first = { phases: a.phases, acks: a.acks }
+const last = a.ship().pos, first = { phases: a.phases, acks: a.acks }
 const backwards = (acks) => acks.some((x, i) => i && ((x - acks[i - 1]) << 16 >> 16) < 0)
 check('acknowledged inputs only rise', !backwards(first.acks))
 a.steer = () => [[0, 0, 0, 0], 0]
