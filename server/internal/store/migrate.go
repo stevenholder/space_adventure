@@ -98,6 +98,9 @@ func (s *Store) loadMigrations() ([]migration, error) {
 		if !ok {
 			continue
 		}
+		if other := base[version]; other != "" { // two branches took the same number: one would be skipped
+			return nil, fmt.Errorf("%s and %s have the same number", other, name)
+		}
 		base[version] = name
 	}
 

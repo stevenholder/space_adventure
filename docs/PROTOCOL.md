@@ -211,14 +211,16 @@ Constants:
   `0x000A` `mission_accept` `{"id": "<mission id>"}` (for a bounty this is
   the CLAIM — first party wins, everyone else gets status 3 with reason
   `"claimed"`; a priority offer is accepted from anywhere, board missions
-  within interact range of the board);
+  within interact range of the board; completed less than its
+  `cooldown_minutes` ago: status 3 `{"reason":"cooldown","ready_in": s}`, and
+  the state row's `ready_ms` is the unix time from which it can be taken);
   `0x000B` `mission_abandon` `{"id": "<mission id>"}`;
   `0x000C` `mission_turnin` `{"npc": <entity_id>, "id": "<mission id>"}`
   (fetch only — consumes the collected items at the board; kill/scout/bounty
   complete on the spot);
   `0x000D` `mission_share` `{"id": "<mission id>"}` — pushes a held, active,
-  non-bounty mission to every party member who lacks it (works anywhere; the
-  party IS the authorisation). Result carries `{"shared": <n>}`.
+  non-bounty mission to every party member who lacks it and is not on its
+  cooldown (works anywhere; the party IS the authorisation). Result carries `{"shared": <n>}`.
   Phase 11: `0x000E` `skills` `{}` — the whole sheet:
   `{"xp":{"<skill>":<n>...},"levels":{"<skill>":<L>...},"discovered":["<zone>"...]}`.
   Levels derive from XP through the curve both ends compute (GDD "Skills").
@@ -463,7 +465,8 @@ solid). ANYONE opens it with `chest_take` (peek) and takes from it with
 `chest_take`; `chest_put` into it is `wrong_station`. Emptied, it
 despawns; unlooted, it expires after 300 s. Not persisted across a restart.
 A death in a safe zone drops nothing. Credits are never dropped. Quitting
-while downed in contested space drops the bag too.
+while downed in contested space drops the bag too. Quitting in a fight (GDD
+"Death and the bag") leaves the body for 10 s, as a lost connection does.
 
 **The bank.** `npc.bank` (an NPC row, verb `Open`) in each safe zone is a
 chest: `chest_put` / `chest_take` / peek with `{"structure": <the bank's
@@ -743,6 +746,11 @@ and a hundredth of a degree of their direction. Hits are decided on the server's
 
 ### Identity token (Phase 2)
 
+**An account character's token comes from `GET /api/characters`, and changes
+with the account's password** (GDD "The door"): the old one is closed `1008`,
+as one that never existed. What follows is about guests, on a development
+server.
+
 `hello` carries a `token` alongside the display name: an opaque client-generated
 string (≤ 64 bytes, printable ASCII) that the client stores locally and reuses
 on every connect. The server looks up the `player` row for that token, creating
@@ -821,6 +829,7 @@ Bodies per opcode:
 | `loot` (`0x0026`) | `{"target":<loot entity id>,"action":"view"}`, `"take"` with zero-based `slot` and expected `item`, or `"all"` (legacy default) | Within 1.5 m on foot, view previews without transferring. Take requests one stack. Replies include target, remaining contents, inventory, equipped, collected unit count, items (item id to quantity granted) and remaining (bool). Refusals include gone, busy, out_of_range, changed and no_space. Refresh on changed. NPC drops use one type 6 spawn with data `item id NUL NPC archetype NUL victim id (decimal)` and the death orientation. Loose drops keep the plain item id. |
 | `drop` (Phase 29) | `{"uid":17}` — one instance — or `{"item":"mat.parts","qty":5}` — a stackable | `{"inventory":[…],"equipped":{…},"drops":[<entity_id>…]}` — what left the bag lies on the ground 2 m ahead along the look (projected level), as loot (`spawn` type `0x0006`, data the item id), carried WHOLE: picking it up gives back the same instance. Pickup is locked for 1 s after dropping. A dropped worn instance is unworn. Refusals: `not_owned` (no such uid / not enough), `bad_qty` |
 | `emote` (#496, `0x0029`) | `{"id":"dance"}` — `dance`, `yes`, `no`, `fold_arms`, `talk` or `phone` | `{}`, and an `act` of kind 6 to everybody, the sender too ([MOVES.md](MOVES.md) "Emotes"). The server keeps nothing. Refusals: `unknown`, `downed`, `dead`, `busy` (seated, or in a channel) |
+| `pledge` (#547, `0x0030`) | `{"npc":<entity_id>,"join":true}`, or `false` to leave | `{"faction":"league","standing":{"compact":0,"league":0,"assembly":0}}`, a `standing` event, and `worn` to everybody. Both keys must be there (else status 2). Refusals in order: `wrong_npc` (no recruiter), `out_of_range` (3 m, or seated); leaving: `wrong_npc` (another faction's recruiter, or no faction to leave); joining: `already` (a member, of this or another), `standing` (below 0 with it), `too_soon` (24 h since the last one was left) |
 | `mod` (Phase 32, `0x0022`) | `{"weapon":<uid>,"slot":"optic","attach":<uid>}` fits the bag attachment into that slot of the bag weapon (worn or not); `{"weapon":<uid>,"slot":"optic","strip":true}` takes it back out. Exactly one of `attach` / `strip` (else status 2) | `{"inventory":[…],"equipped":{…},"weapon":{<the weapon instance>},"stats":{<the effective weapon table>}}` — a fitted attachment LEAVES the bag and lives in the weapon's `mods` (whole: uid, quality, dur, maker, plus `"slot"`); stripping puts the same instance back. `stats` is the server's fold (`sim.FoldWeapon`): the weapon table's keys plus `spread_hip`, `sound_radius`, `ads_time`, `zoom` (absent = none), `no_flash`, `laser`. Allowed anywhere; a held gun's change is broadcast as `equipped`. Refusals in order: `downed`, `busy` (any channel), `dead`, `not_yours` (either uid not in the bag, or not a weapon / an attachment), `no_slot` (the weapon has no such slot, or the attachment is for another one), `wrong_class` (the attachment's `fits` lacks the weapon's `family`), `occupied`; strip: `not_yours`, `no_slot`, `empty` (nothing fitted there), `bag_full` (no free bag slot for it) |
 | `ammo` (Phase 32, `0x0023`) | `{"weapon":<uid>,"type":"ammo.cell.ap"}` | as `mod`. The weapon loads that type from now on (its `ammo`; the standard round is stored as absent). On the HELD gun the magazine is unloaded into the bag (its rounds of the old type) and left empty: the next `reload` loads the new type. Refusals: `downed`, `busy`, `dead`, `not_yours`, `wrong_ammo` (not the weapon's `ammo_item` nor an ammo whose `ammo.base` it is) |
 | `chat` (Phase 20) | `{"text":"over here"}` | `{}` — refusals: status 3 `{"reason":"empty"}` (nothing left after strip + trim), status 2 (over 200 bytes after the strip), status 4 (the chat bucket: burst 3, 1 per s) |
@@ -1152,6 +1161,13 @@ one. When the owner changes, `despawn` and
 - Event `0x0019` `vehicle_taken`, to the old owner, at once or when they next sign
   in: `{"id","def","by"}`, `by` the name of who took it.
 
+- Event `0x0020` `standing` (#547), to one player on joining and whenever it changes:
+  `{"faction":"league","rank":25,"standing":{"compact":0,"league":31,"assembly":-4},"left":0}`.
+  `faction` is `""` for none, `rank` the standing it begins at (0, 25, 50, 75), `left` when
+  the last faction was left, Unix seconds. Sent everywhere, not only on the frontier.
+- Event `0x000F` `worn` has a slot `faction` too: `faction=league`, `faction=` for none.
+  To everybody when it changes, and after a player's `spawn` with their other looks when
+  they have one. It is no piece of clothing, and a client that does not know it hangs nothing.
 - Event `0x001D` `drag`, to everybody in the place and to who joins: `entity_id`
   drags the player in `data`, `u32 target`; 0: it has let go.
 - Event `0x001C` `act`, to everybody in the place: `entity_id` does something its row

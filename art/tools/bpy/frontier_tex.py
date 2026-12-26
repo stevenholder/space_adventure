@@ -343,7 +343,20 @@ def rock():
     return rgb, .4+.3*ledge+.12*(lines-.5)+.14*(mid-.5)-.5*crack-.15*pit+.05*fine, .9+0*c, 0*c, (1-.5*crack)*(.75+.25*ledge), 5
 
 
-SHEETS = [concrete, plate, steel, ribs, tarmac, slabs, tread, cloth, timber, leaves, shell, rooms, plaster, foliage, rock]
+def bark():
+    """A conifer's bark, 1.5 m, up is v: long plates that split and join, with dark furrows between them."""
+    one, two = (step(.03, .17, np.abs(noise(k, s, 2.4, (.24, 1))-.5)) for k, s in ((141, 9), (142, 19)))
+    three = step(.02, .1, np.abs(noise(143, 22, 2.2, (.7, 1))-.5))
+    plate = one*(.45+.55*two)
+    crack = (1-three)*plate*.6                                                   # plates break across
+    grain, mid = noise(145, 190, .9, (.1, 1)), noise(146, 7)
+    c = .3+.5*plate+.14*(grain-.5)+.08*(mid-.5)-.2*crack
+    rgb = np.dstack([c, c*(.93+.05*mid), c*(.86+.08*mid)])
+    rgb = lay(rgb, .22*step(.55, .85, noise(147, 6))*plate, (.44, .5, .38))       # lichen on what sticks out
+    return rgb, .2+.6*plate+.08*(grain-.5)-.2*crack, .93+0*c, 0*c, .45+.55*plate, 5
+
+
+SHEETS = [concrete, plate, steel, ribs, tarmac, slabs, tread, cloth, timber, leaves, shell, rooms, plaster, foliage, rock, bark]
 if __name__ == '__main__':
     want = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     for sheet in SHEETS:

@@ -49,6 +49,7 @@ type entity struct {
 	// skin and suit beside hair (Phase 21).
 	Skin     string
 	Suit     string
+	Faction  string // beside them, slot faction: a guest's too (factions.go)
 	State    sim.State
 	PrevLook sim.Vec
 
@@ -190,6 +191,15 @@ type client struct {
 	breach         breachState // breaking into a vehicle (locks.go)
 	shownWork      string      // the channel everybody has been told of (acts.go)
 	aggressorUntil uint32
+	// fightUntil is the tick up to which a quit does not take the body along.
+	fightUntil uint32
+	// Its faction and standing (factions.go), guarded by srv.mu: the row follows
+	// once a second. standOwed is what changed since it last did, and foeUntil the
+	// tick until which a faction's guards hunt it.
+	allies     store.Allegiance
+	standOwed  map[string]int
+	standDirty bool
+	foeUntil   map[string]uint32
 	// Whom it drags, and who drags it (drag.go). Guarded by srv.mu.
 	drags, heldBy *client
 	crawled       bool // it lay on its belly at its last step

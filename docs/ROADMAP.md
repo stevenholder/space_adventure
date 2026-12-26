@@ -3003,6 +3003,23 @@ Built behind the mesh, which production runs since #455.
 | Shuttles | the pairing of Haven's lines, every 4 minutes, free | one maker for all |
 | Sunlight | the sun never stands lower than 25 degrees under a sky | dark sides, or planets that turn |
 
+## Factions on the frontier (#547 slice W1, 2026-12-25; defaults chosen, open to review)
+
+Rules in `docs/GDD.md` "Factions and standing", contract in [FRONTIER-WAR](FRONTIER-WAR.md). Chosen while building:
+
+| What | Chosen | Instead of |
+|---|---|---|
+| +1 for a kill | any rival or raider outside the safe zones | only near a capture point: there are none yet |
+| Kills in the capitals | no gain; the penalty for one's own stays | – |
+| Finishing a downed member with a shot | −10, as an execution | nothing beyond the −5 for bringing them down |
+| Leaving at standing 0 | −30: that faction's guards are hostile and its recruiter refuses until it is won back | a floor at −25 |
+| Caps | per reason and faction, by UTC day | one for all |
+| Who hurt a guard or a member | hunted 60 s by that faction, into the safe zone too | safe there, as from the rest |
+| A member's hurt | is a guard's business within 60 m | on the whole planet |
+| NPC against NPC | the nearest rival it sees, looked for twice a second | every one of them, every tick |
+| Faction of others | told to everybody as the `worn` slot `faction` | only to members |
+| Dress | recruiter and quartermaster wear their guards' clothes without the helmet | models of their own |
+
 ## The Contested Frontier, 5 km (#128, decided 2026-12-25; defaults open to review)
 
 The owner approved building the planet of `docs/visual/frontier`, and the decisions, the order of work and

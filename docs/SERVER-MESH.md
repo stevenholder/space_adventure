@@ -424,7 +424,8 @@ bank; beside the crew the vehicle's id, kind, owner, hold and `rev`; body positi
 cooldowns left; the ship's position, velocity, rotation, health and seats; the
 party ID; the last applied input number; the source's tick. Positions are
 already in the destination's coordinates. An unknown version is refused, never
-guessed.
+guessed. Faction and standing are columns of the row and travel with it, without a new
+version; what is earned after the freeze follows as a grant (`standing` beside `xp`).
 
 ### If the new owner dies before its first save
 
@@ -523,7 +524,8 @@ connection. Attaching changes the stream, not the owner or the epoch.
 **A lost connection.** With the switch on, the character stays in the world for
 10 s without input, and can be hit. Attaching within that time carries on. After
 it, the host saves, clears `owner_host` and removes the character. A player who
-quits is removed at once: the gateway tells a WebSocket close from a loss. A
+quits is removed at once, except out of a fight (GDD "Death and the bag"): the
+gateway tells a WebSocket close from a loss. A
 host that receives a character by a commit and has no stream for it starts the
 same 10 s. The party keeps a disconnected member for two minutes.
 
