@@ -25808,7 +25808,7 @@
     {
       "id": "struct.league.pumphall",
       "file": "structs/league_pumphall.glb",
-      "tris": 11320,
+      "tris": 11464,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Pump hall: a black glass front in red Ms, tall stacks behind, yellow mains that go down to the ponds",
@@ -25844,7 +25844,7 @@
     {
       "id": "struct.league.pumphall.lod1",
       "file": "structs/league_pumphall.lod1.glb",
-      "tris": 2684,
+      "tris": 2726,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Pump hall: a black glass front in red Ms, tall stacks behind, yellow mains that go down to the ponds, from afar",
@@ -25931,7 +25931,7 @@
     {
       "id": "struct.league.saltshed",
       "file": "structs/league_saltshed.glb",
-      "tris": 1873,
+      "tris": 1885,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
       "description": "Salt shed: a long roof on red frames over white heaps, open on both sides",

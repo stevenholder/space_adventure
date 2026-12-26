@@ -2688,8 +2688,8 @@ def pumphall():
     footing(-w, -d, w, d, conc, slabs)
     wall((w, d-.2), (-w, d-.2), 0, g, conc, pale, [door(-17), window(-11.6, 5, 1.3), door(-6), window(0, 6, 1.3), door(6), window(11.6, 5, 1.3), door(17)])
     wall((-w, -d+.2), (w, -d+.2), 0, h, cream, pale, [door(-17.6), window(-8, 6, 1.4, 2.4, pane=lit, bars=3), door(0), window(8, 6, 1.4, 2.4, pane=lit, bars=3), door(17.6)])
-    wall((w-.2, -d), (w-.2, d), 0, h, cream, pale, [bay(-2)])
-    wall((-w+.2, d), (-w+.2, -d), 0, h, cream, pale, [bay(2)])
+    wall((w-.2, -d), (w-.2, d), 0, h, cream, pale, [bay(-2.6)])
+    wall((-w+.2, d), (-w+.2, -d), 0, h, cream, pale, [bay(2.6)])
     # The front above: glass that leans back, Ms of red steel before it.
     y0, y1, z1 = d-.1, d-3.4, h+3.
     lean = math.degrees(math.atan2(y0-y1, z1-g))
@@ -2735,18 +2735,20 @@ def pumphall():
     for x in (4, 7.6):
         flask(x, -d-2.6, 0, 1.7, 9, cream)
     # Three pumps, a gallery over them, the counter of what flows.
-    for i, x in enumerate((-11, 0, 11)):
+    for i, x in enumerate((-7, 0, 7)):
         block(x, -2.6, .08, .9, 5, 4.2, conc)
         lathe(x, -2.6, [(1.7, .9), (1.8, 1.6), (1.5, 2.2), (.9, 2.6), (.9, 4.4), (.4, 4.8)], (leafy, ochre, leafy)[i], 16, True)
         fk.disc_solid(x, -2.6, 1.7, .9, 4.6, 6)
         pipe([(x, -1, 1.5), (x, 2.6, 1.5), (x, 2.6, .1)], .42, ochre, 12)
         solid(x, 1.6, .9, 1, 2.4, 1.8)
     f = 3.9
-    slab(-w+.4, 5.2, w-.4, d-.6, f, tread, .2, dark, iron)
-    rail([(-w+.5, 5.25), (w-5.8, 5.25)], f, ochre)
-    stairs(w-1.6, 5.2-(f-.08)/SL, .08, f, 0, dark, 1.6, ochre, step=tread)
+    slab(-w+.4, 4.4, w-.4, d-.6, f, tread, .2, dark, iron)
+    slab(9.4, 2.6, 11.4, 4.4, f, tread, .2, dark, iron)
+    rail([(-w+.5, 4.45), (9.45, 4.45), (9.45, 2.65), (11.4, 2.65)], f, ochre)
+    rail([(11.4, 4.45), (w-.5, 4.45)], f, ochre)
+    stairs(11.4+(f-.08)/SL, 3.5, .08, f, -90, dark, 1.6, ochre, step=tread)
     for x in (-14, -7, 0, 7, 14):
-        beam((x, 5.4, 0), (x, 5.4, f-.2), .24, .24, iron, hard=True)
+        beam((x, 4.6, 0), (x, 4.6, f-.2), .24, .24, iron, hard=True)
     for x in (-15, -5, 5):
         block(x, 6.4, f, f+1.1, 2.6, .8, leafy)
         with fine():
@@ -2765,20 +2767,20 @@ def pumphall():
         lathe(x, d+7, [(.75, 1.2), (.75, 1.9), (.2, 2.), (.2, 2.4), (.6, 2.45), (.6, 2.55)], rust, 12, False)
     for x in (17, -17, 6, -6):
         lantern(x+1.4, d, 3.)
-    point('bay', 16.6, 2, turn=90)
-    point('bay', -16.6, -2, turn=270)
+    point('bay', 16.6, -2.6, turn=90)
+    point('bay', -16.6, -2.6, turn=270)
     for x in (17, 6, -6, -17):
         point('door', x, d+.8)
     for x in (-17.6, 0, 17.6):
         point('door', x, -d-.8, turn=180)
-    point('capture', 5.4, 2.6)
+    point('capture', 3.5, 2.6)
     point('stock.0', -16.4, -6)
     point('stock.1', 5.4, -6)
-    point('work.0', -5.6, -1, 0, 90)
-    point('work.1', -5, 5.7, f, 0)
-    point('work.2', 5.6, -3, 0, 90)
-    point('post.0', -9, 7.4, f, 0)
-    point('post.1', 9, 7.4, f, 0)
+    point('work.0', -3.6, -1, 0, 90)
+    point('work.1', -5, 5.4, f, 0)
+    point('work.2', 3.6, -3, 0, 90)
+    point('post.0', -9, 6.8, f, 0)
+    point('post.1', 9, 6.8, f, 0)
     point('roof', 0, -3, top)
 
 
@@ -2866,18 +2868,20 @@ def saltshed():
     for x in (-w+.4, w-.4):
         for n in sides:
             face([(x+n*.12, -d, e), (x+n*.12, d, e), (x+n*.12, 0, r)], cream, (n, 0, 0))
-    for x, y, q, k, i in ((-10, -2.4, 4.6, 4, 1), (-3.4, -3.2, 4.2, 3.5, 2), (9.4, -3, 4.4, 3.8, 3)):
+    for x, y, q, k, i in ((-10.4, -1.9, 3.8, 3.6, 1), (-4.8, -2.2, 3.6, 3.3, 2), (9.4, -2, 4., 3.6, 3)):
         heap(x, y, .08, q, k, salt, 230+i, 14)
         for a, b in ((1.5, .9), (1., 2.), (.5, 3)):
             solid(x, y, b/2, q*a, q*a, b)
     for x in (-14.6, 14.6):
         block(x, -2, 0, 1.8, .4, 11, conc)
-    heap(3.2, 3.4, .08, 1.2, .7, salt, 236, 9)
+    block(0, -6.3, 0, 2.6, 25, .4, conc)                         # what the loader pushes against, and a way behind it
+    heap(6.4, 4.6, .08, 1.2, .7, salt, 236, 9)
     place(kit.crates, 12.4, 5.4, .08, 20)
     shelf(-12.6, 6.6, .08, 3.4, 0, 2.6, seed=231)
     glow(e, (-8, 2), (0, 2), (8, 2), drop=.4)
     point('bay', 1, 2)
     point('door', -8, d+1)
+    point('door', 0, -d-1, turn=180)
     point('door', 9, d+1)
     point('stock.0', -12.6, 5.2)
     point('work.0', -4, 2.6, 0, 180)
@@ -2909,7 +2913,7 @@ def headertank():
     unit(0, -5, .6, 2.4, 1.6, 1.8)
     letters('1', -6, 5.02, 5.6, 2.4, 0, bone)
     letters('2', 5.6, 5.02, 5.6, 2.4, 0, bone)
-    point('work.0', 0, 5., .6, 0)
+    point('work.0', -2.6, 7.6, 0, 180)
 
 
 @piece('Yellow main, twelve metres on low blocks: cover to lie behind')
