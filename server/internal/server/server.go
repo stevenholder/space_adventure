@@ -1016,6 +1016,7 @@ func (s *Server) tick() {
 	}
 
 	s.stepFerries(tick)
+	s.stepCargo()
 	s.stepTravel()
 	s.stepNeighbours(tick)
 

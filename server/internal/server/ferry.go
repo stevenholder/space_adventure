@@ -339,7 +339,7 @@ func (f *ferry) frame() []byte {
 func (s *Server) standFerry(f *ferry, at float64) *vehicle {
 	def := s.reg.Vehicles[f.Vehicle]
 	pos, _, q := s.ferryAt(f, at)
-	v := s.addVehicle(&vehicle{Vehicle: store.Vehicle{ID: f.id, Def: def.ID, Health: def.Health, Stacks: store.Stacks{}}, public: true, temp: true})
+	v := s.addVehicle(&vehicle{Vehicle: store.Vehicle{ID: f.id, Def: def.ID, Health: def.Health, Stacks: store.Stacks{}}, public: true, temp: true, rail: sim.PublicFerry})
 	s.stand(v, 0, pos, q)
 	return v
 }
@@ -438,7 +438,7 @@ func (s *Server) clearFerryPad(f *ferry, end int, last bool) {
 		}
 	}
 	for _, v := range s.vehicles {
-		if s.ferryOf(v) != nil || v.ent == nil || v.busy() || !under(sim.Vec(v.ent.Pos), 3.5) || !last && !v.atRest() {
+		if v.rail != "" || v.ent == nil || v.busy() || !under(sim.Vec(v.ent.Pos), 3.5) || !last && !v.atRest() {
 			continue
 		}
 		s.moveFromPad(f, end, v, pos, q)
