@@ -587,7 +587,7 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		}
 		s.propsF = protocol.EncodeProps(protocol.Props{List: allProps})
 	}
-	s.ports = s.newPorts()
+	s.ports = s.newPorts(s.Place())
 	s.snapPool.New = func() any { return []byte(nil) }
 	return s, nil
 }

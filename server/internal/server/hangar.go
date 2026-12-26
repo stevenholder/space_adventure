@@ -69,13 +69,17 @@ type order struct {
 	v *vehicle
 }
 
-// newPorts is the ports of the place. The terrain and the stations are there.
-func (s *Server) newPorts() (out []*port) {
-	for _, def := range s.reg.PortsOf(s.Place()) {
+// newPorts is the ports of place. The terrain and the stations are there.
+func (s *Server) newPorts(place string) (out []*port) {
+	for _, def := range s.reg.PortsOf(place) {
 		p := &port{Port: def}
+		station := slices.IndexFunc(s.stations, func(st *defs.Station) bool { return st.ID == def.ID })
+		if def.Station && station < 0 {
+			continue // not simulated here
+		}
 		at := func(o defs.PortSpot) (sim.Vec, sim.Quat) {
 			if def.Station {
-				st := s.stations[slices.IndexFunc(s.stations, func(st *defs.Station) bool { return st.ID == def.ID })]
+				st := s.stations[station]
 				return sim.Vec(st.At(o.At[0], 0, o.At[1])), padAxes(st)
 			}
 			pos, ahead := s.ferryEnd(defs.FerryEnd{Zone: def.Zone, At: o.At, Height: o.Height, Yaw: o.Yaw})

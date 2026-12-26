@@ -425,8 +425,11 @@ func TestHangarPorts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, p := range s.ports {
+		for _, p := range s.newPorts(place) {
 			ports++
+			if p.Place != place {
+				t.Errorf("%s has the port %s", place, p.ID)
+			}
 			for _, d := range p.pads {
 				if s.taken(d, nil) {
 					t.Errorf("%s, %s: something stands on pad %d", place, p.ID, d.no)
