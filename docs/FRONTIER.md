@@ -143,7 +143,7 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
 
 A site file is the layout of one place, in metres east and north of its node in
 [world.json](visual/frontier/world.json): `level` (the pads that are levelled: east, north, width,
-depth, height, yaw), `cut` (channels and gorges: `points` and `width`, or a `polygon`; `depth` is its floor and `water` its
+depth, height, yaw; `slope` is how steep the ground runs from its edge, .65 if left out), `cut` (channels and gorges: `points` and `width`, or a `polygon`; `depth` is its floor and `water` its
 surface, metres over the node, no `water` leaves it dry; `wall` is how steep its sides rise, 2.5 if left out), `frost` (optional: metres round the node
 where the ground is snow all year and the trees are spruce, with 150 m to thin out), `roads`, `put` (`id`,
 east, north, yaw, height), `people` and `nodes`. Heights are metres over the node; what has none stands on the ground there.

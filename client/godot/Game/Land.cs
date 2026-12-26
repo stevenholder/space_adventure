@@ -340,7 +340,22 @@ internal sealed partial class Land : Node3D
         {
             int kind = way.Kind == "road" || way.Kind == "lane" && way.Width >= 7 ? Paved : way.Kind is "track" or "spur" ? Gravel : way.Kind == "yard" ? Yard : Foot;
             for (int i = 1; i < way.Count; i++)
-                all.Add(new Strip(way.Dir(i - 1) * (datum + way.Height(i - 1)), way.Dir(i) * (datum + way.Height(i)), way.Width / 2, kind));
+            {
+                Vec3 a = way.Dir(i - 1) * (datum + way.Height(i - 1)), b = way.Dir(i) * (datum + way.Height(i));
+                int parts = Math.Max(1, (int)Math.Round((b - a).Length / 4));
+                bool Over(int k) // the deck of a bridge: the ground under it is no road
+                {
+                    Vec3 at = a + (b - a) * ((k + .5) / parts);
+                    return at.Length - pack.Ground.Sample(at.Normalized()) > 2;
+                }
+                for (int k = 0, from = 0; k < parts; k++)
+                {
+                    if (Over(k)) { from = k + 1; continue; }
+                    if (k + 1 < parts && !Over(k + 1)) continue;
+                    all.Add(new Strip(a + (b - a) * ((double)from / parts), a + (b - a) * ((k + 1.0) / parts), way.Width / 2, kind));
+                    from = k + 1;
+                }
+            }
         }
         var own = pack.Map.Ways.Where(w => w.Kind == "yard").Select(w => w.Id).ToHashSet(); // a place that says itself where it is trodden
         foreach (WorldPack.Site s in pack.Map.Nodes.Concat(pack.Map.Sites.Where(s => !own.Contains(s.Id))))
