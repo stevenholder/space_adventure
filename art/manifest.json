@@ -13363,13 +13363,16 @@
     {
       "id": "struct.reed.stall",
       "file": "structs/reed_stall.glb",
-      "tris": 1224,
+      "tris": 1384,
       "license": "CC0",
       "source": "tools/bpy/haven_works.py",
-      "description": "Produce under a striped awning, in three wooden trays",
+      "description": "Reedmarket counter with striped canvas, scales and two trays of produce",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_cloth.jpg",
+        "tex/frontier_cloth_n.jpg",
+        "tex/frontier_cloth_r.jpg",
         "tex/frontier_plate.jpg",
         "tex/frontier_plate_n.jpg",
         "tex/frontier_plate_r.jpg",
